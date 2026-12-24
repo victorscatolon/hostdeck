@@ -16,7 +16,7 @@ const KEYMAP: &str = "keymap";
 
 type Fields = Map<String, Value>;
 
-fn to_fields<T: Serialize>(value: &T) -> Result<Fields> {
+pub(crate) fn to_fields<T: Serialize>(value: &T) -> Result<Fields> {
     match serde_json::to_value(value)? {
         Value::Object(map) => Ok(map),
         _ => Err(Error::internal("entity must serialize to an object")),
@@ -25,7 +25,7 @@ fn to_fields<T: Serialize>(value: &T) -> Result<Fields> {
 
 /// Compares with what this version understands of the stored record: a new field with the default
 /// value, or one it cannot read, does not count as an edit.
-fn diff<T: Serialize + DeserializeOwned>(raw: &Fields, new: Fields) -> Result<Fields> {
+pub(crate) fn diff<T: Serialize + DeserializeOwned>(raw: &Fields, new: Fields) -> Result<Fields> {
     let known = to_fields(&decode_lenient::<T>(raw)?)?;
     Ok(new
         .into_iter()
@@ -81,7 +81,11 @@ macro_rules! editable {
             EntityKind::Setting
             | EntityKind::Secret
             | EntityKind::KnownHost
-            | EntityKind::SyncConfig => Err(Error::invalid("this kind has its own API")),
+            | EntityKind::SyncConfig
+            | EntityKind::Notebook
+            | EntityKind::NoteFolder
+            | EntityKind::Note
+            | EntityKind::NoteFile => Err(Error::invalid("this kind has its own API")),
         }
     };
 }

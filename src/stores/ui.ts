@@ -82,6 +82,14 @@ export const useUi = defineStore("ui", () => {
   const dockOpen = ref(false);
   const sidebarOpen = ref(localStorage.getItem("ui.sidebar") !== "0");
 
+  /** The side bar shows either hosts and databases or the notes. */
+  const sidebarMode = ref<"hosts" | "notes">(localStorage.getItem("ui.sidebarMode") === "notes" ? "notes" : "hosts");
+  function showSidebar(mode: "hosts" | "notes") {
+    sidebarMode.value = mode;
+    localStorage.setItem("ui.sidebarMode", mode);
+    if (!sidebarOpen.value) toggleSidebar();
+  }
+
   function toggleSidebar() {
     sidebarOpen.value = !sidebarOpen.value;
     localStorage.setItem("ui.sidebar", sidebarOpen.value ? "1" : "0");
@@ -127,6 +135,8 @@ export const useUi = defineStore("ui", () => {
     paletteOpen,
     dockOpen,
     sidebarOpen,
+    sidebarMode,
+    showSidebar,
     toggleSidebar,
     toast,
     ok,

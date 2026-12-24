@@ -1,3 +1,4 @@
+import notes from "./notes/index.pt-BR";
 /** Arroba e barra vertical são sintaxe do vue-i18n: escreva {'@'} e {'|'}. */
 export default {
   common: {
@@ -9,6 +10,7 @@ export default {
     selectAll: "Selecionar tudo", tags: "Tags", unfavorite: "Tirar dos favoritos",
   },
   nav: { label: "Navegação", deck: "Deck", tunnels: "Túneis", snippets: "Snippets", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
+  notes,
   actions: {
     terminalSnippets: "Snippets no terminal", terminalHistory: "Histórico de comandos no terminal",
     palette: "Paleta de comandos", toggleSidebar: "Mostrar ou ocultar a barra lateral", focusSearch: "Buscar hosts e bancos", openDeck: "Ir para o deck",

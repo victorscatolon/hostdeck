@@ -25,6 +25,7 @@ fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
 
 pub fn forward(app: &AppHandle) {
     tauri::async_runtime::spawn(store_events(app.clone()));
+    tauri::async_runtime::spawn(notes(app.clone()));
     tauri::async_runtime::spawn(connections(app.clone()));
     tauri::async_runtime::spawn(forwards(app.clone()));
     tauri::async_runtime::spawn(sync_status(app.clone()));
@@ -51,7 +52,10 @@ async fn store_events(app: AppHandle) {
         };
         match event {
             Ok(StoreEvent::Changed { kind, .. }) => {
-                kinds.insert(kind.as_str());
+                // The notes have their own event, `notes:changed`.
+                if !kind.is_note() {
+                    kinds.insert(kind.as_str());
+                }
             }
             Ok(StoreEvent::Vault(vault)) => {
                 if vault == VaultState::Unlocked {
@@ -83,6 +87,23 @@ async fn apply_preferences(state: &AppState) {
         state
             .transfers
             .set_parallel(p.transfer_parallelism as usize);
+    }
+}
+
+/// The index merges the bursts of an import or a sync; here they are only passed on.
+async fn notes(app: AppHandle) {
+    let mut events = app.state::<AppState>().notes.subscribe();
+    loop {
+        match events.recv().await {
+            Ok(changed) => emit(&app, "notes:changed", changed),
+            // An empty notice makes the UI reload everything.
+            Err(RecvError::Lagged(_)) => emit(
+                &app,
+                "notes:changed",
+                hostdeck_core::notes::NotesChanged::default(),
+            ),
+            Err(RecvError::Closed) => return,
+        }
     }
 }
 

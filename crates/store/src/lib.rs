@@ -9,6 +9,7 @@ mod conflicts;
 mod entities;
 mod history;
 mod known_hosts;
+mod notes;
 mod sync_config;
 mod sync_state;
 mod vault;
@@ -18,6 +19,7 @@ pub use backup::PlainRecord;
 pub use change::{Cell, Change, Lost, Seen, Tombstone};
 pub use command_history::COMMAND_HISTORY_LIMIT;
 pub use history::HISTORY_LIMIT;
+pub use notes::{NOTE_FILE_LIMIT, note_revision};
 pub use sync_config::SavedSyncConfig;
 pub use sync_state::OutboxBatch;
 

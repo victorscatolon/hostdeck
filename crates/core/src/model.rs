@@ -25,10 +25,15 @@ pub enum EntityKind {
     KnownHost,
     /// Local: configuration (with credentials) of the sync provider.
     SyncConfig,
+    /// The notes have their own commands (`crates/notes`).
+    Notebook,
+    NoteFolder,
+    Note,
+    NoteFile,
 }
 
 impl EntityKind {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 16] = [
         Self::Group,
         Self::Host,
         Self::Identity,
@@ -41,6 +46,10 @@ impl EntityKind {
         Self::Workspace,
         Self::KnownHost,
         Self::SyncConfig,
+        Self::Notebook,
+        Self::NoteFolder,
+        Self::Note,
+        Self::NoteFile,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -57,11 +66,22 @@ impl EntityKind {
             Self::Workspace => "workspace",
             Self::KnownHost => "knownHost",
             Self::SyncConfig => "syncConfig",
+            Self::Notebook => "notebook",
+            Self::NoteFolder => "noteFolder",
+            Self::Note => "note",
+            Self::NoteFile => "noteFile",
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|k| k.as_str() == s)
+    }
+
+    pub fn is_note(self) -> bool {
+        matches!(
+            self,
+            Self::Notebook | Self::NoteFolder | Self::Note | Self::NoteFile
+        )
     }
 
     pub fn syncs(self, include_secrets: bool) -> bool {

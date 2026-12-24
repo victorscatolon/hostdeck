@@ -5,6 +5,7 @@ use async_trait::async_trait;
 use hostdeck_core::ssh::{ConnectionInfo, ConnectionState, SshChannels, SshDelegate};
 use hostdeck_core::{Error, ErrorCode, Result};
 use hostdeck_db::{DbSession, QueryHandle};
+use hostdeck_notes::Notes;
 use hostdeck_ssh::{LocalTunnel, SshConnection, SshManager, TerminalSession};
 use hostdeck_store::Store;
 use hostdeck_sync::oauth::OAuthClients;
@@ -139,6 +140,7 @@ pub struct RunningQuery {
 
 pub struct AppState {
     pub store: Store,
+    pub notes: Notes,
     pub connector: Arc<Connector>,
     pub files: Files,
     pub transfers: TransferManager,
@@ -195,8 +197,10 @@ impl AppState {
         let options = SyncOptions::new(device_name(), std::env::consts::OS);
         let sync = SyncEngine::new(store.clone(), providers.clone(), options);
         let scheduler = sync.start(SYNC_DEBOUNCE);
+        let notes = Notes::start(store.clone());
         Ok(Self {
             store,
+            notes,
             connector,
             files,
             transfers,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { KeyRound, LayoutGrid, Network, PanelLeft, RefreshCw, ScrollText, Search, Settings } from "@lucide/vue";
+import { KeyRound, LayoutGrid, Network, NotebookText, PanelLeft, RefreshCw, ScrollText, Search, Settings } from "@lucide/vue";
 import { computed } from "vue";
 import { displayCombo } from "@/lib/combo";
 import { leaves, type SingletonKind } from "@/lib/layout";
@@ -35,6 +35,7 @@ const current = computed(() => leaves(tabs.active.root).map((l) => l.pane.kind))
       :aria-current="current.includes(n.kind) ? 'page' : undefined"
       @click="tabs.openSingleton(n.kind)"
     />
+    <IconButton class="size-8!" :icon="NotebookText" :size="17" :label="$t('notes.shell.title')" :on="ui.sidebarMode === 'notes' && ui.sidebarOpen" @click="ui.sidebarMode === 'notes' && ui.sidebarOpen ? ui.showSidebar('hosts') : ui.showSidebar('notes')" />
     <div class="flex-1" />
     <IconButton class="size-8!" :icon="Settings" :size="17" :label="$t('nav.settings')" :combo="displayCombo(keymap.combos.openSettings)" :on="current.includes('settings')" @click="tabs.openSingleton('settings')" />
   </nav>

@@ -1,3 +1,4 @@
+import notes from "./notes/index.en";
 import type { Messages } from "./index";
 
 export default {
@@ -10,6 +11,7 @@ export default {
     selectAll: "Select all", tags: "Tags", unfavorite: "Remove from favorites",
   },
   nav: { label: "Navigation", deck: "Deck", tunnels: "Tunnels", snippets: "Snippets", identities: "Identities", sync: "Sync", settings: "Preferences" },
+  notes,
   actions: {
     terminalSnippets: "Snippets in the terminal", terminalHistory: "Command history in the terminal",
     palette: "Command palette", toggleSidebar: "Show or hide sidebar", focusSearch: "Search hosts and databases", openDeck: "Go to deck",

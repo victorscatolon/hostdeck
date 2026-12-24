@@ -2,6 +2,7 @@
 //! the vault.
 mod apply;
 mod dbeaver;
+pub mod obsidian;
 mod winscp;
 
 use hostdeck_core::import::{

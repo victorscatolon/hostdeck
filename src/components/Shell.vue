@@ -9,6 +9,7 @@ import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 import { useVault } from "@/stores/vault";
 import CommandPalette from "./CommandPalette.vue";
+import NotesSidebar from "./notes/NotesSidebar.vue";
 import NavRail from "./NavRail.vue";
 import PaneArea from "./PaneArea.vue";
 import Sidebar from "./Sidebar.vue";
@@ -26,7 +27,7 @@ const run: Record<ActionId, () => unknown> = {
   palette: () => (ui.paletteOpen = !ui.paletteOpen),
   toggleSidebar: ui.toggleSidebar,
   focusSearch: async () => {
-    if (!ui.sidebarOpen) ui.toggleSidebar();
+    ui.showSidebar("hosts");
     await nextTick();
     document.getElementById("sidebar-search")?.focus();
   },
@@ -72,7 +73,8 @@ onBeforeUnmount(() => removeEventListener("keydown", onKey, { capture: true }));
 <template>
   <div class="grid h-full grid-cols-[44px_auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]">
     <NavRail />
-    <Sidebar v-show="ui.sidebarOpen" />
+    <Sidebar v-show="ui.sidebarOpen && ui.sidebarMode === 'hosts'" class="col-start-2 row-start-1" />
+    <NotesSidebar v-if="ui.sidebarMode === 'notes'" v-show="ui.sidebarOpen" class="col-start-2 row-start-1" />
     <div class="col-start-3 flex min-h-0 flex-col">
       <TabBar />
       <PaneArea />

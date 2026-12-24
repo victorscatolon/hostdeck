@@ -14,6 +14,7 @@ hostdeck-store.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+tokio-util.workspace = true
 zeroize.workspace = true
 aes = "0.9"
 cbc = { version = "0.2", features = ["block-padding"] }

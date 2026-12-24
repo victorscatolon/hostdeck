@@ -24,9 +24,10 @@ import type { VaultStatus } from "@/ipc/bindings/VaultStatus";
 import type { EditableKind, HistoryScope, TerminalSource } from "@/ipc/commands";
 import { defaultPreferences } from "@/lib/defaults";
 import { baseName, dirName } from "@/lib/paths";
+import { notesMock } from "./notes";
 import { entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
 
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/only-throw-error, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/restrict-plus-operands, @typescript-eslint/require-await, no-control-regex, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/only-throw-error, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/restrict-plus-operands, no-control-regex, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
 type Args = Record<string, any>;
 interface MockWindow {
   __TAURI_INTERNALS__: unknown;
@@ -56,6 +57,7 @@ export function install() {
     return (message: T) => callbacks.get(channel.id)?.({ index: index++, message });
   };
 
+  const notes = notesMock(emit);
   const db = entities(params.has("empty"));
   const vault: VaultStatus = { state: (params.get("state") as VaultStatus["state"] | null) ?? "unlocked", keychainAvailable: true, keychainEnabled: true };
   let prefs: Preferences = { ...defaultPreferences(), theme: params.get("theme") ?? "dark", locale: params.get("locale") ?? "en", gpuAcceleration: !params.has("nogpu") };
@@ -536,6 +538,8 @@ export function install() {
     invoke: async (cmd: string, args: Args = {}) => {
       calls.push({ cmd, args });
       const run = commands[cmd];
+      const note = await notes(cmd, args);
+      if (note !== undefined) return note;
       if (!run) return fail("unsupported", `mock: ${cmd}`);
       return run(args);
     },

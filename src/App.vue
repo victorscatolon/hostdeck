@@ -7,6 +7,7 @@ import { useConnections } from "./stores/connections";
 import { useEntities } from "./stores/entities";
 import { useForwards } from "./stores/forwards";
 import { useKeymap } from "./stores/keymap";
+import { useNotes } from "./stores/notes";
 import { usePrefs } from "./stores/prefs";
 import { useSync } from "./stores/sync";
 import { useTabs } from "./stores/tabs";
@@ -30,6 +31,7 @@ async function start() {
   const results = await Promise.allSettled([
     entities.loadAll(),
     prefs.load(),
+    useNotes().load(),
     useKeymap().load(),
     useConnections().load(),
     useForwards().load(),
