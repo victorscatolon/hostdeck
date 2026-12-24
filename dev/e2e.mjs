@@ -2,13 +2,13 @@
  * End to end on the real app (WebView2 + core), against the services of `docker/compose.yml`. Windows only.
  * The executable needs the debugging port, which the normal build does not open:
  *   pnpm tauri build --no-bundle --config dev/e2e.conf.json
- * Usage: node dev/e2e.mjs <path to hostdeck.exe>. Variables: HOSTDECK_TEST_SSH_PORT, KEEP=1 (does not close),
+ * Usage: node dev/e2e.mjs <path to hostdeck.exe> [filter]. The local terminals ("^local") need no service. Variables: HOSTDECK_TEST_SSH_PORT, KEEP=1 (does not close),
  * TRACE=file.json (scroll trace, for Perfetto).
  * Uses a disposable data folder; does not touch the data of the installed app.
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -129,6 +129,26 @@ const run = (sessionId, sql, confirmations = []) =>
 const rowsOf = (events) => events.filter((e) => e.type === "rows").flatMap((e) => e.rows);
 const failure = (events) => events.find((e) => e.type === "failed")?.error;
 
+const openShell = async (name) => {
+  await page.getByRole("navigation").first().getByRole("button", { name: "Terminal" }).click();
+  await page.locator("li").getByRole("button", { name: new RegExp(`^${name}`) }).first().click();
+  await page.locator("[data-renderer]:visible").waitFor();
+  // The shell is ready when it says where it is.
+  await eventually(`${name} ready`, async () => (await page.locator("[data-test=blocks]:visible").count()) === 1);
+  await sleep(2500);
+};
+/** Mark at the left of a command, whose title says how it ended. */
+const blockOf = async (command, title) => {
+  const mark = page.locator("[data-test=blocks]:visible").getByRole("button", { name: `Select ${command}`, exact: true }).last();
+  await mark.waitFor();
+  await eventually(`end of ${command}`, async () => title.test(await mark.getAttribute("title")));
+  return mark;
+};
+const unlock = async () => {
+  await page.locator("input[type=password]").first().fill(PASSWORD);
+  await page.keyboard.press("Enter");
+  await page.locator("article, [role=tab]").first().waitFor();
+};
 const ctx = {};
 const steps = {
   async "vault: created through the UI, shows the kit"() {
@@ -141,6 +161,72 @@ const steps = {
     await page.getByRole("checkbox").first().click();
     await page.getByRole("button", { name: "Continue" }).click();
     assert.equal((await ipc("vault_status")).state, "unlocked");
+  },
+  async "local terminals: every shell marks its commands"() {
+    const shells = (await ipc("terminal_shells")).filter((s) => ["powerShell", "bash", "wsl"].includes(s.kind));
+    for (const shell of shells) {
+      const posix = shell.kind !== "powerShell";
+      await openShell(shell.name);
+      await typed(posix ? "echo one; echo two" : "Write-Output one; Write-Output two");
+      await blockOf(posix ? "echo one; echo two" : "Write-Output one; Write-Output two", /\n[\d.]+ m?s/);
+      await typed(posix ? "(exit 3)" : "cmd /c exit 3");
+      await blockOf(posix ? "(exit 3)" : "cmd /c exit 3", /Exit 3/);
+      // Longer than a line: the text comes from the shell or from several rows.
+      const long = `echo ${"abcdefghi ".repeat(30).trim()}`;
+      await typed(long);
+      await (await blockOf(long, /m?s$/)).click();
+      await page.getByRole("toolbar", { name: "Command actions" }).getByRole("button", { name: "Filter output" }).click();
+      const output = (await page.getByRole("region", { name: "Filter output" }).getByRole("listitem").allInnerTexts()).join("\n");
+      assert.equal(output.replace(/\s+/g, " ").trim().split("abcdefghi").length - 1, 30, `${shell.name}: only the output`);
+      await page.keyboard.press("Escape");
+    }
+  },
+  async "local terminals: folder and branch follow the shell"() {
+    const repo = join(dir, "repo é");
+    mkdirSync(join(repo, "sub"), { recursive: true });
+    execFileSync("git", ["init", "-q", "-b", "trunk", repo]);
+    writeFileSync(join(repo, "notes.txt"), "from the terminal");
+    await openShell("Windows PowerShell");
+    await typed(`cd '${repo}'`);
+    await page.getByRole("tab", { name: /repo é/ }).first().waitFor();
+    await eventually("branch", async () => /trunk/.test(await page.getByRole("tab", { name: /repo é/ }).first().innerText()));
+    ctx.repo = repo;
+  },
+  async "local terminals: the input editor runs several lines"() {
+    await page.keyboard.press("Control+Shift+K");
+    const input = page.locator("[data-test=terminal-input]:visible .cm-content");
+    await input.waitFor();
+    await input.click();
+    await page.keyboard.type("Set-Content a.txt 'x'");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("Add-Content a.txt 'y'");
+    await page.keyboard.press("Enter");
+    await eventually("both lines ran", () => readFileSync(join(ctx.repo, "a.txt"), "utf8").replace(/\s/g, "") === "xy");
+    await page.keyboard.type("Get-Content no");
+    await page.keyboard.press("Tab");
+    await eventually("completed", async () => /notes\.txt/.test(await input.innerText()));
+    await page.keyboard.press("Enter");
+    await blockOf("Get-Content notes.txt", /m?s$/);
+    await page.keyboard.press("Control+Shift+K");
+    await input.waitFor({ state: "detached" });
+  },
+  async "local terminals: come back with the app"() {
+    const prefs = await ipc("preferences_get");
+    await ipc("preferences_set", { value: { ...prefs, restoreSession: true } });
+    await page.reload();
+    if ((await ipc("vault_status")).state !== "unlocked") await unlock();
+    await page.getByRole("button", { name: "Terminal", exact: true }).first().click();
+    await openShell("Windows PowerShell");
+    await typed(`cd '${ctx.repo}'`);
+    await page.getByRole("tab", { name: /repo é/ }).first().waitFor();
+    // The tabs are saved a little after they change.
+    await sleep(2500);
+    await quit(app);
+    app = await launch();
+    page = app.page;
+    watch(page);
+    await unlock();
+    await page.getByRole("tab", { name: /repo é/ }).first().waitFor();
   },
   async "hosts: a new record appears on the deck"() {
     const key = await ipc("secret_set", { id: null, value: readFileSync(new URL("../docker/sshd/id_test", import.meta.url), "utf8") });
@@ -404,7 +490,9 @@ steps["measures: grid scrolling with 100 thousand rows"] = async () => {
 
 let failed = 0;
 const first = app.ready;
+const only = process.argv[3];
 for (const [name, step] of Object.entries(steps)) {
+  if (only && !name.startsWith("vault: created") && !new RegExp(only).test(name)) continue;
   const t = Date.now();
   try {
     await step();

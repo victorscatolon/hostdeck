@@ -20,6 +20,12 @@ const terminal = async (p, host = "web-01") => {
   await p.locator("[data-renderer]").first().waitFor();
   await p.waitForTimeout(500);
 };
+const local = async (p) => {
+  await p.keyboard.press("Control+Shift+T");
+  await until(p, "terminal_open");
+  await p.waitForTimeout(500);
+};
+const shot = async (p, name) => process.env.SHOTS_DIR && p.screenshot({ path: `${process.env.SHOTS_DIR}/${name}.png` });
 const query = async (p, sql) => {
   await card(p, "db-primary", "Database");
   await p.locator(".cm-content").first().click();
@@ -99,6 +105,210 @@ const flows = {
     await p.getByRole("dialog").getByRole("button", { name: "Paste" }).click();
     const writes = await until(p, "terminal_write", before + 1);
     assert.match(writes.map((w) => w.data).join(""), /echo a[\r\n]+echo b/);
+  },
+  async "terminal: Ctrl+V pastes an image as the path of a file"(p) {
+    await p.keyboard.press("Control+Shift+T");
+    await until(p, "terminal_open");
+    await p.waitForTimeout(400);
+    await p.evaluate(() => globalThis.__mock.copyFiles(["C:\\Users\\Ana Maria\\image-1.png"]));
+    await p.keyboard.press("Control+V");
+    const [write] = await until(p, "terminal_write");
+    assert.equal(write.data, '"C:\\Users\\Ana Maria\\image-1.png"');
+    assert.equal((await args(p, "terminal_send_files")).length, 0);
+  },
+  async "terminal: on a host the image is sent first"(p) {
+    await terminal(p);
+    await p.evaluate(() => globalThis.__mock.copyFiles(["C:\\tmp\\shot one.png"]));
+    await p.keyboard.press("Control+V");
+    const [write] = await until(p, "terminal_write");
+    assert.equal((await args(p, "terminal_send_files"))[0].hostId, "h-web1");
+    assert.equal(write.data, "'/home/deck/.cache/hostdeck/inbox/1f2e3d4c-shot one.png'");
+  },
+  async "terminal: a program with bracketed paste takes several lines and Shift+Enter"(p) {
+    await terminal(p);
+    await p.keyboard.press("Shift+Enter");
+    assert.equal((await until(p, "terminal_write")).at(-1).data, "\r");
+    await p.keyboard.type("agent\r");
+    await p.waitForTimeout(300);
+    const before = (await args(p, "terminal_write")).length;
+    await p.keyboard.press("Shift+Enter");
+    assert.equal((await until(p, "terminal_write", before + 1)).slice(before).map((w) => w.data).join(""), "\n");
+    await p.evaluate(() => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "one\ntwo\n");
+      document.querySelector(".xterm-helper-textarea").dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    const pasted = (await until(p, "terminal_write", before + 2)).at(-1).data;
+    assert.equal(pasted, "\x1b[200~one\rtwo\r\x1b[201~");
+    assert.equal(await p.getByRole("dialog").count(), 0);
+  },
+  async "terminal: files dropped from the system arrive as paths"(p) {
+    await p.keyboard.press("Control+Shift+T");
+    await until(p, "terminal_open");
+    await p.waitForTimeout(400);
+    const box = await p.locator("[data-renderer]").first().boundingBox();
+    await p.evaluate(([x, y]) => {
+      const position = { x: x * devicePixelRatio, y: y * devicePixelRatio };
+      globalThis.__mock.emit("tauri://drag-over", { position });
+    }, [box.x + 80, box.y + 80]);
+    await p.locator("[data-test=terminal-drop]").waitFor();
+    await p.evaluate(([x, y]) => {
+      const position = { x: x * devicePixelRatio, y: y * devicePixelRatio };
+      globalThis.__mock.emit("tauri://drag-drop", { paths: ["C:\\tmp\\a.png", "C:\\tmp\\b c.png"], position });
+    }, [box.x + 80, box.y + 80]);
+    const [write] = await until(p, "terminal_write");
+    assert.equal(write.data, 'C:\\tmp\\a.png "C:\\tmp\\b c.png"');
+    assert.equal(await p.locator("[data-test=terminal-drop]").count(), 0);
+  },
+  async "terminals: a profile is created, becomes the default and opens"(p) {
+    const dialog = p.getByRole("dialog");
+    await rail(p, "Terminal");
+    await p.getByText("Git Bash", { exact: true }).waitFor();
+    await p.getByRole("button", { name: "New profile" }).click();
+    await dialog.locator("input").first().fill("Work");
+    await dialog.getByRole("button", { name: "Add variable" }).click();
+    await dialog.getByRole("textbox", { name: "Name", exact: true }).last().fill("1BAD");
+    assert.ok(await dialog.getByRole("button", { name: "Save" }).isDisabled(), "a name no shell accepts");
+    await dialog.getByRole("textbox", { name: "Name", exact: true }).last().fill("APP_ENV");
+    await dialog.getByRole("textbox", { name: "Value", exact: true }).fill("dev");
+    await shot(p, "term-profile");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.waitFor({ state: "detached" });
+    const saved = (await args(p, "preferences_set")).at(-1).value.terminalProfiles[0];
+    assert.deepEqual([saved.name, saved.env], ["Work", { APP_ENV: "dev" }]);
+    await p.locator("li", { hasText: "Work" }).getByRole("button", { name: "Use as default" }).click();
+    await until(p, "preferences_set", 2);
+    await shot(p, "term-profiles");
+    await p.keyboard.press("Control+Shift+T");
+    const [open] = await until(p, "terminal_open");
+    assert.ok([null, saved.id].includes(open.source.profile), "the default is resolved in the core");
+    await rail(p, "Terminal");
+    await p.getByRole("button", { name: /Git Bash/ }).click();
+    assert.equal((await until(p, "terminal_open", 2))[1].source.profile, "gitbash");
+  },
+  async "terminals: blocks are selected, copied, filtered and bookmarked"(p) {
+    await local(p);
+    await p.keyboard.type("ls\r");
+    await until(p, "terminal_history_add");
+    await p.keyboard.type("fail\r");
+    await until(p, "terminal_history_add", 2);
+    await p.waitForTimeout(400);
+    await p.keyboard.press("Alt+ArrowUp");
+    const bar = p.getByRole("toolbar", { name: "Command actions" });
+    await bar.waitFor();
+    assert.match(await bar.innerText(), /exit 1/i);
+    await shot(p, "term-blocks");
+    await p.keyboard.press("Control+Shift+O");
+    assert.match((await until(p, "plugin:clipboard-manager|write_text")).at(-1).text, /^error: 2 tests failed\n {2}src/);
+    await p.keyboard.press("Control+Shift+M");
+    await bar.getByRole("button", { name: "Remove bookmark" }).waitFor();
+    await bar.getByRole("button", { name: "Filter output" }).click();
+    await p.keyboard.type("blocks.ts");
+    await p.getByText("1 of 2").waitFor();
+    await shot(p, "term-filter");
+    await p.keyboard.press("Escape");
+    await bar.getByRole("button", { name: "Run again" }).click();
+    assert.deepEqual((await until(p, "terminal_history_add", 3)).map((h) => h.command), ["ls", "fail", "fail"]);
+  },
+  async "terminals: the command stays in view above a long output"(p) {
+    await local(p);
+    await p.keyboard.type("flood\r");
+    await p.waitForTimeout(700);
+    await p.locator("[data-renderer] .xterm").hover();
+    await p.mouse.wheel(0, -600);
+    const sticky = p.locator("[data-test=sticky-command]");
+    await sticky.waitFor();
+    assert.match(await sticky.innerText(), /flood/);
+    await shot(p, "term-sticky");
+    await sticky.click();
+    await sticky.waitFor({ state: "detached" });
+  },
+  async "terminals: a file in the output opens in the editor"(p) {
+    await local(p);
+    await p.keyboard.type("fail\r");
+    await p.waitForTimeout(400);
+    // Third row: "  src/lib/blocks.ts:42:7".
+    const box = await p.locator(".xterm-screen").boundingBox();
+    const { rows } = (await args(p, "terminal_open"))[0].size;
+    const y = box.y + (box.height / rows) * 2.5;
+    await p.keyboard.down("Control");
+    await p.mouse.move(box.x + 60, y);
+    await p.waitForTimeout(300);
+    await p.mouse.move(box.x + 64, y);
+    await p.waitForTimeout(100);
+    await p.mouse.click(box.x + 64, y);
+    await p.keyboard.up("Control");
+    assert.equal((await until(p, "terminal_file"))[0].path, "src/lib/blocks.ts");
+    await p.locator(".cm-content").waitFor();
+  },
+  async "terminals: the input editor completes, suggests, searches and sends"(p) {
+    await local(p);
+    await p.keyboard.type("git status\r");
+    await p.waitForTimeout(300);
+    await p.keyboard.press("Control+Shift+K");
+    const input = p.locator("[data-test=terminal-input] .cm-content");
+    await input.waitFor();
+    await input.click();
+    const text = () => input.evaluate((el) => [...el.querySelectorAll(".cm-line")].map((l) => [...l.childNodes].filter((n) => !/cm-(ghost|placeholder|widgetBuffer)/.test(n.className ?? "")).map((n) => n.textContent).join("")).join("\n"));
+    await p.keyboard.type("git st");
+    await p.locator(".cm-ghost", { hasText: "atus" }).waitFor();
+    await shot(p, "term-input");
+    await p.keyboard.press("ArrowRight");
+    assert.equal(await text(), "git status");
+    await p.keyboard.press("Control+C");
+    await p.keyboard.type("cd my");
+    await p.keyboard.press("Tab");
+    await p.waitForTimeout(300);
+    assert.equal(await text(), "cd 'my notes\\'");
+    await p.keyboard.press("Control+C");
+    await p.keyboard.type("git checkout ");
+    await p.keyboard.press("Tab");
+    await p.locator(".cm-tooltip-autocomplete").waitFor();
+    await shot(p, "term-complete");
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Control+C");
+    await p.keyboard.press("Control+R");
+    await p.keyboard.type("stat");
+    await shot(p, "term-search");
+    await p.keyboard.press("Enter");
+    assert.equal(await text(), "git status");
+    const before = (await args(p, "terminal_write")).length;
+    await p.keyboard.press("Enter");
+    const sent = (await until(p, "terminal_write", before + 1)).slice(before).map((w) => w.data).join("");
+    await p.waitForTimeout(200);
+    assert.match(sent, /^git status/);
+    assert.equal(await text(), "");
+    // A program that keeps running takes the keys and the space back.
+    await p.keyboard.type("sleep 3");
+    await p.keyboard.press("Enter");
+    await input.waitFor({ state: "detached" });
+    await input.waitFor();
+  },
+  async "terminals: typing goes to every terminal of the tab"(p) {
+    await local(p);
+    await p.keyboard.press("Control+Shift+D");
+    await until(p, "terminal_open", 2);
+    await p.waitForTimeout(500);
+    await p.keyboard.press("Control+Shift+U");
+    await p.keyboard.type("x");
+    await p.waitForTimeout(200);
+    const writes = (await args(p, "terminal_write")).filter((w) => w.data === "x");
+    assert.equal(new Set(writes.map((w) => w.id)).size, 2);
+    assert.equal(writes.length, 2, "and does not echo back");
+    await shot(p, "term-sync");
+  },
+  async "terminals: a closed tab comes back, and tabs can go to the side"(p) {
+    await local(p);
+    await closeTab(p, "hostdeck");
+    await until(p, "terminal_close");
+    await p.keyboard.press("Control+Shift+Z");
+    const again = (await until(p, "terminal_open", 2))[1];
+    assert.equal(again.source.cwd, "C:\\Users\\alex\\hostdeck");
+    await p.keyboard.press("Control+Comma");
+    await p.getByRole("switch", { name: "Tabs on the side" }).click();
+    await p.waitForTimeout(400);
+    await shot(p, "term-vertical");
+    assert.equal((await args(p, "preferences_set")).at(-1).value.verticalTabs, true);
   },
   async "terminal: WebGL releases the hidden tab's context and recovers it"(p) {
     await terminal(p);
@@ -493,6 +703,19 @@ const flows = {
     if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/ftp-certificate.png` });
     await dialog.getByRole("button", { name: "Trust and connect" }).click();
     assert.equal((await until(p, "ssh_answer_host_key"))[0].accept, true);
+  },
+  async "palette: the shortcut that closes it does not reach the page"(p) {
+    await p.evaluate(() => addEventListener("keydown", (e) => e.key === "k" && ((globalThis.__leaked ??= []).push(e.defaultPrevented))));
+    await p.keyboard.press("Control+K");
+    await p.getByRole("dialog").waitFor();
+    await p.keyboard.press("Control+K");
+    await p.getByRole("dialog").waitFor({ state: "detached" });
+    assert.equal(await p.evaluate(() => globalThis.__leaked), undefined);
+  },
+  async "terminals: Alt+arrow without blocks belongs to the program"(p) {
+    await terminal(p);
+    await p.keyboard.press("Alt+ArrowUp");
+    assert.equal((await until(p, "terminal_write"))[0].data, "\x1b[1;3A");
   },
   async "palette: opens the terminal from the keyboard"(p) {
     await p.keyboard.press("Control+K");
