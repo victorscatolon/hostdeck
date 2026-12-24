@@ -8,3 +8,12 @@ node_modules
 !.env.example
 *.key
 *.pem
+
+# Credentials and local files
+oauth.json
+client_secret*.json
+*.p12
+*.pfx
+.DS_Store
+.idea/
+.vscode/
