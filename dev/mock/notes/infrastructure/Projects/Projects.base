@@ -1,0 +1,17 @@
+filters: file.hasTag("project")
+views:
+  - type: table
+    name: Projects
+    order:
+      - file.name
+      - status
+      - priority
+      - due
+      - budget
+      - done
+      - team
+    sort:
+      - property: priority
+        direction: ASC
+    summaries:
+      budget: Sum

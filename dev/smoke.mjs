@@ -32,7 +32,272 @@ const type = async (p, sql) => {
   await p.keyboard.press("Control+Enter");
 };
 
+// Notes
+const inspector = async (p, tab) => {
+  const details = p.getByRole("complementary", { name: "Note details" });
+  if (!(await details.count())) await p.getByRole("button", { name: "Note details" }).click();
+  await details.getByRole("tab", { name: tab }).click();
+  return details;
+};
+const editor = (p) => p.locator(".cm-content:visible").first();
+const treeItem = (p, name) => p.getByRole("treeitem", { name, exact: true });
+const notebook = async (p) => {
+  await rail(p, "Notes");
+  await treeItem(p, "Welcome").waitFor();
+};
+/** Opens by name with the palette and waits for the text. */
+const openNote = async (p, name) => {
+  await p.keyboard.press("Control+Shift+O");
+  const dialog = p.getByRole("dialog");
+  await dialog.locator("input").first().fill(name);
+  await dialog.getByRole("option", { name }).first().waitFor();
+  await p.keyboard.press("Enter");
+  await dialog.waitFor({ state: "detached" });
+};
+const openText = async (p, name) => {
+  await openNote(p, name);
+  await editor(p).waitFor();
+};
+const noteBody = (p, ref) => p.evaluate((r) => globalThis.__mock.notes.get(r).body, ref);
+const noteHas = (p, ref, text) =>
+  p.waitForFunction(([r, t]) => globalThis.__mock.notes.list().some((n) => (n.id === r || n.name === r) && globalThis.__mock.notes.get(n.id).body.includes(t)), [ref, text], { timeout: 8000 })
+    .catch(async () => assert.fail(`${ref} has no "${text}": ${JSON.stringify((await noteBody(p, ref).catch(() => "no such note")).slice(0, 300))}`));
+const newNote = async (p) => {
+  const before = (await args(p, "note_create")).length;
+  await p.getByRole("button", { name: "New note", exact: true }).first().click();
+  await until(p, "note_create", before + 1);
+  // The name comes first: Enter accepts it and goes to the text.
+  await p.waitForTimeout(300);
+  if (await p.evaluate(() => document.activeElement?.tagName === "INPUT")) await p.keyboard.press("Enter");
+  await editor(p).waitFor();
+  await editor(p).click();
+};
+
 const flows = {
+  async "notes: create, type and save by itself"(p) {
+    await notebook(p);
+    await newNote(p);
+    await p.keyboard.type("Fresh text of the smoke test");
+    const [saved] = await until(p, "note_save");
+    assert.ok(saved.revision);
+    await noteHas(p, saved.id, "Fresh text of the smoke test");
+  },
+  async "notes: [[ completes, and following a missing link creates the note"(p) {
+    await notebook(p);
+    await newNote(p);
+    await p.keyboard.type("See [[Bast");
+    await p.locator(".cm-tooltip-autocomplete li", { hasText: "Bastion" }).first().waitFor();
+    // CodeMirror ignores Enter right after opening the list.
+    await p.waitForTimeout(150);
+    await p.keyboard.press("Enter");
+    const [{ id }] = await until(p, "note_save");
+    await noteHas(p, id, "[[Bastion]]");
+    await p.keyboard.press("Control+End");
+    await p.keyboard.type(" and [[Brand new page]] here");
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(300);
+    const before = (await args(p, "note_create")).length;
+    await editor(p).getByText("Brand new page").click({ modifiers: ["Control"] });
+    const created = (await until(p, "note_create", before + 1)).at(-1);
+    assert.equal(created.name, "Brand new page");
+  },
+  async "notes: renaming updates the links"(p) {
+    await notebook(p);
+    await treeItem(p, "Bastion").click();
+    await editor(p).waitFor();
+    await treeItem(p, "Bastion").click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Rename" }).click();
+    const input = p.getByRole("textbox", { name: "New name of Bastion" });
+    await input.fill("Jump server");
+    await input.press("Enter");
+    await p.getByRole("button", { name: "Update links" }).click();
+    const [rename] = await until(p, "notes_rename");
+    assert.deepEqual([rename.name, rename.updateLinks], ["Jump server", true]);
+    await noteHas(p, "Welcome", "[[Jump server]]");
+    await treeItem(p, "Jump server").waitFor();
+  },
+  async "notes: backlinks and mentions open the other note"(p) {
+    await notebook(p);
+    await openText(p, "Larkspur rollout");
+    const linked = await inspector(p, "Backlinks");
+    await linked.getByText("Ana Lima").first().waitFor();
+    await linked.getByRole("button", { name: "Turn the mention in Fernanda Rocha into a link" }).click();
+    await noteHas(p, "Fernanda Rocha", "[[Larkspur rollout]]");
+    await linked.getByText("2026-11-18").first().waitFor();
+  },
+  async "notes: the live preview hides the marks except on the line of the cursor"(p) {
+    await notebook(p);
+    await newNote(p);
+    await p.keyboard.type("This is **important** text");
+    await p.keyboard.press("Enter");
+    await p.keyboard.type("other line");
+    await p.waitForTimeout(200);
+    const first = () => p.evaluate(() => [...document.querySelectorAll(".cm-line")].find((l) => l.checkVisibility() && l.textContent.includes("important"))?.textContent);
+    assert.equal(await first(), "This is important text");
+    await p.keyboard.press("ArrowUp");
+    await p.waitForTimeout(200);
+    assert.equal(await first(), "This is **important** text");
+  },
+  async "notes: a click on the checkbox changes the task"(p) {
+    await notebook(p);
+    await openText(p, "Restart Nginx");
+    const box = editor(p).getByRole("checkbox", { name: "Mark task" }).first();
+    await box.scrollIntoViewIfNeeded();
+    assert.equal(await box.isChecked(), false);
+    await box.click();
+    await noteHas(p, "Restart Nginx", "- [x] Check the configuration");
+  },
+  async "notes: an edit from another device merges, and one on the same line asks"(p) {
+    await notebook(p);
+    await newNote(p);
+    await p.keyboard.type("first line\nsecond line\nthird line");
+    const { id } = (await until(p, "note_save"))[0];
+    await noteHas(p, id, "third line");
+    const remote = (from, to) => p.evaluate(([i, a, b]) => {
+      const { notes } = globalThis.__mock;
+      notes.remoteEdit(i, notes.get(i).body.replace(a, b));
+    }, [id, from, to]);
+    await p.keyboard.type(" typed here");
+    await remote("first line", "first line from afar");
+    await noteHas(p, id, "typed here");
+    assert.match(await noteBody(p, id), /first line from afar[^]*third line typed here/);
+    await p.keyboard.type(" mine");
+    await remote("third line typed here", "third line theirs");
+    const alert = p.getByRole("alert").filter({ hasText: "also changed on another device" });
+    await alert.waitFor();
+    assert.match(await noteBody(p, id), /theirs/, "nothing may be replaced before the answer");
+    await alert.getByRole("button", { name: "Keep mine" }).click();
+    await noteHas(p, id, "third line typed here mine");
+  },
+  async "notes: locking with text not saved yet does not lose it"(p) {
+    await notebook(p);
+    await openText(p, "Bastion");
+    await editor(p).click();
+    await p.keyboard.press("Control+End");
+    await p.keyboard.type(" typed before locking");
+    await p.evaluate(() => globalThis.__mock.emit("vault:changed", { state: "locked", keychainAvailable: true, keychainEnabled: false }));
+    await p.locator("input[type=password]").waitFor();
+    assert.ok(!(await noteBody(p, "Bastion")).includes("typed before locking"));
+    assert.equal(await p.getByText("The only machine reachable").count(), 0, "the text of the notes leaves the page");
+    await p.locator("input[type=password]").fill("right");
+    await p.keyboard.press("Enter");
+    await noteHas(p, "Bastion", "typed before locking");
+  },
+  async "notes: the search shows the line and opens the note"(p) {
+    await notebook(p);
+    await p.keyboard.press("Control+Shift+P");
+    await p.getByRole("textbox", { name: "Search in the notes" }).fill('tag:runbook "error rate"');
+    await until(p, "notes_search");
+    await p.getByText("1 note", { exact: true }).waitFor();
+    await p.locator("aside").getByText("error rate").first().click();
+    await editor(p).waitFor();
+    await p.getByRole("tab", { name: /Restart Nginx/ }).waitFor();
+  },
+  async "notes: the daily note is created once, from the template"(p) {
+    await notebook(p);
+    await p.keyboard.press("Control+Shift+A");
+    const [created] = await until(p, "note_create");
+    const today = await p.evaluate(() => {
+      const d = new Date();
+      return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+    });
+    assert.equal(created.name, today);
+    await noteHas(p, today, "## Pending");
+    assert.ok((await noteBody(p, today)).includes(`# ${today}`), "the template variables are replaced");
+    await closeTab(p, today);
+    await p.keyboard.press("Control+Shift+A");
+    await p.getByRole("tab", { name: new RegExp(today) }).waitFor();
+    assert.equal((await args(p, "note_create")).length, 1);
+  },
+  async "notes: canvas creates, moves, connects and undoes"(p) {
+    await notebook(p);
+    await p.getByRole("button", { name: "More actions" }).first().click();
+    await p.getByRole("menuitem", { name: "New canvas" }).click();
+    const id = "Untitled canvas";
+    const board = p.getByRole("application", { name: /^Canvas/ });
+    await board.waitFor();
+    if (await p.evaluate(() => document.activeElement?.tagName === "INPUT")) await p.keyboard.press("Enter");
+    const doc = async () => JSON.parse(await noteBody(p, id));
+    const settled = (test) => p.waitForFunction(([i, t]) => new Function("d", `return ${t}`)(JSON.parse(globalThis.__mock.notes.get(i).body)), [id, test], { timeout: 8000 }).catch(async () => assert.fail(`${test}: ${await noteBody(p, id)}`));
+    const area = await board.boundingBox();
+    await p.mouse.dblclick(area.x + 200, area.y + 200);
+    await p.keyboard.type("First card");
+    await p.keyboard.press("Escape");
+    await p.mouse.dblclick(area.x + 600, area.y + 420);
+    await p.keyboard.type("Second card");
+    await p.keyboard.press("Escape");
+    await settled("d.nodes.length === 2 && d.nodes[1].text === 'Second card'");
+    const start = (await doc()).nodes[0];
+    const card = await p.locator(`[data-node="${start.id}"]`).first().boundingBox();
+    await p.mouse.move(card.x + 60, card.y + card.height - 12);
+    await p.mouse.down();
+    await p.mouse.move(card.x + 60, card.y + card.height + 60, { steps: 6 });
+    await p.mouse.up();
+    await settled(`d.nodes.find((n) => n.id === "${start.id}").y > ${start.y}`);
+    await board.press("Control+a");
+    await p.getByRole("button", { name: "Connect the two cards" }).click();
+    await settled("d.edges.length === 1");
+    await p.getByRole("button", { name: "Undo", exact: true }).click();
+    await settled("d.edges.length === 0");
+    await p.getByRole("button", { name: "Undo", exact: true }).click();
+    await settled(`d.nodes.find((n) => n.id === "${start.id}").y === ${start.y}`);
+  },
+  async "notes: the graph opens a note, also from its list"(p) {
+    await notebook(p);
+    await p.keyboard.press("Control+Alt+G");
+    await until(p, "notes_graph");
+    await p.getByRole("button", { name: "Show as a list" }).click();
+    await p.getByLabel("Search in the list").fill("Bastion");
+    await p.getByRole("option", { name: /^Bastion/ }).click();
+    await editor(p).waitFor();
+    await p.getByText("The only machine reachable").first().waitFor();
+  },
+  async "notes: a base shows a table and changes view"(p) {
+    await notebook(p);
+    await treeItem(p, "Runbooks").last().click();
+    const [first] = await until(p, "notes_base_query");
+    assert.match(first.source, /hasTag/);
+    await p.getByRole("columnheader", { name: /Hours/ }).first().waitFor();
+    await p.getByText("Restore a backup").first().waitFor();
+    assert.equal(await p.getByText("Larkspur rollout").count(), 0, "only the runbooks");
+  },
+  async "notes: import from Obsidian compares, cancels and imports"(p) {
+    const dialog = p.getByRole("dialog");
+    await notebook(p);
+    await p.getByRole("button", { name: "Notebook: Infrastructure" }).click();
+    await p.getByRole("menuitem", { name: "Import from Obsidian" }).click();
+    await dialog.getByLabel("Vault", { exact: true }).click();
+    await p.getByRole("option", { name: /Work vault/ }).click();
+    await dialog.getByText(/^Found: /).waitFor();
+    const run = dialog.getByRole("button", { name: "Import", exact: true });
+    await run.click();
+    await until(p, "obsidian_import");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await until(p, "op_cancel");
+    await run.click();
+    await dialog.getByText(/^Imported: /).waitFor();
+    assert.deepEqual((await args(p, "obsidian_import")).at(-1).options.notebookId, null);
+    await dialog.getByRole("button", { name: "Open notebook" }).click();
+    await treeItem(p, "Networks").waitFor();
+  },
+  async "notes: a pasted image becomes an attachment"(p) {
+    await notebook(p);
+    await newNote(p);
+    const id = await p.evaluate(() => globalThis.__mock.notes.list().at(-1).id);
+    await p.evaluate(async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 8;
+      const blob = await new Promise((done) => canvas.toBlob(done));
+      const data = new DataTransfer();
+      data.items.add(new File([blob], "image.png", { type: "image/png" }));
+      [...document.querySelectorAll(".cm-content")].find((e) => e.checkVisibility()).dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await until(p, "note_file_add");
+    await noteHas(p, id, "![[");
+    const files = await p.evaluate(() => globalThis.__mock.notes.files());
+    assert.equal(files.at(-1).mime, "image/png");
+    await p.locator(".cm-content:visible img:not(.cm-widgetBuffer)").first().waitFor();
+  },
   async "import: chooses among WinSCP sessions and DBeaver databases"(p) {
     const dialog = p.getByRole("dialog");
     const start = async (name) => {
