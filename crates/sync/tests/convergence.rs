@@ -4,7 +4,7 @@ mod common;
 
 use common::{Cloud, Device, NOW, Rng, assert_converged};
 use hostdeck_core::model::{Host, Keymap};
-use hostdeck_core::notes::{Note, NoteFile, NoteRecord};
+use hostdeck_core::notes::{NoteFile, NoteRecord};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -46,16 +46,9 @@ async fn random_note_edit(d: &Device, rng: &mut Rng, step: u64) {
     let trash = (rng.below(2) == 0).then_some(step);
     match rng.below(9) {
         0 => {
-            let records = [
-                NoteRecord::Note(Note {
-                    id: note,
-                    ..Note::default()
-                }),
-                NoteRecord::File(NoteFile {
-                    id: file,
-                    ..NoteFile::default()
-                }),
-            ];
+            let mut records = Vec::new();
+            records.extend(d.store.get(&note).await.map(NoteRecord::Note));
+            records.extend(d.store.get(&file).await.map(NoteRecord::File));
             d.store.notes_delete(&records).await.unwrap();
         }
         1..=3 => {
@@ -84,6 +77,10 @@ async fn random_note_edit(d: &Device, rng: &mut Rng, step: u64) {
 async fn assert_contents(devices: &[&Device], seed: u64) {
     for d in devices {
         for content in d.store.note_contents().await.unwrap() {
+            // A conflict may be about a content its author replaced before sending it.
+            if content.files.is_empty() {
+                continue;
+            }
             let data = d.store.blob(&content.id).await.unwrap();
             let data = data.unwrap_or_else(|| panic!("seed {seed}: {} has no content", d.name));
             assert_eq!(data.len() as u64, content.size, "seed {seed}");

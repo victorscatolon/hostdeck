@@ -1396,11 +1396,20 @@ impl SyncEngine {
         let own = listing.stream(&att.epoch, &att.stream);
         let mut stored = Vec::new();
         let mut waiting = Vec::new();
+        let mut missing = Vec::new();
         for content in store.note_contents().await? {
             let id = content.id;
             let confirmed =
                 sent.contains(&id) && own.is_some_and(|s| s.complete_blob(&id).is_some());
-            if confirmed || !local.contains(&id) {
+            if confirmed {
+                continue;
+            }
+            if !local.contains(&id) {
+                if own.is_none_or(|s| s.complete_blob(&id).is_none())
+                    && !elsewhere.contains(id.as_str())
+                {
+                    missing.push(id);
+                }
                 continue;
             }
             if elsewhere.contains(id.as_str()) {
@@ -1412,6 +1421,7 @@ impl SyncEngine {
         store.blobs_mark(&stored, BlobState::Stored).await?;
         // Whatever the last listing said, these are not there now.
         store.blobs_mark(&waiting, BlobState::Pending).await?;
+        store.blobs_mark(&missing, BlobState::Pending).await?;
         let mut damaged = None;
         for id in waiting {
             match self.send_blob(att, p, own, &id, report).await {
@@ -1681,6 +1691,41 @@ impl SyncEngine {
             .await
     }
 
+    /// An interrupted upload that is not resumed, because this device no longer uses the content,
+    /// may look complete to a device that still does. Confirms it, or stops it from looking so.
+    async fn settle_blobs(
+        &self,
+        att: &Attachment,
+        p: &dyn SyncProvider,
+        listing: &Listing,
+    ) -> Result<()> {
+        let store = &self.0.store;
+        let sent = store.blobs_sent().await?;
+        let own = listing.stream(&att.epoch, &att.stream);
+        for ((id, total), parts) in own.into_iter().flat_map(|s| &s.blobs) {
+            let Some(last) = parts.values().next_back() else {
+                continue;
+            };
+            if parts.len() != *total as usize || sent.contains(id) {
+                continue;
+            }
+            let data = match p.get(last).await {
+                Err(e) if e.code == ErrorCode::NotFound => continue,
+                other => other?,
+            };
+            match format::open_bytes(&att.key.0, last, &data) {
+                Ok(_) => {
+                    store
+                        .blobs_mark(std::slice::from_ref(id), BlobState::Sent)
+                        .await?;
+                }
+                Err(e) if e.code == ErrorCode::Corrupted => p.delete(last).await?,
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(())
+    }
+
     /// Deletes from our stream, and from this device, the contents that no record has used for a
     /// while, and what is left of uploads that are no longer needed.
     async fn clean_blobs(
@@ -1690,6 +1735,7 @@ impl SyncEngine {
         mut listing: Listing,
     ) -> Result<()> {
         let store = &self.0.store;
+        self.settle_blobs(att, p, &listing).await?;
         let used: BTreeSet<String> = store
             .note_contents()
             .await?

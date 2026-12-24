@@ -11,6 +11,7 @@ use tokio::sync::MutexGuard;
 use zeroize::Zeroizing;
 
 use crate::change::{Cell, Change, Seen, Tombstone};
+use crate::notes::body_of;
 use crate::{Store, StoreEvent, db, get_u64, to_i64};
 
 /// Fields of a `noteFile` that only make sense with its `contentId`.
@@ -190,10 +191,33 @@ impl Writer<'_> {
 
     /// Local edit. `decide` receives the visible fields (or `None` if the record does not exist)
     /// and returns only those that change. Returns whether anything changed.
+    ///
+    /// The replaced text of a note goes to its version history.
     pub(crate) async fn edit(
         &mut self,
         kind: &str,
         id: &str,
+        decide: impl FnOnce(Option<&Map<String, Value>>) -> Result<Map<String, Value>>,
+    ) -> Result<bool> {
+        self.edit_with(kind, id, true, decide).await
+    }
+
+    /// Like [`Writer::edit`], for a note being typed: whoever calls decides when a version is worth
+    /// keeping.
+    pub(crate) async fn edit_typed(
+        &mut self,
+        kind: &str,
+        id: &str,
+        decide: impl FnOnce(Option<&Map<String, Value>>) -> Result<Map<String, Value>>,
+    ) -> Result<bool> {
+        self.edit_with(kind, id, false, decide).await
+    }
+
+    async fn edit_with(
+        &mut self,
+        kind: &str,
+        id: &str,
+        keep_text: bool,
         decide: impl FnOnce(Option<&Map<String, Value>>) -> Result<Map<String, Value>>,
     ) -> Result<bool> {
         let current = self.load(kind, id).await?;
@@ -209,6 +233,13 @@ impl Writer<'_> {
                     changed.entry(field).or_insert_with(|| value.clone());
                 }
             }
+        }
+        if keep_text
+            && kind == EntityKind::Note.as_str()
+            && let Some(old) = view.as_ref().map(body_of)
+            && changed.get("body").is_some_and(|new| new != old)
+        {
+            self.keep_version(id, old, true).await?;
         }
         let (at, seen) = self.tick().await?;
         let mut change = Change::new(kind, id);
@@ -229,8 +260,18 @@ impl Writer<'_> {
         if !current.as_ref().is_some_and(Change::is_alive) {
             return Err(Error::not_found(kind));
         }
-        let (at, seen) = self.tick().await?;
         let mut change = Change::new(kind, id);
+        if kind == EntityKind::Note.as_str() {
+            // The tombstone keeps the fields; the text must not stay in it. In the same change,
+            // because alone it would be a blank note. It needs an earlier instant: a field newer
+            // than the tombstone brings the record back.
+            let (at, seen) = self.tick().await?;
+            let value = Value::from("");
+            change
+                .fields
+                .insert("body".into(), Cell { value, at, seen });
+        }
+        let (at, seen) = self.tick().await?;
         change.deleted = Some(Tombstone { at, seen });
         self.apply_local(current, change).await
     }
@@ -302,7 +343,23 @@ impl Writer<'_> {
                 .await?;
         }
         if !lost.is_empty() {
+            // Text of this device that lost to a concurrent one.
+            let replaced = before
+                .as_ref()
+                .filter(|_| kind == EntityKind::Note.as_str() && record.is_alive())
+                .and_then(|b| b.fields.get("body"))
+                .and_then(|own| {
+                    lost.iter()
+                        .find(|l| l.field == "body" && l.cell.at == own.at)
+                })
+                .cloned();
             self.record_conflicts(&kind, &id, lost).await?;
+            if let Some(lost) = replaced
+                && !self.is_open_conflict(&kind, &id, &lost).await?
+            {
+                let text = lost.cell.value.as_str().unwrap_or_default();
+                self.keep_version(&id, text, true).await?;
+            }
         }
         Ok(())
     }

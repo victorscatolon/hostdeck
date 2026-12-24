@@ -5,7 +5,7 @@ mod common;
 
 use common::{Cloud, Device, Link, NOW, PASSWORD, assert_converged, place, pw};
 use futures::StreamExt;
-use hostdeck_core::notes::{Note, NoteFile, NoteRecord};
+use hostdeck_core::notes::{Note, NoteFile, NoteRecord, Notebook};
 use hostdeck_core::sync::SyncPhase;
 use hostdeck_core::{ErrorCode, Result};
 use hostdeck_sync::{export_backup, import_backup};
@@ -632,4 +632,120 @@ async fn backup_format_1_is_still_read() {
     std::fs::write(&cut, &data[..data.len() - 1]).unwrap();
     let err = import_backup(&a.store, &cut, pw("file password")).await;
     assert_eq!(err.unwrap_err().code, ErrorCode::Corrupted);
+}
+
+#[tokio::test]
+async fn the_content_of_a_conflict_outlives_the_grace_period() {
+    let (_cloud, a, b) = pair().await;
+    let base = a.add_file("f", b"base").await;
+    a.sync().await.unwrap();
+    b.sync().await.unwrap();
+    a.store
+        .note_file_add(base.clone(), b"from a")
+        .await
+        .unwrap();
+    b.clock.fetch_add(1000, Ordering::SeqCst);
+    b.store.note_file_add(base, b"from b").await.unwrap();
+    for _ in 0..2 {
+        for d in [&b, &a, &b, &a] {
+            d.sync().await.unwrap();
+        }
+        for d in [&a, &b] {
+            d.clock.fetch_add(31 * DAY, Ordering::SeqCst);
+        }
+    }
+    // Also where the losing content did not come from.
+    let id = b.store.conflicts().await.unwrap()[0].id.clone();
+    b.store.restore_conflict(&id).await.unwrap();
+    b.sync().await.unwrap();
+    a.sync().await.unwrap();
+    for d in [&a, &b] {
+        assert_eq!(d.read_file("f").await, Some(b"from a".to_vec()));
+    }
+}
+
+#[tokio::test]
+async fn a_deletion_is_never_split_between_batches() {
+    let cloud = Arc::new(Cloud::default());
+    let a = Device::with(&cloud, "a", 7, NOW, |o| o.batch_bytes = 1).await;
+    a.create().await;
+    let b = device(&cloud, "b").await;
+    b.join().await;
+    a.save_note("n", |n| n.body = "precious".into()).await;
+    a.sync().await.unwrap();
+    b.sync().await.unwrap();
+    purge_note(&a, "n").await;
+    b.clock.fetch_add(1000, Ordering::SeqCst);
+    b.save_note("n", |n| n.name = "renamed".into()).await;
+    for d in [&a, &b, &a] {
+        d.sync().await.unwrap();
+    }
+    assert_converged(&[&a, &b]).await;
+    assert_eq!(a.store.get::<Note>("n").await.unwrap().body, "precious");
+}
+
+#[tokio::test]
+async fn a_notebook_deleted_during_an_edit_comes_back_everywhere() {
+    let (_cloud, a, b) = pair().await;
+    let book = Notebook {
+        id: "book".into(),
+        name: "Work".into(),
+        color: Some("red".into()),
+        ..Notebook::default()
+    };
+    a.store.save(&book).await.unwrap();
+    a.save_note("n", |n| n.body = "base".into()).await;
+    a.sync().await.unwrap();
+    b.sync().await.unwrap();
+    purge_note(&a, "n").await;
+    a.store
+        .notes_delete(&[NoteRecord::Notebook(book.clone())])
+        .await
+        .unwrap();
+    b.clock.fetch_add(1000, Ordering::SeqCst);
+    b.save_note("n", |n| n.body = "hours of work".into()).await;
+    for d in [&a, &b, &a] {
+        d.sync().await.unwrap();
+    }
+    for d in [&a, &b] {
+        let found = d.store.deleted_notebooks(&["book".into()]).await.unwrap();
+        assert_eq!(found, std::slice::from_ref(&book));
+        d.store.save(&found[0]).await.unwrap();
+    }
+    for d in [&a, &b, &a] {
+        d.sync().await.unwrap();
+    }
+    assert_converged(&[&a, &b]).await;
+    for d in [&a, &b] {
+        assert_eq!(d.store.get::<Notebook>("book").await.unwrap(), book);
+        assert_eq!(
+            d.store.get::<Note>("n").await.unwrap().body,
+            "hours of work"
+        );
+        assert!(d.store.conflicts().await.unwrap().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn an_abandoned_upload_does_not_look_damaged_forever() {
+    let (cloud, a, b) = pair().await;
+    let base = a.add_file("f", b"base").await;
+    a.sync().await.unwrap();
+    b.sync().await.unwrap();
+    // The last part of the losing content is cut, and `a` replaces it before resuming.
+    let lost = a.store.note_file_add(base.clone(), b"lost").await.unwrap();
+    *a.link.deny.lock().unwrap() = Some("-b-");
+    a.sync().await.unwrap_err();
+    let own = a.link.written.lock().unwrap().last().unwrap()[..33].to_owned();
+    let part = format!("{own}-b-{}-00000-00001", lost.content_id);
+    cloud.insert("a", &part, b"cut".to_vec());
+    b.clock.fetch_add(1000, Ordering::SeqCst);
+    b.store.note_file_add(base, b"from b").await.unwrap();
+    assert_eq!(b.sync().await.unwrap_err().code, ErrorCode::Corrupted);
+    a.store.note_file_add(lost, b"newer").await.unwrap();
+    *a.link.deny.lock().unwrap() = None;
+    a.sync().await.unwrap();
+    assert!(!cloud.objects("a").contains_key(&part));
+    b.sync().await.unwrap();
+    assert!(b.read_file("f").await.is_some());
 }

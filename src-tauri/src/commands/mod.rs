@@ -165,6 +165,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         notes::note_file_export,
         notes::note_versions,
         notes::note_version,
+        notes::note_version_keep,
         notes::obsidian_vaults,
         notes::obsidian_preview,
         notes::obsidian_import,

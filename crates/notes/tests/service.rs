@@ -773,7 +773,10 @@ async fn trash_restore_and_purge() {
 
     d.add("a", "").await;
     d.add("p", "").await;
-    d.notes.restore(&[note(&a), file(&pic)]).await.unwrap();
+    d.notes
+        .restore(&[note(&a), file(&pic)], None)
+        .await
+        .unwrap();
     assert_eq!(d.path(&a).await, "A 1");
     assert_eq!(d.notes.links(&b).await.unwrap().backlinks.len(), 1);
 
@@ -792,7 +795,7 @@ async fn trash_restore_and_purge() {
     // To the original folder while it exists.
     let c = d.add("keep/C", "").await;
     d.notes.trash(&[note(&c)]).await.unwrap();
-    d.notes.restore(&[note(&c)]).await.unwrap();
+    d.notes.restore(&[note(&c)], None).await.unwrap();
     assert_eq!(d.path(&c).await, "keep/C");
 
     d.notes.notebook_delete(&d.book).await.unwrap();
@@ -1071,6 +1074,196 @@ async fn hostile_texts_do_not_stop_the_index() {
         .graph(&d.book, &NoteGraphOptions::default())
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn a_deleted_notebook_with_something_in_it_comes_back() {
+    let d = deck().await;
+    let id = d.add("dir/Note", "hours of work").await;
+    let names = async || {
+        let all = d.notes.notebooks().await.unwrap();
+        let mut names: Vec<_> = all.into_iter().map(|n| n.name).collect();
+        names.sort();
+        names
+    };
+    let alive = async || d.store.get::<Notebook>(&d.book).await.is_ok();
+    let mut events = d.notes.subscribe();
+    announced(&mut events).await;
+
+    // What another device leaves when it deletes the notebook and this one had edited the note.
+    let lose = async || {
+        let record = d.store.get::<Notebook>(&d.book).await.unwrap();
+        let record = NoteRecord::Notebook(record);
+        d.store.notes_delete(&[record]).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    };
+    lose().await;
+    let changed = announced(&mut events).await;
+    assert!(changed.iter().any(|c| c.notebooks));
+    assert_eq!(names().await, ["Work"]);
+    assert_eq!(d.notes.tree(&d.book).await.unwrap().notes.len(), 1);
+    assert_eq!(d.find("hours").await, ["dir/Note"]);
+    // Reading does not bring it back, and it is still there after unlocking.
+    d.store.lock();
+    d.store.unlock(Secret::new("master")).await.unwrap();
+    assert_eq!(names().await, ["Work"]);
+    assert!(!alive().await);
+
+    // Each kind of write does.
+    d.write(&id, "more work").await;
+    assert!(alive().await);
+    lose().await;
+    d.notes.rename(&note(&id), "Other", true).await.unwrap();
+    assert!(alive().await);
+    lose().await;
+    d.attach("a.png", b"1").await;
+    assert!(alive().await);
+    lose().await;
+    let mut book = d.notes.notebooks().await.unwrap().remove(0);
+    book.name = "Renamed".into();
+    d.notes.notebook_save(book).await.unwrap();
+    assert!(alive().await);
+    assert_eq!(names().await, ["Renamed"]);
+
+    // Deleting it, before and after it is back.
+    lose().await;
+    d.notes.notebook_delete(&d.book).await.unwrap();
+    assert!(names().await.is_empty());
+    assert!(d.store.list::<Note>().await.unwrap().is_empty());
+
+    // A notebook this device never heard of. Emptying it takes it away.
+    let stray = Note {
+        id: "stray".into(),
+        notebook_id: "unknown".into(),
+        name: "Stray".into(),
+        trashed_at: Some(1),
+        ..Note::default()
+    };
+    let record = NoteRecord::Note(stray);
+    d.store.notes_save(&[record]).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(names().await, ["Recovered"]);
+    d.notes.purge(&[note("stray")]).await.unwrap();
+    assert!(names().await.is_empty());
+}
+
+#[tokio::test]
+async fn deleting_decides_again_when_the_records_changed() {
+    let d = deck().await;
+    let a = d.add("A", "text").await;
+    let b = d.add("B", "text").await;
+    d.notes.trash(&[note(&a), note(&b)]).await.unwrap();
+    // Restored and rewritten by the sync, before the index knows it.
+    let restored = Note {
+        trashed_at: None,
+        body: "rewritten".into(),
+        ..d.store.get::<Note>(&a).await.unwrap()
+    };
+    let record = NoteRecord::Note(restored);
+    d.store.notes_save(&[record]).await.unwrap();
+    let e = d.notes.purge(&[note(&a)]).await.unwrap_err();
+    assert_eq!(e.code, ErrorCode::InvalidInput);
+    assert_eq!(d.body(&a).await, "rewritten");
+
+    // Still in the trash, with another name.
+    let renamed = Note {
+        name: "C".into(),
+        ..d.store.get::<Note>(&b).await.unwrap()
+    };
+    let record = NoteRecord::Note(renamed);
+    d.store.notes_save(&[record]).await.unwrap();
+    d.notes.purge(&[note(&b)]).await.unwrap();
+    assert!(d.store.get::<Note>(&b).await.is_err());
+
+    let current = d.store.get::<Note>(&a).await.unwrap();
+    let record = NoteRecord::Note(Note {
+        body: "again".into(),
+        ..current
+    });
+    d.store.notes_save(&[record]).await.unwrap();
+    d.notes.notebook_delete(&d.book).await.unwrap();
+    assert!(d.store.list::<Note>().await.unwrap().is_empty());
+    assert!(d.notes.notebooks().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn restores_into_a_folder() {
+    let d = deck().await;
+    let a = d.add("from/A", "").await;
+    let pic = d.attach("from/p.png", b"1").await;
+    let to = d.dir("to").await.unwrap();
+    let items = [note(&a), file(&pic)];
+    d.notes.trash(&items).await.unwrap();
+    // The name is in use only in the original folder.
+    d.add("from/A", "").await;
+    d.attach("to/p.png", b"2").await;
+    let missing = d.notes.restore(&items, Some("no")).await;
+    assert_eq!(missing.unwrap_err().code, ErrorCode::NotFound);
+    d.notes.restore(&items, Some(&to)).await.unwrap();
+    assert_eq!(d.path(&a).await, "to/A");
+    let restored = d.store.get::<NoteFile>(&pic).await.unwrap();
+    assert_eq!(restored.name, "p 1.png");
+    assert_eq!(restored.folder_id, Some(to));
+}
+
+#[tokio::test]
+async fn attachment_names_are_cleaned_and_numbered() {
+    let d = deck().await;
+    for (name, wanted) in [
+        ("shot [1]#2.png", "shot -1--2.png"),
+        ("shot -1--2.png", "shot -1--2 1.png"),
+        ("con.txt", "_con.txt"),
+        ("...", "file"),
+        ("", "file 1"),
+    ] {
+        let file = d.notes.file_add(&d.book, None, name, b"1").await.unwrap();
+        assert_eq!(file.name, wanted);
+    }
+}
+
+#[tokio::test]
+async fn announces_the_content_of_an_attachment() {
+    let d = deck().await;
+    let id = d.attach("p.png", b"content").await;
+    let expected = d.store.note_contents().await.unwrap().remove(0);
+    let mut events = d.notes.subscribe();
+    announced(&mut events).await;
+    let mut writer = d.store.blob_writer("test", &expected.id).await.unwrap();
+    writer.write(b"content").await.unwrap();
+    writer.finish(&expected).await.unwrap();
+    let changed = announced(&mut events).await;
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0].trees, [d.book.as_str()]);
+    assert!(changed[0].notes.is_empty() && !changed[0].notebooks);
+    assert_eq!(d.notes.file_read(&id).await.unwrap(), b"content");
+}
+
+#[tokio::test]
+async fn keeps_a_version_on_request() {
+    let d = deck().await;
+    let id = d.add("A", "one").await;
+    d.write(&id, "two").await;
+    // Too soon after the last one to be kept without asking.
+    d.write(&id, "three").await;
+    d.notes.keep_version(&id).await.unwrap();
+    d.write(&id, "one").await;
+    let mut texts = Vec::new();
+    for version in d.notes.versions(&id).await.unwrap() {
+        texts.push(d.notes.version(&version.id).await.unwrap());
+    }
+    assert!(texts.contains(&"three".to_owned()), "{texts:?}");
+}
+
+#[tokio::test]
+async fn many_links_on_a_property_line_are_fast() {
+    let d = deck().await;
+    let links = "\"[[b]]\", ".repeat(100_000);
+    let start = Instant::now();
+    let id = d.add("A", &format!("---\na: [{links}]\n---\n")).await;
+    // Quadratic would take minutes.
+    assert!(start.elapsed() < Duration::from_secs(30));
+    let outgoing = d.notes.links(&id).await.unwrap().outgoing;
+    assert_eq!(outgoing[0].count, 100_000);
 }
 
 /// `cargo test -p hostdeck-notes --release --test service -- --ignored --nocapture`

@@ -9,8 +9,11 @@ pub use export::export;
 pub use import::{import, preview};
 
 use hostdeck_core::db::JobProgress;
-use hostdeck_core::notes::{NoteFolder, ObsidianIssue, ObsidianIssueKind, ObsidianVault};
-use hostdeck_core::{Error, Result};
+use hostdeck_core::notes::{
+    Note, NoteFile, NoteFolder, Notebook, ObsidianIssue, ObsidianIssueKind, ObsidianVault,
+};
+use hostdeck_core::{Error, ErrorCode, Result};
+use hostdeck_store::Store;
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -21,6 +24,39 @@ use tokio_util::sync::CancellationToken;
 const ISSUE_LIMIT: usize = 200;
 const REGISTRY_LIMIT: u64 = 4 * 1024 * 1024;
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+
+/// The notebook, and whether it has to be saved to exist again: another device may have deleted it
+/// while something was still being added to it here, and the app goes on listing it.
+async fn find_notebook(store: &Store, id: &str) -> Result<(Notebook, bool)> {
+    let missing = match store.get::<Notebook>(id).await {
+        Ok(notebook) => return Ok((notebook, false)),
+        Err(e) if e.code == ErrorCode::NotFound => e,
+        Err(e) => return Err(e),
+    };
+    let Some(notebook) = store.deleted_notebooks(&[id.to_owned()]).await?.pop() else {
+        return Err(missing);
+    };
+    let used = store
+        .list::<Note>()
+        .await?
+        .iter()
+        .any(|n| n.notebook_id == id)
+        || store
+            .list::<NoteFolder>()
+            .await?
+            .iter()
+            .any(|f| f.notebook_id == id)
+        || store
+            .list::<NoteFile>()
+            .await?
+            .iter()
+            .any(|f| f.notebook_id == id);
+    if used {
+        Ok((notebook, true))
+    } else {
+        Err(missing)
+    }
+}
 
 /// Vaults registered in the Obsidian of this computer. Empty when there is none.
 pub async fn vaults() -> Result<Vec<ObsidianVault>> {

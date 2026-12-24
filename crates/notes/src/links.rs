@@ -458,6 +458,36 @@ pub fn check_name(name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Closest name that [`check_name`] accepts, for files that come from outside.
+pub fn clean_name(name: &str) -> String {
+    let clean: String = name
+        .chars()
+        .map(|c| match c {
+            c if c.is_control() || "/\\:*?\"<>|#^[]".contains(c) => '-',
+            c => c,
+        })
+        .collect();
+    let end = |c: char| c == '.' || c.is_whitespace();
+    let clean = clean.trim_end_matches(end).trim_start();
+    // `.png` is an extension without a name; `.gitignore` is a name.
+    let only_extension = clean.starts_with('.')
+        && clean.rfind('.') == Some(0)
+        && crate::text::mime(clean) != crate::text::mime("");
+    let mut clean = if only_extension {
+        format!("file{clean}")
+    } else {
+        clean.trim_start_matches(end).to_owned()
+    };
+    if clean.is_empty() {
+        clean.push_str("file");
+    }
+    if check_name(&clean).is_err() {
+        // Only the reserved ones are left.
+        clean.insert(0, '_');
+    }
+    clean
+}
+
 /// Files of a vault that is not in the store, to find its broken links before importing it.
 #[derive(Debug, Default)]
 pub struct VaultPaths(Names);
@@ -536,6 +566,28 @@ mod tests {
             "", " a", "a ", "a.", ".a", "a|b", "a?", "a[b", "a^", "nul", "Com1.txt", "LPT9", "a\tb",
         ] {
             assert!(check_name(name).is_err(), "{name}");
+        }
+    }
+
+    #[test]
+    fn names_from_outside_are_cleaned() {
+        for (name, wanted) in [
+            ("pic.png", "pic.png"),
+            ("a/b:c?.png", "a-b-c-.png"),
+            ("notes #1 [x]^.pdf", "notes -1 -x--.pdf"),
+            ("end. . ", "end"),
+            (" .. .hidden", "hidden"),
+            (".gitignore", "gitignore"),
+            (".PNG", "file.PNG"),
+            ("", "file"),
+            (" ... ", "file"),
+            ("con.txt", "_con.txt"),
+            ("LPT1", "_LPT1"),
+            ("a\tb\0.txt", "a-b-.txt"),
+            ("ação 🎉.tar.gz", "ação 🎉.tar.gz"),
+        ] {
+            assert_eq!(clean_name(name), wanted, "{name:?}");
+            assert!(check_name(wanted).is_ok(), "{wanted:?}");
         }
     }
 

@@ -37,7 +37,7 @@ pub(crate) fn diff<T: Serialize + DeserializeOwned>(raw: &Fields, new: Fields) -
         .collect())
 }
 
-fn decode_entity<T: DeserializeOwned>(id: &str, mut fields: Fields) -> Result<T> {
+pub(crate) fn decode_entity<T: DeserializeOwned>(id: &str, mut fields: Fields) -> Result<T> {
     fields.insert("id".into(), id.into());
     decode_lenient(&fields)
 }

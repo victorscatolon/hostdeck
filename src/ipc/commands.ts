@@ -318,7 +318,8 @@ export const noteFolderEnsure = (notebookId: string, path: string) => invoke<Not
 export const notesRename = (item: NoteItemRef, name: string, updateLinks: boolean) => invoke<number>("notes_rename", { item, name, updateLinks });
 export const notesMove = (items: NoteItemRef[], folderId: string | null) => invoke<number>("notes_move", { items, folderId });
 export const notesTrash = (items: NoteItemRef[]) => invoke<void>("notes_trash", { items });
-export const notesRestore = (items: NoteItemRef[]) => invoke<void>("notes_restore", { items });
+/** To `folderId`; with `null`, to where each one was, or to the root if that folder is gone. */
+export const notesRestore = (items: NoteItemRef[], folderId: string | null = null) => invoke<void>("notes_restore", { items, folderId });
 /** Permanently deletes items of the trash. */
 export const notesPurge = (items: NoteItemRef[]) => invoke<void>("notes_purge", { items });
 export const noteLinks = (id: string) => invoke<NoteLinks>("note_links", { id });
@@ -355,6 +356,8 @@ export const noteFileRead = (id: string) => invoke<ArrayBuffer>("note_file_read"
 export const noteFileExport = (id: string, path: string) => invoke<void>("note_file_export", { id, path });
 export const noteVersions = (id: string) => invoke<NoteVersion[]>("note_versions", { id });
 export const noteVersion = (versionId: string) => invoke<string>("note_version", { versionId });
+/** Keeps the current text in the history, before replacing it. */
+export const noteVersionKeep = (id: string) => invoke<void>("note_version_keep", { id });
 /** Vaults registered in the Obsidian of this computer. */
 export const obsidianVaults = () => invoke<ObsidianVault[]>("obsidian_vaults");
 export const obsidianPreview = (path: string, notebookId: string | null, opId: string) =>

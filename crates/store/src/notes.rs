@@ -1,13 +1,16 @@
 //! What the notes need besides ordinary records: batches, text saved against a revision, local
 //! versions and their own rules for concurrent edits.
-use hostdeck_core::notes::{NoteFile, NoteRecord, NoteSaved, NoteVersion};
+use hostdeck_core::model::Entity;
+use hostdeck_core::notes::{
+    Note, NoteFile, NoteFolder, NoteRecord, NoteSaved, NoteVersion, Notebook,
+};
 use hostdeck_core::{Error, ErrorCode, Result};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use sqlx::Row;
 
 use crate::change::{Change, Lost};
-use crate::entities::{diff, to_fields};
+use crate::entities::{decode_entity, diff, to_fields};
 use crate::writer::Writer;
 use crate::{Store, db, get_u64, to_i64};
 
@@ -27,14 +30,19 @@ pub fn note_revision(body: &str) -> String {
     hex(&Sha256::digest(body.as_bytes())[..16])
 }
 
-fn body_of(fields: &Map<String, Value>) -> &str {
+fn version_text(vault: &hostdeck_vault::Vault, id: &str, data: &[u8]) -> Result<String> {
+    String::from_utf8(vault.open(VERSION_AAD, id, data)?.to_vec())
+        .map_err(|_| Error::new(ErrorCode::Corrupted, "stored version is not text"))
+}
+
+pub(crate) fn body_of(fields: &Map<String, Value>) -> &str {
     fields.get("body").and_then(Value::as_str).unwrap_or("")
 }
 
 impl Writer<'_> {
     async fn save_record<T>(&mut self, entity: &T) -> Result<()>
     where
-        T: hostdeck_core::model::Entity,
+        T: Entity,
     {
         if entity.id().is_empty() {
             return Err(Error::invalid("a record of a batch needs an id"));
@@ -49,20 +57,34 @@ impl Writer<'_> {
         .map(drop)
     }
 
-    /// Keeps `body` in the local history. Without `force`, only after an interval.
-    async fn keep_version(&mut self, note: &str, body: &str, force: bool) -> Result<()> {
+    /// The most recent version: when it was kept and its text.
+    async fn last_version(&mut self, note: &str) -> Result<Option<(u64, String)>> {
+        let row = sqlx::query(
+            "SELECT at, id, data FROM note_versions WHERE note = ? ORDER BY seq DESC LIMIT 1",
+        )
+        .bind(note)
+        .fetch_optional(&mut *self.tx)
+        .await
+        .map_err(db)?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let (id, data): (String, Vec<u8>) =
+            (row.try_get(1).map_err(db)?, row.try_get(2).map_err(db)?);
+        let text = version_text(&self.vault, &id, &data)?;
+        Ok(Some((get_u64(&row, 0)?, text)))
+    }
+
+    /// Keeps `body` in the local history, unless it is already the last version. Without `force`,
+    /// only after an interval.
+    pub(crate) async fn keep_version(&mut self, note: &str, body: &str, force: bool) -> Result<()> {
         if body.is_empty() {
             return Ok(());
         }
         let now = self.now();
-        let last = sqlx::query("SELECT at FROM note_versions WHERE note = ? ORDER BY seq DESC")
-            .bind(note)
-            .fetch_optional(&mut *self.tx)
-            .await
-            .map_err(db)?
-            .map(|r| get_u64(&r, 0))
-            .transpose()?;
-        if !force && last.is_some_and(|at| now.saturating_sub(at) < VERSION_INTERVAL_MS) {
+        if let Some((at, text)) = self.last_version(note).await?
+            && (text == body || (!force && now.saturating_sub(at) < VERSION_INTERVAL_MS))
+        {
             return Ok(());
         }
         let id = hostdeck_core::new_id();
@@ -108,22 +130,40 @@ impl Writer<'_> {
         if record.kind != "note" {
             return Ok(lost);
         }
+        let body = record.fields.get("body");
+        let emptied = body.is_some_and(|b| b.value.as_str() == Some(""));
+        // Deleting permanently erases the text first. An edit its author had not seen may keep the
+        // note, or be worth restoring; whoever still has the text gives it back.
+        let erased = emptied
+            && body
+                .zip(record.deleted.as_ref())
+                .is_some_and(|(b, d)| d.at > b.at && d.at.device == b.at.device);
+        let mut text = before
+            .and_then(|b| b.fields.get("body"))
+            .filter(|c| emptied && c.value.as_str().is_some_and(|t| !t.is_empty()))
+            .cloned();
+        if let Some(text) = &text
+            && alive
+            && !erased
+        {
+            // Also covers a deletion received in two steps: the tombstone may come next.
+            let old = text.value.as_str().unwrap_or_default();
+            self.keep_version(&record.id, old, true).await?;
+        }
+        if erased
+            && text.is_none()
+            && before.is_some_and(Change::is_alive)
+            && let Some(blank) = body
+            && let Some((_, version)) = self.last_version(&record.id).await?
+        {
+            let mut cell = blank.clone();
+            cell.value = version.into();
+            text = Some(cell);
+        }
         if !alive && before.is_some_and(Change::is_alive) {
             self.forget_versions(&record.id).await?;
         }
-        // Deleting permanently erases the text first. An edit its author had not seen may keep the
-        // note, or be worth restoring; whoever still has the text gives it back.
-        let erased = record.fields.get("body").is_some_and(|body| {
-            body.value.as_str() == Some("")
-                && record
-                    .deleted
-                    .as_ref()
-                    .is_some_and(|d| d.at > body.at && d.at.device == body.at.device)
-        });
-        let text = before
-            .and_then(|b| b.fields.get("body"))
-            .filter(|c| erased && c.value.as_str().is_some_and(|t| !t.is_empty()));
-        if let Some(text) = text {
+        if let Some(text) = text.filter(|_| erased) {
             if alive {
                 let body = text.value.clone();
                 self.edit(&record.kind, &record.id, |_| {
@@ -134,7 +174,7 @@ impl Writer<'_> {
                 lost.retain(|l| l.field != "trashedAt");
                 lost.push(Lost {
                     field: "body".into(),
-                    cell: text.clone(),
+                    cell: text,
                 });
             }
         }
@@ -181,13 +221,7 @@ impl Store {
                 NoteRecord::Notebook(r) => w.save_record(r).await?,
                 NoteRecord::Folder(r) => w.save_record(r).await?,
                 NoteRecord::File(r) => w.save_record(r).await?,
-                NoteRecord::Note(r) => {
-                    let old = w.load("note", &r.id).await?.and_then(|c| c.view());
-                    if let Some(old) = old.as_ref().map(body_of).filter(|b| *b != r.body) {
-                        w.keep_version(&r.id, old, true).await?;
-                    }
-                    w.save_record(r).await?;
-                }
+                NoteRecord::Note(r) => w.save_record(r).await?,
             }
         }
         w.commit().await
@@ -220,7 +254,7 @@ impl Store {
             ));
         }
         w.keep_version(id, old, false).await?;
-        w.edit("note", id, |_| {
+        w.edit_typed("note", id, |_| {
             Ok(Map::from_iter([
                 ("body".to_owned(), Value::from(body)),
                 ("updatedAt".to_owned(), Value::from(saved.updated_at)),
@@ -231,42 +265,77 @@ impl Store {
         Ok(saved)
     }
 
+    /// Keeps the current text in the version history, whatever the time since the last one. Nothing
+    /// happens if it already is the last version, or is empty.
+    pub async fn note_keep_version(&self, id: &str) -> Result<()> {
+        let mut w = self.writer().await?;
+        let fields = w
+            .load("note", id)
+            .await?
+            .and_then(|c| c.view())
+            .ok_or_else(|| Error::not_found("note"))?;
+        w.keep_version(id, body_of(&fields), true).await?;
+        w.commit().await
+    }
+
+    /// The notebooks of `ids` that were deleted, as they were. Another device may have edited or
+    /// created notes in one of them. Saving the value brings the notebook back.
+    pub async fn deleted_notebooks(&self, ids: &[String]) -> Result<Vec<Notebook>> {
+        let mut out = Vec::new();
+        for id in ids {
+            if let Some(record) = self.read(Notebook::KIND.as_str(), id).await?
+                && !record.is_alive()
+                && !record.fields.is_empty()
+            {
+                out.push(decode_entity(id, record.values())?);
+            }
+        }
+        Ok(out)
+    }
+
     /// Deletes records in one transaction, with the versions of the notes and the content of the
-    /// attachments. What no longer exists is ignored.
+    /// attachments. What no longer exists is ignored. If any of the others is not exactly as given,
+    /// the decision to delete was based on something else: `RemoteChanged`, and nothing is deleted.
     pub async fn notes_delete(&self, records: &[NoteRecord]) -> Result<()> {
         let mut w = self.writer().await?;
+        let mut found = Vec::new();
         let mut contents = Vec::new();
         for record in records {
             let (kind, id) = match record {
-                NoteRecord::Notebook(r) => ("notebook", &r.id),
-                NoteRecord::Folder(r) => ("noteFolder", &r.id),
-                NoteRecord::Note(r) => ("note", &r.id),
-                NoteRecord::File(r) => ("noteFile", &r.id),
+                NoteRecord::Notebook(r) => (Notebook::KIND, &r.id),
+                NoteRecord::Folder(r) => (NoteFolder::KIND, &r.id),
+                NoteRecord::Note(r) => (Note::KIND, &r.id),
+                NoteRecord::File(r) => (NoteFile::KIND, &r.id),
             };
-            let Some(fields) = w.load(kind, id).await?.and_then(|c| c.view()) else {
+            let Some(fields) = w.load(kind.as_str(), id).await?.and_then(|c| c.view()) else {
                 continue;
             };
-            match record {
-                NoteRecord::Note(_) => {
-                    // The tombstone keeps the fields; the text must not stay in it.
-                    w.edit(kind, id, |raw| {
-                        let empty = raw.is_none_or(|r| body_of(r).is_empty());
-                        Ok(if empty {
-                            Map::new()
-                        } else {
-                            Map::from_iter([("body".to_owned(), Value::from(""))])
-                        })
-                    })
-                    .await?;
-                    w.forget_versions(id).await?;
+            let same = match record {
+                NoteRecord::Notebook(r) => *r == decode_entity(id, fields)?,
+                NoteRecord::Folder(r) => *r == decode_entity(id, fields)?,
+                NoteRecord::Note(r) => *r == decode_entity(id, fields)?,
+                NoteRecord::File(r) => {
+                    contents.push(r.content_id.clone());
+                    *r == decode_entity(id, fields)?
                 }
-                NoteRecord::File(_) => {
-                    let content = fields.get("contentId").and_then(Value::as_str);
-                    contents.extend(content.map(str::to_owned));
-                }
-                NoteRecord::Notebook(_) | NoteRecord::Folder(_) => {}
+            };
+            if !same {
+                return Err(Error::new(
+                    ErrorCode::RemoteChanged,
+                    "an item changed since it was read",
+                ));
             }
-            w.delete(kind, id).await?;
+            found.push((kind, id));
+        }
+        for (kind, id) in found {
+            match w.delete(kind.as_str(), id).await {
+                // The same record twice in the list.
+                Err(e) if e.code == ErrorCode::NotFound => {}
+                other => other?,
+            }
+            if kind == Note::KIND {
+                w.forget_versions(id).await?;
+            }
         }
         w.drop_contents(contents).await?;
         w.commit().await
@@ -301,9 +370,7 @@ impl Store {
             .ok_or_else(|| Error::not_found("version"))?
             .try_get(0)
             .map_err(db)?;
-        let plain = vault.open(VERSION_AAD, id, &data)?;
-        String::from_utf8(plain.to_vec())
-            .map_err(|_| Error::new(ErrorCode::Corrupted, "stored version is not text"))
+        version_text(&vault, id, &data)
     }
 
     /// Stores an attachment: fills in `content_id`, `size` and `sha256` and saves the record. An

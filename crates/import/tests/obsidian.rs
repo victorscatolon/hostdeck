@@ -499,6 +499,45 @@ async fn case_and_options() {
 }
 
 #[tokio::test]
+async fn a_deleted_notebook_still_in_use() {
+    let (_dir, store) = new_store().await;
+    let source = tempfile::tempdir().unwrap();
+    write(source.path(), "New.md", "new");
+    let n = notebook(&store).await;
+    let empty = notebook(&store).await;
+    let note = Note {
+        notebook_id: n.id.clone(),
+        name: "Old".into(),
+        body: "old".into(),
+        ..Note::default()
+    };
+    store.save(&note).await.unwrap();
+    for notebook in [&n, &empty] {
+        let record = NoteRecord::Notebook(notebook.clone());
+        store.notes_delete(&[record]).await.unwrap();
+    }
+
+    // Reading does not bring it back.
+    let out = tempfile::tempdir().unwrap();
+    let target = out.path().join("x");
+    assert_eq!(export(&store, &n.id, &target).await.notes, 1);
+    assert_eq!(std::fs::read(target.join("Old.md")).unwrap(), b"old");
+    preview(&store, source.path(), Some(&n.id)).await;
+    assert!(store.get::<Notebook>(&n.id).await.is_err());
+
+    let mut options = options(source.path());
+    options.notebook_id = Some(n.id.clone());
+    options.settings = false;
+    assert_eq!(import(&store, &options).await.notes, 1);
+    assert_eq!(store.get::<Notebook>(&n.id).await.unwrap(), n);
+
+    // With nothing in it, it was simply deleted.
+    options.notebook_id = Some(empty.id.clone());
+    let e = obsidian::import(&store, &options, sink(), &CancellationToken::new()).await;
+    assert_eq!(e.unwrap_err().code, ErrorCode::NotFound);
+}
+
+#[tokio::test]
 async fn cancelled_and_resumed() {
     let (_dir, store) = new_store().await;
     let source = tempfile::tempdir().unwrap();

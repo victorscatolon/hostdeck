@@ -8,7 +8,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
-use crate::blobs::{LIVE_FILES, NoteContent, contents_of, open_chunk};
+use crate::blobs::{NoteContent, live_contents, open_chunk};
 use crate::change::{Change, wipe};
 use crate::known_hosts;
 use crate::writer::decode_row;
@@ -40,12 +40,9 @@ pub struct BackupReader {
 impl BackupReader {
     /// Contents of attachments in use that are on this device.
     pub async fn contents(&mut self) -> Result<Vec<NoteContent>> {
-        let rows = sqlx::query(LIVE_FILES)
-            .fetch_all(&mut *self.tx)
-            .await
-            .map_err(db)?;
+        let live = live_contents(&self.vault, &mut self.tx).await?;
         let mut out = Vec::new();
-        for content in contents_of(&self.vault, &rows)?.into_values() {
+        for content in live.into_values() {
             if self.chunks(&content.id).await? > 0 {
                 out.push(content);
             }

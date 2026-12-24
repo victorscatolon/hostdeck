@@ -1,5 +1,7 @@
 //! From the notebook to a folder that Obsidian opens.
-use super::{Issues, Progress, blocking, check, join, key, place, settings, split_extension};
+use super::{
+    Issues, Progress, blocking, check, find_notebook, join, key, place, settings, split_extension,
+};
 use hostdeck_core::db::JobProgress;
 use hostdeck_core::notes::{
     Note, NoteBookmark, NoteFile, NoteFolder, Notebook, ObsidianIssueKind, ObsidianReport,
@@ -27,7 +29,7 @@ pub async fn export(
     progress: mpsc::Sender<JobProgress>,
     cancel: &CancellationToken,
 ) -> Result<ObsidianReport> {
-    let notebook: Notebook = store.get(notebook_id).await?;
+    let (notebook, _) = find_notebook(store, notebook_id).await?;
     let mut folders: Vec<NoteFolder> = store.list().await?;
     folders.retain(|f| f.notebook_id == notebook_id);
     let mut notes: Vec<Note> = store.list().await?;

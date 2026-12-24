@@ -2,7 +2,7 @@
 use super::content;
 use super::settings::{self, Mark, Settings};
 use super::walk::{Item, Kind, Vault, read_file, walk};
-use super::{Issues, Progress, blocking, check, join, key, place, split_extension};
+use super::{Issues, Progress, blocking, check, find_notebook, join, key, place, split_extension};
 use hostdeck_core::db::JobProgress;
 use hostdeck_core::notes::{
     Note, NoteBookmark, NoteFile, NoteFolder, NoteFormat, NoteRecord, Notebook, ObsidianConflict,
@@ -158,7 +158,7 @@ pub async fn preview(
 ) -> Result<ObsidianPreview> {
     let mut known = match notebook_id {
         Some(id) => {
-            store.get::<Notebook>(id).await?;
+            find_notebook(store, id).await?;
             Known::load(store, id).await?
         }
         None => Known::default(),
@@ -252,7 +252,7 @@ pub async fn import(
     cancel: &CancellationToken,
 ) -> Result<ObsidianReport> {
     let existing = match &options.notebook_id {
-        Some(id) => Some(store.get::<Notebook>(id).await?),
+        Some(id) => Some(find_notebook(store, id).await?),
         None => None,
     };
     let mut vault = open(Path::new(&options.path), cancel).await?;
@@ -264,7 +264,10 @@ pub async fn import(
     };
     check(cancel)?;
     let (notebook_id, known) = match existing {
-        Some(notebook) => {
+        Some((notebook, deleted)) => {
+            if deleted {
+                store.save(&notebook).await?;
+            }
             let known = Known::load(store, &notebook.id).await?;
             (notebook.id, known)
         }

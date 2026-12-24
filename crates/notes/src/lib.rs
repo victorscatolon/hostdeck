@@ -15,6 +15,6 @@ mod search;
 mod service;
 mod text;
 
-pub use links::{VaultPaths, check_name};
+pub use links::{VaultPaths, check_name, clean_name};
 pub use service::Notes;
 pub use text::mime;

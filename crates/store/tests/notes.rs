@@ -64,6 +64,11 @@ async fn attached() -> Device {
     d
 }
 
+/// The note as it is now, as `notes_delete` requires.
+async fn current(d: &Device, id: &str) -> NoteRecord {
+    NoteRecord::Note(d.store.get::<Note>(id).await.unwrap())
+}
+
 fn note(id: &str, body: &str) -> Note {
     Note {
         id: id.into(),
@@ -160,7 +165,7 @@ async fn a_checked_batch_is_written_whole_or_not_at_all() {
         assert_eq!(err.unwrap_err().code, ErrorCode::RemoteChanged);
     }
     d.store
-        .notes_delete(&[NoteRecord::Note(note("b", ""))])
+        .notes_delete(&[current(&d, "b").await])
         .await
         .unwrap();
     let deleted = expect("a2", "");
@@ -230,7 +235,7 @@ async fn versions_are_spaced_limited_and_forgotten() {
 
     d.store
         .notes_delete(&[
-            NoteRecord::Note(note("n", "")),
+            current(&d, "n").await,
             NoteRecord::Note(note("missing", "")),
         ])
         .await
@@ -255,7 +260,7 @@ async fn a_permanent_deletion_reaches_the_other_device_whole() {
     assert_eq!(b.store.note_versions("n").await.unwrap().len(), 1);
     a.receive(&b.take_outbox().await).await;
     a.store
-        .notes_delete(&[NoteRecord::Note(note("n", ""))])
+        .notes_delete(&[current(&a, "n").await])
         .await
         .unwrap();
     let deletion = a.take_outbox().await;
@@ -384,11 +389,8 @@ async fn deleting_an_attachment_spares_a_content_in_use() {
         .await
         .unwrap();
     assert_eq!(d.store.note_contents().await.unwrap()[0].files.len(), 2);
-    // Whatever the caller says the content is, the saved record counts.
-    let mut wrong = saved.clone();
-    wrong.content_id = String::new();
     d.store
-        .notes_delete(&[NoteRecord::File(wrong)])
+        .notes_delete(&[NoteRecord::File(saved.clone())])
         .await
         .unwrap();
     assert!(d.store.has_blob(&saved.content_id).await.unwrap());
@@ -535,4 +537,285 @@ async fn every_note_kind_goes_through_outbox_and_backup() {
     other.receive(&sent).await;
     assert_eq!(other.store.get::<Note>("n").await.unwrap().body, "text");
     assert_eq!(other.store.note_contents().await.unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn a_deletion_decided_from_old_data_is_refused() {
+    let d = attached().await;
+    let folder = NoteFolder {
+        id: "folder".into(),
+        name: "Folder".into(),
+        ..NoteFolder::default()
+    };
+    let book = Notebook {
+        id: "book".into(),
+        name: "Book".into(),
+        ..Notebook::default()
+    };
+    let good = [
+        NoteRecord::Note(note("n", "text")),
+        NoteRecord::Folder(folder.clone()),
+        NoteRecord::Notebook(book.clone()),
+    ];
+    d.store.notes_save(&good).await.unwrap();
+    let saved = d.store.note_file_add(file("f"), b"data").await.unwrap();
+    d.take_outbox().await;
+    let old = [
+        NoteRecord::Note(note("n", "older")),
+        NoteRecord::Note(Note {
+            trashed_at: Some(1),
+            ..note("n", "text")
+        }),
+        NoteRecord::File(NoteFile {
+            folder_id: Some("folder".into()),
+            ..saved.clone()
+        }),
+        NoteRecord::File(NoteFile {
+            content_id: "0".repeat(32),
+            ..saved.clone()
+        }),
+        NoteRecord::Folder(NoteFolder {
+            name: "Old".into(),
+            ..folder
+        }),
+        NoteRecord::Notebook(Notebook {
+            name: "Old".into(),
+            ..book
+        }),
+    ];
+    for record in old {
+        // The outdated one is the last to be looked at.
+        let batch = [good.to_vec(), vec![record]].concat();
+        let err = d.store.notes_delete(&batch).await.unwrap_err();
+        assert_eq!(err.code, ErrorCode::RemoteChanged);
+    }
+    assert_eq!(d.store.export_records().await.unwrap().len(), 4);
+    assert!(d.store.has_blob(&saved.content_id).await.unwrap());
+    assert_eq!(d.store.pending_ops().await.unwrap(), 0);
+    let all = [
+        good.to_vec(),
+        // Twice, and one that does not exist.
+        good.to_vec(),
+        vec![
+            NoteRecord::File(saved),
+            NoteRecord::Note(note("missing", "x")),
+        ],
+    ]
+    .concat();
+    d.store.notes_delete(&all).await.unwrap();
+    assert!(d.store.export_records().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_deleted_notebook_can_be_brought_back() {
+    let (a, b) = (attached().await, attached().await);
+    let book = Notebook {
+        id: "book".into(),
+        name: "Work".into(),
+        color: Some("red".into()),
+        sort: 2.5,
+        daily_folder: "Daily".into(),
+        ..Notebook::default()
+    };
+    let ids = ["book".to_owned(), "missing".to_owned()];
+    a.store
+        .notes_save(&[
+            NoteRecord::Notebook(book.clone()),
+            NoteRecord::Note(note("n", "base")),
+        ])
+        .await
+        .unwrap();
+    b.receive(&a.take_outbox().await).await;
+    assert!(b.store.deleted_notebooks(&ids).await.unwrap().is_empty());
+    a.store
+        .notes_delete(&[current(&a, "n").await, NoteRecord::Notebook(book.clone())])
+        .await
+        .unwrap();
+    b.wait(10);
+    b.store
+        .note_save_body("n", "more", &note_revision("base"))
+        .await
+        .unwrap();
+    a.receive(&b.take_outbox().await).await;
+    b.receive(&a.take_outbox().await).await;
+    for d in [&a, &b] {
+        assert_eq!(d.store.get::<Note>("n").await.unwrap().body, "more");
+        let found = d.store.deleted_notebooks(&ids).await.unwrap();
+        assert_eq!(found, std::slice::from_ref(&book));
+    }
+    // Both bring it back at once, through either path.
+    a.store
+        .notes_save(&[NoteRecord::Notebook(book.clone())])
+        .await
+        .unwrap();
+    b.store.save(&book).await.unwrap();
+    let (from_a, from_b) = (a.take_outbox().await, b.take_outbox().await);
+    a.receive(&from_b).await;
+    b.receive(&from_a).await;
+    for d in [&a, &b] {
+        assert_eq!(d.store.get::<Notebook>("book").await.unwrap(), book);
+        assert!(d.store.deleted_notebooks(&ids).await.unwrap().is_empty());
+        assert!(d.store.conflicts().await.unwrap().is_empty());
+    }
+    assert_eq!(
+        a.store.sync_snapshot().await.unwrap(),
+        b.store.sync_snapshot().await.unwrap()
+    );
+}
+
+async fn versions(d: &Device, id: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for v in d.store.note_versions(id).await.unwrap() {
+        out.push(d.store.note_version(&v.id).await.unwrap());
+    }
+    out
+}
+
+#[tokio::test]
+async fn a_replaced_text_is_always_in_the_history() {
+    let d = device().await;
+    let save = async |body: &str, old: &str| {
+        d.store
+            .note_save_body("n", body, &note_revision(old))
+            .await
+            .unwrap();
+    };
+    d.store
+        .notes_save(&[NoteRecord::Note(note("n", "old"))])
+        .await
+        .unwrap();
+    save("start", "old").await;
+    save("work", "start").await;
+    assert_eq!(versions(&d, "n").await, ["old"]);
+    // Before restoring a version.
+    for _ in 0..2 {
+        d.store.note_keep_version("n").await.unwrap();
+    }
+    assert_eq!(versions(&d, "n").await, ["work", "old"]);
+    save("old", "work").await;
+    let backup = d.store.export_records().await.unwrap();
+    save("newer", "old").await;
+    d.store.import_records(backup).await.unwrap();
+    assert_eq!(versions(&d, "n").await[0], "newer");
+    d.store.save(&note("n", "saved")).await.unwrap();
+    assert_eq!(versions(&d, "n").await[0], "old");
+    let err = d.store.note_keep_version("missing").await.unwrap_err();
+    assert_eq!(err.code, ErrorCode::NotFound);
+}
+
+#[tokio::test]
+async fn restoring_a_conflict_keeps_the_winning_text() {
+    let (a, b) = (attached().await, attached().await);
+    a.store
+        .notes_save(&[NoteRecord::Note(note("n", "base"))])
+        .await
+        .unwrap();
+    b.receive(&a.take_outbox().await).await;
+    a.store
+        .notes_save(&[NoteRecord::Note(note("n", "from a"))])
+        .await
+        .unwrap();
+    b.wait(10);
+    b.store
+        .notes_save(&[NoteRecord::Note(note("n", "from b"))])
+        .await
+        .unwrap();
+    a.receive(&b.take_outbox().await).await;
+    // The replaced text is in the conflict, so not in the history too.
+    assert_eq!(versions(&a, "n").await, ["base"]);
+    let id = a.store.conflicts().await.unwrap()[0].id.clone();
+    a.store.restore_conflict(&id).await.unwrap();
+    assert_eq!(a.store.get::<Note>("n").await.unwrap().body, "from a");
+    assert_eq!(versions(&a, "n").await, ["from b", "base"]);
+}
+
+#[tokio::test]
+async fn a_permanent_deletion_is_one_change() {
+    let (a, later, earlier) = (attached().await, attached().await, attached().await);
+    a.store
+        .notes_save(&[NoteRecord::Note(note("n", "precious"))])
+        .await
+        .unwrap();
+    let created = a.take_outbox().await;
+    let rename = async |d: &Device| {
+        let mut n = d.store.get::<Note>("n").await.unwrap();
+        n.name = "renamed".into();
+        d.store.save(&n).await.unwrap();
+    };
+    earlier.receive(&created).await;
+    rename(&earlier).await;
+    a.wait(10);
+    a.store
+        .notes_delete(&[current(&a, "n").await])
+        .await
+        .unwrap();
+    assert_eq!(a.store.pending_ops().await.unwrap(), 1);
+    let deletion = a.take_outbox().await.remove(0);
+    assert!(deletion.deleted.is_some());
+    assert_eq!(deletion.fields["body"].value, "");
+    later.wait(20);
+    later.receive(&created).await;
+    rename(&later).await;
+
+    // Received in two parts, as another version could send it.
+    let (mut blank, mut tombstone) = (deletion.clone(), deletion);
+    blank.deleted = None;
+    tombstone.fields.clear();
+    for d in [&later, &earlier] {
+        d.receive(std::slice::from_ref(&blank)).await;
+        d.receive(std::slice::from_ref(&tombstone)).await;
+    }
+    let kept = later.store.get::<Note>("n").await.unwrap();
+    assert_eq!((&*kept.body, &*kept.name), ("precious", "renamed"));
+    // Here the deletion is newer: the text is in the conflict.
+    assert!(earlier.store.get::<Note>("n").await.is_err());
+    let conflicts = earlier.store.conflicts().await.unwrap();
+    let body = conflicts.iter().find(|c| c.field == "body").unwrap();
+    assert_eq!(body.losing_value, "precious");
+    earlier.store.restore_conflict(&body.id).await.unwrap();
+    let back = earlier.store.get::<Note>("n").await.unwrap();
+    assert_eq!((&*back.body, &*back.name), ("precious", "renamed"));
+}
+
+#[tokio::test]
+async fn an_open_conflict_keeps_the_content_it_needs() {
+    let (a, b) = (attached().await, attached().await);
+    a.store.note_file_add(file("f"), b"base").await.unwrap();
+    b.receive(&a.take_outbox().await).await;
+    let loser = a.store.note_file_add(file("f"), b"from a").await.unwrap();
+    b.wait(10);
+    let winner = b.store.note_file_add(file("f"), b"from b").await.unwrap();
+    let (from_a, from_b) = (a.take_outbox().await, b.take_outbox().await);
+    a.receive(&from_b).await;
+    b.receive(&from_a).await;
+    let used = a.store.note_contents().await.unwrap();
+    let conflicting = used.iter().find(|c| c.id == loser.content_id).unwrap();
+    assert!(conflicting.files.is_empty());
+    assert_eq!(
+        (conflicting.size, &conflicting.sha256),
+        (loser.size, &loser.sha256)
+    );
+    a.wait(1000);
+    let none = BTreeSet::new();
+    let expired = a.store.blobs_unused(&none, 0).await.unwrap();
+    assert!(!expired.contains(&loser.content_id));
+
+    // `b` does not have it: what works now stays as it is.
+    let id = b.store.conflicts().await.unwrap()[0].id.clone();
+    let err = b.store.restore_conflict(&id).await.unwrap_err();
+    assert_eq!(err.code, ErrorCode::NotFound);
+    assert_eq!(err.detail.as_deref(), Some("contentPending"));
+    assert_eq!(b.store.get::<NoteFile>("f").await.unwrap(), winner);
+    assert_eq!(b.store.conflicts().await.unwrap().len(), 1);
+    b.store
+        .blobs_mark(std::slice::from_ref(&loser.content_id), BlobState::Stored)
+        .await
+        .unwrap();
+    b.store.restore_conflict(&id).await.unwrap();
+    assert_eq!(b.store.get::<NoteFile>("f").await.unwrap(), loser);
+
+    // Dismissed without sync, the content goes with the conflict.
+    a.store.sync_detach(&[]).await.unwrap();
+    a.store.dismiss_conflict(&id).await.unwrap();
+    assert!(!a.store.has_blob(&loser.content_id).await.unwrap());
 }

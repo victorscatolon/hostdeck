@@ -64,7 +64,11 @@ pub struct Book {
 
 #[derive(Default)]
 pub struct Index {
+    /// Includes the ones in `recovered`.
     pub notebooks: HashMap<String, Notebook>,
+    /// Notebooks that no longer exist in the store, but still have something: they were deleted on
+    /// one device while another changed what is in them. The first write brings them back.
+    recovered: HashSet<String>,
     pub folders: HashMap<String, NoteFolder>,
     pub notes: HashMap<Arc<str>, Arc<NoteData>>,
     pub files: HashMap<String, NoteFile>,
@@ -101,6 +105,7 @@ impl Index {
         folders: Vec<NoteFolder>,
         notes: Vec<Arc<NoteData>>,
         files: Vec<NoteFile>,
+        deleted: Vec<Notebook>,
     ) -> Self {
         let mut index = Self {
             notebooks: notebooks.into_iter().map(|n| (n.id.clone(), n)).collect(),
@@ -121,7 +126,64 @@ impl Index {
         for file in files {
             index.set_file(&file.id.clone(), Some(file));
         }
+        index.recover(deleted);
         index
+    }
+
+    /// Notebook ids of everything there is.
+    fn used(&self) -> HashSet<&str> {
+        let notes = self.notes.values().map(|n| n.note.notebook_id.as_str());
+        let files = self.files.values().map(|f| f.notebook_id.as_str());
+        let folders = self.folders.values().map(|f| f.notebook_id.as_str());
+        notes.chain(files).chain(folders).collect()
+    }
+
+    /// Lists the notebooks that were lost while something is still in them. `deleted` has what is
+    /// known about them. Returns whether the list changed.
+    fn recover(&mut self, deleted: Vec<Notebook>) -> bool {
+        let mut deleted: HashMap<String, Notebook> =
+            deleted.into_iter().map(|n| (n.id.clone(), n)).collect();
+        let lost: Vec<String> = self
+            .used()
+            .into_iter()
+            .filter(|id| !id.is_empty() && self.live_notebook(id).is_none())
+            .map(str::to_owned)
+            .collect();
+        let mut changed = false;
+        for id in self.recovered.iter().filter(|id| !lost.contains(id)) {
+            changed |= self.notebooks.remove(id).is_some();
+        }
+        self.recovered = lost.iter().cloned().collect();
+        for id in lost {
+            let known = deleted
+                .remove(&id)
+                .or_else(|| self.notebooks.get(&id).cloned())
+                .unwrap_or_default();
+            let notebook = Notebook {
+                id: id.clone(),
+                name: match known.name.trim() {
+                    "" => "Recovered".to_owned(),
+                    _ => known.name.clone(),
+                },
+                ..known
+            };
+            changed |= self.notebooks.get(&id) != Some(&notebook);
+            self.notebooks.insert(id, notebook);
+        }
+        changed
+    }
+
+    /// As it is in the store.
+    pub fn live_notebook(&self, id: &str) -> Option<&Notebook> {
+        self.notebooks
+            .get(id)
+            .filter(|_| !self.recovered.contains(id))
+    }
+    /// The one to save again, if it is not in the store.
+    pub fn recovered_notebook(&self, id: &str) -> Option<&Notebook> {
+        self.notebooks
+            .get(id)
+            .filter(|_| self.recovered.contains(id))
     }
 
     /// What differs from `old`, after building everything again.
@@ -159,18 +221,31 @@ impl Index {
         out
     }
 
-    pub fn apply(&mut self, records: Vec<Fetched>) -> Changes {
+    /// `deleted` is about notebooks of the records that are not in the store. The content of the
+    /// attachments in `arrived` may have come, even if their records are the same.
+    pub fn apply(
+        &mut self,
+        records: Vec<Fetched>,
+        deleted: Vec<Notebook>,
+        arrived: &HashSet<String>,
+    ) -> Changes {
         let mut out = Changes::default();
         let mut folders = BTreeSet::new();
         for record in records {
             match record {
                 Fetched::Notebook(id, new) => {
-                    if self.notebooks.get(&id) != new.as_ref() {
-                        out.notebooks = true;
-                        match new {
-                            Some(new) => self.notebooks.insert(id, new),
-                            None => self.notebooks.remove(&id),
-                        };
+                    // `recover` takes care of the ones that are not in the store.
+                    let recovered = self.recovered.contains(&id);
+                    match new {
+                        Some(new) => {
+                            self.recovered.remove(&id);
+                            out.notebooks |= self.notebooks.get(&id) != Some(&new);
+                            self.notebooks.insert(id, new);
+                        }
+                        None if !recovered => {
+                            out.notebooks |= self.notebooks.remove(&id).is_some();
+                        }
+                        None => {}
                     }
                 }
                 Fetched::Folder(id, new) => {
@@ -183,6 +258,9 @@ impl Index {
                     }
                 }
                 Fetched::File(id, new) => {
+                    if let Some(file) = self.files.get(&id).filter(|_| arrived.contains(&id)) {
+                        out.trees.insert(file.notebook_id.clone());
+                    }
                     if self.files.get(&id) != new.as_ref() {
                         for file in [self.files.get(&id), new.as_ref()].into_iter().flatten() {
                             out.trees.insert(file.notebook_id.clone());
@@ -212,6 +290,7 @@ impl Index {
             self.set_folders(book);
         }
         out.trees.extend(folders);
+        out.notebooks |= self.recover(deleted);
         out
     }
 

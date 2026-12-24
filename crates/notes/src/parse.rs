@@ -234,7 +234,8 @@ fn property_links(yaml: &str, base: usize, wanted: &HashSet<String>, out: &mut V
         }
         let quotes = quotes(line);
         for r in wikilinks(line) {
-            let Some(&(_, quote)) = quotes.iter().rev().find(|(i, _)| *i <= r.start) else {
+            let before = quotes.partition_point(|(i, _)| *i <= r.start);
+            let Some(&(_, quote)) = before.checked_sub(1).and_then(|i| quotes.get(i)) else {
                 continue;
             };
             let Some(quote) = quote else {

@@ -1,12 +1,14 @@
 //! Content of the attachments, in encrypted chunks, and what the sync needs to know about it.
 use hostdeck_core::{Error, ErrorCode, Result};
-use serde_json::Value;
+use hostdeck_vault::Vault;
+use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use sqlx::sqlite::SqliteRow;
-use sqlx::{Row, SqlitePool};
+use sqlx::{Row, SqliteConnection, SqlitePool};
 use std::collections::{BTreeMap, BTreeSet};
 use zeroize::Zeroizing;
 
+use crate::conflicts::conflict_contents;
 use crate::notes::hex;
 use crate::writer::{Writer, decode_row};
 use crate::{Store, StoreEvent, db, get_u64, to_i64};
@@ -15,14 +17,14 @@ const AAD: &str = "blob";
 /// Every chunk has this size, except the last.
 const CHUNK: usize = 1024 * 1024;
 
-/// Content that a live record refers to.
+/// Content in use.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct NoteContent {
     /// 32 hexadecimal digits.
     pub id: String,
     pub size: u64,
     pub sha256: String,
-    /// Records that refer to it.
+    /// Live records that refer to it. Empty when only an open conflict does.
     pub files: Vec<String>,
 }
 
@@ -53,7 +55,7 @@ fn chunk_id(id: &str, index: usize, last: bool) -> String {
 }
 
 pub(crate) fn open_chunk(
-    vault: &hostdeck_vault::Vault,
+    vault: &Vault,
     id: &str,
     index: usize,
     last: bool,
@@ -80,43 +82,71 @@ pub(crate) async fn clear_staged(pool: &SqlitePool) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn contents_of(
-    vault: &hostdeck_vault::Vault,
-    rows: &[SqliteRow],
+/// `None` if the fields do not name a valid content.
+fn describe(fields: &Map<String, Value>) -> Option<NoteContent> {
+    let text = |name: &str| fields.get(name).and_then(Value::as_str).unwrap_or_default();
+    let id = text("contentId");
+    let valid = id.len() == 32 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    valid.then(|| NoteContent {
+        id: id.to_owned(),
+        size: fields.get("size").and_then(Value::as_u64).unwrap_or(0),
+        sha256: text("sha256").to_owned(),
+        files: Vec::new(),
+    })
+}
+
+/// Contents of the live records.
+pub(crate) async fn live_contents(
+    vault: &Vault,
+    conn: &mut SqliteConnection,
 ) -> Result<BTreeMap<String, NoteContent>> {
     let mut out: BTreeMap<String, NoteContent> = BTreeMap::new();
-    for row in rows {
-        let record = decode_row(vault, row)?;
-        let Some(fields) = record.view() else {
-            continue;
-        };
-        let text = |name: &str| fields.get(name).and_then(Value::as_str).unwrap_or_default();
-        let id = text("contentId");
-        if id.len() != 32 || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-            continue;
+    for row in sqlx::query("SELECT kind, id, data FROM records WHERE kind = 'noteFile'")
+        .fetch_all(conn)
+        .await
+        .map_err(db)?
+    {
+        let record = decode_row(vault, &row)?;
+        if let Some(content) = record.view().as_ref().and_then(describe) {
+            out.entry(content.id.clone())
+                .or_insert(content)
+                .files
+                .push(record.id);
         }
-        out.entry(id.to_owned())
-            .or_insert_with(|| NoteContent {
-                id: id.to_owned(),
-                size: fields.get("size").and_then(Value::as_u64).unwrap_or(0),
-                sha256: text("sha256").to_owned(),
-                files: Vec::new(),
-            })
-            .files
-            .push(record.id.clone());
     }
     Ok(out)
 }
 
-pub(crate) const LIVE_FILES: &str = "SELECT kind, id, data FROM records WHERE kind = 'noteFile'";
+/// Those of the live records and those an open conflict could bring back.
+async fn contents_in_use(
+    vault: &Vault,
+    conn: &mut SqliteConnection,
+) -> Result<BTreeMap<String, NoteContent>> {
+    let mut out = live_contents(vault, conn).await?;
+    for fields in conflict_contents(vault, conn).await? {
+        if let Some(content) = describe(&fields) {
+            out.entry(content.id.clone()).or_insert(content);
+        }
+    }
+    Ok(out)
+}
 
 impl Writer<'_> {
-    async fn live_contents(&mut self) -> Result<BTreeMap<String, NoteContent>> {
-        let rows = sqlx::query(LIVE_FILES)
-            .fetch_all(&mut *self.tx)
-            .await
-            .map_err(db)?;
-        contents_of(&self.vault, &rows)
+    pub(crate) async fn contents_in_use(&mut self) -> Result<BTreeMap<String, NoteContent>> {
+        contents_in_use(&self.vault, &mut self.tx).await
+    }
+
+    /// Whether this device has the content or knows that the storage does.
+    pub(crate) async fn has_content(&mut self, id: &str) -> Result<bool> {
+        Ok(sqlx::query(
+            "SELECT 1 WHERE EXISTS (SELECT 1 FROM blobs WHERE id = ?1)
+             OR EXISTS (SELECT 1 FROM blob_sync WHERE id = ?1 AND state <> '')",
+        )
+        .bind(id)
+        .fetch_optional(&mut *self.tx)
+        .await
+        .map_err(db)?
+        .is_some())
     }
 
     async fn delete_blob(&mut self, row: &str) -> Result<()> {
@@ -154,13 +184,13 @@ impl Writer<'_> {
         Ok(())
     }
 
-    /// Deletes the given contents that no live record uses any more. With sync on, one that is not
+    /// Deletes the given contents that nothing uses any more. With sync on, one that is not
     /// in the storage yet waits for the grace period: another device may keep the record.
     pub(crate) async fn drop_contents(&mut self, ids: Vec<String>) -> Result<()> {
         if ids.is_empty() {
             return Ok(());
         }
-        let live = self.live_contents().await?;
+        let live = self.contents_in_use().await?;
         for id in ids.iter().filter(|id| !live.contains_key(*id)) {
             let stored = sqlx::query("SELECT 1 FROM blob_sync WHERE id = ? AND state <> ''")
                 .bind(id)
@@ -269,14 +299,12 @@ impl Store {
         })
     }
 
-    /// Contents the live records refer to, including the trash.
+    /// Contents in use: by the live records, including the trash, and by the open conflicts.
     pub async fn note_contents(&self) -> Result<Vec<NoteContent>> {
         let vault = self.unlocked()?;
-        let rows = sqlx::query(LIVE_FILES)
-            .fetch_all(&self.0.pool)
-            .await
-            .map_err(db)?;
-        Ok(contents_of(&vault, &rows)?.into_values().collect())
+        let mut conn = self.0.pool.acquire().await.map_err(db)?;
+        let contents = contents_in_use(&vault, &mut conn).await?;
+        Ok(contents.into_values().collect())
     }
 
     /// Contents present on this device.
@@ -336,7 +364,7 @@ impl Store {
         .map_err(db)
     }
 
-    /// Notes since when each content (those on this device and those in `stored`) has no live record,
+    /// Notes since when each content (those on this device and those in `stored`) is not in use,
     /// and returns the ones past `grace_ms`. They are only deleted by [`Store::blobs_forget`].
     pub async fn blobs_unused(
         &self,
@@ -345,7 +373,7 @@ impl Store {
     ) -> Result<Vec<String>> {
         let local = self.blob_ids().await?;
         let mut w = self.writer().await?;
-        let live = w.live_contents().await?;
+        let live = w.contents_in_use().await?;
         let mut known = BTreeMap::new();
         for row in
             sqlx::query("SELECT id, unused_since FROM blob_sync WHERE unused_since IS NOT NULL")
@@ -392,7 +420,7 @@ impl Store {
     /// Deletes contents from this device, except those that came back into use in the meantime.
     pub async fn blobs_forget(&self, ids: &[String]) -> Result<()> {
         let mut w = self.writer().await?;
-        let live = w.live_contents().await?;
+        let live = w.contents_in_use().await?;
         for id in ids {
             // Whoever still needs it has to send it again.
             sqlx::query("DELETE FROM blob_sync WHERE id = ?")

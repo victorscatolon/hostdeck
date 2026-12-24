@@ -89,8 +89,12 @@ pub async fn notes_trash(app: App<'_>, items: Vec<NoteItemRef>) -> Result<()> {
 }
 
 #[tauri::command]
-pub async fn notes_restore(app: App<'_>, items: Vec<NoteItemRef>) -> Result<()> {
-    app.notes.restore(&items).await
+pub async fn notes_restore(
+    app: App<'_>,
+    items: Vec<NoteItemRef>,
+    folder_id: Option<String>,
+) -> Result<()> {
+    app.notes.restore(&items, folder_id.as_deref()).await
 }
 
 #[tauri::command]
@@ -286,6 +290,12 @@ pub async fn note_versions(app: App<'_>, id: String) -> Result<Vec<NoteVersion>>
 #[tauri::command]
 pub async fn note_version(app: App<'_>, version_id: String) -> Result<String> {
     app.notes.version(&version_id).await
+}
+
+/// Keeps the current text in the history, before replacing it.
+#[tauri::command]
+pub async fn note_version_keep(app: App<'_>, id: String) -> Result<()> {
+    app.notes.keep_version(&id).await
 }
 
 #[tauri::command]

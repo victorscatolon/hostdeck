@@ -1,6 +1,6 @@
 use crate::bases::{self, Entry};
 use crate::index::{Changes, Fetched, Index, NoteData};
-use crate::links::{Item, ItemId, Names, check_name};
+use crate::links::{Item, ItemId, Names, check_name, clean_name};
 use crate::rename::relink;
 use crate::search::{Mentions, Query};
 use crate::{graph, text};
@@ -13,6 +13,7 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard, Wea
 use std::time::Duration;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{broadcast, watch};
+use tokio::task::JoinHandle;
 use tokio::time::{Instant, timeout_at};
 
 /// Changes of the store are joined until it is quiet for this long, up to a limit.
@@ -89,6 +90,15 @@ fn record_id(record: &NoteRecord) -> RecordId {
         NoteRecord::Folder(r) => (EntityKind::NoteFolder, r.id.clone()),
         NoteRecord::Note(r) => (EntityKind::Note, r.id.clone()),
         NoteRecord::File(r) => (EntityKind::NoteFile, r.id.clone()),
+    }
+}
+
+fn notebook_id(record: &NoteRecord) -> &str {
+    match record {
+        NoteRecord::Notebook(r) => &r.id,
+        NoteRecord::Folder(r) => &r.notebook_id,
+        NoteRecord::Note(r) => &r.notebook_id,
+        NoteRecord::File(r) => &r.notebook_id,
     }
 }
 
@@ -180,6 +190,11 @@ impl Inner {
                     return;
                 }
                 state.building = false;
+                if !inner.store.is_unlocked() {
+                    // The notice of the lock is on its way.
+                    inner.phase.send_replace(Phase::Empty);
+                    return;
+                }
                 match result {
                     Ok(index) => {
                         let changes = state.index.as_ref().map(|old| index.changes_since(old));
@@ -210,23 +225,33 @@ impl Inner {
         blocking(move || {
             let started = std::time::Instant::now();
             let store = &inner.store;
+            let current = || store.is_unlocked() && inner.read().generation == generation;
             let notebooks = runtime.block_on(store.list::<Notebook>())?;
             let folders = runtime.block_on(store.list::<NoteFolder>())?;
             let files = runtime.block_on(store.list::<NoteFile>())?;
             let notes = runtime.block_on(store.list::<Note>())?;
+            let known: HashSet<&str> = notebooks.iter().map(|n| n.id.as_str()).collect();
+            let lost: HashSet<&str> = (notes.iter().map(|n| &n.notebook_id))
+                .chain(files.iter().map(|f| &f.notebook_id))
+                .chain(folders.iter().map(|f| &f.notebook_id))
+                .map(String::as_str)
+                .filter(|id| !known.contains(id))
+                .collect();
+            let lost: Vec<String> = lost.into_iter().map(str::to_owned).collect();
+            let deleted = runtime.block_on(inner.deleted(&lost))?;
             let read = started.elapsed();
             let total = notes.len();
             let notes = parallel(notes, |note| {
-                (inner.read().generation == generation).then(|| Arc::new(NoteData::new(note)))
+                current().then(|| Arc::new(NoteData::new(note)))
             });
-            if notes.len() != total {
+            if notes.len() != total || !current() {
                 return Err(if store.is_unlocked() {
                     Error::internal("the notes were not all indexed")
                 } else {
                     locked()
                 });
             }
-            let index = Index::build(notebooks, folders, notes, files);
+            let index = Index::build(notebooks, folders, notes, files, deleted);
             tracing::debug!(notes = total, ?read, total = ?started.elapsed(), "notes indexed");
             Ok(index)
         })
@@ -241,8 +266,16 @@ impl Inner {
         }
     }
 
-    /// Brings the records from the store to the index and tells who listens.
-    async fn refresh(self: &Arc<Self>, ids: Vec<RecordId>) -> Result<()> {
+    async fn deleted(&self, notebooks: &[String]) -> Result<Vec<Notebook>> {
+        if notebooks.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.store.deleted_notebooks(notebooks).await
+    }
+
+    /// Brings the records from the store to the index and tells who listens. `arrived`: see
+    /// [`Index::apply`].
+    async fn refresh(self: &Arc<Self>, ids: Vec<RecordId>, arrived: HashSet<String>) -> Result<()> {
         let _guard = self.apply.lock().await;
         let mut records = Vec::with_capacity(ids.len());
         let mut notes = Vec::new();
@@ -267,6 +300,38 @@ impl Inner {
                 _ => {}
             }
         }
+        // Notebooks that something mentions and that may no longer exist.
+        let mut lost: HashSet<String> = notes
+            .iter()
+            .filter_map(|(_, n)| n.as_ref().map(|n| n.notebook_id.clone()))
+            .collect();
+        for record in &records {
+            match record {
+                Fetched::Folder(_, Some(f)) => {
+                    lost.insert(f.notebook_id.clone());
+                }
+                Fetched::File(_, Some(f)) => {
+                    lost.insert(f.notebook_id.clone());
+                }
+                _ => {}
+            }
+        }
+        if let Some(index) = &self.read().index {
+            lost.retain(|id| !index.notebooks.contains_key(id));
+        }
+        for record in &records {
+            match record {
+                Fetched::Notebook(id, Some(_)) => {
+                    lost.remove(id);
+                }
+                Fetched::Notebook(id, None) => {
+                    lost.insert(id.clone());
+                }
+                _ => {}
+            }
+        }
+        let lost: Vec<String> = lost.into_iter().collect();
+        let deleted = self.deleted(&lost).await?;
         let inner = self.clone();
         let changes = blocking(move || {
             let olds: Vec<Option<Arc<NoteData>>> = {
@@ -298,17 +363,40 @@ impl Inner {
             ));
             let mut state = inner.write();
             // Without an index there is nothing to update: the next build reads everything.
-            Ok(state.index.as_mut().map(|index| index.apply(records)))
+            Ok(state
+                .index
+                .as_mut()
+                .map(|index| index.apply(records, deleted, &arrived)))
         })
         .await?;
         self.emit(changes.unwrap_or_default());
         Ok(())
     }
+
+    /// Does not make the caller wait: during a build, this only runs at its end.
+    fn update(
+        self: &Arc<Self>,
+        ids: HashSet<RecordId>,
+        arrived: HashSet<String>,
+    ) -> JoinHandle<()> {
+        let inner = self.clone();
+        tokio::spawn(async move {
+            if let Err(e) = inner.refresh(ids.into_iter().collect(), arrived).await
+                && e.code != ErrorCode::VaultLocked
+            {
+                tracing::warn!(code = ?e.code, "could not update the index of the notes");
+                inner.build(true);
+            }
+        })
+    }
 }
 
-/// Follows the store until it goes away.
+/// Follows the store until it goes away. Never waits for the index, so that a lock is handled at
+/// once.
 async fn follow(inner: Weak<Inner>, mut events: broadcast::Receiver<StoreEvent>) {
     let mut pending: HashSet<RecordId> = HashSet::new();
+    let mut arrived: HashSet<String> = HashSet::new();
+    let mut updating: Option<JoinHandle<()>> = None;
     let mut lagged = false;
     let mut limit = Instant::now();
     loop {
@@ -319,14 +407,17 @@ async fn follow(inner: Weak<Inner>, mut events: broadcast::Receiver<StoreEvent>)
                 Ok(event) => event,
                 Err(_) => {
                     let Some(inner) = inner.upgrade() else { return };
-                    let ids = std::mem::take(&mut pending).into_iter().collect();
+                    if updating.as_ref().is_some_and(|u| !u.is_finished()) {
+                        // One at a time; meanwhile the changes add up.
+                        limit = Instant::now() + MAX_WAIT;
+                        continue;
+                    }
+                    let ids = std::mem::take(&mut pending);
+                    let arrived = std::mem::take(&mut arrived);
                     if std::mem::take(&mut lagged) {
                         inner.build(true);
-                    } else if let Err(e) = inner.refresh(ids).await
-                        && e.code != ErrorCode::VaultLocked
-                    {
-                        tracing::warn!(code = ?e.code, "could not update the index of the notes");
-                        inner.build(true);
+                    } else {
+                        updating = Some(inner.update(ids, arrived));
                     }
                     continue;
                 }
@@ -341,6 +432,7 @@ async fn follow(inner: Weak<Inner>, mut events: broadcast::Receiver<StoreEvent>)
                 // The store has the last word: a notice may be late.
                 if state != VaultState::Unlocked || !inner.store.is_unlocked() {
                     pending.clear();
+                    arrived.clear();
                     lagged = false;
                     inner.clear();
                 }
@@ -348,7 +440,10 @@ async fn follow(inner: Weak<Inner>, mut events: broadcast::Receiver<StoreEvent>)
                     inner.build(false);
                 }
             }
-            Ok(StoreEvent::Changed { kind, id, .. }) => {
+            Ok(StoreEvent::Changed { kind, id, remote }) => {
+                if kind == EntityKind::NoteFile && remote {
+                    arrived.insert(id.clone());
+                }
                 if matches!(
                     kind,
                     EntityKind::Notebook
@@ -367,6 +462,7 @@ async fn follow(inner: Weak<Inner>, mut events: broadcast::Receiver<StoreEvent>)
                     lagged = true;
                 } else {
                     pending.clear();
+                    arrived.clear();
                     inner.clear();
                 }
             }
@@ -445,7 +541,7 @@ impl Notes {
                 }};
             }
             let same = match kind {
-                EntityKind::Notebook => same!(Notebook, index, id => index.notebooks.get(id)),
+                EntityKind::Notebook => same!(Notebook, index, id => index.live_notebook(id)),
                 EntityKind::NoteFolder => same!(NoteFolder, index, id => index.folders.get(id)),
                 EntityKind::NoteFile => same!(NoteFile, index, id => index.files.get(id)),
                 EntityKind::Note => {
@@ -472,7 +568,14 @@ impl Notes {
             let (decide, now) = (plan.clone(), self.0.store.now());
             let (plan, expected) = self
                 .read(move |index| {
-                    let plan = decide(index, now)?;
+                    let mut plan = decide(index, now)?;
+                    let used: HashSet<&str> = plan.save.iter().map(notebook_id).collect();
+                    let recovered: Vec<_> = used
+                        .into_iter()
+                        .filter_map(|id| index.recovered_notebook(id).cloned())
+                        .collect();
+                    let recovered = recovered.into_iter().map(NoteRecord::Notebook);
+                    plan.save.extend(recovered);
                     // The texts the decision was based on; the store checks them when writing.
                     let expected = plan
                         .save
@@ -488,16 +591,12 @@ impl Notes {
                 .await?;
             let ids: Vec<_> = plan.save.iter().map(record_id).collect();
             if !self.is_current(ids.clone()).await? {
-                self.0.refresh(ids).await?;
+                self.0.refresh(ids, HashSet::new()).await?;
                 continue;
             }
             let mut result = Ok(());
             if !plan.save.is_empty() {
                 result = self.0.store.notes_save_checked(&plan.save, &expected).await;
-            }
-            if matches!(&result, Err(e) if e.code == ErrorCode::RemoteChanged) {
-                self.0.refresh(ids).await?;
-                continue;
             }
             if result.is_ok() && !plan.delete.is_empty() {
                 result = self.0.store.notes_delete(&plan.delete).await;
@@ -506,6 +605,10 @@ impl Notes {
                 .into_iter()
                 .chain(plan.delete.iter().map(record_id))
                 .collect();
+            if matches!(&result, Err(e) if e.code == ErrorCode::RemoteChanged) {
+                self.0.refresh(ids, HashSet::new()).await?;
+                continue;
+            }
             self.written(ids).await;
             return result.map(|()| plan.out);
         }
@@ -517,9 +620,28 @@ impl Notes {
 
     /// After a commit. A failure here does not undo it, and the notice of the store tries again.
     async fn written(&self, ids: Vec<RecordId>) {
-        if let Err(e) = self.0.refresh(ids).await {
+        if let Err(e) = self.0.refresh(ids, HashSet::new()).await {
             tracing::warn!(code = ?e.code, "could not update the index of the notes");
         }
+    }
+
+    /// After a write that did not go through [`Notes::change`]: updates the index and brings back
+    /// the notebook, if it had been deleted on another device.
+    async fn written_in(&self, record: RecordId, notebook: impl Fn(&Index) -> Option<String>) {
+        let recovered = self.0.read().index.as_ref().and_then(|index| {
+            let id = notebook(index)?;
+            index.recovered_notebook(&id).cloned()
+        });
+        let mut ids = vec![record];
+        if let Some(recovered) = recovered {
+            ids.push((EntityKind::Notebook, recovered.id.clone()));
+            let record = NoteRecord::Notebook(recovered);
+            // It stays listed, and the next write tries again.
+            if let Err(e) = self.0.store.notes_save(&[record]).await {
+                tracing::warn!(code = ?e.code, "could not bring back a notebook");
+            }
+        }
+        self.written(ids).await;
     }
 
     pub async fn notebooks(&self) -> Result<Vec<Notebook>> {
@@ -551,7 +673,7 @@ impl Notes {
     pub async fn notebook_delete(&self, id: &str) -> Result<()> {
         let id = id.to_owned();
         self.change(move |index, _| {
-            let notebook = index.notebook(&id)?.clone();
+            index.notebook(&id)?;
             let notes = index.notes.values().map(|n| &n.note);
             let mut delete: Vec<_> = notes
                 .filter(|n| n.notebook_id == id)
@@ -562,7 +684,8 @@ impl Notes {
             delete.extend(files.cloned().map(NoteRecord::File));
             let folders = index.folders.values().filter(|f| f.notebook_id == id);
             delete.extend(folders.cloned().map(NoteRecord::Folder));
-            delete.push(NoteRecord::Notebook(notebook));
+            let notebook = index.live_notebook(&id).cloned();
+            delete.extend(notebook.map(NoteRecord::Notebook));
             Ok(Plan {
                 save: Vec::new(),
                 delete,
@@ -630,8 +753,16 @@ impl Notes {
         self.ready().await?;
         let _guard = self.0.write.lock().await;
         let saved = self.0.store.note_save_body(id, body, revision).await;
-        // Also when refused, so that the caller finds the new text on reading again.
-        self.written(vec![(EntityKind::Note, id.to_owned())]).await;
+        let record = (EntityKind::Note, id.to_owned());
+        if matches!(&saved, Ok(saved) if saved.revision != revision) {
+            self.written_in(record, |index| {
+                Some(index.notes.get(id)?.note.notebook_id.clone())
+            })
+            .await;
+        } else {
+            // Also when refused, so that the caller finds the new text on reading again.
+            self.written(vec![record]).await;
+        }
         saved
     }
     /// Creates the folders of the path that are missing. An empty path is the root (`None`).
@@ -870,16 +1001,18 @@ impl Notes {
         })
         .await
     }
-    /// To the original folder, or to the root if it no longer exists. A name taken meanwhile gets a
-    /// number.
-    pub async fn restore(&self, items: &[NoteItemRef]) -> Result<()> {
+    /// To `folder_id`; without it, to the original folder, or to the root if that no longer exists.
+    /// A name in use there gets a number.
+    pub async fn restore(&self, items: &[NoteItemRef], folder_id: Option<&str>) -> Result<()> {
         let items = items.to_vec();
+        let target = folder_id.map(str::to_owned);
         self.change(move |index, _| {
             let mut books: HashMap<&str, Names> = HashMap::new();
             let mut seen = HashSet::new();
             let mut save = Vec::new();
             for item in items.iter().filter(|i| seen.insert(*i)) {
                 let notebook = notebook_of(index, item)?;
+                index.check_folder(notebook, target.as_deref())?;
                 let names = books
                     .entry(notebook)
                     .or_insert_with(|| index.names(notebook).into_owned());
@@ -889,13 +1022,15 @@ impl Notes {
                         if note.trashed_at.is_none() {
                             continue;
                         }
-                        let folder = names.folder(note.folder_id.as_deref());
+                        let folder = target.as_deref().or(note.folder_id.as_deref());
+                        let folder = names.folder(folder);
                         let extension = format!(".{}", note.format.extension());
                         let name = names.free_name(folder, &note.name, &extension);
                         let place = Item::note(folder, &name, note.format);
+                        let folder_id = folder.map(str::to_owned);
                         names.set(ItemId::note(id), Some(place));
                         save.push(NoteRecord::Note(Note {
-                            folder_id: names.folder(note.folder_id.as_deref()).map(str::to_owned),
+                            folder_id,
                             name,
                             trashed_at: None,
                             ..note.clone()
@@ -906,11 +1041,13 @@ impl Notes {
                         if file.trashed_at.is_none() {
                             continue;
                         }
-                        let folder = names.folder(file.folder_id.as_deref());
+                        let folder = target.as_deref().or(file.folder_id.as_deref());
+                        let folder = names.folder(folder);
                         let name = free_file_name(names, folder, &file.name);
+                        let folder_id = folder.map(str::to_owned);
                         names.set(ItemId::file(id), Some(Item::file(folder, &name)));
                         save.push(NoteRecord::File(NoteFile {
-                            folder_id: names.folder(file.folder_id.as_deref()).map(str::to_owned),
+                            folder_id,
                             name,
                             trashed_at: None,
                             ..file.clone()
@@ -1137,7 +1274,8 @@ impl Notes {
         .await
     }
 
-    /// The type comes from the extension. A name in use gets a number.
+    /// The type comes from the extension. A name that is not valid here is adjusted, and one in use
+    /// gets a number.
     pub async fn file_add(
         &self,
         notebook_id: &str,
@@ -1145,10 +1283,9 @@ impl Notes {
         name: &str,
         data: &[u8],
     ) -> Result<NoteFile> {
-        check_name(name)?;
         let _guard = self.0.write.lock().await;
         let (notebook, folder) = (notebook_id.to_owned(), folder_id.map(str::to_owned));
-        let (wanted, now) = (name.to_owned(), self.0.store.now());
+        let (wanted, now) = (clean_name(name), self.0.store.now());
         let file = self
             .read(move |index| {
                 let folder = folder.as_deref();
@@ -1164,8 +1301,10 @@ impl Notes {
             })
             .await?;
         let file = self.0.store.note_file_add(file, data).await?;
-        self.written(vec![(EntityKind::NoteFile, file.id.clone())])
-            .await;
+        self.written_in((EntityKind::NoteFile, file.id.clone()), |_| {
+            Some(file.notebook_id.clone())
+        })
+        .await;
         Ok(file)
     }
     /// `NotFound` with detail `contentPending` when the content has not been synced yet.
@@ -1182,6 +1321,10 @@ impl Notes {
 
     pub async fn versions(&self, id: &str) -> Result<Vec<NoteVersion>> {
         self.0.store.note_versions(id).await
+    }
+    /// Puts the current text in the version history, before something replaces it.
+    pub async fn keep_version(&self, id: &str) -> Result<()> {
+        self.0.store.note_keep_version(id).await
     }
     pub async fn version(&self, version_id: &str) -> Result<String> {
         self.0.store.note_version(version_id).await
@@ -1365,5 +1508,67 @@ impl<'a> Edit<'a> {
             .chain(folders.map(NoteRecord::Folder))
             .collect();
         Plan::save(save, count)
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use hostdeck_core::Secret;
+    use hostdeck_vault::KdfParams;
+
+    async fn eventually(check: impl Fn() -> bool) {
+        for _ in 0..200 {
+            if check() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(check());
+    }
+
+    #[tokio::test]
+    async fn locking_does_not_wait_for_a_build() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("deck.db")).await.unwrap();
+        let notes = Notes::start(store.clone());
+        store
+            .create_vault_with(Secret::new("master"), KdfParams::INSECURE_FAST)
+            .await
+            .unwrap();
+        let inner = notes.0.clone();
+        let id = {
+            let book = Notebook {
+                name: "Work".into(),
+                ..Notebook::default()
+            };
+            let book = notes.notebook_save(book).await.unwrap().id;
+            let doc = notes.create(&book, None, "a", NoteFormat::Markdown, "text");
+            doc.await.unwrap().meta.id
+        };
+
+        // As a build that takes long would hold it, with changes waiting for its end.
+        let build = inner.apply.lock().await;
+        let revision = note_revision("text");
+        store.note_save_body(&id, "new", &revision).await.unwrap();
+        tokio::time::sleep(QUIET * 5).await;
+        store.lock();
+        eventually(|| inner.read().index.is_none()).await;
+
+        // What was being read when it locked is not kept.
+        let generation = inner.read().generation;
+        assert!(inner.load(generation).await.is_err());
+        store.unlock(Secret::new("master")).await.unwrap();
+        eventually(|| inner.read().building).await;
+        assert!(inner.load(generation.wrapping_sub(1)).await.is_err());
+        // Locked while the new build waits: nothing is installed at the end.
+        store.lock();
+        drop(build);
+        eventually(|| !inner.read().building).await;
+        tokio::time::sleep(QUIET * 5).await;
+        assert!(inner.read().index.is_none());
+        store.unlock(Secret::new("master")).await.unwrap();
+        assert_eq!(notes.get(&id).await.unwrap().body, "new");
     }
 }
