@@ -28,7 +28,8 @@ No version has been published yet. This is what the first one will include.
   not protect with a master password. Keys from `.env` files, Bitwarden and 1Password.
 - **Sync:** optional and end-to-end encrypted, over a local folder, S3, WebDAV, SFTP, Google Drive, Dropbox or OneDrive.
   Encrypted backup to a file.
-- **Interface:** light and dark themes, in English and Brazilian Portuguese.
+- **Interface:** light and dark themes, in English and Brazilian Portuguese. The licenses of the third-party software and
+  fonts are in Preferences, under About.
 
 ### Security
 
