@@ -42,3 +42,33 @@ services:
     command: ["serve", "webdav", "/data", "--addr", ":8080", "--user", "deck", "--pass", "deck-test"]
     ports: ["127.0.0.1:48080:8080"]
     mem_limit: 128m
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8-alpine
+    environment: { CLICKHOUSE_USER: deck, CLICKHOUSE_PASSWORD: deck-test, CLICKHOUSE_DB: hostdeck, CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1" }
+    ports: ["127.0.0.1:48123:8123"]
+    mem_limit: 1g
+  mongodb:
+    image: mongo:8
+    environment: { MONGO_INITDB_ROOT_USERNAME: deck, MONGO_INITDB_ROOT_PASSWORD: deck-test }
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    ports: ["127.0.0.1:47017:27017"]
+    mem_limit: 512m
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--requirepass", "deck-test", "--save", ""]
+    ports: ["127.0.0.1:46379:6379"]
+    mem_limit: 128m
+  # The two below are heavy: start them by name, when working on their drivers.
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment: { ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: "Deck-test-2026", MSSQL_PID: Developer, MSSQL_MEMORY_LIMIT_MB: "1536" }
+    ports: ["127.0.0.1:41433:1433"]
+    mem_limit: 2g
+    profiles: [heavy]
+  oracle:
+    image: gvenzl/oracle-free:23-slim-faststart
+    environment: { ORACLE_PASSWORD: deck-test, APP_USER: deck, APP_USER_PASSWORD: deck-test }
+    ports: ["127.0.0.1:41521:1521"]
+    shm_size: 1g
+    mem_limit: 2500m
+    profiles: [heavy]

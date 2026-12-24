@@ -252,11 +252,6 @@ pub async fn direct_db_target(store: &Store, db: &DbConnection) -> Result<DbTarg
 }
 
 fn plain_db_target(db: &DbConnection, password: Option<Secret>) -> DbTarget {
-    let default_port = match db.driver {
-        DbDriver::Mysql => 3306,
-        DbDriver::Postgres => 5432,
-        DbDriver::Sqlite => 0,
-    };
     DbTarget {
         connection_id: db.id.clone(),
         driver: db.driver,
@@ -265,7 +260,11 @@ fn plain_db_target(db: &DbConnection, password: Option<Secret>) -> DbTarget {
         } else {
             db.address.clone()
         },
-        port: if db.port == 0 { default_port } else { db.port },
+        port: if db.port == 0 {
+            db.driver.default_port()
+        } else {
+            db.port
+        },
         server_name: None,
         username: db.username.clone(),
         password,

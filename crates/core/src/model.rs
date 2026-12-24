@@ -236,6 +236,27 @@ pub enum DbDriver {
     Mysql,
     Postgres,
     Sqlite,
+    Sqlserver,
+    Oracle,
+    Clickhouse,
+    Mongodb,
+    Redis,
+}
+
+impl DbDriver {
+    /// 0 for a database without a server.
+    pub fn default_port(self) -> u16 {
+        match self {
+            Self::Mysql => 3306,
+            Self::Postgres => 5432,
+            Self::Sqlite => 0,
+            Self::Sqlserver => 1433,
+            Self::Oracle => 1521,
+            Self::Clickhouse => 8123,
+            Self::Mongodb => 27017,
+            Self::Redis => 6379,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]

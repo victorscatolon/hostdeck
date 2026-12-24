@@ -17,10 +17,22 @@ pub(crate) enum Class {
     Untyped,
 }
 
+/// MongoDB and Redis have a language of their own.
+pub(crate) fn speaks_sql(driver: DbDriver) -> bool {
+    !matches!(driver, DbDriver::Mongodb | DbDriver::Redis)
+}
+
 pub(crate) fn quote_ident(name: &str, driver: DbDriver) -> String {
     match driver {
         DbDriver::Mysql => format!("`{}`", name.replace('`', "``")),
-        DbDriver::Postgres | DbDriver::Sqlite => format!("\"{}\"", name.replace('"', "\"\"")),
+        DbDriver::Clickhouse => {
+            format!("`{}`", name.replace('\\', "\\\\").replace('`', "\\`"))
+        }
+        DbDriver::Sqlserver => format!("[{}]", name.replace(']', "]]")),
+        DbDriver::Mongodb | DbDriver::Redis => name.to_owned(),
+        DbDriver::Postgres | DbDriver::Sqlite | DbDriver::Oracle => {
+            format!("\"{}\"", name.replace('"', "\"\""))
+        }
     }
 }
 
@@ -39,11 +51,29 @@ pub(crate) fn quote_text(value: &str, flavor: Flavor) -> String {
         return format!("CAST(X'{}' AS TEXT)", &hex(value.as_bytes())[2..]);
     }
     let quoted = value.replace('\'', "''");
+    match flavor.driver {
+        DbDriver::Sqlserver => return format!("N'{quoted}'"),
+        // A literal holds 4000 bytes; a longer text is put together as a CLOB.
+        DbDriver::Oracle if value.len() > 4000 => {
+            let chars: Vec<char> = value.chars().collect();
+            let parts: Vec<String> = chars
+                .chunks(1000)
+                .map(|c| {
+                    let part: String = c.iter().collect();
+                    format!("TO_CLOB('{}')", part.replace('\'', "''"))
+                })
+                .collect();
+            return parts.join(" || ");
+        }
+        _ => {}
+    }
     if !value.contains('\\') {
         return format!("'{quoted}'");
     }
     match flavor.driver {
-        DbDriver::Mysql if flavor.backslash => format!("'{}'", quoted.replace('\\', "\\\\")),
+        DbDriver::Mysql | DbDriver::Clickhouse if flavor.backslash => {
+            format!("'{}'", quoted.replace('\\', "\\\\"))
+        }
         // E'...' works with any standard_conforming_strings.
         DbDriver::Postgres => format!("E'{}'", quoted.replace('\\', "\\\\")),
         _ => format!("'{quoted}'"),
@@ -136,6 +166,49 @@ pub(crate) fn literal(
             },
             Class::Text | Class::Json | Class::Untyped => Ok(quote_text(v, flavor)),
         },
+        DbDriver::Sqlserver | DbDriver::Oracle | DbDriver::Clickhouse => {
+            let oracle = flavor.driver == DbDriver::Oracle;
+            match class {
+                Class::Integer if is_integer(v) => Ok(v.to_owned()),
+                Class::Integer => bad("integer"),
+                Class::Decimal if is_number(v) => Ok(v.to_owned()),
+                // Without an exponent, SQL Server would read it as DECIMAL, with fewer digits.
+                Class::Float if is_number(v) && flavor.driver == DbDriver::Sqlserver => {
+                    Ok(if v.contains(['e', 'E']) {
+                        v.to_owned()
+                    } else {
+                        format!("{v}e0")
+                    })
+                }
+                Class::Float if is_number(v) => Ok(v.to_owned()),
+                Class::Float if flavor.driver == DbDriver::Clickhouse => {
+                    match v.trim_start_matches('-') {
+                        "nan" | "inf" => Ok(v.to_owned()),
+                        _ => bad("number"),
+                    }
+                }
+                Class::Decimal | Class::Float => bad("number"),
+                Class::Bit => match v.to_ascii_lowercase().as_str() {
+                    "1" | "true" if flavor.driver == DbDriver::Sqlserver => Ok("1".into()),
+                    "0" | "false" if flavor.driver == DbDriver::Sqlserver => Ok("0".into()),
+                    t @ ("true" | "false") => Ok(t.to_owned()),
+                    "1" => Ok("true".into()),
+                    "0" => Ok("false".into()),
+                    _ => bad("boolean (expected true or false)"),
+                },
+                Class::Binary => match hex_digits(v) {
+                    Some(d) if oracle => Ok(format!("HEXTORAW('{d}')")),
+                    Some(d) => Ok(format!("0x{d}")),
+                    None => bad("binary value (expected 0x followed by hexadecimal digits)"),
+                },
+                // ClickHouse arrays, maps and tuples already come as literals.
+                Class::Untyped => Ok(v.to_owned()),
+                Class::Text | Class::Json => Ok(quote_text(v, flavor)),
+            }
+        }
+        DbDriver::Mongodb | DbDriver::Redis => {
+            Err(Error::invalid("this database has no SQL literals"))
+        }
         DbDriver::Sqlite => {
             let numeric = |v: &str| {
                 if is_integer(v) {
@@ -201,6 +274,53 @@ pub(crate) fn class_of(type_name: &str, driver: DbDriver) -> Class {
                 _ => Class::Text,
             }
         }
+        DbDriver::Sqlserver => match base {
+            "TINYINT" | "SMALLINT" | "INT" | "BIGINT" => Class::Integer,
+            "DECIMAL" | "NUMERIC" | "MONEY" | "SMALLMONEY" => Class::Decimal,
+            "FLOAT" | "REAL" => Class::Float,
+            "BIT" => Class::Bit,
+            "BINARY" | "VARBINARY" | "IMAGE" | "TIMESTAMP" | "ROWVERSION" | "GEOMETRY"
+            | "GEOGRAPHY" | "HIERARCHYID" => Class::Binary,
+            _ => Class::Text,
+        },
+        DbDriver::Oracle => match base {
+            "NUMBER" | "INTEGER" | "FLOAT" => Class::Decimal,
+            "BINARY_FLOAT" | "BINARY_DOUBLE" => Class::Float,
+            "BOOLEAN" => Class::Bit,
+            "RAW" | "BLOB" | "LONG RAW" => Class::Binary,
+            "JSON" => Class::Json,
+            _ if t == "LONG RAW" => Class::Binary,
+            _ => Class::Text,
+        },
+        DbDriver::Clickhouse => {
+            let mut inner = t.as_str();
+            for wrapper in ["LOWCARDINALITY(", "NULLABLE("] {
+                inner = inner.strip_prefix(wrapper).unwrap_or(inner);
+            }
+            let number = |p: &str| {
+                inner
+                    .strip_prefix(p)
+                    .is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
+            };
+            if inner.starts_with("ARRAY(")
+                || inner.starts_with("MAP(")
+                || inner.starts_with("TUPLE(")
+                || inner.starts_with("NESTED(")
+            {
+                Class::Untyped
+            } else if number("INT") || number("UINT") {
+                Class::Integer
+            } else if number("FLOAT") || number("BFLOAT") {
+                Class::Float
+            } else if inner.starts_with("DECIMAL") {
+                Class::Decimal
+            } else if inner.starts_with("BOOL") {
+                Class::Bit
+            } else {
+                Class::Text
+            }
+        }
+        DbDriver::Mongodb | DbDriver::Redis => Class::Text,
         // Affinity rules: https://sqlite.org/datatype3.html#determination_of_column_affinity
         DbDriver::Sqlite => {
             let has = |s: &str| t.contains(s);
@@ -310,6 +430,32 @@ mod tests {
             literal(None, Class::Integer, "c", Flavor::new(Mysql))?,
             "NULL"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn literals_of_the_other_dialects() -> Result<()> {
+        use DbDriver::{Clickhouse, Oracle, Sqlserver};
+        assert_eq!(quote_ident("a]b", Sqlserver), "[a]]b]");
+        assert_eq!(quote_ident("a`b", Clickhouse), "`a\\`b`");
+        assert_eq!(lit(Sqlserver, Class::Text, "it's é")?, "N'it''s é'");
+        assert_eq!(lit(Sqlserver, Class::Float, "0.1")?, "0.1e0");
+        assert_eq!(lit(Sqlserver, Class::Bit, "true")?, "1");
+        assert_eq!(lit(Sqlserver, Class::Binary, "0x00ff")?, "0x00ff");
+        assert_eq!(lit(Oracle, Class::Binary, "0x00ff")?, "HEXTORAW('00ff')");
+        assert_eq!(lit(Clickhouse, Class::Text, "a\\'b")?, r"'a\\''b'");
+        assert_eq!(lit(Clickhouse, Class::Untyped, "[1,2]")?, "[1,2]");
+        assert!(lit(Oracle, Class::Decimal, "1; DROP").is_err());
+        let long = lit(Oracle, Class::Text, &"'é".repeat(2000))?;
+        assert!(long.starts_with("TO_CLOB('''é") && long.matches("TO_CLOB").count() == 4);
+        assert_eq!(
+            class_of("LowCardinality(Nullable(String))", Clickhouse),
+            Class::Text
+        );
+        assert_eq!(class_of("Nullable(Int64)", Clickhouse), Class::Integer);
+        assert_eq!(class_of("Interval", Clickhouse), Class::Text);
+        assert_eq!(class_of("Array(Int8)", Clickhouse), Class::Untyped);
+        assert_eq!(class_of("NUMBER(10,2)", Oracle), Class::Decimal);
         Ok(())
     }
 

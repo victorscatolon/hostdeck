@@ -79,6 +79,12 @@ pub(crate) fn statements(
             }
             RowEdit::Insert { values } if values.is_empty() => Ok(match flavor.driver {
                 DbDriver::Mysql => format!("INSERT INTO {table} () VALUES ()"),
+                DbDriver::Oracle => format!(
+                    "INSERT INTO {table} ({}) VALUES (DEFAULT)",
+                    info.columns
+                        .first()
+                        .map_or(String::new(), |c| ident(&c.name))
+                ),
                 _ => format!("INSERT INTO {table} DEFAULT VALUES"),
             }),
             RowEdit::Insert { values } => {
@@ -103,8 +109,10 @@ const POINT: &str = "hostdeck_edit";
 
 /// Helper transaction: our own or, if the user already opened one, a savepoint inside it.
 pub(crate) struct Tx {
+    driver: DbDriver,
     savepoint: bool,
-    strict: bool,
+    /// Gives back a session option changed for the transaction.
+    restore: Option<String>,
 }
 
 impl Tx {
@@ -112,7 +120,18 @@ impl Tx {
         let savepoint = match driver {
             // In SQLite, a SAVEPOINT outside a transaction also opens one.
             DbDriver::Sqlite => true,
-            DbDriver::Postgres => main.in_transaction,
+            DbDriver::Postgres | DbDriver::Oracle => main.in_transaction,
+            DbDriver::Sqlserver => {
+                let open = crate::driver::scalar(main.conn()?, "SELECT @@TRANCOUNT").await;
+                main.note(open)? != "0"
+            }
+            DbDriver::Clickhouse | DbDriver::Mongodb | DbDriver::Redis => {
+                return Err(Error::new(
+                    ErrorCode::Unsupported,
+                    "this database has no transactions here",
+                )
+                .into());
+            }
             DbDriver::Mysql => {
                 // Outside a transaction the SAVEPOINT is ignored and RELEASE fails with 1305: it is
                 // the only test that needs no privilege and respects autocommit=0.
@@ -125,18 +144,24 @@ impl Tx {
             }
         };
         if savepoint {
-            main.exec(&format!("SAVEPOINT {POINT}")).await?;
+            main.exec(&match driver {
+                DbDriver::Sqlserver => format!("SAVE TRANSACTION {POINT}"),
+                _ => format!("SAVEPOINT {POINT}"),
+            })
+            .await?;
         } else {
-            main.exec(if driver == DbDriver::Mysql {
-                "START TRANSACTION"
-            } else {
-                "BEGIN"
+            main.exec(match driver {
+                DbDriver::Mysql => "START TRANSACTION",
+                DbDriver::Sqlserver => "BEGIN TRANSACTION",
+                DbDriver::Oracle => "SET TRANSACTION READ WRITE",
+                _ => "BEGIN",
             })
             .await?;
         }
         let mut tx = Self {
+            driver,
             savepoint,
-            strict: false,
+            restore: None,
         };
         let setup = match driver {
             // Without strict mode, values that are too long would be truncated with a mere warning.
@@ -146,7 +171,7 @@ impl Tx {
                     .await;
                 match r {
                     Ok(_) => {
-                        tx.strict = true;
+                        tx.restore = Some("SET SESSION sql_mode = @hostdeck_sql_mode".to_owned());
                         main.exec("SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',STRICT_ALL_TABLES')").await
                     }
                     e => e,
@@ -154,6 +179,16 @@ impl Tx {
             }
             // A row held by another session must not freeze the tab forever.
             DbDriver::Postgres if !savepoint => main.exec("SET LOCAL lock_timeout = '30s'").await,
+            DbDriver::Sqlserver => {
+                let old = crate::driver::scalar(main.conn()?, "SELECT @@LOCK_TIMEOUT").await;
+                match main.note(old) {
+                    Ok(old) => {
+                        tx.restore = Some(format!("SET LOCK_TIMEOUT {old}"));
+                        main.exec("SET LOCK_TIMEOUT 30000").await
+                    }
+                    Err(f) => Err(f),
+                }
+            }
             _ => Ok(0),
         };
         match setup {
@@ -165,24 +200,27 @@ impl Tx {
         }
     }
 
+    /// SQL Server and Oracle have no `RELEASE SAVEPOINT`.
+    fn releases(&self) -> bool {
+        !matches!(self.driver, DbDriver::Sqlserver | DbDriver::Oracle)
+    }
+
     async fn restore(&mut self, main: &mut Main) {
-        if std::mem::take(&mut self.strict)
-            && main
-                .exec("SET SESSION sql_mode = @hostdeck_sql_mode")
-                .await
-                .is_err()
+        if let Some(sql) = self.restore.take()
+            && main.exec(&sql).await.is_err()
         {
             main.discard();
         }
     }
 
     pub async fn commit(mut self, main: &mut Main) -> DbResult<()> {
-        let sql = if self.savepoint {
-            format!("RELEASE SAVEPOINT {POINT}")
-        } else {
-            "COMMIT".to_owned()
+        let done = match (self.savepoint, self.releases()) {
+            // The savepoint goes away with the user's transaction.
+            (true, false) => Ok(0),
+            (true, true) => main.exec(&format!("RELEASE SAVEPOINT {POINT}")).await,
+            (false, _) => main.exec("COMMIT").await,
         };
-        match main.exec(&sql).await {
+        match done {
             Ok(_) => {
                 self.restore(main).await;
                 Ok(())
@@ -200,7 +238,14 @@ impl Tx {
         if main.conn.is_none() {
             return;
         }
-        let undone = if self.savepoint {
+        let undone = if self.savepoint && !self.releases() {
+            let what = if self.driver == DbDriver::Oracle {
+                "TO SAVEPOINT"
+            } else {
+                "TRANSACTION"
+            };
+            main.exec(&format!("ROLLBACK {what} {POINT}")).await.is_ok()
+        } else if self.savepoint {
             // An interrupted write in SQLite already rolls back the whole transaction.
             match main.exec(&format!("ROLLBACK TO SAVEPOINT {POINT}")).await {
                 Ok(_) => main
@@ -315,16 +360,30 @@ pub(crate) async fn explain(
     } else {
         None
     };
-    let outcome = inner
-        .run_to_end(&mut main, &plan.sql, false, cancel, |item| match item {
-            Item::First(c, r) => {
-                columns = c;
-                rows.push(r);
-            }
-            Item::Row(r) => rows.push(r),
-            Item::Done(_) => {}
-        })
-        .await;
+    let mut outcome = Ok(());
+    for sql in &plan.before {
+        if outcome.is_ok() {
+            outcome = main.exec(sql).await.map(|_| ());
+        }
+    }
+    if outcome.is_ok() {
+        outcome = inner
+            .run_to_end(&mut main, &plan.sql, false, cancel, |item| match item {
+                Item::First(c, r) => {
+                    columns = c;
+                    rows.push(r);
+                }
+                Item::Row(r) => rows.push(r),
+                Item::Done(_) => {}
+            })
+            .await;
+    }
+    for sql in &plan.after {
+        // Left on, the next statements would only show their plan.
+        if main.conn.is_some() && main.exec(sql).await.is_err() {
+            main.discard();
+        }
+    }
     if let Some(tx) = tx {
         tx.rollback(&mut main).await;
     }

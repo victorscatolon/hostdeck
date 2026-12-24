@@ -56,6 +56,11 @@ export function entities(empty: boolean): Db {
       { ...newDb(), id: "d-graf", name: "grafana", hostId: "h-mon", driver: "mysql", port: 3306, username: "grafana", database: "grafana" },
       { ...newDb(), id: "d-local", groupId: "g-bi-dev", name: "reports.db", driver: "sqlite", filePath: "D:\\data\\reports.db", environment: "dev" },
       { ...newDb(), id: "d-dw", groupId: "g-bi", name: "warehouse", driver: "postgres", address: "dw.example.com", username: "readonly", readOnly: true },
+      { ...newDb(), id: "d-erp", groupId: "g-bi", name: "erp", driver: "sqlserver", port: 1433, address: "erp.example.com", username: "reports", database: "erp" },
+      { ...newDb(), id: "d-billing", groupId: "g-bi", name: "billing", driver: "oracle", port: 1521, tls: "disabled", address: "billing.example.com", username: "app", database: "FREEPDB1" },
+      { ...newDb(), id: "d-metrics", groupId: "g-bi", name: "analytics", driver: "clickhouse", port: 8123, tls: "disabled", address: "metrics.example.com", username: "default", database: "analytics" },
+      { ...newDb(), id: "d-catalog", groupId: "g-bi-dev", name: "catalog", driver: "mongodb", port: 27017, tls: "disabled", username: "app", database: "shop", environment: "dev" },
+      { ...newDb(), id: "d-cache", groupId: "g-bi-dev", name: "cache", driver: "redis", port: 6379, tls: "disabled", database: "0", environment: "dev" },
     ],
     snippet: [
       { id: "sn-1", name: "Restart service", body: "sudo systemctl restart {{service:nginx}}\nsudo systemctl status {{service:nginx}} --no-pager", description: "Restarts it and shows the status", tags: ["systemd"], credentials: {} },

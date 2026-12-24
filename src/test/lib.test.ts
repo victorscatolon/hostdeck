@@ -5,6 +5,7 @@ import type { FileEntry } from "@/ipc/bindings/FileEntry";
 import type { Group } from "@/ipc/bindings/Group";
 import { comboFromEvent, displayCombo, isValidCombo, normalizeCombo } from "@/lib/combo";
 import { compareNumText } from "@/lib/decimal";
+import { splitCredentials } from "@/lib/engines";
 import { toAppError } from "@/lib/errors";
 import { arrange } from "@/lib/file-list";
 import { score } from "@/lib/fuzzy";
@@ -12,7 +13,7 @@ import { baseName, crumbs, dirName, formatMode, isInside, joinPath } from "@/lib
 import { QueryRun } from "@/lib/query-run";
 import { newCredential } from "@/lib/defaults";
 import { credentialValues, fillSnippet, snippetCredentials, snippetVars } from "@/lib/snippet";
-import { completionSchema, selectAll } from "@/lib/sql";
+import { completionSchema, defaultSchema, selectAll } from "@/lib/sql";
 import { buildForest, descendants, flatten, prune } from "@/lib/tree";
 
 describe("exact numeric order in text", () => {
@@ -156,7 +157,30 @@ describe("query result", () => {
 it("SQL names are quoted according to the database", () => {
   expect(selectAll({ schema: 'a"b', name: "t" }, "postgres")).toBe('SELECT * FROM "a""b"."t";');
   expect(selectAll({ schema: null, name: "a`b" }, "mysql")).toBe("SELECT * FROM `a``b`;");
+  expect(selectAll({ schema: "dbo", name: "a]b" }, "sqlserver")).toBe("SELECT * FROM [dbo].[a]]b];");
+  expect(selectAll({ schema: "APP", name: 'a"b' }, "oracle")).toBe('SELECT * FROM "APP"."a""b";');
+  expect(selectAll({ schema: null, name: "a\\`b" }, "clickhouse")).toBe("SELECT * FROM `a\\\\``b`;");
+  expect(selectAll({ schema: "shop", name: 'a"b' }, "mongodb")).toBe('db.getSiblingDB("shop").getCollection("a\\"b").find({})');
   expect(completionSchema([{ schema: "s", name: "t", columns: ["x"] }, { schema: null, name: "__proto__", columns: [] }])).toMatchObject({ s: { t: ["x"] } });
+});
+
+it("each Redis type is read with its command", () => {
+  const read = (name: string, type: string | null, schema: string | null = null) => selectAll({ schema, name }, "redis", type);
+  expect(read("cart:1", "hash")).toBe('HGETALL "cart:1"');
+  expect(read("k", "list", "db3")).toBe('SELECT 3\nLRANGE "k" 0 999');
+  expect(read('a "b"\n\u0001', "string")).toBe('GET "a \\"b\\"\\n\\x01"');
+  expect(read("k", "unknown")).toBe('TYPE "k"');
+});
+
+it("the default schema depends on the database", () => {
+  const of = (driver: "postgres" | "sqlserver" | "oracle" | "clickhouse" | "mysql", database: string | null = null) => defaultSchema({ driver, database, username: "app" });
+  expect([of("postgres", "shop"), of("sqlserver", "shop"), of("oracle", "XE"), of("clickhouse"), of("mysql", "shop"), of("mysql")]).toEqual(["public", "dbo", "APP", "default", "shop", null]);
+});
+
+it("the password leaves the MongoDB address", () => {
+  expect(splitCredentials("mongodb+srv://ana:p%40ss:1@cluster.example.net/shop?x=1")).toEqual({ address: "mongodb+srv://cluster.example.net/shop?x=1", username: "ana", password: "p@ss:1" });
+  expect(splitCredentials("mongodb://h/a@b")).toBeNull();
+  expect(splitCredentials("db.example.com")).toBeNull();
 });
 
 it("any rejection becomes an AppError", () => {

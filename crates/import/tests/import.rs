@@ -142,8 +142,8 @@ async fn dbeaver() {
                "configuration": { "host": "localhost", "port": "3306", "handlers": tunnel } },
         "c": { "provider": "sqlite", "driver": "sqlite_jdbc", "name": "file",
                "configuration": { "database": "C:/data/x.db" } },
-        "d": { "provider": "oracle", "driver": "oracle_thin", "name": "legado",
-               "configuration": { "host": "o", "port": "1521" } }
+        "d": { "provider": "db2", "driver": "db2", "name": "legado",
+               "configuration": { "host": "o", "port": "50000" } }
     } });
     std::fs::write(&file, sources.to_string()).unwrap();
     let secrets = json!({
@@ -176,7 +176,7 @@ async fn dbeaver() {
     };
     assert_eq!(by("shop").target, "app@db:5433/app");
     assert_eq!(by("through the tunnel").via, ["bob@gw:22"]);
-    assert_eq!(by("legado").unsupported.as_deref(), Some("oracle_thin"));
+    assert_eq!(by("legado").unsupported.as_deref(), Some("db2"));
     let ids = ["shop", "through the tunnel", "file"].map(|n| by(n).id);
     let made = hostdeck_import::run(&store, source, Some(file.clone()), None, &ids, None)
         .await

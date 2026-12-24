@@ -28,6 +28,9 @@ const UPSTREAM = [
   [/^selectors$/, "mpl-2.0.txt"],
   [/^@tauri-apps\/plugin-/, "tauri-plugins.txt"],
   [/^@vue\/devtools-api$/, "vue-devtools.txt"],
+  // `mongocrypt` is only in the lock file, for a feature that is off.
+  [/^(mongodb(-internal-macros)?|mongocrypt(-sys)?)$/, "mongodb.txt"],
+  [/^tiberius-macros$/, "tiberius.txt"],
   [/^railroad-diagrams$/, "cc0-1.0.txt"],
 ];
 
@@ -65,7 +68,8 @@ function crates() {
       if (seen.has(id)) continue;
       seen.add(id);
       const p = packages.get(id);
-      if (p.source) found.set(id, p);
+      // Without a source, it is ours, except for the patched copies in `vendor`.
+      if (p.source || /[\\/]vendor[\\/]/.test(p.manifest_path)) found.set(id, p);
       if (p.targets.some((t) => t.kind.includes("proc-macro"))) continue;
       for (const d of nodes.get(id).deps) if (d.dep_kinds.some((k) => k.kind === null)) pending.push(d.pkg);
     }

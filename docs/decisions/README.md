@@ -77,6 +77,7 @@ and limits are those of the moment of the decision.
 | [0060](0060-importing-from-other-programs.md) | Importing from WinSCP and DBeaver |
 | [0061](0061-terminal-command-history.md) | Terminal command history |
 | [0062](0062-database-groups.md) | Groups for databases |
+| [0063](0063-more-database-engines.md) | SQL Server, Oracle, ClickHouse, MongoDB and Redis |
 
 ## Credentials
 

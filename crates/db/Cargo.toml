@@ -10,15 +10,27 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
+# Only to turn on the conversion to JSON of the `mongodb` types.
+bson = { version = "3", features = ["serde_json-1"] }
 futures.workspace = true
 hostdeck-core.workspace = true
+# Raw commands: the only driver with every type of the server, and it speaks `mongodb+srv`.
+mongodb = { version = "3", default-features = false, features = ["compat-3-3-0", "rustls-tls", "dns-resolver", "bson-3"] }
+# Oracle's own pure Rust driver: no Instant Client to install.
+oracledb = "=26.0.0-beta.7"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "query", "stream"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde.workspace = true
 serde_json.workspace = true
 sqlparser = { version = "0.64", features = ["visitor"] }
 sqlx = { workspace = true, features = ["mysql", "mysql-rsa", "postgres"] }
 tempfile = "3"
+tiberius = { version = "0.13", default-features = false, features = ["tds80", "rustls"] }
 tokio.workspace = true
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 tokio-util.workspace = true
 tracing.workspace = true
+webpki-roots = "1"
 
 [dev-dependencies]
 russh = { version = "0.67", default-features = false, features = ["ring", "cipher-aes-ctr", "cipher-aes-gcm", "kex-ecdh", "key-ecdsa", "key-rsa"] }

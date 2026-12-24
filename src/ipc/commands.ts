@@ -13,6 +13,7 @@ import type { CsvImport } from "./bindings/CsvImport";
 import type { CsvPreview } from "./bindings/CsvPreview";
 import type { Danger } from "./bindings/Danger";
 import type { DbConnection } from "./bindings/DbConnection";
+import type { DbDriver } from "./bindings/DbDriver";
 import type { DbNode } from "./bindings/DbNode";
 import type { DirListing } from "./bindings/DirListing";
 import type { ExportFormat } from "./bindings/ExportFormat";
@@ -248,6 +249,8 @@ export const dbChildren = (sessionId: string, path: string[]) =>
   invoke<DbNode[]>("db_children", { sessionId, path });
 export const dbCompletion = (sessionId: string) => invoke<CompletionTable[]>("db_completion", { sessionId });
 export const dbDdl = (sessionId: string, table: TableRef) => invoke<string>("db_ddl", { sessionId, table });
+/** Start and end of the statement at `offset` (or the last one before it), as the core splits it. */
+export const dbStatementAt = (driver: DbDriver, sql: string, offset: number) => invoke<[number, number] | null>("db_statement_at", { driver, sql, offset });
 /** Statements that require typed confirmation. */
 export const dbInspect = (sessionId: string, sql: string) => invoke<Danger[]>("db_inspect", { sessionId, sql });
 /** `confirmations` carries the typed texts, in the order of `dbInspect`; the core checks again. */

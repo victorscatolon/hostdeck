@@ -137,6 +137,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         db::db_children,
         db::db_completion,
         db::db_ddl,
+        db::db_statement_at,
         db::db_inspect,
         db::db_execute,
         db::db_fetch_more,

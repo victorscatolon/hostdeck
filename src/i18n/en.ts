@@ -182,8 +182,8 @@ export default {
   cm: { Find: "Find", Replace: "Replace", next: "next", previous: "previous", all: "all", match_case: "match case", regexp: "regex", by_word: "whole word", replace: "replace", replace_all: "replace all", close: "close", Go_to_line: "Go to line", go: "go" },
   runSql: { menu: "Run on a database", title: "Run {name}", body: "Choose where to run it. Dangerous statements still ask for confirmation.", open: "Just open", run: "Open and run" },
   db: {
-    new: "New database", edit: "Edit database", driverLabel: "Type", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite" }, file: "Database file", connectBy: "Connect through", direct: "Direct connection", tunnelHint: "The address below is seen from the server. The tunnel opens by itself.",
-    database: "Initial database", tlsLabel: "TLS", tls: { disabled: "Off", preferred: "Prefer", required: "Require, without checking the certificate", verifyCa: "Require and check the authority", verifyFull: "Require and check authority and name" },
+    new: "New database", edit: "Edit database", driverLabel: "Type", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite", sqlserver: "SQL Server", oracle: "Oracle", clickhouse: "ClickHouse", mongodb: "MongoDB", redis: "Redis" }, file: "Database file", connectBy: "Connect through", direct: "Direct connection", tunnelHint: "The address below is seen from the server. The tunnel opens by itself.",
+    database: "Initial database", service: "Service name", number: "Database number", numberInvalid: "Use a number, such as 0", mongoHint: "Also accepts mongodb:// and mongodb+srv:// addresses.", tlsLabel: "TLS", tls: { disabled: "Off", preferred: "Prefer", required: "Require, without checking the certificate", verifyCa: "Require and check the authority", verifyFull: "Require and check authority and name" },
     caCert: "Authority certificate", caCertHint: "Leave empty to use the system's authorities.", readOnly: "Read-only", readOnlyHint: "Blocks changes in the app and in the database session too, where supported.", readOnlyShort: "Read-only",
     test: "Test connection", testOk: "Connected.", open: "Open database", openBeside: "Open beside", opening: "Opening {name}", openingVia: "Opening {name} through {host}", via: "via {host}",
     missing: "Deleted database", missingBody: "This entry no longer exists. Close the pane.", none: "No databases yet", noneBody: "Add a database on the deck to run the file.", deleteTitle: "Delete {name}?", deleteBody: "Only this entry is deleted. The database on the server doesn't change.",
@@ -191,7 +191,7 @@ export default {
   },
   tree: {
     label: "Database structure", filter: "Filter tables", empty: "empty", openData: "Open data", ddl: "View DDL", copyName: "Copy name",
-    tableFolder: "Tables", viewFolder: "Views", routineFolder: "Routines", columnFolder: "Columns", indexFolder: "Indexes", keyFolder: "Keys",
+    tableFolder: "Tables", collectionFolder: "Collections", redisKeyFolder: "Keys", viewFolder: "Views", routineFolder: "Routines", columnFolder: "Columns", indexFolder: "Indexes", keyFolder: "Keys",
   },
   query: {
     tabs: "Queries", new: "New query", untitled: "Query {n}", run: "Run", runHint: "Runs the selection or the statement under the cursor", runAll: "Run the whole script", stop: "Stop on server", running: "Running", rerun: "Run again",

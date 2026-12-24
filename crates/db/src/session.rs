@@ -47,7 +47,7 @@ pub struct ExecuteRequest {
     pub production: bool,
 }
 
-/// Database session of a tab. Does not assume SQL: databases of another nature can implement it.
+/// Database session of a tab. Does not assume SQL.
 #[async_trait]
 pub trait DbSession: Send + Sync {
     fn driver(&self) -> DbDriver;
@@ -366,6 +366,10 @@ impl Inner {
                 f.store(true, Ordering::SeqCst);
                 return true;
             }
+            Interrupt::Token(slot) => {
+                slot.cancel();
+                return true;
+            }
             Interrupt::Sql(s) => s,
         };
         let attempt = async {
@@ -424,14 +428,22 @@ impl Inner {
 
     /// After an interruption that arrived late, the signal may hit the following command.
     pub async fn settle(&self, main: &mut Main, stopped: Stopped) {
+        let how = main.interrupt.clone();
         if !stopped.usable {
             main.discard();
         } else if !stopped.interrupted
             && let Ok(conn) = main.conn()
         {
-            let probe = timeout(Duration::from_secs(5), driver::exec(conn, "SELECT 1")).await;
+            let probe = async {
+                match how {
+                    // In Redis, `SELECT 1` changes the database.
+                    Interrupt::Token(_) => conn.ping().await,
+                    _ => driver::exec(conn, "SELECT 1").await.map(|_| ()),
+                }
+            };
+            let probe = timeout(Duration::from_secs(5), probe).await;
             // The late signal itself may fail the probe; only losing the connection matters.
-            if !matches!(probe, Ok(Ok(_)) | Ok(Err(Fail { lost: false, .. }))) {
+            if !matches!(probe, Ok(Ok(())) | Ok(Err(Fail { lost: false, .. }))) {
                 main.discard();
             }
         }
@@ -985,7 +997,7 @@ impl Runner<'_> {
                     }
                 }
                 // Postgres counts the rows of a SELECT as affected.
-                if out.header && !parsed.has_word("RETURNING") {
+                if out.header && !parsed.has_word("RETURNING") && !parsed.has_word("OUTPUT") {
                     out.affected = 0;
                 }
                 if out.finish().await.is_err() {

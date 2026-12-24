@@ -83,6 +83,15 @@ pub async fn db_ddl(app: App<'_>, session_id: String, table: TableRef) -> Result
 }
 
 #[tauri::command]
+pub async fn db_statement_at(
+    driver: DbDriver,
+    sql: String,
+    offset: usize,
+) -> Result<Option<(usize, usize)>> {
+    Ok(hostdeck_db::statement_at(driver, &sql, offset))
+}
+
+#[tauri::command]
 pub async fn db_inspect(app: App<'_>, session_id: String, sql: String) -> Result<Vec<Danger>> {
     let db = app.database(&session_id)?;
     Ok(db.session.inspect(&sql, db.production))

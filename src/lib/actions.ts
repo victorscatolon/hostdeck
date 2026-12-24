@@ -27,6 +27,7 @@ import { useEntities } from "@/stores/entities";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 import { newDb, newHost } from "./defaults";
+import { ENGINES } from "./engines";
 import { isSsh } from "./host";
 import type { PaneSpec, SplitDir } from "./layout";
 import { fillSnippet, snippetCredentials, snippetVars } from "./snippet";
@@ -188,9 +189,13 @@ export function databaseMenu(db: DbConnection): MenuItem[] {
   return [
     { label: t("db.open"), icon: Database, run: () => openDatabase(db.id) },
     { label: t("db.openBeside"), icon: Columns2, disabled: !canSplit(), run: () => openDatabase(db.id, "row") },
-    { separator: true },
-    { label: t("dump.dump"), icon: ArrowDownToLine, run: () => ui.open("dumpRestore", { mode: "dump", connection: db }) },
-    { label: t("dump.restore"), icon: ArrowUpFromLine, disabled: db.readOnly, run: () => ui.open("dumpRestore", { mode: "restore", connection: db }) },
+    ...(ENGINES[db.driver].dump
+      ? [
+          { separator: true },
+          { label: t("dump.dump"), icon: ArrowDownToLine, run: () => ui.open("dumpRestore", { mode: "dump", connection: db }) },
+          { label: t("dump.restore"), icon: ArrowUpFromLine, disabled: db.readOnly, run: () => ui.open("dumpRestore", { mode: "restore", connection: db }) },
+        ]
+      : []),
     { separator: true },
     { label: t("common.edit"), icon: Pencil, run: () => ui.open("database", { value: db }) },
     {

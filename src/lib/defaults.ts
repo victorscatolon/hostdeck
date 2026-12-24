@@ -47,7 +47,7 @@ export const newGroup = (scope: GroupScope = "host", parentId: string | null = n
   sort: 0,
 });
 export const newIdentity = (): Identity => ({ id: "", name: "", username: "", auth: newAuth() });
-export const DEFAULT_PORT: Record<DbDriver, number> = { mysql: 3306, postgres: 5432, sqlite: 0 };
+export const DEFAULT_PORT: Record<DbDriver, number> = { mysql: 3306, postgres: 5432, sqlite: 0, sqlserver: 1433, oracle: 1521, clickhouse: 8123, mongodb: 27017, redis: 6379 };
 export const newDb = (): DbConnection => ({
   id: "",
   name: "",

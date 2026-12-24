@@ -63,6 +63,20 @@ async fn exit_or_kill(
     ended
 }
 
+/// The other databases have tools of their own, with formats of their own.
+fn supported(driver: DbDriver) -> Result<()> {
+    if matches!(
+        driver,
+        DbDriver::Mysql | DbDriver::Postgres | DbDriver::Sqlite
+    ) {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorCode::Unsupported,
+        "dump and restore are not available for this database",
+    ))
+}
+
 const GRACE: Duration = Duration::from_secs(5);
 
 /// Writes the database to `path` (SQL text; in SQLite, a compacted database file).
@@ -73,6 +87,7 @@ pub async fn dump(
     progress: mpsc::Sender<JobProgress>,
     cancel: CancellationToken,
 ) -> Result<()> {
+    supported(target.driver)?;
     if target.driver == DbDriver::Sqlite {
         return sqlite_dump(&sqlite_path(target)?, path, &progress, &cancel).await;
     }
@@ -130,6 +145,7 @@ pub async fn restore(
     progress: mpsc::Sender<JobProgress>,
     cancel: CancellationToken,
 ) -> Result<()> {
+    supported(target.driver)?;
     if target.read_only {
         return Err(Error::new(
             ErrorCode::ReadOnly,

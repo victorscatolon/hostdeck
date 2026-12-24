@@ -22,7 +22,7 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/store` | Local SQLite: encrypted records, per-field merge, outbox, query and command history, accepted server keys | core, vault |
 | `crates/ssh` | Connection pool, authentication, host keys, terminals (remote and local), tunnels, `~/.ssh/config` | core |
 | `crates/transfer` | Local, SFTP and FTP/FTPS files, transfer queue, folder comparison, external editing | core |
-| `crates/db` | MySQL/MariaDB, PostgreSQL and SQLite: sessions, SQL analysis, editing, export, import, dump | core |
+| `crates/db` | MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, ClickHouse, MongoDB and Redis: sessions, SQL analysis, editing, export, import, dump | core |
 | `crates/sync` | Sync engine, scheduler, storage providers, OAuth, backup file | core, vault, store |
 | `crates/import` | Reads WinSCP sessions, DBeaver connections, `.env` files and Bitwarden and 1Password exports into the store | core, vault, store |
 | `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
@@ -110,8 +110,9 @@ field: use `#[serde(default)]`, on the struct or on the field. Records from othe
 **An error code.** Add it to `ErrorCode` in `crates/core/src/error.rs`, to `ERROR_CODES` in `src/lib/errors.ts` and to
 `errors` in both languages.
 
-**A database.** For one that speaks SQL, implement the `Driver` and `Conn` traits in `crates/db/src/driver/` and extend
-`DbDriver`. For another kind, implement `DbSession` directly.
+**A database.** Extend `DbDriver` and implement the `Driver` and `Conn` traits in `crates/db/src/driver/`. Say how its scripts
+are split in `lexer.rs` and which commands are dangerous in `analyze.rs`. In the interface, add it to `src/lib/engines.ts`,
+`query-language.ts` and `brands.ts`. See [ADR 0063](decisions/0063-more-database-engines.md).
 
 **A sync provider.** Implement `SyncProvider` (create, read, list, delete) in `crates/sync/src/provider/`, add a variant to
 `SyncProviderConfig` and to `SavedSyncConfig` in `crates/store`, and a form in `src/components/SyncProviderForm.vue`. Never
@@ -119,5 +120,5 @@ derive `Serialize` for the configuration: it carries credentials.
 
 ## Not implemented
 
-Part of the original scope, but not started: SQL Server, Redis, MongoDB and ClickHouse, and apps for Android and iOS. The
-crate features above exist for the latter, but no mobile build is tested.
+Part of the original scope, but not started: apps for Android and iOS. The crate features above exist for them, but no mobile
+build is tested.

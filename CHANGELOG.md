@@ -21,8 +21,9 @@ No version has been published yet. This is what the first one will include.
 - **Files:** two panes over SFTP, FTP and FTPS; a transfer queue with pause, resume, retry and conflict handling; search and
   permissions; editing in the app or in an external program, with a warning when the file changed on the server; folder
   comparison and synchronisation.
-- **Databases:** MySQL/MariaDB, PostgreSQL and SQLite, directly or through an SSH tunnel. SQL editor with completion, history
-  and saved queries; row editing in a transaction; EXPLAIN; export to CSV, JSON and SQL; CSV import; dump and restore.
+- **Databases:** MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, ClickHouse, MongoDB and Redis, directly or through an
+  SSH tunnel. Editor with completion, history and saved queries; row editing in a transaction; EXPLAIN; export to CSV, JSON and
+  SQL; CSV import; dump and restore. Editing, EXPLAIN and dump depend on the database.
   Databases have their own groups and show the logo of their engine.
 - **Import:** hosts from `~/.ssh/config`, WinSCP sessions and DBeaver connections, with the passwords the source program does
   not protect with a master password. Keys from `.env` files, Bitwarden and 1Password.
