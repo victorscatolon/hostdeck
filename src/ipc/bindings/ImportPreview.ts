@@ -5,4 +5,8 @@ export type ImportPreview = {
 /**
  * File or folder the entries came from.
  */
-path: string, entries: Array<ImportEntry>, };
+path: string, entries: Array<ImportEntry>, 
+/**
+ * The file has the secrets in plain text, and should not be left around.
+ */
+plainText: boolean, };

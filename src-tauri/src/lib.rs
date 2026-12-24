@@ -9,14 +9,11 @@ mod state;
 
 use state::AppState;
 use std::path::PathBuf;
-use std::time::Duration;
 use tauri::{Manager, RunEvent};
-
-/// Maximum time to close connections and write what is pending on exit.
-const SHUTDOWN: Duration = Duration::from_secs(8);
 
 pub fn run() {
     init_log();
+    hostdeck_db::install_crypto();
     let context = tauri::generate_context!();
     let updates = context.config().plugins.0.contains_key("updater");
     let mut builder = tauri::Builder::default()
@@ -55,14 +52,7 @@ pub fn run() {
             if let RunEvent::Exit = event
                 && let Some(state) = app.try_state::<AppState>()
             {
-                tauri::async_runtime::block_on(async {
-                    if tokio::time::timeout(SHUTDOWN, state.shutdown())
-                        .await
-                        .is_err()
-                    {
-                        tracing::warn!("shutdown took too long");
-                    }
-                });
+                tauri::async_runtime::block_on(state.shutdown_in_time());
             }
         }),
         Err(e) => {

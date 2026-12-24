@@ -92,7 +92,13 @@ async function closeQuery(id: number) {
 }
 const current = computed(() => queries.value.find((q) => q.id === activeQuery.value));
 
-const openTable = (table: TableRef) => connection.value && add(make(table.name, selectAll(table, connection.value.driver), null, true));
+function openTable(table: TableRef, type: string | null) {
+  const c = connection.value;
+  if (!c) return;
+  // In Redis, the database only needs to be chosen when it is another one.
+  const own = c.driver === "redis" && table.schema === `db${c.database || 0}`;
+  void add(make(table.name, selectAll(own ? { ...table, schema: null } : table, c.driver, type), null, true));
+}
 async function openDdl(table: TableRef) {
   if (!sessionId.value) return;
   try {
@@ -206,7 +212,7 @@ onBeforeUnmount(() => {
         <QueryTab v-for="q in queries" v-show="q.id === activeQuery" :key="q.id" :ref="(el) => setRef(q.id, el)" class="absolute inset-0" :connection="connection" :tables="tables" :initial="q.initial" :title="q.title" :auto-run="q.autoRun" :shown="q === current" @change="q.sql = $event" @save="saveQuery(q, $event)" @executed="historyStamp++" />
       </div>
     </div>
-    <ExportDialog v-if="exporting" :session-id="sessionId" :sql="selectAll(exporting, connection.driver)" :name="exporting.name" @close="exporting = null" />
+    <ExportDialog v-if="exporting" :session-id="sessionId" :driver="connection.driver" :sql="selectAll(exporting, connection.driver)" :name="exporting.name" @close="exporting = null" />
     <CsvImportDialog v-if="importing" :session-id="sessionId" :connection="connection" v-bind="importing" @close="importing = null" />
   </div>
 </template>

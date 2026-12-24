@@ -1,9 +1,16 @@
-//! Brings in hosts from WinSCP and databases from DBeaver. Passwords go straight from the file to
-//! the vault.
+//! Brings in hosts from WinSCP, databases from DBeaver and credentials from `.env` files, Bitwarden
+//! and 1Password. Secrets go straight from the file to the vault.
 mod apply;
+mod bitwarden;
+mod credential;
 mod dbeaver;
+mod dotenv;
+mod json;
 pub mod obsidian;
+mod onepassword;
 mod winscp;
+
+use credential::CredentialDraft;
 
 use hostdeck_core::import::{
     ImportEntry, ImportPassword, ImportPreview, ImportSource, ImportSummary,
@@ -12,46 +19,115 @@ use hostdeck_core::model::{DbConnection, HostProtocol};
 use hostdeck_core::{Error, Result, Secret};
 use hostdeck_store::Store;
 use std::path::{Path, PathBuf};
+use zeroize::Zeroizing;
 
 /// A missing `path` searches the program's default location; with nothing there, returns
-/// `NotFound`.
+/// `NotFound`. A file that needs a `password` and got none, or the wrong one, returns
+/// `WrongPassword`. `project` is where credentials without a folder of their own will go.
 pub async fn preview(
     store: &Store,
     source: ImportSource,
     path: Option<PathBuf>,
+    password: Option<Secret>,
+    project: Option<&str>,
 ) -> Result<ImportPreview> {
-    let (path, items) = load(source, path).await?;
+    let loaded = load(source, path, password).await?;
     let known = apply::Known::load(store).await?;
-    let entries = items.iter().map(|i| i.entry(&known)).collect();
+    known.check_project(project)?;
+    let entries = loaded.items.iter().map(|i| i.entry(&known, project));
     Ok(ImportPreview {
-        path: path.display().to_string(),
-        entries,
+        path: loaded.path.display().to_string(),
+        entries: entries.collect(),
+        plain_text: loaded.plain_text,
     })
 }
 
-/// Creates the chosen records, with their folders, jump hosts and secrets.
+/// Creates the chosen records, with their folders, jump hosts and secrets. The parameters are those
+/// of `preview`.
 pub async fn run(
     store: &Store,
     source: ImportSource,
     path: Option<PathBuf>,
+    password: Option<Secret>,
     ids: &[String],
+    project: Option<&str>,
 ) -> Result<ImportSummary> {
-    let (_, mut items) = load(source, path).await?;
+    let mut items = load(source, path, password).await?.items;
     if let Some(missing) = ids.iter().find(|id| !items.iter().any(|i| i.id == **id)) {
         return Err(Error::not_found(missing));
     }
     items.retain(|i| ids.contains(&i.id));
-    apply::run(store, items).await
+    apply::run(store, items, project).await
 }
 
-async fn load(source: ImportSource, path: Option<PathBuf>) -> Result<(PathBuf, Vec<Item>)> {
-    let read = move || match source {
-        ImportSource::Winscp => winscp::load(path),
-        ImportSource::Dbeaver => dbeaver::load(path),
+struct Loaded {
+    path: PathBuf,
+    items: Vec<Item>,
+    plain_text: bool,
+}
+
+async fn load(
+    source: ImportSource,
+    path: Option<PathBuf>,
+    password: Option<Secret>,
+) -> Result<Loaded> {
+    let read = move || {
+        let (path, items, plain_text) = match source {
+            ImportSource::Winscp => {
+                let (path, items) = winscp::load(path)?;
+                (path, items, false)
+            }
+            ImportSource::Dbeaver => {
+                let (path, items) = dbeaver::load(path)?;
+                (path, items, false)
+            }
+            ImportSource::Dotenv => {
+                let path = chosen(path)?;
+                let items = dotenv::load(&path)?;
+                (path, items, true)
+            }
+            ImportSource::Bitwarden => {
+                let path = chosen(path)?;
+                let (items, plain_text) = bitwarden::load(&path, password.as_ref())?;
+                (path, items, plain_text)
+            }
+            ImportSource::Onepassword => {
+                let path = chosen(path)?;
+                let items = onepassword::load(&path)?;
+                (path, items, true)
+            }
+        };
+        Ok(Loaded {
+            path,
+            items,
+            plain_text,
+        })
     };
     tokio::task::spawn_blocking(read)
         .await
         .map_err(|_| Error::internal("reading the import file was interrupted"))?
+}
+
+/// Exports have no default location.
+fn chosen(path: Option<PathBuf>) -> Result<PathBuf> {
+    path.ok_or_else(|| Error::not_found("import file"))
+}
+
+/// Far above any real export, attachments aside, and small enough to keep in memory.
+const MAX_TEXT: u64 = 64 << 20;
+
+fn too_large() -> Error {
+    Error::invalid("the file is too large to be an export")
+}
+
+fn read_text(path: &Path) -> Result<Zeroizing<Vec<u8>>> {
+    let size = std::fs::metadata(path)
+        .map_err(|e| Error::from(e).with_detail(path.display().to_string()))?
+        .len();
+    if size > MAX_TEXT {
+        return Err(too_large());
+    }
+    read_file(path).map(Zeroizing::new)
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>> {
@@ -98,7 +174,8 @@ struct DbDraft {
 enum Draft {
     Host(HostDraft),
     Database(Box<DbDraft>),
-    /// Unsupported protocol or driver.
+    Credential(Box<CredentialDraft>),
+    /// Unsupported protocol, driver or kind of item.
     Unsupported {
         kind: String,
         target: String,
@@ -118,7 +195,7 @@ struct Item {
 }
 
 impl Item {
-    fn entry(&self, known: &apply::Known) -> ImportEntry {
+    fn entry(&self, known: &apply::Known, project: Option<&str>) -> ImportEntry {
         let (target, unsupported, exists) = match &self.draft {
             Draft::Host(h) => {
                 let scheme = match h.protocol {
@@ -133,6 +210,11 @@ impl Item {
                 database_label(&d.connection),
                 None,
                 known.has_database(self, &d.connection),
+            ),
+            Draft::Credential(c) => (
+                c.label(),
+                None,
+                known.has_credential(self, &c.credential, project),
             ),
             Draft::Unsupported { kind, target } => (target.clone(), Some(kind.clone()), false),
         };

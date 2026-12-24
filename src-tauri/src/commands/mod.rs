@@ -1,4 +1,5 @@
 //! Commands called by the UI. The contract is in `src/ipc/commands.ts`.
+mod credentials;
 mod db;
 mod entities;
 mod files;
@@ -28,6 +29,16 @@ fn updates_enabled(app: App<'_>) -> bool {
     app.updates
 }
 
+/// On Windows the updater ends the process without `RunEvent::Exit`, so the core closes before it.
+/// The other systems replace the files and restart, which goes through the normal exit.
+#[tauri::command]
+async fn update_prepare(app: App<'_>) -> Result<bool> {
+    if cfg!(windows) {
+        app.shutdown_in_time().await;
+    }
+    Ok(cfg!(windows))
+}
+
 /// Carries the progress of a core task to the UI's channel.
 fn progress(channel: Channel<JobProgress>) -> mpsc::Sender<JobProgress> {
     let (tx, mut rx) = mpsc::channel(8);
@@ -52,6 +63,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         op_cancel,
         updates_enabled,
+        update_prepare,
         vault::vault_status,
         vault::vault_create,
         vault::vault_unlock,
@@ -68,6 +80,10 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         entities::secret_reveal,
         entities::secret_copy,
         entities::secret_delete,
+        credentials::credential_totp,
+        credentials::credential_totp_copy,
+        credentials::credential_totp_check,
+        credentials::password_generate,
         entities::preferences_get,
         entities::preferences_set,
         entities::keymap_get,
@@ -90,6 +106,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         terminal::terminal_resize,
         terminal::terminal_ack,
         terminal::terminal_close,
+        terminal::terminal_paste_secret,
+        terminal::terminal_send_snippet,
         terminal::terminal_history_add,
         terminal::terminal_history,
         terminal::terminal_history_clear,
@@ -120,6 +138,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         db::db_children,
         db::db_completion,
         db::db_ddl,
+        db::db_statement_at,
         db::db_inspect,
         db::db_execute,
         db::db_fetch_more,

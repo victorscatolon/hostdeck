@@ -114,7 +114,15 @@ pub(crate) async fn run(
         return Err(Error::invalid("map at least one CSV column"));
     }
     let table = qualified(info.schema.as_deref(), &info.name, flavor.driver);
-    let insert = format!("INSERT INTO {table} ({}) VALUES ", names.join(", "));
+    let into = format!("INTO {table} ({}) VALUES ", names.join(", "));
+    let insert = format!("INSERT {into}");
+    // Before version 23, Oracle has no VALUES with several rows, and INSERT ALL takes 999 columns.
+    let oracle = flavor.driver == DbDriver::Oracle;
+    let per_insert = if oracle {
+        (999 / names.len()).max(1)
+    } else {
+        BATCH_ROWS
+    };
     let tuple = |r: &Record| -> Result<String> {
         if r.fields.len() != targets.len() {
             return Err(Error::invalid(format!(
@@ -174,8 +182,20 @@ pub(crate) async fn run(
             if point {
                 main.exec(&format!("SAVEPOINT {POINT}")).await?;
             }
-            let sql = format!("{insert}{}", tuples.join(", "));
-            if let Err(f) = insert_rows(inner, &mut main, &sql, tuples.len() as u64, cancel).await {
+            let mut stored = Ok(());
+            for part in tuples.chunks(per_insert) {
+                let sql = if oracle {
+                    let all: Vec<String> = part.iter().map(|t| format!("{into}{t}")).collect();
+                    format!("INSERT ALL {} SELECT 1 FROM dual", all.join(" "))
+                } else {
+                    format!("{insert}{}", part.join(", "))
+                };
+                stored = insert_rows(inner, &mut main, &sql, part.len() as u64, cancel).await;
+                if stored.is_err() {
+                    break;
+                }
+            }
+            if let Err(f) = stored {
                 if f.lost
                     || f.interrupted
                     || f.error.code == ErrorCode::Cancelled

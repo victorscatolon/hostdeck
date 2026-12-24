@@ -20,6 +20,7 @@
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
+    "notices": "node dev/notices.mjs",
     "check:bundle": "node dev/check-bundle.mjs",
     "shots": "node dev/shots.mjs",
     "smoke": "node dev/smoke.mjs",

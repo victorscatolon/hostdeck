@@ -158,9 +158,10 @@ async function askDiscard(unsaved: { id: string; name: string }[]) {
   if (ok) for (const n of unsaved) discardNote(n.id);
   return ok;
 }
-/** Before the app closes, restarts or gives way to the updater. */
+/** Before the app closes. */
 export const mayLeaveApp = async () => (!useVault().ready || (await useTabs().mayCloseAll())) && (await mayLeaveNotes());
-async function mayLeaveNotes(): Promise<boolean> {
+/** Saves what is pending, and asks when it cannot. Also before an update. */
+export async function mayLeaveNotes(): Promise<boolean> {
   if (await flushNoteDocs()) return true;
   if (useVault().ready) return askDiscard(unsavedNotes());
   useUi().toast("error", t("notes.shell.unsaved.title"), t("notes.shell.unsaved.locked"), undefined, { label: t("notes.shell.unsaved.closeAnyway"), run: closeWindow });

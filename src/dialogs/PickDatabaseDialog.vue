@@ -8,6 +8,7 @@ import UiEmpty from "@/components/ui/UiEmpty.vue";
 import UiError from "@/components/ui/UiError.vue";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import { fileReadText } from "@/ipc/commands";
+import { ENGINES } from "@/lib/engines";
 import { baseName } from "@/lib/paths";
 import { useSubmit } from "@/lib/use-form";
 import { useEntities } from "@/stores/entities";
@@ -21,7 +22,7 @@ const { busy, error, submit } = useSubmit();
 // Databases of the same host first: it is the most likely case.
 const hostId = props.file?.side.type === "remote" ? props.file.side.hostId : null;
 const name = props.file ? baseName(props.file.path) : (props.sql?.name ?? "");
-const options = computed(() => [...entities.lists.dbConnection].sort((a, b) => Number(b.hostId === hostId) - Number(a.hostId === hostId)));
+const options = computed(() => entities.lists.dbConnection.filter((d) => ENGINES[d.driver].sql).sort((a, b) => Number(b.hostId === hostId) - Number(a.hostId === hostId)));
 // The text of a note may come from someone else: where it runs is never chosen for the user.
 const chosen = ref<string>(props.sql && options.value.length > 1 ? "" : (options.value[0]?.id ?? ""));
 const subtitle = (d: DbConnection) => [t(`db.driver.${d.driver}`), d.hostId && t("db.via", { host: entities.hostById.get(d.hostId)?.name ?? "" })].filter(Boolean).join(" ");

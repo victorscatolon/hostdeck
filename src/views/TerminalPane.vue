@@ -17,18 +17,19 @@ import UiError from "@/components/ui/UiError.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
 import type { AppError } from "@/ipc/bindings/AppError";
 import type { ConnectionState } from "@/ipc/bindings/ConnectionState";
-import { terminalHistoryAdd } from "@/ipc/commands";
+import { terminalHistoryAdd, terminalPasteSecret, terminalSendSnippet } from "@/ipc/commands";
 import { copyText, pasteText } from "@/lib/clipboard";
 import { displayCombo, isMac } from "@/lib/combo";
 import { CommandTracker } from "@/lib/command-tracker";
 import { toAppError } from "@/lib/errors";
 import type { PaneSpec } from "@/lib/layout";
 import { TerminalSession } from "@/lib/terminal-session";
+import { appTheme } from "@/lib/app-themes";
 import { terminalTheme } from "@/lib/terminal-themes";
 import { useEntities } from "@/stores/entities";
 import { useKeymap } from "@/stores/keymap";
 import { usePrefs } from "@/stores/prefs";
-import { useTabs, type TerminalPanelTab } from "@/stores/tabs";
+import { useTabs, type TerminalDelivery, type TerminalPanelTab } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 
 const props = defineProps<{ leafId: string; pane: Extract<PaneSpec, { kind: "terminal" }>; visible: boolean; active: boolean }>();
@@ -62,7 +63,7 @@ const term = new Terminal({
   lineHeight: 1.15,
   minimumContrastRatio: 4.5,
   macOptionIsMeta: true,
-  theme: terminalTheme(p.terminalTheme, prefs.dark),
+  theme: terminalTheme(p.terminalTheme, prefs.theme),
   linkHandler: { activate: (e, uri) => openLink(e, uri), allowNonHttpProtocols: false },
 });
 const fit = new FitAddon();
@@ -221,11 +222,15 @@ const caseSensitive = ref(false);
 const regex = ref(false);
 const matches = shallowRef<{ index: number; count: number }>({ index: -1, count: 0 });
 const findInput = ref<HTMLInputElement | null>(null);
-const findOptions = (): ISearchOptions => ({
-  caseSensitive: caseSensitive.value,
-  regex: regex.value,
-  decorations: { matchBackground: "#7a5a16", matchOverviewRuler: "#d98a12", activeMatchBackground: "#1f7a6d", activeMatchColorOverviewRuler: "#4dbdab" },
-});
+function findOptions(): ISearchOptions {
+  // Only a terminal that follows an app theme takes the colours of the current match from it.
+  const own = prefs.value.terminalTheme === "hostdeck" ? appTheme(prefs.theme)?.terminal : undefined;
+  return {
+    caseSensitive: caseSensitive.value,
+    regex: regex.value,
+    decorations: { matchBackground: "#7a5a16", matchOverviewRuler: "#d98a12", activeMatchBackground: own?.selectionBackground ?? "#1f7a6d", activeMatchColorOverviewRuler: own?.cursor ?? "#4dbdab" },
+  };
+}
 function find(back = false, incremental = false) {
   if (!query.value) {
     search.clearDecorations();
@@ -257,7 +262,7 @@ const PANEL = "ui.terminalPanel";
 const panel = ref<TerminalPanelTab | null>(null);
 const lastPanel = (): TerminalPanelTab => {
   const saved = localStorage.getItem(PANEL);
-  return saved === "history" || saved === "themes" ? saved : "snippets";
+  return saved === "keys" || saved === "history" || saved === "themes" ? saved : "snippets";
 };
 function openPanel(tab: TerminalPanelTab | null) {
   panel.value = tab;
@@ -283,6 +288,25 @@ function runCommand(text: string) {
   term.focus();
 }
 
+/** Text with secrets: the core writes it, and the line stays out of the history. */
+async function deliver(item: TerminalDelivery) {
+  if (phase.value !== "open" || !session) return;
+  const bracketed = term.modes.bracketedPasteMode;
+  const local = props.pane.source.type === "local";
+  const submit = item.type === "snippet" && item.submit;
+  if (!submit) tracker.hide();
+  term.focus();
+  try {
+    await session.deliver((id) => (item.type === "secret" ? terminalPasteSecret(id, item.secretId, bracketed) : terminalSendSnippet(id, item.call, bracketed, local, submit)));
+    if (submit) tracker.reset();
+  } catch (e) {
+    const { code } = toAppError(e);
+    if (code === "invalidInput") ui.toast("error", t("terminal.linesTitle"), t("terminal.linesBody"));
+    else if (code === "notFound") ui.toast("error", t("secret.missing"), t("secret.missingBody"));
+    else ui.fail(e);
+  }
+}
+
 const menu = computed((): MenuItem[] => [
   { label: t("common.copy"), icon: Copy, shortcut: displayCombo(isMac ? "Mod+C" : "Mod+Shift+C"), disabled: !hasSelection.value, run: () => void copySelection() },
   { label: t("terminal.paste"), icon: ClipboardPaste, shortcut: displayCombo(isMac ? "Mod+V" : "Mod+Shift+V"), run: () => void pasteClipboard() },
@@ -296,6 +320,7 @@ const off = tabs.register(props.leafId, {
   focus: () => term.focus(),
   find: () => void openFind(),
   insert: (text) => void paste(text),
+  deliver: (item) => void deliver(item),
   panel: (tab) => openPanel(panel.value === tab ? null : tab),
   snapshot: () => props.pane,
 });
@@ -313,7 +338,7 @@ watch(() => prefs.value, (v) => {
   syncRenderer();
   scheduleFit();
 });
-watch([() => prefs.value.terminalTheme, () => prefs.dark], ([name, dark]) => (term.options.theme = terminalTheme(name, dark)));
+watch([() => prefs.value.terminalTheme, () => prefs.theme], ([name, app]) => (term.options.theme = terminalTheme(name, app)));
 
 onMounted(async () => {
   // Without the font ready, xterm measures the wrong cell.
@@ -352,7 +377,7 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <div class="flex h-full flex-col" :data-renderer="renderer" :style="{ background: terminalTheme(prefs.value.terminalTheme, prefs.dark).background }">
+  <div class="flex h-full flex-col" :data-renderer="renderer" :style="{ background: terminalTheme(prefs.value.terminalTheme, prefs.theme).background }">
     <Teleport defer :to="`#pane-tools-${leafId}`">
       <IconButton :icon="Search" :size="14" :label="t('terminal.find')" :combo="displayCombo(keymap.combos.find)" :on="finding" @click="finding ? closeFind() : openFind()" />
       <IconButton :icon="PanelRight" :size="14" :label="t('terminal.panel')" :combo="displayCombo(keymap.combos.terminalSnippets)" :on="panel !== null" @click="openPanel(panel ? null : lastPanel())" />
@@ -376,7 +401,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </UiContextMenu>
-      <TerminalPanel v-if="panel" :tab="panel" :host-id="hostId" :stamp="historyStamp" :disabled="phase !== 'open'" @update:tab="openPanel" @close="openPanel(null)" @insert="paste" @run="runCommand" />
+      <TerminalPanel v-if="panel" :tab="panel" :host-id="hostId" :stamp="historyStamp" :disabled="phase !== 'open'" @update:tab="openPanel" @close="openPanel(null)" @insert="paste" @run="runCommand" @deliver="deliver" />
     </div>
     <div v-if="phase === 'failed' && error" class="border-t border-line bg-bg p-3">
       <UiError :error="error" inline @retry="reconnect">

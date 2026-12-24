@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref, shallowRef } from "vue";
 import { t } from "@/i18n";
 import type { AppError } from "@/ipc/bindings/AppError";
+import type { Credential } from "@/ipc/bindings/Credential";
 import type { Danger } from "@/ipc/bindings/Danger";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import type { FileRef } from "@/ipc/bindings/FileRef";
@@ -53,6 +54,7 @@ export interface DialogMap {
   host: { value: Host };
   group: { value: Group };
   identity: { value: Identity };
+  credential: { value: Credential };
   database: { value: DbConnection };
   forward: { value: Forward };
   snippet: { value: Snippet };
@@ -67,6 +69,7 @@ export interface DialogMap {
   pickDatabase: { file?: FileRef; sql?: { name: string; text: string } };
   dumpRestore: { mode: "dump" | "restore"; connection: DbConnection; path?: string };
   workspaces: Record<string, never>;
+  update: Record<string, never>;
   obsidianImport: Record<string, never>;
   notesExport: { notebookId: string };
   /** Chooses one item from a list, with a filter. */

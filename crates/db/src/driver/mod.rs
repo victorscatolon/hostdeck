@@ -1,20 +1,30 @@
-//! Internal contract of SQL databases. The session layer only knows these traits; a database that
-//! does not speak SQL implements the public `DbSession` trait directly.
+//! Internal contract of the databases: statements go in as text and rows come out. The session layer
+//! only knows these traits. MongoDB and Redis fit too, with a language of their own.
+pub(crate) mod clickhouse;
+pub(crate) mod mongodb;
 pub(crate) mod mysql;
+pub(crate) mod oracle;
 pub(crate) mod postgres;
+pub(crate) mod redis;
+pub(crate) mod shell;
 pub(crate) mod sqlite;
+pub(crate) mod sqlserver;
+mod tls;
 
 use crate::dialect::Class;
 use crate::error::{DbResult, Fail};
 use crate::lexer::Flavor;
 use async_trait::async_trait;
-use futures::StreamExt;
+use futures::future::BoxFuture;
 use futures::stream::BoxStream;
+use futures::{FutureExt, StreamExt};
 use hostdeck_core::db::{CompletionTable, DbNode, DbNodeKind, DbTarget, ResultColumn, Row};
 use hostdeck_core::model::{DbDriver, TlsMode};
 use hostdeck_core::{Error, ErrorCode};
-use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, PoisonError};
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
 
 pub(crate) enum Item {
     /// First row of a result set, with the header.
@@ -44,6 +54,74 @@ pub(crate) enum Interrupt {
     Sql(String),
     /// Flag read by SQLite's progress handler.
     Flag(Arc<AtomicBool>),
+    /// The connection itself interrupts what it is running.
+    Token(Slot),
+}
+
+/// Token of the statement in progress. Each one gets its own, so that a late request does not reach
+/// the next.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Slot(Arc<Mutex<CancellationToken>>);
+
+impl Slot {
+    pub fn arm(&self) -> CancellationToken {
+        let token = CancellationToken::new();
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = token.clone();
+        token
+    }
+    pub fn cancel(&self) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .cancel();
+    }
+}
+
+pub(crate) type Feed = mpsc::Sender<Item>;
+
+/// Delivers a row; `false` when nobody is reading any more.
+pub(crate) async fn give(feed: &Feed, columns: &mut Option<Vec<ResultColumn>>, row: Row) -> bool {
+    let item = match columns.take() {
+        Some(c) => Item::First(c, row),
+        None => Item::Row(row),
+    };
+    feed.send(item).await.is_ok()
+}
+
+/// Stream fed by `work`, which only advances while the stream is read.
+pub(crate) fn feed<'a, F>(work: impl FnOnce(Feed) -> F) -> ItemStream<'a>
+where
+    F: Future<Output = DbResult<()>> + Send + 'a,
+{
+    struct State<'a> {
+        work: Option<BoxFuture<'a, DbResult<()>>>,
+        items: mpsc::Receiver<Item>,
+        failure: Option<Fail>,
+    }
+    let (tx, items) = mpsc::channel(64);
+    let state = State {
+        work: Some(work(tx).boxed()),
+        items,
+        failure: None,
+    };
+    futures::stream::unfold(state, |mut s| async move {
+        while let Some(work) = &mut s.work {
+            tokio::select! {
+                biased;
+                Some(item) = s.items.recv() => return Some((Ok(item), s)),
+                end = work => {
+                    s.failure = end.err();
+                    s.work = None;
+                }
+            }
+        }
+        // The rest of the rows come before the failure.
+        match s.items.try_recv() {
+            Ok(item) => Some((Ok(item), s)),
+            Err(_) => s.failure.take().map(|f| (Err(f), s)),
+        }
+    })
+    .boxed()
 }
 
 pub(crate) struct Opened {
@@ -80,7 +158,11 @@ pub(crate) enum Listing {
     Keys,
 }
 
+#[derive(Default)]
 pub(crate) struct ExplainPlan {
+    /// Statements before and after the one that returns the plan; the last ones always run.
+    pub before: Vec<String>,
+    pub after: Vec<String>,
     pub sql: String,
     /// Runs the statement: needs a transaction that is rolled back.
     pub executes: bool,
@@ -96,8 +178,31 @@ pub(crate) trait Driver: Send + Sync {
     /// Reasserts read-only mode before each statement.
     fn read_only_guard(&self, in_transaction: bool) -> &'static [&'static str];
     fn listing_sql(&self, what: Listing, schema: &str, table: &str) -> Option<String>;
+    /// Rows `(name, detail)` of a listing.
+    async fn listing(
+        &self,
+        conn: &mut dyn Conn,
+        what: Listing,
+        schema: &str,
+        table: &str,
+    ) -> DbResult<Vec<Row>> {
+        match self.listing_sql(what, schema, table) {
+            Some(sql) => rows(conn, &sql).await,
+            None => Ok(Vec::new()),
+        }
+    }
+    /// Folders of a schema and of a table.
+    fn folders(&self) -> (&'static [&'static str], &'static [&'static str]) {
+        (
+            &["tables", "views", "routines"],
+            &["columns", "indexes", "keys"],
+        )
+    }
     /// Rows `(schema, table, column)`, sorted.
     fn completion_sql(&self) -> &'static str;
+    async fn completion_rows(&self, conn: &mut dyn Conn) -> DbResult<Vec<Row>> {
+        rows(conn, self.completion_sql()).await
+    }
     async fn ddl(&self, conn: &mut dyn Conn, schema: Option<&str>, name: &str) -> DbResult<String>;
     async fn table_info(
         &self,
@@ -121,11 +226,26 @@ pub(crate) trait Driver: Send + Sync {
     }
 }
 
+/// Makes `ring` the provider of the whole process. Some drivers bring `aws-lc-rs` into the build,
+/// and with two providers rustls does not choose one by itself.
+// rustls marks `ring` as deprecated for lacking post-quantum algorithms; it is the project's default.
+#[allow(deprecated)]
+pub fn install_crypto() {
+    // Fails only when a provider was already installed, and that one works too.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
 pub(crate) fn driver_for(target: DbTarget) -> Arc<dyn Driver> {
+    install_crypto();
     match target.driver {
         DbDriver::Mysql => Arc::new(mysql::Mysql(target)),
         DbDriver::Postgres => Arc::new(postgres::Postgres(target)),
         DbDriver::Sqlite => Arc::new(sqlite::Sqlite(target)),
+        DbDriver::Sqlserver => Arc::new(sqlserver::Sqlserver(target)),
+        DbDriver::Oracle => Arc::new(oracle::Oracle(target)),
+        DbDriver::Clickhouse => Arc::new(clickhouse::Clickhouse(target)),
+        DbDriver::Mongodb => Arc::new(mongodb::Mongodb(target)),
+        DbDriver::Redis => Arc::new(redis::Redis(target)),
     }
 }
 
@@ -245,7 +365,8 @@ pub(crate) async fn children(
     let folder = |k: &str| FOLDERS.iter().find(|f| f.0 == k).ok_or_else(unknown);
     let (schema, table, listing, kind, deep) = match parts.as_slice() {
         [] => {
-            let kind = if driver.kind() == DbDriver::Postgres {
+            let schemas = [DbDriver::Postgres, DbDriver::Sqlserver, DbDriver::Oracle];
+            let kind = if schemas.contains(&driver.kind()) {
                 DbNodeKind::Schema
             } else {
                 DbNodeKind::Database
@@ -253,14 +374,17 @@ pub(crate) async fn children(
             ("", "", Listing::Schemas, kind, true)
         }
         [_] if driver.kind() == DbDriver::Sqlite => return Ok(folders(&["tables", "views"])),
-        [_] => return Ok(folders(&["tables", "views", "routines"])),
+        [_] => return Ok(folders(driver.folders().0)),
         [schema, f] => match folder(f)?.2 {
-            l @ Listing::Tables => (*schema, "", l, DbNodeKind::Table, true),
+            l @ Listing::Tables => {
+                let deep = !driver.folders().1.is_empty();
+                (*schema, "", l, DbNodeKind::Table, deep)
+            }
             l @ Listing::Views => (*schema, "", l, DbNodeKind::View, true),
             l @ Listing::Routines => (*schema, "", l, DbNodeKind::Routine, false),
             _ => return Err(unknown()),
         },
-        [_, "tables", _] => return Ok(folders(&["columns", "indexes", "keys"])),
+        [_, "tables", _] => return Ok(folders(driver.folders().1)),
         [_, "views", _] => return Ok(folders(&["columns"])),
         [schema, "tables" | "views", table, f] => match folder(f)?.2 {
             l @ Listing::Columns => (*schema, *table, l, DbNodeKind::Column, false),
@@ -270,10 +394,8 @@ pub(crate) async fn children(
         },
         _ => return Err(unknown()),
     };
-    let Some(sql) = driver.listing_sql(listing, schema, table) else {
-        return Ok(Vec::new());
-    };
-    Ok(rows(conn, &sql)
+    Ok(driver
+        .listing(conn, listing, schema, table)
         .await?
         .iter()
         .map(|r| DbNode {
@@ -291,7 +413,7 @@ pub(crate) async fn completion(
     conn: &mut dyn Conn,
 ) -> DbResult<Vec<CompletionTable>> {
     let mut out: Vec<CompletionTable> = Vec::new();
-    for r in rows(conn, driver.completion_sql()).await? {
+    for r in driver.completion_rows(conn).await? {
         let schema = r.first().cloned().flatten();
         let name = cell(&r, 1);
         if out

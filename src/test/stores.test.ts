@@ -116,6 +116,18 @@ describe("preferences and shortcuts", () => {
     await expect(prefs.update({ theme: before === "dark" ? "light" : "dark" })).rejects.toThrow();
     expect(prefs.value.theme).toBe(before);
   });
+  it("applies the themes with a name of their own and falls back to the system on an unknown one", async () => {
+    const prefs = usePrefs();
+    handlers.preferences_set = () => null;
+    await prefs.update({ theme: "dracula" });
+    expect([document.documentElement.dataset.theme, prefs.dark]).toEqual(["dracula", true]);
+    await prefs.update({ theme: "ayu-dark" });
+    expect(document.documentElement.dataset.theme).toBe("ayu-dark");
+    await prefs.update({ theme: "system" });
+    const system = prefs.theme;
+    await prefs.update({ theme: "from-the-future" });
+    expect(prefs.theme).toBe(system);
+  });
   it("stores only what differs from the default and points out conflicts", async () => {
     const keymap = useKeymap();
     expect(new Set(Object.values(keymap.combos)).size).toBe(Object.keys(keymap.combos).length);

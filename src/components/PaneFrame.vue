@@ -31,6 +31,7 @@ const VIEWS: Record<PaneKind, Component> = {
   noteFile: defineAsyncComponent(() => import("@/views/notes/NoteFilePane.vue")),
   tunnels: defineAsyncComponent(() => import("@/views/TunnelsView.vue")),
   snippets: defineAsyncComponent(() => import("@/views/SnippetsView.vue")),
+  credentials: defineAsyncComponent(() => import("@/views/CredentialsView.vue")),
   identities: defineAsyncComponent(() => import("@/views/IdentitiesView.vue")),
   sync: defineAsyncComponent(() => import("@/views/SyncView.vue")),
   settings: defineAsyncComponent(() => import("@/views/SettingsView.vue")),

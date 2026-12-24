@@ -17,6 +17,7 @@ import type { Preferences } from "@/ipc/bindings/Preferences";
 import type { QueryEvent } from "@/ipc/bindings/QueryEvent";
 import type { QueryHistoryItem } from "@/ipc/bindings/QueryHistoryItem";
 import type { RowEdit } from "@/ipc/bindings/RowEdit";
+import type { SnippetCall } from "@/ipc/bindings/SnippetCall";
 import type { SyncStatus } from "@/ipc/bindings/SyncStatus";
 import type { TransferInfo } from "@/ipc/bindings/TransferInfo";
 import type { TransferRequest } from "@/ipc/bindings/TransferRequest";
@@ -24,8 +25,10 @@ import type { VaultStatus } from "@/ipc/bindings/VaultStatus";
 import type { EditableKind, HistoryScope, TerminalSource } from "@/ipc/commands";
 import { defaultPreferences } from "@/lib/defaults";
 import { baseName, dirName } from "@/lib/paths";
+import { fillSnippet } from "@/lib/snippet";
+import { ABSENT_SECRETS, entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
+import { childrenOf, resultOf, statementAt, statementsOf, VERSIONS } from "./engines";
 import { notesMock } from "./notes";
-import { entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/only-throw-error, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/restrict-plus-operands, no-control-regex, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
 type Args = Record<string, any>;
@@ -163,6 +166,7 @@ export function install() {
   };
   const quote = (v: string | null) => (v === null ? "NULL" : `'${v.replaceAll("'", "''")}'`);
   const node = (path: string[], kind: DbNodeKind, hasChildren = true, detail: string | null = null): DbNode => ({ path, name: path.at(-1)!, kind, detail, hasChildren });
+  const driverOf = (a: Args) => sessions.get(a.sessionId)?.driver ?? "postgres";
   const children = (path: string[]): DbNode[] => {
     const at = path.at(-1);
     if (!path.length) return [node(["public"], "schema"), node(["audit"], "schema")];
@@ -205,12 +209,24 @@ export function install() {
   };
   const notes = notesMock({ emit, fail, job, cancelled: (opId) => cancelled.has(opId), locked: () => vault.state === "locked" });
   const save = (kind: EditableKind, value: any) => {
-    const saved = { ...structuredClone(value), id: value.id || ids() };
+    // As JSON, like the real IPC: forms send reactive objects, which cannot be cloned.
+    const saved = { ...JSON.parse(JSON.stringify(value)), id: value.id || ids() };
     const list = db[kind] as { id: string }[];
     const at = list.findIndex((x) => x.id === saved.id);
     if (at >= 0) list[at] = saved;
     else list.push(saved);
     return structuredClone(saved);
+  };
+
+  const absent = new Set(ABSENT_SECRETS);
+  const typed = new Map<string, string>();
+  const secret = (id: string): string => (absent.has(id) ? fail("notFound", "not found: secret") : (typed.get(id) ?? "example-secret"));
+  /** Not a real code: it only changes with the period, like one. */
+  const totp = (id: string) => {
+    secret(id);
+    const secs = Math.floor(Date.now() / 1000);
+    const seed = Array.from(id).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 1_000_003, Math.floor(secs / 30) % 1_000_003);
+    return { code: String((seed * 7919) % 1_000_000).padStart(6, "0"), periodSecs: 30, remainingSecs: 30 - (secs % 30) };
   };
 
   const commands: Record<string, (a: Args) => unknown> = {
@@ -230,10 +246,23 @@ export function install() {
     entity_list: (a) => structuredClone(db[a.kind as EditableKind]),
     entity_save: (a) => save(a.kind, a.value),
     entity_delete: (a) => void ((db as Args)[a.kind] = (db as Args)[a.kind].filter((x: { id: string }) => x.id !== a.id)),
-    secret_set: (a) => a.id ?? `s-${ids()}`,
-    secret_reveal: () => "example-secret",
-    secret_copy: () => undefined,
-    secret_delete: () => undefined,
+    secret_set: (a) => {
+      const id: string = a.id ?? `s-${ids()}`;
+      absent.delete(id);
+      typed.set(id, a.value);
+      return id;
+    },
+    secret_reveal: (a) => secret(a.id),
+    secret_copy: (a) => void secret(a.id),
+    secret_delete: (a) => (secret(a.id), void absent.add(a.id)),
+    credential_totp: (a) => totp(a.secretId),
+    credential_totp_copy: (a) => void totp(a.secretId),
+    credential_totp_check: (a) => !/^(otpauth:\/\/totp[/?].*secret=[a-z2-7]+|[a-z2-7\s-]{8,}=*$)/i.test(a.value) && fail("invalidInput", "not a valid one-time code key"),
+    password_generate: (a) => {
+      const all = [a.options.lowercase && "abcdefghijklmnopqrstuvwxyz", a.options.uppercase && "ABCDEFGHIJKLMNOPQRSTUVWXYZ", a.options.digits && "0123456789", a.options.symbols && "!#$%&*+-.:;=?@^_~|"].filter(Boolean).join("");
+      const chars = a.options.avoidAmbiguous ? all.replace(/[Il1|O0o]/g, "") : all;
+      return Array.from({ length: a.options.length }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    },
     preferences_get: () => ({ ...prefs }),
     preferences_set: (a) => void (prefs = a.value),
     keymap_get: () => ({ ...keymap }),
@@ -249,26 +278,45 @@ export function install() {
       await wait(150);
       if (params.has("noimport") && !a.path) fail("notFound", "not found: data-sources.json");
       const entry = (e: Partial<ImportEntry> & Pick<ImportEntry, "id" | "name" | "target">): ImportEntry => ({ folder: null, via: [], password: "saved", unsupported: null, ignored: [], exists: false, ...e });
+      if (["dotenv", "bitwarden", "onepassword"].includes(a.source)) {
+        if (!a.path) fail("notFound", "not found: import file");
+        if (a.source === "bitwarden" && a.password !== "demo") fail("wrongPassword", "the export needs its password");
+        return a.source === "dotenv"
+          ? { path: a.path, plainText: true, entries: [
+              entry({ id: "STRIPE_API_KEY", name: "STRIPE_API_KEY", target: "" }),
+              entry({ id: "DB_PASSWORD", name: "DB_PASSWORD", target: "", exists: !!a.groupId }),
+              entry({ id: "MOTD", name: "MOTD", target: "", unsupported: "unclosedQuotes" }),
+            ] }
+          : { path: a.path, plainText: a.source === "onepassword", entries: [
+              entry({ id: "c1", name: "Registrar", folder: "Clients / Shop", target: "alex · registrar.example.com", ignored: ["passwordHistory", "passkeys"] }),
+              entry({ id: "c2", name: "Mail API", folder: "Clients / Shop", target: "api.example.com" }),
+              entry({ id: "c3", name: "Contract", target: "", password: "none", unsupported: "document", ignored: ["attachments"] }),
+            ] };
+      }
       return a.source === "winscp"
-        ? { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\WinSCP.ini", entries: [
+        ? { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\WinSCP.ini", plainText: false, entries: [
             entry({ id: "w1", name: "shop-web", folder: "Clients / Shop", target: "deploy@203.0.113.10:22" }),
             entry({ id: "w2", name: "shop-internal", folder: "Clients / Shop", target: "root@10.0.0.5:22", via: ["deploy@203.0.113.10:22"], ignored: ["Proxy"] }),
             entry({ id: "w3", name: "old-site", target: "ftp://site@ftp.example.com:21", password: "saved" }),
             entry({ id: "w5", name: "cloud-backup", target: "key@s3.example.com:443", unsupported: "S3" }),
             entry({ id: "w4", name: "web-01", target: "deploy@web-01:22", exists: true }),
           ] }
-        : { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\DBeaverData", entries: [
+        : { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\DBeaverData", plainText: false, entries: [
             entry({ id: "d1", name: "reports", folder: "Clients", target: "readonly@db.example.com:5432/reports" }),
             entry({ id: "d2", name: "legacy", target: "root@localhost:3306", via: ["bob@gw.example.com:22"], password: "unreadable" }),
-            entry({ id: "d3", name: "erp", target: "erp@10.0.0.9:1521", unsupported: "oracle_thin" }),
+            entry({ id: "d3", name: "erp", target: "erp@10.0.0.9:50000", unsupported: "db2" }),
           ] };
     },
     import_run: (a) => {
+      if (["dotenv", "bitwarden", "onepassword"].includes(a.source)) {
+        for (const id of a.ids) save("credential", { ...db.credential[0], id: "", name: a.source === "dotenv" ? id : `imported-${id}`, groupId: a.groupId, favorite: false });
+        return { hosts: 0, databases: 0, credentials: a.ids.length };
+      }
       for (const id of a.ids) {
         if (a.source === "winscp") save("host", { ...db.host[0], id: "", name: `imported-${id}`, groupId: null, identityId: null, favorite: false });
         else save("dbConnection", { ...db.dbConnection[0], id: "", name: `imported-${id}`, hostId: null, favorite: false });
       }
-      return a.source === "winscp" ? { hosts: a.ids.length, databases: 0 } : { hosts: 0, databases: a.ids.length };
+      return a.source === "winscp" ? { hosts: a.ids.length, databases: 0, credentials: 0 } : { hosts: 0, databases: a.ids.length, credentials: 0 };
     },
     ssh_connections: () => [...connections.values()],
     ssh_disconnect: (a) => {
@@ -320,6 +368,13 @@ export function install() {
     terminal_history_clear: (a) => void (sentCommands = sentCommands.filter((c) => !inScope(c, a.scope))),
     terminal_ack: (a) => void (terminals.get(a.id)!.acked += a.bytes),
     terminal_close: (a) => void terminals.delete(a.id),
+    // The value is not shown: the simulator has none of the core's quoting.
+    terminal_paste_secret: (a) => commands.terminal_write({ id: a.id, data: "••••••••" }),
+    terminal_send_snippet: (a) => {
+      const call = a.call as SnippetCall;
+      const hidden = Object.fromEntries(Object.keys(call.credentials).map((k) => [k, "'••••••••'"]));
+      return commands.terminal_write({ id: a.id, data: fillSnippet(call.body, { ...call.values, ...hidden }) + (a.submit ? "\r" : "") });
+    },
     snippet_run: async (a) => {
       const send = sender<unknown>(a.channel);
       for (const hostId of a.hostIds as string[]) {
@@ -372,6 +427,7 @@ export function install() {
     file_edit_external: () => undefined,
     file_external_overwrite: () => undefined,
     updates_enabled: () => true,
+    update_prepare: () => false,
     folder_compare: async (a): Promise<FolderChange[]> => {
       await wait(400);
       const s = fs(a.source).get(a.source.path)!.filter((e) => e.kind === "file");
@@ -419,7 +475,7 @@ export function install() {
     transfer_resolve: (a) => (put({ ...transfers.get(a.id)!, state: a.policy === "skip" ? "skipped" : "queued" }), void startTicking()),
     transfer_clear_finished: () => [...transfers.values()].filter((t) => ["done", "skipped", "failed", "cancelled"].includes(t.state)).forEach((t) => transfers.delete(t.id)),
 
-    db_test: async () => (await wait(400), "PostgreSQL 17.2"),
+    db_test: async (a) => (await wait(400), VERSIONS[(a.connection as DbConnection).driver]),
     db_open: async (a) => {
       const c = db.dbConnection.find((d) => d.id === a.connectionId) ?? fail("notFound");
       if (c.hostId) await connect(c.hostId);
@@ -429,14 +485,16 @@ export function install() {
       return id;
     },
     db_close: (a) => void sessions.delete(a.sessionId),
-    db_children: async (a) => (await wait(60), children(a.path)),
+    db_children: async (a) => (await wait(60), childrenOf(driverOf(a), a.path) ?? children(a.path)),
+    db_statement_at: (a) => statementAt(a.driver, a.sql, a.offset),
     db_completion: () => ["customers", "coupons", "stock", "events", "order_items", "payments", "orders", "products"].map((name) => ({ schema: "public", name, columns: ORDERS.map((c) => c.name) })),
     db_ddl: () => "CREATE TABLE public.orders (\n  id bigint PRIMARY KEY,\n  customer varchar(120) NOT NULL,\n  status varchar(20) NOT NULL,\n  total numeric(12, 2) NOT NULL\n);",
     db_inspect: (a) => dangersOf(a.sql),
     db_execute: (a) => {
       const id = ids();
       const send = sender<QueryEvent>(a.channel);
-      const list = (a.sql as string).split(";").map((s) => s.trim()).filter(Boolean);
+      const driver = driverOf(a);
+      const list = statementsOf(driver, a.sql);
       setTimeout(() => {
         for (const [index, sql] of list.entries()) {
           send({ type: "statement", index, sql });
@@ -445,7 +503,12 @@ export function install() {
             send({ type: "failed", index, error: { code: "database", message: 'relation "broken" does not exist', detail: "SQLSTATE 42P01, position 15" } });
             return send({ type: "finished" });
           }
-          if (/^(select|with)\b/i.test(sql)) {
+          const own = resultOf(driver, sql);
+          if (own) {
+            send({ type: "columns", index, columns: own.columns, editable: null });
+            send({ type: "rows", index, rows: own.rows });
+            send({ type: "statementDone", index, rowsAffected: 0, rowsReturned: own.rows.length, elapsedMs: 4 });
+          } else if (/^(select|with)\b/i.test(sql)) {
             send({ type: "columns", index, columns: ORDERS, editable: /\borders\b/i.test(sql) ? { table: { schema: "public", name: "orders" }, keyColumns: ["id"] } : null });
             const q: Query = { send, sql, at: 0, total: totalFor(sql), size: params.has("all") ? 1e9 : a.pageSize, index };
             if (last) {
@@ -521,7 +584,19 @@ export function install() {
     "plugin:window|set_theme": () => undefined,
     "plugin:window|destroy": () => undefined,
     "plugin:app|version": () => "0.1.0",
-    "plugin:updater|check": () => wait(300).then(() => null),
+    "plugin:updater|check": () => wait(300).then(() => (params.has("update") ? { rid: 9001, currentVersion: "0.1.0", version: "0.2.0", body: "Added\n- Terminal: search in the scrollback.\n\nFixed\n- Files: the queue keeps its order after a retry.", rawJson: {} } : null)),
+    "plugin:updater|download": async (a) => {
+      const send = sender(a.onEvent);
+      send({ event: "Started", data: { contentLength: 4 } });
+      for (let i = 0; i < 4; i++) {
+        await wait(100);
+        send({ event: "Progress", data: { chunkLength: 1 } });
+      }
+      return 9002;
+    },
+    "plugin:updater|install": () => undefined,
+    "plugin:process|restart": () => undefined,
+    "plugin:resources|close": () => undefined,
     "plugin:dialog|open": (a) => (a.options.directory ? "C:\\Users\\alex\\Sync" : "C:\\Users\\alex\\file.csv"),
     "plugin:dialog|save": (a) => `C:\\Users\\alex\\${a.options.defaultPath ?? "file"}`,
     "plugin:clipboard-manager|write_text": (a) => void (clipboard = a.text),

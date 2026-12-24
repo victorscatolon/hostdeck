@@ -9,6 +9,7 @@ pub mod notes;
 pub mod secret;
 pub mod ssh;
 pub mod sync;
+pub mod template;
 
 pub use error::{Error, ErrorCode, Result};
 pub use hlc::{Clock, Hlc};

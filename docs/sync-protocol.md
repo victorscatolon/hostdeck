@@ -138,7 +138,7 @@ content goes apart, in pieces of 4 MiB, written once and never compacted
 ## Secrets
 
 Off by default; the option belongs to each device and controls what it **sends**. When turned on, the existing secrets are
-enqueued. Received secrets are always applied. Turning it off does not delete those already sent: for that, turn it off
+enqueued. Received secrets are always applied. A record that refers to a secret, such as a credential, syncs without it. Turning it off does not delete those already sent: for that, turn it off
 everywhere and rotate the key.
 
 `workspace`, `knownHost` and `syncConfig` are never sent, and are refused if they arrive. Query history is not a record and

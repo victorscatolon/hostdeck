@@ -80,7 +80,10 @@ pub async fn secret_reveal(app: App<'_>, id: String) -> Result<String> {
 
 #[tauri::command]
 pub async fn secret_copy(app: App<'_>, id: String) -> Result<()> {
-    let value = app.store.secret_get(&id).await?;
+    copy_secret(&app, app.store.secret_get(&id).await?).await
+}
+
+pub async fn copy_secret(app: &App<'_>, value: Secret) -> Result<()> {
     let seconds = app.store.preferences().await?.clear_clipboard_seconds;
     let clipboard = app.clipboard.clone();
     let after = (seconds > 0).then(|| Duration::from_secs(seconds.into()));

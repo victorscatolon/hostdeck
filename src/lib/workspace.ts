@@ -38,6 +38,7 @@ function parsePane(v: unknown): PaneSpec | null {
   switch (v.kind) {
     case "tunnels":
     case "snippets":
+    case "credentials":
     case "identities":
     case "sync":
     case "settings":

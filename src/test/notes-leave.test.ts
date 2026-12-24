@@ -1,24 +1,23 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const app = vi.hoisted(() => ({ relaunch: vi.fn(() => Promise.resolve()), install: vi.fn(() => Promise.resolve()) }));
-vi.mock("@tauri-apps/api/app", () => ({ getVersion: () => Promise.resolve("1.0.0") }));
-vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: app.relaunch }));
-vi.mock("@tauri-apps/plugin-updater", () => ({ check: () => Promise.resolve({ version: "2.0.0", downloadAndInstall: app.install, close: () => Promise.resolve() }) }));
-import AboutSection from "@/components/AboutSection.vue";
-import { i18n } from "@/i18n";
 import { discardNote, openNoteDoc } from "@/lib/notes/doc";
 import { useUi } from "@/stores/ui";
+import { useUpdates } from "@/stores/updates";
 import { useVault } from "@/stores/vault";
 
 let failing = true;
+let calls: string[] = [];
 beforeEach(async () => {
   setActivePinia(createPinia());
+  calls = [];
   mockIPC((cmd) => {
+    calls.push(cmd);
     if (cmd === "vault_status") return { state: "unlocked" };
     if (cmd === "updates_enabled") return true;
+    if (cmd === "update_prepare") return false;
+    if (cmd === "plugin:updater|check") return { rid: 1, currentVersion: "0.1.0", version: "0.2.0", body: "", rawJson: {} };
+    if (cmd === "plugin:updater|download") return 2;
     if (cmd === "note_get") return { meta: { id: "a", name: "A", updatedAt: 0 }, body: "", revision: "1" };
     if (cmd === "note_save" && failing) throw Object.assign(new Error(), { code: "io" });
     return { revision: "2", updatedAt: 1 };
@@ -31,33 +30,29 @@ afterEach(() => {
 });
 
 describe("leaving for an update", () => {
-  it("saves the notes first, and asks when it cannot, before installing and before restarting", async () => {
+  it("saves the notes first, and asks when it cannot, before the core closes", async () => {
     const doc = openNoteDoc("a");
     await vi.waitFor(() => expect(doc.status.value).toBe("saved"));
     doc.set("typed", {});
-    const w = mount(AboutSection, { global: { plugins: [i18n] } });
-    await flushPromises();
-    await w.get("button").trigger("click");
-    await flushPromises();
+    const updates = useUpdates();
+    await updates.look();
+    await updates.download();
+    expect(updates.state).toBe("ready");
+
+    const refused = updates.install();
     const ui = useUi();
-    await w.get("button").trigger("click");
     await vi.waitFor(() => expect(ui.dialogs).toHaveLength(1));
     (ui.dialogs[0].props as { resolve: (v: boolean) => void }).resolve(false);
     ui.close(ui.dialogs[0].id);
-    await flushPromises();
-    expect(app.install).not.toHaveBeenCalled();
+    await refused;
+    expect(calls).not.toContain("update_prepare");
+
     failing = false;
-    await w.get("button").trigger("click");
-    await vi.waitFor(() => expect(app.install).toHaveBeenCalledOnce());
-    await flushPromises();
-    failing = true;
-    doc.set("typed again", {});
-    await w.get("button").trigger("click");
-    await vi.waitFor(() => expect(ui.dialogs).toHaveLength(1));
-    expect(app.relaunch).not.toHaveBeenCalled();
-    (ui.dialogs[0].props as { resolve: (v: boolean) => void }).resolve(true);
-    await vi.waitFor(() => expect(app.relaunch).toHaveBeenCalledOnce());
+    calls = [];
+    await updates.install();
+    expect(calls.indexOf("note_save")).toBeGreaterThanOrEqual(0);
+    expect(calls.indexOf("note_save")).toBeLessThan(calls.indexOf("update_prepare"));
+    expect(calls).toContain("plugin:updater|install");
     doc.release();
-    w.unmount();
   });
 });

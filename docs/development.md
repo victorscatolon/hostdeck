@@ -27,6 +27,7 @@ pnpm tauri dev
 | `pnpm typecheck`, `pnpm lint`, `pnpm test` | Types, ESLint and the frontend unit tests |
 | `pnpm build` | Production bundle of the frontend, in `dist/` |
 | `pnpm check:bundle` | Checks that `dist/` has no simulator, `eval` or remote resource, and shows its size |
+| `pnpm notices` | Collects the third-party licences the app shows; `pnpm tauri build` runs it |
 | `cargo test --workspace` | Rust tests that need no service |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lints |
 | `cargo fmt --all` | Formatting |
@@ -64,8 +65,16 @@ All ports are on 127.0.0.1:
 | ProFTPD | 42221 (FTP and FTPS) | `deck` / `deck-test`; `MLSD` and `MFMT`; data on 42170–42189 |
 | MySQL 8.4 | 43306 | `deck` / `deck-test` (root: `hostdeck-test`), database `hostdeck`; `mysql:3306` from inside SSH |
 | PostgreSQL 17 | 45432 | `deck` / `deck-test`, database `hostdeck`; `postgres:5432` from inside SSH |
+| ClickHouse | 48123 (HTTP) | `deck` / `deck-test`, database `hostdeck` |
+| MongoDB 8 | 47017 | `deck` / `deck-test`, database `hostdeck` |
+| Redis 8 | 46379 | password `deck-test` |
+| SQL Server 2022 | 41433 | `sa` / `Deck-test-2026` |
+| Oracle 23ai Free | 41521 | `system` / `deck-test`, service `FREEPDB1` |
 | MinIO | 49000 | `hostdeck` / `hostdeck-test` |
 | WebDAV | 48080 | `deck` / `deck-test` |
+
+SQL Server and Oracle need about 4 GB of memory, so they only start with `--profile heavy`, or by name:
+`docker compose -f docker/compose.yml up -d sqlserver oracle`. Their tests fail without them.
 
 These credentials and the key only serve the local test containers.
 
@@ -94,11 +103,12 @@ the app. See [ADR 0055](decisions/0055-ipc-simulator.md).
 
 | Parameter | Effect |
 |---|---|
-| `theme=light`, `locale=pt-BR` | Initial preferences |
+| `theme=light`, `locale=pt-BR` | Initial preferences; `theme` also takes the ids in `src/lib/app-themes.ts` |
 | `state=missing`, `state=locked` | Vault not created, or locked |
 | `empty` | No saved data |
 | `transfers` | Transfers in the queue |
 | `nogpu` | Terminal without WebGL |
+| `update` | A new version is available |
 
 With it running, in another terminal:
 
@@ -145,7 +155,8 @@ Its build has its own identifier, so it can run with the installed app open. `SH
 - Errors are `hostdeck_core::Error`, with an `ErrorCode` the interface can translate. No secrets in messages, logs or `Debug`:
   use `Secret` for anything sensitive.
 - Long operations accept a `CancellationToken`. Large data is streamed.
-- TLS is always `rustls` with `ring`: no OpenSSL, no `aws-lc`. SQLite is always the workspace's `sqlx`, so that there is a
+- TLS is always `rustls` with `ring`: no OpenSSL, no `aws-lc`. The only exception is
+  the Oracle client, which compiles `aws-lc`; see [ADR 0063](decisions/0063-more-database-engines.md). SQLite is always the workspace's `sqlx`, so that there is a
   single copy of `libsqlite3`.
 - A dependency used by several crates goes in `[workspace.dependencies]`; one used by a single crate goes in that crate. Enable
   only the features you need.

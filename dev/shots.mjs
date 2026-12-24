@@ -48,6 +48,19 @@ const note = async (p, name) => {
   await p.waitForTimeout(600);
 };
 
+const openDb = async (p, name) => {
+  await p.locator("aside").getByText(name, { exact: true }).dblclick();
+  await p.locator(".cm-content").first().waitFor();
+  await p.getByRole("treeitem").first().waitFor();
+};
+const openNode = async (p, ...names) => {
+  for (const name of names) {
+    await p.getByRole("treeitem", { name }).first().click();
+    await p.keyboard.press("ArrowRight");
+    await p.waitForTimeout(250);
+  }
+};
+
 /** [name, theme, width, height, query, steps] */
 const scenes = [
   ["vault-create", "light", 1280, 800, "state=missing"],
@@ -61,6 +74,7 @@ const scenes = [
   ["vault-locked", "dark", 1280, 800, "state=locked"],
   ["deck-dark", "dark", 1440, 900, ""],
   ["deck-light", "light", 1440, 900, ""],
+  ...["claude", "github-dark", "dracula", "ayu-dark"].flatMap((v) => [[`theme-${v}-deck`, v, 1280, 800, ""], [`theme-${v}-terminal`, v, 1280, 800, "", terminal]]),
   ["deck-narrow", "dark", 860, 640, ""],
   ["deck-empty", "light", 1280, 800, "empty"],
   ["deck-pt", "light", 1280, 800, "locale=pt-BR"],
@@ -165,6 +179,21 @@ const scenes = [
       await p.waitForTimeout(250);
     }
   }],
+  ["database-redis", "dark", 1280, 800, "", async (p) => {
+    await openDb(p, "cache");
+    await openNode(p, "db0", /^keys/i);
+    await p.getByRole("treeitem", { name: /cart:1042/ }).dblclick();
+  }],
+  ["database-mongodb", "light", 1280, 800, "", async (p) => {
+    await openDb(p, "catalog");
+    await openNode(p, "shop", /collections/i);
+    await p.getByRole("treeitem", { name: /orders/ }).dblclick();
+  }],
+  ["database-mongodb-form", "dark", 1280, 900, "", async (p) => {
+    await p.locator("aside").getByText("catalog", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: /^edit/i }).click();
+    await p.getByRole("dialog").getByRole("combobox", { name: "Type" }).click();
+  }],
   ["database-export", "dark", 1280, 800, "", async (p) => {
     await database(p);
     await p.getByRole("button", { name: /export/i }).first().click();
@@ -228,7 +257,7 @@ await Promise.all(
   Array.from({ length: 4 }, async () => {
     for (let s = queue.shift(); s; s = queue.shift()) {
       const [name, theme, width, height, query, steps] = s;
-      const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce", colorScheme: theme, locale: "en-US" });
+      const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce", colorScheme: theme === "light" ? "light" : "dark", locale: "en-US" });
       await context.addInitScript(() => Object.freeze(Object.prototype));
       const page = await context.newPage();
       const problems = [];

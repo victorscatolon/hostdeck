@@ -60,7 +60,7 @@ async fn winscp() {
     .concat();
     std::fs::write(&file, text).unwrap();
     let source = ImportSource::Winscp;
-    let preview = hostdeck_import::preview(&store, source, Some(file.clone()))
+    let preview = hostdeck_import::preview(&store, source, Some(file.clone()), None, None)
         .await
         .unwrap();
     let by = |name: &str| {
@@ -80,7 +80,7 @@ async fn winscp() {
     assert!(preview.entries.iter().all(|e| !e.exists));
 
     let ids = ["internal", "Gateway", "master", "ftp"].map(|n| by(n).id);
-    let made = hostdeck_import::run(&store, source, Some(file.clone()), &ids)
+    let made = hostdeck_import::run(&store, source, Some(file.clone()), None, &ids, None)
         .await
         .unwrap();
     assert_eq!(
@@ -116,12 +116,12 @@ async fn winscp() {
     assert_eq!(host("internal").group_id.as_ref(), Some(&groups[0].id));
     assert!(host("master").group_id.is_none());
 
-    let again = hostdeck_import::preview(&store, source, Some(file.clone()))
+    let again = hostdeck_import::preview(&store, source, Some(file.clone()), None, None)
         .await
         .unwrap();
     let repeated = again.entries.iter().filter(|e| e.exists).count();
     assert_eq!(repeated, 4);
-    let error = hostdeck_import::run(&store, source, Some(file), &[by("s3").id]).await;
+    let error = hostdeck_import::run(&store, source, Some(file), None, &[by("s3").id], None).await;
     assert_eq!(error.unwrap_err().code, ErrorCode::Unsupported);
 }
 
@@ -142,8 +142,8 @@ async fn dbeaver() {
                "configuration": { "host": "localhost", "port": "3306", "handlers": tunnel } },
         "c": { "provider": "sqlite", "driver": "sqlite_jdbc", "name": "file",
                "configuration": { "database": "C:/data/x.db" } },
-        "d": { "provider": "oracle", "driver": "oracle_thin", "name": "legado",
-               "configuration": { "host": "o", "port": "1521" } }
+        "d": { "provider": "db2", "driver": "db2", "name": "legado",
+               "configuration": { "host": "o", "port": "50000" } }
     } });
     std::fs::write(&file, sources.to_string()).unwrap();
     let secrets = json!({
@@ -163,7 +163,7 @@ async fn dbeaver() {
     std::fs::write(&config, [&iv[..], body].concat()).unwrap();
 
     let source = ImportSource::Dbeaver;
-    let preview = hostdeck_import::preview(&store, source, Some(file.clone()))
+    let preview = hostdeck_import::preview(&store, source, Some(file.clone()), None, None)
         .await
         .unwrap();
     let by = |name: &str| {
@@ -176,9 +176,9 @@ async fn dbeaver() {
     };
     assert_eq!(by("shop").target, "app@db:5433/app");
     assert_eq!(by("through the tunnel").via, ["bob@gw:22"]);
-    assert_eq!(by("legado").unsupported.as_deref(), Some("oracle_thin"));
+    assert_eq!(by("legado").unsupported.as_deref(), Some("db2"));
     let ids = ["shop", "through the tunnel", "file"].map(|n| by(n).id);
-    let made = hostdeck_import::run(&store, source, Some(file.clone()), &ids)
+    let made = hostdeck_import::run(&store, source, Some(file.clone()), None, &ids, None)
         .await
         .unwrap();
     assert_eq!((made.hosts, made.databases), (1, 3));
@@ -211,24 +211,26 @@ async fn dbeaver() {
     assert!(db("shop").read_only);
     assert_eq!(db("file").driver, DbDriver::Sqlite);
     assert_eq!(db("file").file_path.as_deref(), Some("C:/data/x.db"));
-    let again = hostdeck_import::preview(&store, source, Some(file.clone()))
+    let again = hostdeck_import::preview(&store, source, Some(file.clone()), None, None)
         .await
         .unwrap();
     assert_eq!(again.entries.iter().filter(|e| e.exists).count(), 3);
 
     // Master password on the project: the connections remain visible, only the passwords do not.
     std::fs::write(&config, [1u8; 48]).unwrap();
-    let locked = hostdeck_import::preview(&store, source, Some(file.clone()))
+    let locked = hostdeck_import::preview(&store, source, Some(file.clone()), None, None)
         .await
         .unwrap();
     let shop = locked.entries.iter().find(|e| e.name == "shop").unwrap();
     assert_eq!(shop.password, ImportPassword::Unreadable);
 
     std::fs::write(&file, "{}").unwrap();
-    let error = hostdeck_import::preview(&store, source, Some(file))
+    let error = hostdeck_import::preview(&store, source, Some(file), None, None)
         .await
         .unwrap_err();
     assert_eq!(error.code, ErrorCode::InvalidInput);
-    let missing = hostdeck_import::preview(&store, source, Some(dir.path().join("nothing"))).await;
+    let missing =
+        hostdeck_import::preview(&store, source, Some(dir.path().join("nothing")), None, None)
+            .await;
     assert_eq!(missing.unwrap_err().code, ErrorCode::NotFound);
 }

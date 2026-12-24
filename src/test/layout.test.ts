@@ -45,6 +45,10 @@ describe("saved workspace", () => {
     expect(shape(back!.tabs[0].root)).toEqual(shape(grid()));
     expect(back!.tabs[0].root.id).not.toBe(grid().id);
   });
+  it("restores the page of the keys", () => {
+    const root = leaf({ kind: "credentials" });
+    expect(leaves(parseLayout(toJson({ version: 1, active: 0, tabs: [{ root }] }))!.tabs[0].root)[0].pane).toEqual({ kind: "credentials" });
+  });
   it("discards only what is invalid", () => {
     const bad = { type: "split", dir: "row", sizes: ["x"], children: [{ type: "leaf", pane: { kind: "nothing" } }, { type: "leaf", pane: { kind: "terminal", source: { type: "ssh", hostId: "h" } } }] };
     const parsed = parseLayout({ version: 1, active: 9, tabs: [{ root: bad }, null, { root: { type: "leaf", pane: { kind: "editor", file: {} } } }] });

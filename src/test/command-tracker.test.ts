@@ -23,6 +23,17 @@ function shell(cols = 40) {
 }
 
 describe("command history", () => {
+  it("leaves out only the line that got a secret", async () => {
+    const s = shell();
+    await s.print("$ ");
+    await s.type("export T=");
+    s.tracker.hide();
+    await s.print("abc");
+    await s.enter("$ ");
+    await s.type("ls");
+    await s.enter("$ ");
+    expect(s.found).toEqual(["ls"]);
+  });
   it("reads what the shell shows, not what was typed", async () => {
     const s = shell();
     await s.print("me@web:~$ ");

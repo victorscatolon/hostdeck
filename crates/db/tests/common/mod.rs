@@ -17,9 +17,14 @@ pub fn unique(prefix: &str) -> String {
 }
 
 pub fn target(driver: DbDriver) -> DbTarget {
-    let (port, user, password) = match driver {
-        DbDriver::Mysql => (43306, "root", "hostdeck-test"),
-        _ => (45432, "deck", "deck-test"),
+    let (port, user, password, database) = match driver {
+        DbDriver::Mysql => (43306, "root", "hostdeck-test", "hostdeck"),
+        DbDriver::Sqlserver => (41433, "sa", "Deck-test-2026", "master"),
+        DbDriver::Oracle => (41521, "system", "deck-test", "FREEPDB1"),
+        DbDriver::Clickhouse => (48123, "deck", "deck-test", "hostdeck"),
+        DbDriver::Mongodb => (47017, "deck", "deck-test", "hostdeck"),
+        DbDriver::Redis => (46379, "", "deck-test", "0"),
+        DbDriver::Postgres | DbDriver::Sqlite => (45432, "deck", "deck-test", "hostdeck"),
     };
     DbTarget {
         connection_id: "test".into(),
@@ -29,9 +34,12 @@ pub fn target(driver: DbDriver) -> DbTarget {
         server_name: None,
         username: user.into(),
         password: Some(Secret::new(password)),
-        database: Some("hostdeck".into()),
+        database: Some(database.into()),
         file_path: None,
-        tls: TlsMode::Preferred,
+        tls: match driver {
+            DbDriver::Oracle => TlsMode::Disabled,
+            _ => TlsMode::Preferred,
+        },
         ca_cert_path: None,
         read_only: false,
     }
@@ -53,20 +61,47 @@ pub async fn with_database<F: Future<Output = ()> + Send + 'static>(
 ) {
     let name = unique("hd");
     let admin = open(target(driver)).await.unwrap();
-    ok(&admin, &format!("CREATE DATABASE {name}")).await;
-    let t = DbTarget {
-        database: Some(name.clone()),
-        ..target(driver)
-    };
-    let outcome = tokio::spawn(test(t)).await;
-    let force = if driver == DbDriver::Postgres {
-        " WITH (FORCE)"
+    let mut t = target(driver);
+    if driver == DbDriver::Oracle {
+        // There, a schema is a user.
+        ok(
+            &admin,
+            &format!("CREATE USER {name} IDENTIFIED BY \"deck-test\" QUOTA UNLIMITED ON users"),
+        )
+        .await;
+        ok(
+            &admin,
+            &format!("GRANT DB_DEVELOPER_ROLE, ALTER SYSTEM TO {name}"),
+        )
+        .await;
+        t.username = name.clone();
     } else {
-        ""
+        ok(&admin, &format!("CREATE DATABASE {name}")).await;
+        t.database = Some(name.clone());
+    }
+    let outcome = tokio::spawn(test(t)).await;
+    let drop = match driver {
+        DbDriver::Postgres => format!("DROP DATABASE {name} WITH (FORCE)"),
+        DbDriver::Oracle => format!("DROP USER {name} CASCADE"),
+        _ => format!("DROP DATABASE {name}"),
     };
-    confirmed(&admin, &format!("DROP DATABASE {name}{force}"), &[&name])
-        .await
-        .unwrap();
+    if driver == DbDriver::Sqlserver {
+        ok(
+            &admin,
+            &format!("ALTER DATABASE {name} SET SINGLE_USER WITH ROLLBACK IMMEDIATE"),
+        )
+        .await;
+    }
+    let mut dropped = confirmed(&admin, &drop, &[&name]).await;
+    for _ in 0..50 {
+        if dropped.is_ok() {
+            break;
+        }
+        // The sessions of the test may still be closing.
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        dropped = confirmed(&admin, &drop, &[&name]).await;
+    }
+    dropped.unwrap();
     admin.close().await;
     if let Err(e) = outcome {
         std::panic::resume_unwind(e.into_panic());
@@ -278,7 +313,7 @@ pub async fn eventually<F: Future<Output = bool>>(what: &str, check: impl Fn() -
     panic!("did not happen: {what}");
 }
 
-/// Edits common to the three databases over `t (id key, name text)` with (1,'a'), (2,'b'), (3,'c').
+/// Edits common to the databases over `t (id key, name text)` with (1,'a'), (2,'b'), (3,'c').
 pub async fn edits_are_safe(s: &Arc<dyn DbSession>, other: &Arc<dyn DbSession>, t: &TableRef) {
     let select = "SELECT * FROM t ORDER BY id";
     let set = last(s, select).await;
@@ -340,7 +375,12 @@ pub async fn edits_are_safe(s: &Arc<dyn DbSession>, other: &Arc<dyn DbSession>, 
     assert_eq!(last(other, select).await.text()[0][1], nasty);
 
     // Inside the user's transaction, it only takes effect after their COMMIT.
-    ok(s, "BEGIN").await;
+    let begin = if s.server_version().contains("SQL Server") {
+        "BEGIN TRANSACTION"
+    } else {
+        "BEGIN"
+    };
+    ok(s, begin).await;
     assert_eq!(
         s.apply_edits(t, &[update("1", Some("in transaction"))])
             .await

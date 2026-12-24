@@ -666,3 +666,52 @@ async fn keychain_unlock() {
     store.lock();
     assert!(store.unlock_with_keychain().await.is_err());
 }
+
+#[tokio::test]
+async fn credentials_go_with_their_values() {
+    use hostdeck_core::model::{Credential, CredentialField};
+    let (_dir, store) = new_store().await;
+    let main = store.secret_set(None, &pw("ghp_Main0123")).await.unwrap();
+    let extra = store
+        .secret_set(None, &pw("line one is long\nSecond-Line-9"))
+        .await
+        .unwrap();
+    let word = store.secret_set(None, &pw("postgres")).await.unwrap();
+    let saved = store
+        .save(&Credential {
+            name: "GitHub".into(),
+            secret_id: Some(main.clone()),
+            fields: vec![CredentialField {
+                id: "f".into(),
+                label: "Recovery".into(),
+                secret_id: Some(extra.clone()),
+            }],
+            // Not on this device.
+            totp_secret_id: Some("missing".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(saved.value_id(None), Some(main.as_str()));
+    assert_eq!(saved.value_id(Some("f")), Some(extra.as_str()));
+    assert_eq!(saved.value_id(Some("other")), None);
+
+    for (text, reveals) in [
+        ("export T=ghp_Main0123", true),
+        ("echo Second-Line-9 | cat", true),
+        ("psql -U postgres", false),
+        ("ls", false),
+    ] {
+        assert_eq!(store.reveals_secret(text).await.unwrap(), reveals, "{text}");
+    }
+
+    store
+        .delete_json(EntityKind::Credential, &saved.id)
+        .await
+        .unwrap();
+    assert!(store.get::<Credential>(&saved.id).await.is_err());
+    assert!(store.secret_get(&main).await.is_err());
+    assert!(store.secret_get(&extra).await.is_err());
+    assert!(store.secret_get(&word).await.is_ok());
+    assert!(!store.reveals_secret("ghp_Main0123").await.unwrap());
+}

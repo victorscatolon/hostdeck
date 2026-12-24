@@ -358,6 +358,7 @@ impl Driver for Sqlite {
         Ok(ExplainPlan {
             sql: format!("EXPLAIN QUERY PLAN {sql}"),
             executes: false,
+            ..ExplainPlan::default()
         })
     }
 }

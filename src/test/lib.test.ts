@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { computed, reactive } from "vue";
+import type { CredentialRef } from "@/ipc/bindings/CredentialRef";
 import type { FileEntry } from "@/ipc/bindings/FileEntry";
 import type { Group } from "@/ipc/bindings/Group";
 import { comboFromEvent, displayCombo, isValidCombo, normalizeCombo } from "@/lib/combo";
 import { compareNumText } from "@/lib/decimal";
+import { splitCredentials } from "@/lib/engines";
 import { toAppError } from "@/lib/errors";
 import { arrange } from "@/lib/file-list";
 import { score } from "@/lib/fuzzy";
 import { baseName, crumbs, dirName, formatMode, isInside, joinPath } from "@/lib/paths";
 import { QueryRun } from "@/lib/query-run";
-import { fillSnippet, snippetVars } from "@/lib/snippet";
-import { completionSchema, selectAll } from "@/lib/sql";
+import { newCredential } from "@/lib/defaults";
+import { credentialValues, fillSnippet, snippetCredentials, snippetVars } from "@/lib/snippet";
+import { completionSchema, defaultSchema, selectAll } from "@/lib/sql";
 import { buildForest, descendants, flatten, prune } from "@/lib/tree";
 
 describe("exact numeric order in text", () => {
@@ -40,6 +44,21 @@ describe("exact numeric order in text", () => {
 });
 
 describe("snippets", () => {
+  it("notices a credential chosen in a form", () => {
+    const byId = new Map([["c", { ...newCredential(), id: "c", secretId: "s" }]]);
+    const form = reactive<{ body: string; credentials: Record<string, CredentialRef> }>({ body: "{{a}}", credentials: {} });
+    const bound = computed(() => snippetCredentials(form, byId));
+    expect(bound.value).toEqual({});
+    form.credentials.a = { credentialId: "c", fieldId: null };
+    expect(Object.keys(bound.value)).toEqual(["a"]);
+  });
+  it("fills variables with credentials that still exist", () => {
+    const c = { ...newCredential(), id: "c", name: "GitHub", secretId: "s1", totpSecretId: "s3", fields: [{ id: "f", label: "Recovery", secretId: "s2" }, { id: "g", label: "Empty", secretId: null }] };
+    const ref = (credentialId: string, fieldId: string | null = null) => ({ credentialId, fieldId });
+    const credentials = { a: ref("c"), b: ref("c", "f"), gone: ref("x"), empty: ref("c", "g"), unused: ref("c") };
+    expect(snippetCredentials({ body: "{{a}} {{b}} {{gone}} {{empty}} {{toString}}", credentials }, new Map([["c", c]]))).toEqual({ a: ref("c"), b: ref("c", "f") });
+    expect(credentialValues([c]).map((v) => [v.label, v.secretId])).toEqual([["GitHub", "s1"], ["GitHub: Recovery", "s2"]]);
+  });
   it("lists variables once, with the first default", () => {
     expect(snippetVars("x {{a}} {{b:1 2}} {{a:z}} {{ação}}")).toEqual([
       { name: "a", initial: "z" },
@@ -138,7 +157,30 @@ describe("query result", () => {
 it("SQL names are quoted according to the database", () => {
   expect(selectAll({ schema: 'a"b', name: "t" }, "postgres")).toBe('SELECT * FROM "a""b"."t";');
   expect(selectAll({ schema: null, name: "a`b" }, "mysql")).toBe("SELECT * FROM `a``b`;");
+  expect(selectAll({ schema: "dbo", name: "a]b" }, "sqlserver")).toBe("SELECT * FROM [dbo].[a]]b];");
+  expect(selectAll({ schema: "APP", name: 'a"b' }, "oracle")).toBe('SELECT * FROM "APP"."a""b";');
+  expect(selectAll({ schema: null, name: "a\\`b" }, "clickhouse")).toBe("SELECT * FROM `a\\\\``b`;");
+  expect(selectAll({ schema: "shop", name: 'a"b' }, "mongodb")).toBe('db.getSiblingDB("shop").getCollection("a\\"b").find({})');
   expect(completionSchema([{ schema: "s", name: "t", columns: ["x"] }, { schema: null, name: "__proto__", columns: [] }])).toMatchObject({ s: { t: ["x"] } });
+});
+
+it("each Redis type is read with its command", () => {
+  const read = (name: string, type: string | null, schema: string | null = null) => selectAll({ schema, name }, "redis", type);
+  expect(read("cart:1", "hash")).toBe('HGETALL "cart:1"');
+  expect(read("k", "list", "db3")).toBe('SELECT 3\nLRANGE "k" 0 999');
+  expect(read('a "b"\n\u0001', "string")).toBe('GET "a \\"b\\"\\n\\x01"');
+  expect(read("k", "unknown")).toBe('TYPE "k"');
+});
+
+it("the default schema depends on the database", () => {
+  const of = (driver: "postgres" | "sqlserver" | "oracle" | "clickhouse" | "mysql", database: string | null = null) => defaultSchema({ driver, database, username: "app" });
+  expect([of("postgres", "shop"), of("sqlserver", "shop"), of("oracle", "XE"), of("clickhouse"), of("mysql", "shop"), of("mysql")]).toEqual(["public", "dbo", "APP", "default", "shop", null]);
+});
+
+it("the password leaves the MongoDB address", () => {
+  expect(splitCredentials("mongodb+srv://ana:p%40ss:1@cluster.example.net/shop?x=1")).toEqual({ address: "mongodb+srv://cluster.example.net/shop?x=1", username: "ana", password: "p@ss:1" });
+  expect(splitCredentials("mongodb://h/a@b")).toBeNull();
+  expect(splitCredentials("db.example.com")).toBeNull();
 });
 
 it("any rejection becomes an AppError", () => {

@@ -68,6 +68,7 @@ and limits are those of the moment of the decision.
 | [0054](0054-csp-and-frozen-prototype.md) | Strict CSP and frozen prototype |
 | [0055](0055-ipc-simulator.md) | Development-only IPC simulator |
 | [0056](0056-window-closing-and-updates.md) | Window and updates |
+| [0057](0057-automatic-updates-and-releases.md) | Automatic updates and releases |
 
 ## Import
 
@@ -76,6 +77,15 @@ and limits are those of the moment of the decision.
 | [0060](0060-importing-from-other-programs.md) | Importing from WinSCP and DBeaver |
 | [0061](0061-terminal-command-history.md) | Terminal command history |
 | [0062](0062-database-groups.md) | Groups for databases |
+| [0063](0063-more-database-engines.md) | SQL Server, Oracle, ClickHouse, MongoDB and Redis |
+
+## Credentials
+
+| ADR | Decision |
+|---|---|
+| [0080](0080-credentials.md) | Credentials as records of their own |
+| [0081](0081-secrets-in-a-shell.md) | Secrets in a shell |
+| [0082](0082-importing-credentials.md) | Importing credentials |
 
 ## Notes
 

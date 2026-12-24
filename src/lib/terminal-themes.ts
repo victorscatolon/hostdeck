@@ -1,6 +1,7 @@
 import type { ITheme } from "@xterm/xterm";
 import { t } from "@/i18n";
 import { PALETTES } from "./terminal-palettes";
+import { appTheme } from "@/lib/app-themes";
 
 const dark: ITheme = {
   background: "#0f1516",
@@ -76,4 +77,4 @@ const NAMES = new Map(PALETTES.map(([id, name]) => [id, name]));
 export const themeName = (id: string) => NAMES.get(id) ?? t(`settings.terminalTheme.${(OWN_THEMES as readonly string[]).includes(id) ? id : "hostdeck"}`);
 
 /** An unknown name, from another version, falls back to the app's theme. */
-export const terminalTheme = (name: string, appDark: boolean): ITheme => THEMES.get(name) ?? (appDark ? dark : light);
+export const terminalTheme = (name: string, app: string): ITheme => THEMES.get(name) ?? appTheme(app)?.terminal ?? (app === "dark" ? dark : light);

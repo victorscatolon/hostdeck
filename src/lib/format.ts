@@ -27,6 +27,9 @@ export function formatDate(ms: number | null): string {
   });
 }
 
+/** Day without a time, as `YYYY-MM-DD`; the time zone does not move it. */
+export const formatDay = (day: string) => new Date(day).toLocaleDateString(locale(), { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit" });
+
 export function formatDuration(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)} ms`;
   const s = ms / 1000;
