@@ -30,6 +30,8 @@ No version has been published yet. This is what the first one will include.
   Encrypted backup to a file.
 - **Interface:** light and dark themes, plus Claude, GitHub Dark, Dracula and Ayu Dark, in English and Brazilian Portuguese.
   The licenses of the third-party software and fonts are in Preferences, under About.
+- **Updates:** the app tells when there is a new version, and downloads and installs it when you ask. The automatic check can be
+  turned off in Preferences, under About.
 
 ### Security
 

@@ -471,6 +471,8 @@ pub struct Preferences {
     pub sync_interval_minutes: u32,
     pub external_editor: Option<String>,
     pub query_page_size: u32,
+    /// Looks for a new version when the app opens and once a day.
+    pub check_updates: bool,
 }
 
 impl Default for Preferences {
@@ -490,6 +492,7 @@ impl Default for Preferences {
             sync_interval_minutes: 5,
             external_editor: None,
             query_page_size: 500,
+            check_updates: true,
         }
     }
 }

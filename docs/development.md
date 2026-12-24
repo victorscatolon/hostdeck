@@ -100,6 +100,7 @@ the app. See [ADR 0055](decisions/0055-ipc-simulator.md).
 | `empty` | No saved data |
 | `transfers` | Transfers in the queue |
 | `nogpu` | Terminal without WebGL |
+| `update` | A new version is available |
 
 With it running, in another terminal:
 

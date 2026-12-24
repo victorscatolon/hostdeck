@@ -98,7 +98,7 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
   are allowed because the terminal and the editor need them ([ADR 0054](decisions/0054-csp-and-frozen-prototype.md)).
 - The window's permissions are listed one by one in `src-tauri/capabilities/main.json`.
 - There is no telemetry and no crash reporting. The app connects to the servers the user opens, to the sync provider if there
-  is one, and to the update server only when the user asks to check.
+  is one, and to GitHub to look for a new version when it opens and once a day. A preference turns that off.
 - Updates are verified with the public key embedded in the build ([release.md](release.md)).
 - Cryptography comes from established crates (`argon2`, `chacha20poly1305`, `rustls` with `ring`, `russh`). `unsafe` is denied
   in the workspace.

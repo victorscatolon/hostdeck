@@ -323,3 +323,5 @@ export const backupImport = (path: string, password: string) => invoke<void>("ba
 export const opCancel = (opId: string) => invoke<void>("op_cancel", { opId });
 /** False when this version was built without an update server. */
 export const updatesEnabled = () => invoke<boolean>("updates_enabled");
+/** Closes the core when the installer is going to end the process. True if it closed: only a restart is left. */
+export const updatePrepare = () => invoke<boolean>("update_prepare");

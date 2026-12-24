@@ -12,6 +12,7 @@ import { useSync } from "./stores/sync";
 import { useTabs } from "./stores/tabs";
 import { useTransfers } from "./stores/transfers";
 import { useUi } from "./stores/ui";
+import { useUpdates } from "./stores/updates";
 import { useVault } from "./stores/vault";
 import Toasts from "./components/Toasts.vue";
 import VaultScreen from "./views/VaultScreen.vue";
@@ -38,6 +39,8 @@ async function start() {
   ]);
   started.value = true;
   for (const r of results) if (r.status === "rejected") ui.fail(r.reason);
+  // After the preferences, which may turn the check off.
+  void useUpdates().start().catch(ui.fail);
 }
 watch(() => vault.ready, (ready) => ready && void start(), { immediate: true });
 watch(() => vault.ready, (ready) => {

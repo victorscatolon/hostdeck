@@ -146,7 +146,7 @@ export default {
     deleteTitle: "Excluir {name}?", saved: "Workspace {name} salvo", invalid: "Não foi possível abrir {name}", invalidAction: "O formato não é reconhecido. Atualize o Hostdeck ou salve o workspace de novo.",
   },
   status: {
-    label: "Barra de status", online: "Nenhum host conectado | {n} host conectado | {n} hosts conectados", tunnels: "Sem túneis | {n} túnel | {n} túneis", tunnelError: "Há túnel com erro",
+    update: "Atualização {version}", label: "Barra de status", online: "Nenhum host conectado | {n} host conectado | {n} hosts conectados", tunnels: "Sem túneis | {n} túnel | {n} túneis", tunnelError: "Há túnel com erro",
     transfers: "{n} transferência | {n} transferências", noTransfers: "Sem transferências", conflicts: "{n} conflito | {n} conflitos", failed: "{n} falha | {n} falhas", pending: "{n} pendente | {n} pendentes",
   },
   transfers: {
@@ -263,8 +263,14 @@ export default {
     pageSize: "Linhas por página", pageSizeHint: "Mais linhas são buscadas conforme você rola.", lockAfter: "Bloquear após inatividade, em minutos", clearClipboard: "Limpar senha copiada após, em segundos", syncInterval: "Sincronizar a cada, em minutos", zeroOff: "0 desliga.",
     keychain: "Desbloquear pelo chaveiro do sistema", keychainHint: "Quem entrar na sua conta do sistema também abre o cofre.", keychainMissing: "O chaveiro deste sistema não está disponível.", changePassword: "Trocar senha mestra", currentPassword: "Senha atual", passwordChanged: "Senha mestra trocada",
     shortcutsHint: "Clique em um atalho e pressione a nova combinação. Backspace remove, Esc cancela.", changeShortcut: "Mudar o atalho de {name}", press: "Pressione as teclas", unassigned: "Sem atalho", shortcutConflict: "Também em: {name}", resetOne: "Voltar ao padrão", resetAll: "Restaurar todos",
-    update: { idle: "O app só procura atualizações quando você pede.", latest: "Você já usa a versão mais recente.", available: "A versão {version} está disponível.", installed: "Versão {version} instalada. Reinicie para usar.", check: "Procurar atualização", install: "Baixar e instalar", restart: "Reiniciar", disabled: "Esta versão foi compilada sem servidor de atualização." },
     licenses: { title: "Licenças", body: "O Hostdeck é um software livre, sob a licença MIT. Ele inclui programas e fontes de outros projetos.", show: "Ver licenças de terceiros", missing: "Esta versão de desenvolvimento não inclui os textos. Rode `pnpm notices` para gerá-los." },
+  },
+  update: {
+    title: "Hostdeck {version}", view: "Ver atualização", check: "Procurar atualização", download: "Baixar", install: "Instalar e reiniciar", restart: "Reiniciar", later: "Depois", disabled: "Esta versão foi compilada sem servidor de atualização.",
+    automatic: "Procurar atualizações automaticamente", automaticHint: "Ao abrir o app e uma vez por dia. Consulta a versão mais recente no GitHub e não envia dados sobre você.",
+    interruptTitle: "Reiniciar para atualizar?", interruptBody: "Conexões abertas e transferências em andamento serão interrompidas.",
+    state: { idle: "Ainda não verificado.", latest: "Você já usa a versão mais recente.", available: "A versão {version} está disponível.", ready: "A versão {version} está pronta para instalar.", restart: "Reinicie para concluir." },
+    hint: { idle: "Ainda não verificado.", latest: "Você já usa a versão mais recente.", available: "Há uma nova versão disponível.", ready: "Download concluído. O app fecha para instalar.", restart: "Reinicie o Hostdeck para concluir. Se a versão não mudar, tente de novo." },
   },
   field: {
     name: "nome", address: "endereço", port: "porta", groupId: "grupo", parentId: "grupo pai", tags: "tags", color: "cor", favorite: "favorito", environment: "ambiente", identityId: "identidade", username: "usuário", auth: "autenticação", jumpHostIds: "hosts de salto", keepaliveSecs: "keepalive", autoReconnect: "reconexão", startupCommand: "comando inicial",

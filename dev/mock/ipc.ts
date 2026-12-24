@@ -423,6 +423,7 @@ export function install() {
     file_edit_external: () => undefined,
     file_external_overwrite: () => undefined,
     updates_enabled: () => true,
+    update_prepare: () => false,
     folder_compare: async (a): Promise<FolderChange[]> => {
       await wait(400);
       const s = fs(a.source).get(a.source.path)!.filter((e) => e.kind === "file");
@@ -572,7 +573,19 @@ export function install() {
     "plugin:window|set_theme": () => undefined,
     "plugin:window|destroy": () => undefined,
     "plugin:app|version": () => "0.1.0",
-    "plugin:updater|check": () => wait(300).then(() => null),
+    "plugin:updater|check": () => wait(300).then(() => (params.has("update") ? { rid: 9001, currentVersion: "0.1.0", version: "0.2.0", body: "Added\n- Terminal: search in the scrollback.\n\nFixed\n- Files: the queue keeps its order after a retry.", rawJson: {} } : null)),
+    "plugin:updater|download": async (a) => {
+      const send = sender(a.onEvent);
+      send({ event: "Started", data: { contentLength: 4 } });
+      for (let i = 0; i < 4; i++) {
+        await wait(100);
+        send({ event: "Progress", data: { chunkLength: 1 } });
+      }
+      return 9002;
+    },
+    "plugin:updater|install": () => undefined,
+    "plugin:process|restart": () => undefined,
+    "plugin:resources|close": () => undefined,
     "plugin:dialog|open": (a) => (a.options.directory ? "C:\\Users\\alex\\Sync" : "C:\\Users\\alex\\file.csv"),
     "plugin:dialog|save": (a) => `C:\\Users\\alex\\${a.options.defaultPath ?? "file"}`,
     "plugin:clipboard-manager|write_text": (a) => void (clipboard = a.text),

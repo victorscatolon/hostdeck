@@ -22,6 +22,8 @@ use tauri::AppHandle;
 use tokio::sync::mpsc;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
+/// Maximum time to close connections and write what is pending on exit.
+const SHUTDOWN: Duration = Duration::from_secs(8);
 const SYNC_DEBOUNCE: Duration = Duration::from_secs(4);
 
 pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -258,7 +260,16 @@ impl AppState {
         Err(Error::new(ErrorCode::VaultLocked, "vault is locked"))
     }
 
-    pub async fn shutdown(&self) {
+    pub async fn shutdown_in_time(&self) {
+        if tokio::time::timeout(SHUTDOWN, self.shutdown())
+            .await
+            .is_err()
+        {
+            tracing::warn!("shutdown took too long");
+        }
+    }
+
+    async fn shutdown(&self) {
         self.clipboard.clear_now();
         for op in lock(&self.ops).values() {
             op.cancel();

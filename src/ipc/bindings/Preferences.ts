@@ -8,4 +8,8 @@ theme: string, gpuAcceleration: boolean, terminalFontFamily: string, terminalFon
 /**
  * Keeps the commands typed in the terminals, encrypted and only on this device.
  */
-terminalHistory: boolean, transferParallelism: number, lockAfterMinutes: number, clearClipboardSeconds: number, syncIntervalMinutes: number, externalEditor: string | null, queryPageSize: number, };
+terminalHistory: boolean, transferParallelism: number, lockAfterMinutes: number, clearClipboardSeconds: number, syncIntervalMinutes: number, externalEditor: string | null, queryPageSize: number, 
+/**
+ * Looks for a new version when the app opens and once a day.
+ */
+checkUpdates: boolean, };

@@ -17,8 +17,24 @@ once and open terminal, files and databases from it. A database only reachable f
 
 The UI is available in English and Brazilian Portuguese. The images use sample data.
 
-> **Status:** 0.1, before the first release. There are no published installers yet: build it from source. Google Drive,
-> Dropbox and OneDrive have only been tested against a local server, not with real accounts.
+## Download
+
+| System | Latest version |
+|---|---|
+| Windows 10 or later (x64) | [Installer](https://github.com/victorscatolon/hostdeck/releases/latest/download/Hostdeck-windows-x64-setup.exe) |
+| macOS (Apple Silicon and Intel) | [DMG](https://github.com/victorscatolon/hostdeck/releases/latest/download/Hostdeck-macos-universal.dmg) |
+| Linux (x64) | [AppImage](https://github.com/victorscatolon/hostdeck/releases/latest/download/Hostdeck-linux-x64.AppImage), [deb](https://github.com/victorscatolon/hostdeck/releases/latest/download/Hostdeck-linux-x64.deb), [rpm](https://github.com/victorscatolon/hostdeck/releases/latest/download/Hostdeck-linux-x64.rpm) |
+
+The app tells you when there is a new version. All versions are in the
+[releases](https://github.com/victorscatolon/hostdeck/releases).
+
+The installers do not have a Windows or Apple certificate yet, so the system warns the first time:
+
+- **Windows:** in the SmartScreen notice, choose **More info** and then **Run anyway**.
+- **macOS:** try to open the app once, then choose **Open Anyway** in System Settings → Privacy & Security.
+
+> **Status:** early versions. Google Drive, Dropbox and OneDrive have only been tested against a local server, not with real
+> accounts.
 
 ## Development
 
