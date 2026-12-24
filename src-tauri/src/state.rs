@@ -1,0 +1,254 @@
+use crate::clipboard::SecretClipboard;
+use crate::delegate::Delegate;
+use crate::resolve;
+use async_trait::async_trait;
+use hostdeck_core::ssh::SshChannels;
+use hostdeck_core::{Error, ErrorCode, Result};
+use hostdeck_db::{DbSession, QueryHandle};
+use hostdeck_ssh::{LocalTunnel, SshConnection, SshManager, TerminalSession};
+use hostdeck_store::Store;
+use hostdeck_sync::oauth::OAuthClients;
+use hostdeck_sync::{Providers, SshConnector, SyncEngine, SyncOptions, SyncScheduler};
+use hostdeck_transfer::{
+    ExternalEditEvent, ExternalEditor, Files, RemoteProvider, TransferManager, TransferOptions,
+};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::AppHandle;
+use tokio::sync::mpsc;
+use tokio_util::sync::{CancellationToken, DropGuard};
+
+const SYNC_DEBOUNCE: Duration = Duration::from_secs(4);
+
+pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Abre conexões a partir do cadastro. Compartilhado por terminal, arquivos, túneis e sync.
+pub struct Connector {
+    pub store: Store,
+    pub ssh: SshManager,
+    pub delegate: Arc<Delegate>,
+    opening: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+}
+
+impl Connector {
+    pub async fn open(&self, host_id: &str, cancel: &CancellationToken) -> Result<SshConnection> {
+        if let Some(open) = self.ssh.connection(host_id) {
+            // Já conectado: funciona até com o cofre trancado, para não derrubar o que está em uso.
+            if matches!(
+                open.info().state,
+                hostdeck_core::ssh::ConnectionState::Connected
+            ) {
+                return Ok(open);
+            }
+        }
+        // Uma abertura por host, para a senha não ser pedida duas vezes.
+        let turn = lock(&self.opening)
+            .entry(host_id.to_owned())
+            .or_default()
+            .clone();
+        let _turn = turn.lock().await;
+        let target = resolve::ssh_target(self, host_id).await?;
+        self.ssh.connect(target, cancel).await
+    }
+}
+
+#[async_trait]
+impl RemoteProvider for Connector {
+    async fn channels(&self, host_id: &str) -> Result<Arc<dyn SshChannels>> {
+        Ok(Arc::new(
+            self.open(host_id, &CancellationToken::new()).await?,
+        ))
+    }
+}
+
+#[async_trait]
+impl SshConnector for Connector {
+    async fn connect(&self, host_id: &str) -> Result<Arc<dyn SshChannels>> {
+        self.channels(host_id).await
+    }
+}
+
+pub struct OpenDb {
+    pub session: Arc<dyn DbSession>,
+    pub connection_id: String,
+    pub production: bool,
+    /// Arquivo SQLite aberto.
+    pub file_path: Option<String>,
+    /// Fecha com a sessão.
+    pub _tunnel: Option<LocalTunnel>,
+}
+
+pub struct RunningQuery {
+    pub session_id: String,
+    pub handle: Arc<QueryHandle>,
+}
+
+pub struct AppState {
+    pub store: Store,
+    pub connector: Arc<Connector>,
+    pub files: Files,
+    pub transfers: TransferManager,
+    pub external: ExternalEditor,
+    pub external_events: Mutex<Option<mpsc::UnboundedReceiver<ExternalEditEvent>>>,
+    pub providers: Arc<Providers>,
+    pub sync: SyncEngine,
+    _scheduler: SyncScheduler,
+    pub clipboard: Arc<SecretClipboard>,
+    pub terminals: Mutex<HashMap<String, Arc<TerminalSession>>>,
+    pub databases: Mutex<HashMap<String, Arc<OpenDb>>>,
+    pub queries: Mutex<HashMap<String, RunningQuery>>,
+    ops: Arc<Mutex<HashMap<String, CancellationToken>>>,
+    pub transfer_view: Mutex<Option<DropGuard>>,
+    pub last_touch: AtomicU64,
+    pub updates: bool,
+}
+
+/// Operação cancelável por `op_cancel`; descartar a esquece.
+pub struct Op {
+    pub cancel: CancellationToken,
+    id: String,
+    ops: Arc<Mutex<HashMap<String, CancellationToken>>>,
+}
+
+impl Drop for Op {
+    fn drop(&mut self) {
+        lock(&self.ops).remove(&self.id);
+    }
+}
+
+impl AppState {
+    pub async fn start(app: &AppHandle, dir: PathBuf, updates: bool) -> Result<Self> {
+        std::fs::create_dir_all(&dir)?;
+        let store = Store::open(&dir.join("hostdeck.db")).await?;
+        let delegate = Arc::new(Delegate::new(app.clone(), store.clone()));
+        let ssh = SshManager::new(delegate.clone());
+        let connector = Arc::new(Connector {
+            store: store.clone(),
+            ssh,
+            delegate,
+            opening: Mutex::default(),
+        });
+        let files = Files::new(connector.clone());
+        let transfers = TransferManager::new(files.clone(), TransferOptions::default());
+        let (external, external_events) =
+            ExternalEditor::new(files.clone(), Some(dir.join("external-edit")))?;
+        let providers = Arc::new(Providers::new(
+            store.clone(),
+            connector.clone(),
+            oauth_clients(&dir),
+        ));
+        let options = SyncOptions::new(device_name(), std::env::consts::OS);
+        let sync = SyncEngine::new(store.clone(), providers.clone(), options);
+        let scheduler = sync.start(SYNC_DEBOUNCE);
+        Ok(Self {
+            store,
+            connector,
+            files,
+            transfers,
+            external,
+            external_events: Mutex::new(Some(external_events)),
+            providers,
+            sync,
+            _scheduler: scheduler,
+            clipboard: Arc::default(),
+            terminals: Mutex::default(),
+            databases: Mutex::default(),
+            queries: Mutex::default(),
+            ops: Arc::default(),
+            transfer_view: Mutex::default(),
+            last_touch: AtomicU64::new(now_ms()),
+            updates,
+        })
+    }
+
+    pub fn touch(&self) {
+        self.last_touch.store(now_ms(), Ordering::Relaxed);
+    }
+
+    pub fn begin(&self, id: &str) -> Op {
+        let cancel = CancellationToken::new();
+        lock(&self.ops).insert(id.to_owned(), cancel.clone());
+        Op {
+            cancel,
+            id: id.to_owned(),
+            ops: self.ops.clone(),
+        }
+    }
+
+    pub fn cancel_op(&self, id: &str) {
+        if let Some(c) = lock(&self.ops).get(id) {
+            c.cancel();
+        }
+    }
+
+    pub fn terminal(&self, id: &str) -> Result<Arc<TerminalSession>> {
+        lock(&self.terminals)
+            .get(id)
+            .cloned()
+            .ok_or_else(|| Error::not_found("terminal"))
+    }
+
+    pub fn database(&self, id: &str) -> Result<Arc<OpenDb>> {
+        lock(&self.databases)
+            .get(id)
+            .cloned()
+            .ok_or_else(|| Error::new(ErrorCode::NotFound, "database session is closed"))
+    }
+
+    /// Os comandos que leem ou enviam dados do usuário não funcionam com o cofre trancado.
+    pub fn require_unlocked(&self) -> Result<()> {
+        if self.store.is_unlocked() {
+            return Ok(());
+        }
+        Err(Error::new(ErrorCode::VaultLocked, "vault is locked"))
+    }
+
+    pub async fn shutdown(&self) {
+        self.clipboard.clear_now();
+        for op in lock(&self.ops).values() {
+            op.cancel();
+        }
+        lock(&self.terminals).clear();
+        let sessions: Vec<_> = lock(&self.databases).drain().map(|(_, s)| s).collect();
+        futures::future::join_all(sessions.iter().map(|s| s.session.close())).await;
+        for kept in self.external.shutdown().await {
+            tracing::warn!(path = %kept.display(), "external edit kept because it was not uploaded");
+        }
+        self.transfers.shutdown().await;
+        self.connector.ssh.disconnect_all().await;
+        self.store.close().await;
+    }
+}
+
+/// `oauth.json` na pasta de dados substitui os client IDs embutidos na compilação.
+fn oauth_clients(dir: &Path) -> OAuthClients {
+    let embedded = option_env!("HOSTDECK_OAUTH_CLIENTS")
+        .unwrap_or("{}")
+        .to_owned();
+    let text = std::fs::read_to_string(dir.join("oauth.json")).unwrap_or(embedded);
+    serde_json::from_str(&text).unwrap_or_else(|e| {
+        tracing::warn!("invalid OAuth configuration at {}:{}", e.line(), e.column());
+        OAuthClients::default()
+    })
+}
+
+fn device_name() -> String {
+    ["COMPUTERNAME", "HOSTNAME"]
+        .iter()
+        .find_map(|k| std::env::var(k).ok())
+        .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
+        .map(|n| n.trim().to_owned())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| std::env::consts::OS.to_owned())
+}

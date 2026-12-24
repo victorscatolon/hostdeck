@@ -9,7 +9,7 @@ import UiEmpty from "@/components/ui/UiEmpty.vue";
 import UiError from "@/components/ui/UiError.vue";
 import UiField from "@/components/ui/UiField.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
-import { snippetRun, type SnippetResult } from "@/ipc/commands";
+import { opCancel, snippetRun, type SnippetResult } from "@/ipc/commands";
 import { score } from "@/lib/fuzzy";
 import { fillSnippet, snippetVars } from "@/lib/snippet";
 import { useSubmit } from "@/lib/use-form";
@@ -33,6 +33,7 @@ const hosts = computed(() => entities.lists.host.filter((h) => !filter.value.tri
 const targets = computed(() => entities.lists.host.filter((h) => selected.value.has(h.id)));
 const production = computed(() => targets.value.filter((h) => h.environment === "production"));
 const acceptProd = ref(false);
+const opId = crypto.randomUUID();
 const results = reactive(new Map<string, SnippetResult>());
 
 function toggle(id: string, on: boolean) {
@@ -55,7 +56,7 @@ const allShown = computed({
 function run() {
   results.clear();
   step.value = "results";
-  void submit(() => snippetRun(command.value, targets.value.map((h) => h.id), (r) => results.set(r.hostId, r)));
+  void submit(() => snippetRun(command.value, targets.value.map((h) => h.id), opId, (r) => results.set(r.hostId, r)));
 }
 const good = (r: SnippetResult) => r.error === null && r.exitCode === 0;
 </script>
@@ -110,7 +111,8 @@ const good = (r: SnippetResult) => r.error === null && r.exitCode === 0;
         <button type="button" class="btn" @click="step = 'setup'">{{ t("common.back") }}</button>
         <button type="button" class="btn btn-primary" :disabled="production.length > 0 && !acceptProd" @click="run">{{ t("snippet.runOn", { n: targets.length }, targets.length) }}</button>
       </template>
-      <button v-else type="button" class="btn" :disabled="busy" @click="emit('close')">{{ t("common.close") }}</button>
+      <button v-else-if="busy" type="button" class="btn" @click="opCancel(opId)">{{ t("common.cancel") }}</button>
+      <button v-else type="button" class="btn" @click="emit('close')">{{ t("common.close") }}</button>
     </template>
   </UiDialog>
 </template>

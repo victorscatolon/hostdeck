@@ -1,0 +1,16 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Hostdeck",
+        "width": 1320,
+        "height": 840,
+        "minWidth": 760,
+        "minHeight": 480,
+        "visible": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9377"
+      }
+    ]
+  }
+}

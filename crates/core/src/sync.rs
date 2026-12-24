@@ -1,24 +1,7 @@
+use crate::Secret;
 use crate::model::EntityKind;
-use crate::{Hlc, Secret};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use ts_rs::TS;
-
-/// Alteração de um registro: só os campos que mudaram, cada um com seu instante.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Op {
-    pub kind: EntityKind,
-    pub id: String,
-    pub fields: BTreeMap<String, FieldValue>,
-    /// Tombstone. Vence campos mais antigos; um campo mais novo recria o registro.
-    pub deleted: Option<Hlc>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct FieldValue {
-    pub value: serde_json::Value,
-    pub at: Hlc,
-}
 
 /// Configuração vinda do formulário (com segredos), por isso só `Deserialize`.
 #[derive(Debug, Clone, Deserialize, TS)]

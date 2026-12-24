@@ -122,12 +122,12 @@ export default {
     title: "Compare folders", body: "Nothing is copied or deleted before you review the list.", direction: "Direction", mode: { toRight: "Left to right", toLeft: "Right to left", both: "Both ways, newest wins" },
     deleteExtra: "Delete from destination what isn't in the source", run: "Compare", equal: "The folders are identical", equalBody: "There is nothing to sync in this direction.", selected: "{n} of {total} changes selected", summary: "{copy} to copy ({size}), {del} to delete",
     absent: "doesn't exist", conflict: "Conflict", useSource: "Use source", useTarget: "Use target", action: { copyToTarget: "Copy", copyToSource: "Copy", deleteInTarget: "Delete", conflict: "Conflict" }, more: "and {n} more changes, included in the selection",
-    apply: "Apply", applyN: "Apply {n} change | Apply {n} changes", deleteTitle: "Delete {n} item at the destination? | Delete {n} items at the destination?", deleteBody: "They will be erased from {name}.",
+    apply: "Apply", applyN: "Apply {n} change | Apply {n} changes", deleteTitle: "Delete {n} item at the destination? | Delete {n} items at the destination?", deleteBody: "They will be erased from {name}.", kept: "{n} item wasn't deleted | {n} items weren't deleted",
   },
   editor: {
     saved: "Saved", saving: "Saving", modified: "Modified, not saved yet", position: "Line {line}, column {col}", discardTitle: "Close {name} without saving?", discardBody: "Your changes will be lost.", discard: "Discard changes",
     staleTitle: "The file changed on the server after you opened it", staleBody: "Reloading discards what you wrote. Replacing erases the server's version.", reload: "Reload", overwrite: "Replace on server",
-    externalUploaded: "{name} uploaded to the server", externalRemoteChanged: "{name} changed on the server and wasn't uploaded", externalFailed: "{name} wasn't uploaded", externalAction: "Your local copy is still in the external editor. Open the file again to compare.",
+    externalUploaded: "{name} uploaded to the server", externalRemoteChanged: "{name} changed on the server and wasn't uploaded", externalFailed: "{name} wasn't uploaded", externalAction: "Your local copy is still in the external editor. Open the file again to compare.", externalOverwrite: "Replace on server",
   },
   cm: { Find: "Find", Replace: "Replace", next: "next", previous: "previous", all: "all", match_case: "match case", regexp: "regex", by_word: "whole word", replace: "replace", replace_all: "replace all", close: "close", Go_to_line: "Go to line", go: "go" },
   runSql: { menu: "Run on a database", title: "Run {name}", body: "Choose where to run it. Dangerous statements still ask for confirmation.", open: "Just open", run: "Open and run" },
@@ -212,7 +212,7 @@ export default {
     pageSize: "Rows per page", pageSizeHint: "More rows are fetched as you scroll.", lockAfter: "Lock after inactivity, in minutes", clearClipboard: "Clear copied password after, in seconds", syncInterval: "Sync every, in minutes", zeroOff: "0 turns it off.",
     keychain: "Unlock with the system keychain", keychainHint: "Anyone who signs in to your system account can open the vault too.", keychainMissing: "This system's keychain isn't available.", changePassword: "Change master password", currentPassword: "Current password", passwordChanged: "Master password changed",
     shortcutsHint: "Click a shortcut and press the new combination. Backspace removes it, Esc cancels.", changeShortcut: "Change the shortcut for {name}", press: "Press the keys", unassigned: "No shortcut", shortcutConflict: "Also used by: {name}", resetOne: "Back to default", resetAll: "Reset all",
-    update: { idle: "The app only looks for updates when you ask.", latest: "You already have the latest version.", available: "Version {version} is available.", installed: "Version {version} is installed. Restart to use it.", check: "Check for updates", install: "Download and install", restart: "Restart" },
+    update: { idle: "The app only looks for updates when you ask.", latest: "You already have the latest version.", available: "Version {version} is available.", installed: "Version {version} is installed. Restart to use it.", check: "Check for updates", install: "Download and install", restart: "Restart", disabled: "This build has no update server." },
   },
   field: {
     name: "name", address: "address", port: "port", groupId: "group", parentId: "parent group", tags: "tags", color: "color", favorite: "favorite", environment: "environment", identityId: "identity", username: "user", auth: "authentication", jumpHostIds: "jump hosts", keepaliveSecs: "keepalive", autoReconnect: "reconnection", startupCommand: "startup command",

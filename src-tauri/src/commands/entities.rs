@@ -1,0 +1,107 @@
+use super::{App, blocking};
+use hostdeck_core::model::{EntityKind, Host, Keymap, Preferences};
+use hostdeck_core::{Error, Result, Secret};
+use serde_json::Value;
+use std::time::Duration;
+
+/// Segredos, chaves de servidor e configuração do sync têm comandos próprios; por aqui
+/// vazariam para a interface.
+fn editable(kind: &str) -> Result<EntityKind> {
+    use EntityKind as K;
+    match EntityKind::parse(kind) {
+        Some(k) if !matches!(k, K::Secret | K::KnownHost | K::SyncConfig | K::Setting) => Ok(k),
+        _ => Err(Error::invalid(format!("kind not allowed: {kind}"))),
+    }
+}
+
+#[tauri::command]
+pub async fn entity_list(app: App<'_>, kind: String) -> Result<Vec<Value>> {
+    app.store.list_json(editable(&kind)?).await
+}
+
+#[tauri::command]
+pub async fn entity_save(app: App<'_>, kind: String, value: Value) -> Result<Value> {
+    let kind = editable(&kind)?;
+    let before = match (kind, value.get("id").and_then(Value::as_str)) {
+        (EntityKind::Host, Some(id)) if !id.is_empty() => app.store.get::<Host>(id).await.ok(),
+        _ => None,
+    };
+    let saved = app.store.save_json(kind, value).await?;
+    if let Some(before) = before {
+        let after: Host = serde_json::from_value(saved.clone())?;
+        // A conexão aberta é do endereço antigo; reutilizá-la mostraria o servidor errado.
+        if destination(&before) != destination(&after) {
+            disconnect(&app, &after.id).await;
+        }
+    }
+    Ok(saved)
+}
+
+fn destination(h: &Host) -> impl PartialEq {
+    (
+        h.address.clone(),
+        h.port,
+        h.username.clone(),
+        h.identity_id.clone(),
+        h.jump_host_ids.clone(),
+    )
+}
+
+pub async fn disconnect(app: &App<'_>, host_id: &str) {
+    app.files.close_host(host_id);
+    app.connector.ssh.disconnect(host_id).await;
+}
+
+#[tauri::command]
+pub async fn entity_delete(app: App<'_>, kind: String, id: String) -> Result<()> {
+    let kind = editable(&kind)?;
+    app.store.delete_json(kind, &id).await?;
+    if kind == EntityKind::Host {
+        disconnect(&app, &id).await;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn secret_set(app: App<'_>, id: Option<String>, value: Secret) -> Result<String> {
+    app.store.secret_set(id.as_deref(), &value).await
+}
+
+#[tauri::command]
+pub async fn secret_reveal(app: App<'_>, id: String) -> Result<String> {
+    Ok(app.store.secret_get(&id).await?.expose().to_owned())
+}
+
+#[tauri::command]
+pub async fn secret_copy(app: App<'_>, id: String) -> Result<()> {
+    let value = app.store.secret_get(&id).await?;
+    let seconds = app.store.preferences().await?.clear_clipboard_seconds;
+    let clipboard = app.clipboard.clone();
+    let after = (seconds > 0).then(|| Duration::from_secs(seconds.into()));
+    blocking(move || clipboard.copy(value, after)).await
+}
+
+#[tauri::command]
+pub async fn secret_delete(app: App<'_>, id: String) -> Result<()> {
+    app.store.secret_delete(&id).await
+}
+
+#[tauri::command]
+pub async fn preferences_get(app: App<'_>) -> Result<Preferences> {
+    app.store.preferences().await
+}
+
+#[tauri::command]
+pub async fn preferences_set(app: App<'_>, value: Preferences) -> Result<()> {
+    app.store.set_preferences(&value).await
+}
+
+#[tauri::command]
+pub async fn keymap_get(app: App<'_>) -> Result<Keymap> {
+    app.store.keymap().await
+}
+
+#[tauri::command]
+pub async fn keymap_set(app: App<'_>, value: Keymap) -> Result<()> {
+    app.store.set_keymap(&value).await
+}

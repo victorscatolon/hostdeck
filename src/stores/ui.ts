@@ -12,12 +12,18 @@ import type { Identity } from "@/ipc/bindings/Identity";
 import type { Snippet } from "@/ipc/bindings/Snippet";
 import { toAppError } from "@/lib/errors";
 
+/** Botão no aviso, que é dispensado ao ser usado. */
+export interface ToastAction {
+  label: string;
+  run: () => Promise<unknown>;
+}
 export interface Toast {
   id: number;
   tone: "info" | "ok" | "error";
   title: string;
   body?: string;
   error?: AppError;
+  action?: ToastAction;
 }
 
 export interface ConfirmOptions {
@@ -82,9 +88,9 @@ export const useUi = defineStore("ui", () => {
   function dismiss(id: number) {
     toasts.value = toasts.value.filter((x) => x.id !== id);
   }
-  function toast(tone: Toast["tone"], title: string, body?: string, error?: AppError) {
+  function toast(tone: Toast["tone"], title: string, body?: string, error?: AppError, action?: ToastAction) {
     const id = nextId++;
-    toasts.value = [...toasts.value.slice(-3), { id, tone, title, body, error }];
+    toasts.value = [...toasts.value.slice(-3), { id, tone, title, body, error, action }];
     // Erros ficam até serem dispensados: há uma ação sugerida para ler.
     if (tone !== "error") setTimeout(() => dismiss(id), 4500);
     return id;

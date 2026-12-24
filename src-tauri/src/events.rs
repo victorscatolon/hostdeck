@@ -1,0 +1,189 @@
+//! Repassa à interface as mudanças de baixo volume e cuida das tarefas de fundo.
+use crate::state::{AppState, lock, now_ms};
+use hostdeck_core::model::{Forward, VaultState};
+use hostdeck_core::ssh::{ConnectionInfo, ConnectionState};
+use hostdeck_store::StoreEvent;
+use serde_json::json;
+use std::collections::{BTreeSet, HashSet};
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager};
+use tokio::sync::broadcast::error::RecvError;
+
+/// Junta mudanças em rajada (importação, sync) em um só aviso.
+const COALESCE: Duration = Duration::from_millis(60);
+const IDLE_CHECK: Duration = Duration::from_secs(20);
+const FORWARD_STATS: Duration = Duration::from_secs(2);
+
+fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
+    if let Err(e) = app.emit(event, payload) {
+        tracing::warn!("event {event} was not delivered: {e}");
+    }
+}
+
+pub fn forward(app: &AppHandle) {
+    tauri::async_runtime::spawn(store_events(app.clone()));
+    tauri::async_runtime::spawn(connections(app.clone()));
+    tauri::async_runtime::spawn(forwards(app.clone()));
+    tauri::async_runtime::spawn(sync_status(app.clone()));
+    tauri::async_runtime::spawn(external_edits(app.clone()));
+    tauri::async_runtime::spawn(idle_lock(app.clone()));
+}
+
+async fn store_events(app: AppHandle) {
+    let state = app.state::<AppState>();
+    let mut events = state.store.subscribe();
+    let mut kinds = BTreeSet::new();
+    loop {
+        let event = if kinds.is_empty() {
+            events.recv().await
+        } else {
+            match tokio::time::timeout(COALESCE, events.recv()).await {
+                Ok(event) => event,
+                Err(_) => {
+                    let batch = std::mem::take(&mut kinds);
+                    emit(&app, "entities:changed", json!({ "kinds": batch }));
+                    continue;
+                }
+            }
+        };
+        match event {
+            Ok(StoreEvent::Changed { kind, .. }) => {
+                kinds.insert(kind.as_str());
+            }
+            Ok(StoreEvent::Vault(vault)) => {
+                if vault == VaultState::Unlocked {
+                    state.touch();
+                    apply_preferences(&state).await;
+                }
+                match state.store.vault_status().await {
+                    Ok(status) => emit(&app, "vault:changed", status),
+                    // Ao sair, o banco já fechou quando este aviso chega.
+                    Err(e) => tracing::debug!("vault status: {e}"),
+                }
+            }
+            Ok(_) => {}
+            // Perdeu avisos: recarrega tudo.
+            Err(RecvError::Lagged(_)) => {
+                kinds.extend(hostdeck_core::model::EntityKind::ALL.map(|k| k.as_str()));
+            }
+            Err(RecvError::Closed) => return,
+        }
+        if kinds.contains("setting") {
+            apply_preferences(&state).await;
+        }
+    }
+}
+
+/// Preferências que o núcleo consome.
+async fn apply_preferences(state: &AppState) {
+    if let Ok(p) = state.store.preferences().await {
+        state
+            .transfers
+            .set_parallel(p.transfer_parallelism as usize);
+    }
+}
+
+async fn connections(app: AppHandle) {
+    let state = app.state::<AppState>();
+    let ssh = &state.connector.ssh;
+    let mut events = ssh.subscribe();
+    let mut started = HashSet::new();
+    loop {
+        let changed: Vec<ConnectionInfo> = match events.recv().await {
+            Ok(info) => vec![info],
+            Err(RecvError::Lagged(_)) => ssh.connections(),
+            Err(RecvError::Closed) => return,
+        };
+        for info in changed {
+            match info.state {
+                // Só na primeira conexão: depois de uma queda, o próprio crate religa os túneis.
+                ConnectionState::Connected if started.insert(info.host_id.clone()) => {
+                    tauri::async_runtime::spawn(auto_forwards(app.clone(), info.host_id.clone()));
+                }
+                ConnectionState::Disconnected { .. } => {
+                    started.remove(&info.host_id);
+                }
+                _ => {}
+            }
+            emit(&app, "ssh:connection", info);
+        }
+    }
+}
+
+async fn auto_forwards(app: AppHandle, host_id: String) {
+    let state = app.state::<AppState>();
+    let ssh = &state.connector.ssh;
+    let (Ok(forwards), Some(connection)) = (
+        state.store.list::<Forward>().await,
+        ssh.connection(&host_id),
+    ) else {
+        return;
+    };
+    let active: HashSet<String> = ssh.forwards().into_iter().map(|f| f.id).collect();
+    let wanted = forwards
+        .into_iter()
+        .filter(|f| f.auto_start && f.host_id == host_id && !active.contains(&f.id));
+    for forward in wanted {
+        if let Err(e) = ssh.start_forward(&connection, forward).await {
+            tracing::warn!("tunnel did not start with the connection: {e}");
+        }
+    }
+}
+
+async fn forwards(app: AppHandle) {
+    let state = app.state::<AppState>();
+    let ssh = &state.connector.ssh;
+    let mut changes = ssh.watch_forwards();
+    let mut last = String::new();
+    loop {
+        let list = ssh.forwards();
+        // Compara o conteúdo para não acordar a interface com túneis parados.
+        let text = serde_json::to_string(&list).unwrap_or_default();
+        if text != last {
+            last = text;
+            emit(&app, "forwards:changed", &list);
+        }
+        let changed = if list.is_empty() {
+            changes.changed().await
+        } else {
+            tokio::time::timeout(FORWARD_STATS, changes.changed())
+                .await
+                .unwrap_or(Ok(()))
+        };
+        if changed.is_err() {
+            return;
+        }
+    }
+}
+
+async fn sync_status(app: AppHandle) {
+    let mut status = app.state::<AppState>().sync.status();
+    while status.changed().await.is_ok() {
+        let now = status.borrow_and_update().clone();
+        emit(&app, "sync:status", now);
+    }
+}
+
+async fn external_edits(app: AppHandle) {
+    let receiver = lock(&app.state::<AppState>().external_events).take();
+    let Some(mut receiver) = receiver else { return };
+    while let Some(event) = receiver.recv().await {
+        emit(&app, "files:external-edit", event);
+    }
+}
+
+/// Usa a hora do sistema: o tempo suspenso também conta como inatividade.
+async fn idle_lock(app: AppHandle) {
+    let state = app.state::<AppState>();
+    loop {
+        tokio::time::sleep(IDLE_CHECK).await;
+        let Ok(p) = state.store.preferences().await else {
+            continue;
+        };
+        let idle = now_ms().saturating_sub(state.last_touch.load(Ordering::Relaxed));
+        if p.lock_after_minutes > 0 && idle >= u64::from(p.lock_after_minutes) * 60_000 {
+            state.store.lock();
+        }
+    }
+}

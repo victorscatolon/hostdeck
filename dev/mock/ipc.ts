@@ -331,6 +331,8 @@ export function install() {
       return version(a.content);
     },
     file_edit_external: () => undefined,
+    file_external_overwrite: () => undefined,
+    updates_enabled: () => true,
     folder_compare: async (a): Promise<FolderChange[]> => {
       await wait(400);
       const s = fs(a.source).get(a.source.path)!.filter((e) => e.kind === "file");
@@ -348,7 +350,7 @@ export function install() {
       const list = (a.changes as FolderChange[]).filter((c) => c.action === "copyToTarget").map((c) => make({ source: { side: a.source.side, path: c.source!.path }, target: { side: a.target.side, path: `${a.target.path}/${c.relativePath}` } }));
       list.forEach(put);
       startTicking();
-      return list.map((t) => t.id);
+      return { transfers: list.map((t) => t.id), deleted: (a.changes as FolderChange[]).filter((c) => c.action === "deleteInTarget").length, kept: [] };
     },
     transfer_subscribe: (a) => {
       pushTransfers = sender(a.channel);

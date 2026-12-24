@@ -64,7 +64,8 @@ async function apply() {
   const deletions = count("deleteInTarget");
   if (deletions && !(await ui.confirm({ title: t("compare.deleteTitle", { n: deletions }, deletions), body: t("compare.deleteBody", { name: `${sideName(target.value.side)}:${target.value.path}` }), confirmLabel: t("compare.apply"), danger: true }))) return;
   await submit(async () => {
-    await folderApply(source.value, target.value, chosen.value.map((r) => ({ ...r.change, action: r.action as FolderAction })));
+    const { kept } = await folderApply(source.value, target.value, chosen.value.map((r) => ({ ...r.change, action: r.action as FolderAction })));
+    if (kept.length) ui.toast("error", t("compare.kept", { n: kept.length }, kept.length), kept.map((k) => `${k.path}: ${k.error.message}`).join("\n"));
     ui.dockOpen = true;
     emit("close");
   });

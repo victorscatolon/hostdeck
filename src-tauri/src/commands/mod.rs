@@ -1,0 +1,180 @@
+//! Comandos chamados pela interface. O contrato está em `src/ipc/commands.ts`.
+mod db;
+mod entities;
+mod files;
+mod ssh;
+mod sync;
+mod terminal;
+mod vault;
+
+use crate::state::AppState;
+use hostdeck_core::Result;
+use hostdeck_core::db::JobProgress;
+use tauri::ipc::{Channel, Invoke};
+use tauri::{State, Wry};
+use tokio::sync::mpsc;
+
+pub type App<'a> = State<'a, AppState>;
+
+#[tauri::command]
+fn op_cancel(app: App<'_>, op_id: String) {
+    app.cancel_op(&op_id);
+}
+
+#[tauri::command]
+fn updates_enabled(app: App<'_>) -> bool {
+    app.updates
+}
+
+/// Leva o progresso de uma tarefa do núcleo ao canal da interface.
+fn progress(channel: Channel<JobProgress>) -> mpsc::Sender<JobProgress> {
+    let (tx, mut rx) = mpsc::channel(8);
+    tauri::async_runtime::spawn(async move {
+        while let Some(p) = rx.recv().await {
+            if channel.send(p).is_err() {
+                return;
+            }
+        }
+    });
+    tx
+}
+
+/// Trabalho bloqueante (diálogos do sistema, processos) fora das threads assíncronas.
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tokio::task::spawn_blocking(f)
+        .await
+        .map_err(|e| hostdeck_core::Error::internal(format!("task failed: {e}")))?
+}
+
+pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        op_cancel,
+        updates_enabled,
+        vault::vault_status,
+        vault::vault_create,
+        vault::vault_unlock,
+        vault::vault_unlock_keychain,
+        vault::vault_recover,
+        vault::vault_lock,
+        vault::vault_change_password,
+        vault::vault_set_keychain,
+        vault::vault_touch,
+        entities::entity_list,
+        entities::entity_save,
+        entities::entity_delete,
+        entities::secret_set,
+        entities::secret_reveal,
+        entities::secret_copy,
+        entities::secret_delete,
+        entities::preferences_get,
+        entities::preferences_set,
+        entities::keymap_get,
+        entities::keymap_set,
+        ssh::ssh_config_preview,
+        ssh::ssh_config_import,
+        ssh::ssh_connections,
+        ssh::ssh_disconnect,
+        ssh::ssh_answer_host_key,
+        ssh::ssh_answer_prompt,
+        ssh::ssh_forget_host_key,
+        ssh::snippet_run,
+        ssh::forward_list,
+        ssh::forward_start,
+        ssh::forward_stop,
+        terminal::terminal_open,
+        terminal::terminal_write,
+        terminal::terminal_resize,
+        terminal::terminal_ack,
+        terminal::terminal_close,
+        files::file_list,
+        files::file_create_dir,
+        files::file_create,
+        files::file_rename,
+        files::file_delete,
+        files::file_chmod,
+        files::file_search,
+        files::file_read_text,
+        files::file_write_text,
+        files::file_edit_external,
+        files::file_external_overwrite,
+        files::folder_compare,
+        files::folder_apply,
+        files::transfer_subscribe,
+        files::transfer_enqueue,
+        files::transfer_pause,
+        files::transfer_resume,
+        files::transfer_retry,
+        files::transfer_cancel,
+        files::transfer_resolve,
+        files::transfer_clear_finished,
+        db::db_test,
+        db::db_open,
+        db::db_close,
+        db::db_children,
+        db::db_completion,
+        db::db_ddl,
+        db::db_inspect,
+        db::db_execute,
+        db::db_fetch_more,
+        db::db_cancel,
+        db::db_explain,
+        db::db_preview_edits,
+        db::db_apply_edits,
+        db::db_export,
+        db::db_csv_preview,
+        db::db_csv_import,
+        db::db_history,
+        db::db_history_clear,
+        db::db_dump,
+        db::db_restore,
+        sync::sync_status,
+        sync::sync_configure,
+        sync::sync_join,
+        sync::sync_oauth,
+        sync::sync_oauth_configured,
+        sync::sync_disable,
+        sync::sync_now,
+        sync::sync_set_include_secrets,
+        sync::sync_devices,
+        sync::sync_remove_device,
+        sync::sync_rotate_key,
+        sync::sync_conflicts,
+        sync::sync_restore_conflict,
+        sync::sync_dismiss_conflict,
+        sync::backup_export,
+        sync::backup_import,
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    /// Todo comando do contrato TypeScript existe aqui, e vice-versa.
+    #[test]
+    fn contract_and_handler_match() {
+        let contract = include_str!("../../../src/ipc/commands.ts");
+        let wanted: BTreeSet<&str> = contract
+            .split("invoke<")
+            .skip(1)
+            .filter_map(|s| s.split_once("(\"")?.1.split('"').next())
+            .collect();
+        let source = include_str!("mod.rs");
+        let list = source
+            .split_once("generate_handler![")
+            .and_then(|(_, rest)| rest.split_once(']'))
+            .map(|(list, _)| list)
+            .unwrap();
+        let have: BTreeSet<&str> = list
+            .split(',')
+            .filter_map(|s| s.trim().rsplit("::").next())
+            .filter(|s| !s.is_empty())
+            .collect();
+        assert!(
+            wanted.len() > 80,
+            "leitura do contrato falhou: {}",
+            wanted.len()
+        );
+        assert_eq!(wanted, have);
+    }
+}

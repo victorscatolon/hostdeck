@@ -161,3 +161,21 @@ pub struct FolderChange {
     pub source: Option<FileEntry>,
     pub target: Option<FileEntry>,
 }
+
+/// Resultado de aplicar a prévia de sincronização de pastas.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FolderOutcome {
+    /// Ids das transferências criadas.
+    pub transfers: Vec<String>,
+    pub deleted: u32,
+    /// Exclusões recusadas porque o item mudou depois da prévia ou falhou.
+    pub kept: Vec<KeptFile>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct KeptFile {
+    pub path: String,
+    pub error: crate::Error,
+}

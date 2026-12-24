@@ -1,0 +1,9 @@
+{
+  "bundle": { "createUpdaterArtifacts": true },
+  "plugins": {
+    "updater": {
+      "pubkey": "PREENCHER_COM_A_CHAVE_PUBLICA",
+      "endpoints": ["https://PREENCHER_COM_O_SERVIDOR/latest.json"]
+    }
+  }
+}

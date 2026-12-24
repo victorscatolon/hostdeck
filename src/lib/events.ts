@@ -1,5 +1,5 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppEvents } from "@/ipc/commands";
+import { type AppEvents, fileExternalOverwrite } from "@/ipc/commands";
 import { i18n } from "@/i18n";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
@@ -42,6 +42,8 @@ export async function bindCoreEvents(): Promise<UnlistenFn> {
           "error",
           t(status === "remoteChanged" ? "editor.externalRemoteChanged" : "editor.externalFailed", { name }),
           message ?? t("editor.externalAction"),
+          undefined,
+          status === "remoteChanged" ? { label: t("editor.externalOverwrite"), run: () => fileExternalOverwrite(file) } : undefined,
         );
     }),
   ]);

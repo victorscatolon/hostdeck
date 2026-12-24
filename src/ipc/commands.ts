@@ -18,6 +18,7 @@ import type { FileEntry } from "./bindings/FileEntry";
 import type { FileRef } from "./bindings/FileRef";
 import type { FileVersion } from "./bindings/FileVersion";
 import type { FolderChange } from "./bindings/FolderChange";
+import type { FolderOutcome } from "./bindings/FolderOutcome";
 import type { Forward } from "./bindings/Forward";
 import type { Group } from "./bindings/Group";
 import type { Host } from "./bindings/Host";
@@ -152,9 +153,9 @@ export interface SnippetResult {
   stderr: string;
   error: string | null;
 }
-/** Um resultado por host, à medida que terminam. */
-export const snippetRun = (command: string, hostIds: string[], onResult: (r: SnippetResult) => void) =>
-  invoke<void>("snippet_run", { command, hostIds, channel: channel(onResult) });
+/** Um resultado por host, à medida que terminam. Cancelar encerra os que ainda rodam. */
+export const snippetRun = (command: string, hostIds: string[], opId: string, onResult: (r: SnippetResult) => void) =>
+  invoke<void>("snippet_run", { command, hostIds, opId, channel: channel(onResult) });
 
 // Túneis
 export const forwardList = () => invoke<ActiveForward[]>("forward_list");
@@ -177,10 +178,12 @@ export const fileReadText = (target: FileRef) => invoke<TextFile>("file_read_tex
 export const fileWriteText = (target: FileRef, content: string, expected: FileVersion | null) =>
   invoke<FileVersion>("file_write_text", { target, content, expected });
 export const fileEditExternal = (target: FileRef) => invoke<void>("file_edit_external", { target });
+/** Resposta a `remoteChanged` da edição externa: grava por cima do que está no servidor. */
+export const fileExternalOverwrite = (target: FileRef) => invoke<void>("file_external_overwrite", { target });
 export const folderCompare = (source: FileRef, target: FileRef, direction: SyncDirection, opId: string) =>
   invoke<FolderChange[]>("folder_compare", { source, target, direction, opId });
 export const folderApply = (source: FileRef, target: FileRef, changes: FolderChange[]) =>
-  invoke<string[]>("folder_apply", { source, target, changes });
+  invoke<FolderOutcome>("folder_apply", { source, target, changes });
 
 // Transferências
 /** Lista completa e, depois, apenas os itens alterados (no máximo ~5 vezes por segundo). */
@@ -279,3 +282,5 @@ export const backupImport = (path: string, password: string) => invoke<void>("ba
 // Geral
 /** Cancela qualquer operação iniciada com `opId`. */
 export const opCancel = (opId: string) => invoke<void>("op_cancel", { opId });
+/** Falso quando esta versão foi compilada sem servidor de atualização. */
+export const updatesEnabled = () => invoke<boolean>("updates_enabled");
