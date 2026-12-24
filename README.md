@@ -15,6 +15,9 @@ once and open terminal, files and databases from it. A database only reachable f
 
 The UI is available in English and Brazilian Portuguese. The images use sample data.
 
+> **Status:** 0.1, before the first release. There are no published installers yet: build it from source. Google Drive,
+> Dropbox and OneDrive have only been tested against a local server, not with real accounts.
+
 ## Development
 
 Requirements: stable Rust, Node 24, pnpm 10 and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
@@ -31,8 +34,9 @@ pnpm tauri build     # installer for the current system
 ### Tests
 
 ```
-cargo test --workspace
 pnpm typecheck && pnpm lint && pnpm test
+pnpm build                                    # the app crate needs the dist folder
+cargo test --workspace
 
 docker compose -f docker/compose.yml up -d --build
 cargo test --workspace -- --ignored
@@ -58,7 +62,16 @@ On Windows with Docker inside WSL, the SSH port may hang under heavy traffic: se
 | `src` | Vue UI; `src/ipc/commands.ts` is the contract |
 | `dev` | IPC simulator and browser tests, outside the bundle |
 
-The frontend only presents and sends intentions: connections, secrets and rules live in Rust. Decisions are in
-[`docs/decisions`](docs/decisions), the sync protocol in [`docs/sync-protocol.md`](docs/sync-protocol.md), design in
-[`docs/design.md`](docs/design.md), OAuth in [`docs/oauth-setup.md`](docs/oauth-setup.md) and releases in
-[`docs/release.md`](docs/release.md). Measurements are in [`docs/performance.md`](docs/performance.md).
+The frontend only presents and sends intentions: connections, secrets and rules live in Rust. Start with
+[`docs/architecture.md`](docs/architecture.md); the [documentation index](docs/README.md) lists the rest, including the
+security model, the sync protocol and the decision records.
+
+## Contributing
+
+Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains the branches (gitflow), the commit
+format (Conventional Commits) and the checks to run. Report vulnerabilities privately, as described in
+[SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)

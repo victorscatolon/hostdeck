@@ -9,8 +9,17 @@ browser and redirect to `http://…/callback` on the machine itself.
 
 ## Configuration
 
-The app reads this JSON from `oauth.json` in its data folder (on Windows, `%APPDATA%\app.hostdeck.desktop`). At build time,
-the same content in the `HOSTDECK_OAUTH_CLIENTS` environment variable is embedded in the app; the file takes precedence.
+The app reads this JSON from `oauth.json` in its data folder, when it starts:
+
+| System | Data folder |
+|---|---|
+| Windows | `%APPDATA%\app.hostdeck.desktop` |
+| macOS | `~/Library/Application Support/app.hostdeck.desktop` |
+| Linux | `~/.local/share/app.hostdeck.desktop` |
+
+At build time, the same content in the `HOSTDECK_OAUTH_CLIENTS` environment variable is embedded in the app. If the file
+exists, it replaces the embedded content entirely. The release workflow does not set the variable, so its builds have none of
+the three services until someone adds it ([release.md](release.md#4-oauth-client-ids-optional)).
 
 ```json
 {
@@ -20,8 +29,8 @@ the same content in the `HOSTDECK_OAUTH_CLIENTS` environment variable is embedde
 }
 ```
 
-Optional: `redirectPort` (fixed port) and `endpoints` (`authorize`, `token`, `api`, `content`), for tests or national
-clouds. A client ID is not a secret and can go in the binary.
+Optional: `redirectPort` (fixed port) and `endpoints`, for tests or national clouds, with all four addresses: `authorize`,
+`token`, `api` and `content`. A client ID is not a secret and can go in the binary.
 
 ## Google Drive
 
@@ -61,7 +70,9 @@ The data is kept in the app's folder in OneDrive.
 ## Tokens
 
 The refresh token is kept encrypted in the local database. Microsoft may replace it on every use, and the new one is saved
-immediately. If the user revokes access, the sync fails with `AuthFailed` and detail `oauthExpired`: offer to authorize again.
+immediately. If the user revokes access, the sync fails with `AuthFailed` and detail `oauthExpired`. The interface does not
+use that detail yet: it shows the general message for refused credentials, and the user has to authorize again in the sync
+settings.
 
 ## Validation script with real accounts
 

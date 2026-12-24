@@ -3,6 +3,10 @@
 Implemented in `crates/sync` (engine and providers), `crates/store` (merge, outbox, cursors) and `crates/vault` (encryption).
 The provider is just a store of objects: it runs no logic and needs no lock.
 
+The app syncs when it starts, when the vault is unlocked, 4 seconds after the last local change, at the interval in the
+preferences (5 minutes by default, 0 turns it off) and on request. It needs the vault unlocked. Transient failures are retried
+with increasing delay.
+
 ## Objects
 
 Everything lives in a single folder, without subfolders. The names only have random identifiers (16 hexadecimal digits) and
@@ -98,9 +102,21 @@ Off by default; the option belongs to each device and controls what it **sends**
 enqueued. Received secrets are always applied. Turning it off does not delete those already sent: for that, turn it off
 everywhere and rotate the key.
 
-`workspace`, `knownHost` and `syncConfig` are never sent, and are refused if they arrive.
+`workspace`, `knownHost` and `syncConfig` are never sent, and are refused if they arrive. Query history is not a record and
+never syncs.
 
 ## What the provider can see
 
-Number and size of the objects, times, number of devices and epoch changes. It can also delete or hide objects: a gap in the
-log holds that stream back, but the omission of the most recent items is not detectable.
+Number and size of the objects, times, number of devices and epoch changes. The metadata lets it, or whoever reads the
+storage, try to guess the master password offline; the cost of each attempt is that of Argon2id. It can also
+delete or hide objects: a gap in the log holds that stream back, but the omission of the most recent items is not detectable.
+
+## Backup file
+
+The manual backup uses the same encryption but is not part of the protocol:
+
+`"HDBK" | version | envelope size (u32, little-endian) | JSON envelope | nonce, ciphertext and tag`
+
+The envelope has a random key encrypted with the backup's own password (Argon2id). The content is compressed JSON with all the
+records, **including secrets**, workspaces and accepted server keys, but not the query history or the sync configuration. On
+import, the content of the file prevails, except over server keys already accepted, and what is not in it is kept.

@@ -1,7 +1,8 @@
 # 0001: Foundation
 
-**Context.** The plan asks for phases with approvals, but ends by asking for the complete development, with agents in
-parallel and without stopping. The final instruction prevails: the pauses become records in this folder.
+**Context.** The original project plan (no longer in the repository) asks for phases with approvals, but ends by asking for
+the complete development, with agents in parallel and without stopping. The final instruction
+prevails: the pauses become records in this folder.
 
 **Decisions**
 - `ts-rs` instead of `specta`: `specta` 2 is still a release candidate; `ts-rs` 12 is stable.

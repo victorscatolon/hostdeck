@@ -1,0 +1,165 @@
+# Development
+
+How to build, run and test Hostdeck, and the conventions of the code. Branches, commits and pull requests are in
+[CONTRIBUTING.md](../CONTRIBUTING.md); the structure of the code is in [architecture.md](architecture.md).
+
+## Setup
+
+- Stable Rust, with `clippy` and `rustfmt`.
+- Node 22 or later (CI uses 24) and pnpm 10.
+- The [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system. On Ubuntu, CI installs
+  `libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libdbus-1-dev`.
+- Docker with Compose, only for the integration tests.
+
+```
+pnpm install
+pnpm build       # creates dist/, which the app crate needs to compile
+pnpm tauri dev
+```
+
+## Commands
+
+| Command | Use |
+|---|---|
+| `pnpm tauri dev` | The full app, with reload |
+| `pnpm dev:mock` | Only the interface, in a browser, with simulated data |
+| `pnpm tauri build` | Installers for the current system |
+| `pnpm typecheck`, `pnpm lint`, `pnpm test` | Types, ESLint and the frontend unit tests |
+| `pnpm build` | Production bundle of the frontend, in `dist/` |
+| `pnpm check:bundle` | Checks that `dist/` has no simulator, `eval` or remote resource, and shows its size |
+| `cargo test --workspace` | Rust tests that need no service |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Lints |
+| `cargo fmt --all` | Formatting |
+
+Use `-p hostdeck-<crate>` to work on one crate.
+
+| Variable | Effect on the app |
+|---|---|
+| `HOSTDECK_DATA_DIR` | Uses another data folder. Set it to keep development apart from your own vault |
+| `HOSTDECK_LOG` | Log filter for stderr, such as `info` or `hostdeck_ssh=debug` (default: `warn`) |
+
+The app allows a single instance: close the installed one before running yours.
+
+## Integration tests
+
+They run against real servers in containers:
+
+```
+docker compose -f docker/compose.yml up -d --build
+cargo test -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -- --ignored
+docker compose -f docker/compose.yml down
+```
+
+They live in `crates/<crate>/tests/`, marked with `#[ignore = "requires docker/compose.yml"]`. Each one creates and removes its
+own data under a unique name, so they can run in parallel. MySQL takes a while to accept connections the first time.
+
+`cargo test --workspace -- --ignored` also runs two tests that use the real system keychain.
+
+All ports are on 127.0.0.1:
+
+| Service | Port | Access |
+|---|---|---|
+| OpenSSH | 42022 | `deck` / `deck-test`, or the key `docker/sshd/id_test`; internal host `ssh-inner:22` through a jump |
+| vsftpd | 42121 (FTP and FTPS), 42990 (implicit FTPS) | `deck` / `deck-test`; `LIST` only; data on 42130–42169 |
+| ProFTPD | 42221 (FTP and FTPS) | `deck` / `deck-test`; `MLSD` and `MFMT`; data on 42170–42189 |
+| MySQL 8.4 | 43306 | `deck` / `deck-test` (root: `hostdeck-test`), database `hostdeck`; `mysql:3306` from inside SSH |
+| PostgreSQL 17 | 45432 | `deck` / `deck-test`, database `hostdeck`; `postgres:5432` from inside SSH |
+| MinIO | 49000 | `hostdeck` / `hostdeck-test` |
+| WebDAV | 48080 | `deck` / `deck-test` |
+
+These credentials and the key only serve the local test containers.
+
+| Variable | Effect on the tests |
+|---|---|
+| `HOSTDECK_SSH_PORT` | Port where Compose publishes SSH |
+| `HOSTDECK_TEST_SSH_PORT` | SSH port, in `hostdeck-db` and the end-to-end test |
+| `HOSTDECK_TEST_SSH` | SSH `address:port`, in `hostdeck-transfer` |
+| `HOSTDECK_TEST_FTP` | FTP address, in `hostdeck-transfer`, with the same ports |
+| `HOSTDECK_SEEDS` | Number of simulations in the sync convergence test (default: 40), which needs no Docker |
+
+- The dump test also uses `mysqldump`, `mysql`, `pg_dump` and `psql` from the computer, if installed. `pg_dump` cannot be older
+  than the server.
+- Some database TLS checks need a server and certificate that are not in Compose. They only run with `HOSTDECK_TEST_PG_TLS_CA`
+  or `HOSTDECK_TEST_MYSQL_CA`, which CI does not set.
+- On Windows with Docker inside WSL, the SSH port may hang under heavy traffic: see
+  [ADR 0034](decisions/0034-tests-and-wsl-forwarding.md).
+
+## The interface without the core
+
+`dev/` has a simulator that answers the IPC commands in the browser with sample data. The app's code does not know it exists,
+and it never goes into the bundle. It follows the types of the contract, not the real behaviour, so it does not replace testing
+the app. See [ADR 0055](decisions/0055-ipc-simulator.md).
+
+`pnpm dev:mock` serves it at `http://127.0.0.1:1421`. Parameters in the address:
+
+| Parameter | Effect |
+|---|---|
+| `theme=light`, `locale=pt-BR` | Initial preferences |
+| `state=missing`, `state=locked` | Vault not created, or locked |
+| `empty` | No saved data |
+| `transfers` | Transfers in the queue |
+| `nogpu` | Terminal without WebGL |
+
+With it running, in another terminal:
+
+- `pnpm smoke [filter]` runs complete flows in a real browser: focus, canvas, dragging, closing sessions.
+- `pnpm shots [filter]` regenerates `docs/screenshots/`. Run it when a change affects those screens.
+
+Both use the installed Chrome; `BROWSER=msedge` picks Edge. `pnpm measure` measures the grid and the terminal, on a build
+served with the production CSP:
+
+```
+pnpm exec vite build --config dev/vite.config.ts
+node dev/serve-csp.mjs
+pnpm measure
+```
+
+## End to end
+
+`dev/e2e.mjs` drives the real app, with the Compose services running. It only works on Windows, because it controls WebView2
+through a debugging port that the normal build does not open:
+
+```
+pnpm tauri build --no-bundle --config dev/e2e.conf.json
+node dev/e2e.mjs target/release/hostdeck.exe
+```
+
+It uses a disposable data folder. `KEEP=1` leaves the app open at the end and `TRACE=file.json` records the grid scrolling, to
+open in Perfetto. CI does not run it. Never distribute that build.
+
+## Conventions
+
+**Rust**
+
+- No `unwrap`, `expect` or `panic!` outside tests, and no `unsafe`. The workspace lints deny them.
+- Errors are `hostdeck_core::Error`, with an `ErrorCode` the interface can translate. No secrets in messages, logs or `Debug`:
+  use `Secret` for anything sensitive.
+- Long operations accept a `CancellationToken`. Large data is streamed.
+- TLS is always `rustls` with `ring`: no OpenSSL, no `aws-lc`. SQLite is always the workspace's `sqlx`, so that there is a
+  single copy of `libsqlite3`.
+- A dependency used by several crates goes in `[workspace.dependencies]`; one used by a single crate goes in that crate. Enable
+  only the features you need.
+
+**TypeScript and Vue**
+
+- `<script setup>`, strict types and no ESLint warnings.
+- Text goes through `vue-i18n`, in `src/i18n/en.ts` and `src/i18n/pt-BR.ts`. A test checks that both have the same keys.
+- Colours and sizes come from the tokens described in [design.md](design.md).
+- Large integers and decimals from a database stay as text. Never convert them to `number`.
+
+**Everywhere**
+
+- Code, comments and documentation in English. Comment what the code does not show.
+- No mocks in production code, no buttons without a function and no hidden `TODO`: say what is missing in the pull request.
+- Decisions that are hard to reverse get a [decision record](decisions/README.md).
+
+## Generated types
+
+`src/ipc/bindings/` is generated from `crates/core` when its tests run. After changing a type that crosses the IPC, run
+`cargo test -p hostdeck-core` and commit the result: CI fails if the files are out of date.
+
+## Database migrations
+
+Local migrations are in `crates/store/migrations`. `sqlx` stores a checksum of each applied file and refuses to open a database
+whose migration changed, even in a comment. So **never edit a migration that was already applied**: add a new one, such as
+`0002_description.sql`. That is also why the comments in `0001_initial.sql` are still in Portuguese.

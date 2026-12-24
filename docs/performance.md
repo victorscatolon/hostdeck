@@ -1,7 +1,11 @@
 # Measured performance
 
 Release build on 2026-12-24. Windows 11, Ryzen 7 9800X3D, 32 GB, GeForce RTX 4060, WebView2 159. The machine was in use by
-other processes. Repeat with `dev/e2e.mjs`.
+other processes. To repeat: `dev/e2e.mjs` for the app (how to build for it is in [development.md](development.md#end-to-end))
+and, for the databases, `cargo test --release -p hostdeck-db --test throughput -- --ignored --nocapture`.
+
+The targets are for a release build. When a change affects one of these numbers, measure again and record the result here,
+even if it misses the target.
 
 | Metric | Target | Measured | |
 |---|---|---|---|

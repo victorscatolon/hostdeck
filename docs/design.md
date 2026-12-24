@@ -42,14 +42,17 @@ IBM Plex Sans in the UI and JetBrains Mono for code, addresses and paths. Both a
 ## Shape and space
 
 - Radii: 3 px on badges, 5 px on controls, 8 px on dialogs. 4 px step.
-- Heights: 28 px on controls, 24 to 26 px on list rows, 34 px on bars.
-- Separation by line and tone. The shadow (`--shadow`) only exists in menus and dialogs. No cards inside cards.
+- Heights: 28 px on controls, 24 to 28 px on list rows, 34 px on tab and tool bars, 26 px on the status bar.
+- Separation by line and tone. The shadow (`--shadow`) only exists in menus and dialogs. No cards inside cards, no glass
+  effects or decorative gradients, and no emojis as icons (the icons are Lucide).
 
 ## Behaviour
 
 - Visible 2 px focus in `accent` on every control. Dialogs focus the first field or the safe action.
-- Short, functional motion; `prefers-reduced-motion` removes it.
+- Every action has to be reachable from the keyboard. Shortcuts are configurable; the defaults are in `src/stores/keymap.ts`.
+- Short, functional motion, only with `transform` and `opacity`; `prefers-reduced-motion` removes it.
 - Every empty, waiting and error state is designed. The error says what happened and what to do, by `ErrorCode`, with the
   technical message apart.
-- An irreversible action asks for confirmation. Destructive SQL requires typing the object's name.
+- An irreversible action asks for confirmation. Destructive SQL requires typing the object's name or, for a statement that
+  could not be analysed, its first keyword.
 - New text goes into `src/i18n/en.ts` and `pt-BR.ts`; a test checks parity. English is the default language.

@@ -1,0 +1,122 @@
+# Security model
+
+This describes what the code does today, including what it does not protect. To report a vulnerability, see
+[SECURITY.md](../SECURITY.md). No independent security audit is on record.
+
+## What is trusted
+
+| Part | Trust |
+|---|---|
+| The operating system and the user's account | Trusted. Malware running as the user is out of reach |
+| The Rust core | Trusted. Holds the keys and opens every connection |
+| The WebView | Runs only bundled code. Gets a saved secret only on an explicit request, but it can make that request |
+| SSH, FTP and database servers | Not trusted with anything beyond their own session. Names, listings and output are hostile input |
+| The sync storage | Not trusted with content. Sees sizes, counts and times |
+| Other synced devices | Fully trusted. Whoever has the sync key can read and change everything that syncs |
+
+## Vault and local data
+
+- The master password goes through Argon2id (64 MiB, 3 passes, 4 lanes) and only encrypts other keys. A random 256-bit data
+  key encrypts the records, so changing the password does not rewrite them.
+- Records use XChaCha20-Poly1305 with a random nonce each time and the record's kind and id as authenticated data.
+- The recovery kit is a second way to open the data key. It is shown once, when the vault is created. Using it sets a new
+  password and replaces the kit. **Without the password, the kit or keychain unlocking, the data cannot be recovered.**
+- Unlocking through the system keychain is optional: the keychain keeps a random key that opens the data key.
+- The vault locks after 15 minutes without activity by default; time suspended counts. The value is configurable, and 0 turns
+  it off.
+- Query history is encrypted, limited to the last 5,000 items and never synced.
+
+The database file, `hostdeck.db`, does not expose names, addresses or credentials. It does show record kinds and random ids,
+device ids, clock values and how many records there are.
+
+Details: [ADR 0010](decisions/0010-key-hierarchy.md).
+
+## Secrets
+
+- Passwords, keys and passphrases are separate records. A host or a database only refers to them by id.
+- In Rust they use the `Secret` type, which is wiped from memory when dropped, prints as `***` and cannot be serialized.
+- `secret_reveal` is the only command that returns a saved secret, and the UI calls it when the user clicks to show it. The
+  recovery kit is returned once, because it is not stored. The generic entity commands refuse secrets, accepted server keys
+  and the sync configuration.
+- `secret_copy` copies without passing through the WebView, asks the system to leave the value out of the clipboard history
+  and clears it after 30 seconds by default, and on exit, if it is still there.
+- Error messages and logs are written without secrets. Logs go only to stderr, at `warn` level unless `HOSTDECK_LOG` says
+  otherwise; `russh` stays at `warn` because its debug output includes signature data.
+- Dump and restore never put a password in the arguments of a process ([ADR 0048](decisions/0048-dump-and-restore.md)).
+
+## Connections
+
+- **SSH host keys.** An unknown key has to be accepted by the user, who sees its fingerprint. A key that does not match the
+  saved one is always blocked, even if it uses another algorithm, and on every jump. The user has to forget the old key before
+  accepting another. Accepted keys stay on the device and are refused if they arrive through sync. SHA-1 signatures are not
+  accepted. See [ADR 0021](decisions/0021-server-key.md).
+- **FTPS.** The certificate is checked before the password is sent. One issued by a public authority for that address is
+  accepted; any other has to be approved by its fingerprint, and a change to it blocks the connection. FTPS never falls back
+  to FTP. Unencrypted FTP exists, with a warning.
+- **Databases.** TLS has the modes disabled, preferred (default), required, verify CA and verify full. **Only the last two
+  verify the server**, and preferred may continue without encryption. Through an SSH tunnel, the path up to the SSH server
+  is protected by SSH.
+- **Files.** Names coming from a server are validated before they touch the local disk
+  ([ADR 0033](decisions/0033-hostile-names-and-folder-sync.md)). Remote files open in a text editor, never in the program
+  associated with the extension.
+
+## Protection against mistakes
+
+- `UPDATE` and `DELETE` without an effective `WHERE`, `DROP` and `TRUNCATE` require typing a confirmation, on every
+  connection. In production, so does a statement the analyser does not understand. The core checks it, not only the UI.
+- A database is production if it, or the SSH host it goes through, is marked as such. Restoring a dump into production requires
+  typing the connection's name.
+- Read-only connections are enforced twice: only known read statements are sent, and the database session is opened in read
+  mode. See [ADR 0044](decisions/0044-read-only.md).
+- Other confirmations, such as running a snippet on production hosts, deleting files, importing CSV or applying row edits, are
+  only in the interface.
+
+These protect against accidents, not against someone with the credentials. Use a database account with limited privileges
+for that.
+
+## Sync and backup
+
+- Off by default. Everything is encrypted before leaving the device; the provider never gets a name, address or credential.
+  The object name is authenticated, so one object cannot be passed off as another.
+- Passwords and keys only sync if the user turns that on, per device.
+- Removing a device does not take back what it downloaded, nor its key. Rotate the key after removing one you do not trust.
+- The backup file has its own password and **always includes passwords and private keys**, encrypted.
+- OAuth uses PKCE in the system browser. Tokens are kept encrypted in the local database.
+
+The format and what the provider can learn are in [sync-protocol.md](sync-protocol.md).
+
+## The app itself
+
+- The CSP allows only bundled scripts, no `eval`, no remote content and no connections other than Tauri's IPC. Inline styles
+  are allowed because the terminal and the editor need them ([ADR 0054](decisions/0054-csp-and-frozen-prototype.md)).
+- The window's permissions are listed one by one in `src-tauri/capabilities/main.json`.
+- There is no telemetry and no crash reporting. The app connects to the servers the user opens, to the sync provider if there
+  is one, and to the update server only when the user asks to check.
+- Updates are verified with the public key embedded in the build ([release.md](release.md)).
+- Cryptography comes from established crates (`argon2`, `chacha20poly1305`, `rustls` with `ring`, `russh`). `unsafe` is denied
+  in the workspace.
+
+## Limitations
+
+- **An unlocked vault is open.** A process running as the user can read the app's memory or drive its interface. With
+  keychain unlocking on, the vault is only as safe as the system session.
+- **Locking does not disconnect.** It wipes the data key and hides the interface. Open terminals, database sessions, tunnels
+  and transfers go on, and their credentials may still be in memory for reconnecting.
+- **Memory wiping is partial.** What is typed or revealed also exists as JavaScript strings, which cannot be wiped, and
+  libraries may keep copies.
+- **An old password still opens an old copy.** The data key does not change with the password, so someone with an old copy of
+  the database and the old password can read it, and newer copies too.
+- **The sync provider can try to guess the password.** The repository metadata contains a key encrypted with the master
+  password. Argon2id makes each attempt expensive, but a weak password can fall. The interface asks for at least 10
+  characters and does not measure strength.
+- **The provider can withhold data.** It can delete or hide objects, and omitting the newest ones is not detectable.
+- **Joined devices are trusted.** One of them can change a host's address or its startup command for the others.
+- **Files outside the vault are not encrypted**: exports, dumps, downloads and remote files open in an external editor. The
+  latter sit in `external-edit` in the data folder until the app closes, or longer if a change could not be uploaded.
+- **The recovery kit, when copied, is not cleared from the clipboard.** Only secrets copied from the vault are.
+- **Tunnels have no authentication of their own.** Any process on the computer can use an open tunnel's local port,
+  including the one opened for a database, though it still needs that service's credentials. A tunnel bound to `*` is open
+  to the network.
+- **SQL analysis does not see everything**, such as changes made inside a function or procedure.
+- **RSA.** The `rsa` crate used for RSA keys has a known advisory about timing, RUSTSEC-2023-0071
+  ([ADR 0020](decisions/0020-russh-with-ring.md)). Prefer Ed25519.

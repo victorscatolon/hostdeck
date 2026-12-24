@@ -1,0 +1,99 @@
+# Architecture decision records
+
+Each file records one decision: why it was needed, what was chosen and what it costs. They are historical: numbers, versions
+and limits are those of the moment of the decision.
+
+## Foundation
+
+| ADR | Decision |
+|---|---|
+| [0001](0001-foundation.md) | Foundation |
+
+## Vault and sync
+
+| ADR | Decision |
+|---|---|
+| [0010](0010-key-hierarchy.md) | Vault key hierarchy |
+| [0011](0011-per-field-crdt-record.md) | Record as a per-field CRDT, with a version vector |
+| [0012](0012-outbox-only-with-sync-on.md) | Outbox only with sync on |
+| [0013](0013-per-stream-compaction.md) | Each device compacts only its own log |
+| [0014](0014-own-oauth-providers.md) | Our own clients for Google Drive, Dropbox and OneDrive |
+| [0015](0015-single-object-folder.md) | Objects in a single folder |
+
+## SSH and terminal
+
+| ADR | Decision |
+|---|---|
+| [0020](0020-russh-with-ring.md) | SSH with `russh` 0.67 and `ring` |
+| [0021](0021-server-key.md) | A mismatching server key is always blocked |
+| [0022](0022-pool-and-reconnection.md) | One supervisor task per host |
+| [0023](0023-terminal-backpressure.md) | Terminal backpressure by acknowledged bytes |
+| [0024](0024-local-terminal.md) | Local terminal with `portable-pty` |
+| [0025](0025-initial-folder-and-command.md) | Initial folder and command of the remote terminal |
+
+## Files
+
+| ADR | Decision |
+|---|---|
+| [0030](0030-sftp-over-raw-session.md) | SFTP over `RawSftpSession`, with names as bytes |
+| [0031](0031-safe-writes.md) | Writing to a partial, atomic swap and resume |
+| [0032](0032-queue-and-conflicts.md) | Queue, parallelism and conflicts |
+| [0033](0033-hostile-names-and-folder-sync.md) | Hostile names and folder synchronization |
+| [0034](0034-tests-and-wsl-forwarding.md) | WSL's localhost forwarding hangs under bidirectional traffic |
+| [0035](0035-external-editing.md) | Editing in an external program |
+| [0036](0036-ftp-and-ftps.md) | FTP and FTPS |
+
+## Databases
+
+| ADR | Decision |
+|---|---|
+| [0040](0040-session-and-connections.md) | Database session with a dedicated connection and a helper one |
+| [0041](0041-suspended-pages.md) | Pages suspend the stream |
+| [0042](0042-values-as-text.md) | Values in the server's text |
+| [0043](0043-sql-analysis.md) | Our own lexer and conservative analysis |
+| [0044](0044-read-only.md) | Read-only in two layers |
+| [0045](0045-row-editing.md) | Row editing |
+| [0046](0046-database-tls.md) | Database TLS through a tunnel |
+| [0047](0047-csv-json-sql-files.md) | Export and import |
+| [0048](0048-dump-and-restore.md) | Dump and restore with the database's tools |
+
+## Interface
+
+| ADR | Decision |
+|---|---|
+| [0050](0050-panes-in-a-flat-list.md) | Panes in a flat list |
+| [0051](0051-canvas-grid.md) | Our own canvas grid |
+| [0052](0052-webgl-terminal.md) | WebGL lifecycle in the terminal |
+| [0053](0053-pointer-dragging.md) | Dragging with pointer events |
+| [0054](0054-csp-and-frozen-prototype.md) | Strict CSP and frozen prototype |
+| [0055](0055-ipc-simulator.md) | Development-only IPC simulator |
+| [0056](0056-window-closing-and-updates.md) | Window and updates |
+
+## Import
+
+| ADR | Decision |
+|---|---|
+| [0060](0060-importing-from-other-programs.md) | Importing from WinSCP and DBeaver |
+
+## Adding one
+
+Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A
+choice that a code comment explains does not need one.
+
+1. Create `NNNN-short-title.md` with the next free number of its area. The areas go in tens, as above; a new area takes the
+   next ten.
+2. Keep it short, in this format:
+
+   ```
+   # NNNN: Title
+
+   **Context.** The problem and the constraints.
+
+   **Decision.** What was chosen, and why not the alternatives.
+
+   **Consequences.** What changes, including the costs.
+   ```
+
+3. Add it to the table above, in the same pull request as the code.
+
+Do not rewrite a past decision. When one changes, write a new record and add a line to the old one pointing to it.

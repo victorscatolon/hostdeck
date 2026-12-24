@@ -1,0 +1,123 @@
+# Architecture
+
+Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the system WebView. The central record is the
+**host**: terminal, files, tunnels and databases all start from a saved host and reuse its connection when they can.
+
+## Principles
+
+- Connections, encryption and rules live in Rust. The frontend presents state and sends intentions.
+- Saved secrets do not go back to the frontend, except when the user asks to reveal one ([security.md](security.md)).
+- The app is local-first: it works offline and without an account. Sync is optional.
+- High-volume data is streamed in batches, with backpressure. A table or a file is never loaded whole just to be shown or
+  copied; the text editor is the exception, with a size limit.
+- The library crates know nothing about Tauri or the UI, so they can be tested on their own. What only exists on a desktop
+  (system keychain, local terminal, external editor) is behind a Cargo feature, to keep a mobile build possible.
+
+## Crates
+
+| Folder | Responsibility | Depends on |
+|---|---|---|
+| `crates/core` | Models, errors, logical clock and the traits other crates share. Source of the TypeScript types | — |
+| `crates/vault` | Key derivation, encryption, recovery kit, system keychain. No other I/O | core |
+| `crates/store` | Local SQLite: encrypted records, per-field merge, outbox, query history, accepted server keys | core, vault |
+| `crates/ssh` | Connection pool, authentication, host keys, terminals (remote and local), tunnels, `~/.ssh/config` | core |
+| `crates/transfer` | Local, SFTP and FTP/FTPS files, transfer queue, folder comparison, external editing | core |
+| `crates/db` | MySQL/MariaDB, PostgreSQL and SQLite: sessions, SQL analysis, editing, export, import, dump | core |
+| `crates/sync` | Sync engine, scheduler, storage providers, OAuth, backup file | core, vault, store |
+| `crates/import` | Reads WinSCP sessions and DBeaver connections into the store | core, store |
+| `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
+| `src` | Vue interface | the IPC contract |
+| `dev` | IPC simulator and browser tests, outside the production bundle | `src` |
+
+`transfer`, `db` and `sync` do not depend on `ssh`. They use the `SshChannels` trait from `crates/core/src/ssh.rs` (open a
+subsystem, open a TCP stream, run a command), which `ssh` implements. Decisions only the user can make, such as accepting a
+new server key or answering a 2FA prompt, go through the `SshDelegate` trait, implemented in `src-tauri/src/delegate.rs`.
+
+In `src-tauri/src`:
+
+- `state.rs`: `AppState`, with everything that is open, and `Connector`, which opens connections from saved records;
+- `resolve.rs`: turns a record into a target ready to connect, reading its secrets from the vault;
+- `events.rs`: background tasks, low-volume events and the inactivity lock;
+- `commands/`: one file per area, thin wrappers over the crates.
+
+## The boundary between frontend and core
+
+`src/ipc/commands.ts` is the contract: one typed function per Tauri command, with the same name in snake_case. The types in
+`src/ipc/bindings/` are generated from `crates/core` by `ts-rs`; do not edit them. A test in
+`src-tauri/src/commands/mod.rs` fails if the contract and the registered commands differ.
+
+Data crosses in three ways:
+
+- **Commands** for requests and answers. A failure is always an `AppError` with a stable `code`, which the UI translates, and
+  a technical `message` without secrets.
+- **Channels** for streams: terminal output, query results, transfers, file search, snippet results and progress. Terminal
+  output goes as raw bytes; the rest is JSON.
+- **Events** for low-volume state: vault, changed records, connections, prompts, tunnels, sync status and external edits. They
+  are listed in `AppEvents`.
+
+Commands that take an `opId` can be cancelled with `op_cancel`; queries, transfers and terminals have their own command.
+Cancellation reaches the crates as a `CancellationToken`. Not every wait can be cancelled from the interface yet: opening a
+terminal or a database, a sync and an OAuth login end by themselves or by timeout.
+
+In the frontend, Pinia stores (`src/stores`) hold the state, `src/lib` has the logic without components (layout tree, grid,
+terminal session, SQL), and `src/views` has the panes and pages.
+
+## How data flows
+
+**Unlocking and saving.** The password unlocks the vault, and the data key stays in memory inside `Store`. Saving an entity
+encrypts it as a record with one clock per field and emits `entities:changed`. If sync is on, the same transaction adds the
+change to the outbox.
+
+**Connecting.** `Connector` loads the host, its identity and its jump hosts, resolves the secrets and asks `SshManager` for a
+connection. There is one supervised connection per host, shared by terminals, SFTP, tunnels and databases. It is reopened
+with backoff after a network failure, if the host allows it. FTP hosts have only files and their own small pool.
+
+**Terminal.** Output is batched and sent through a channel. xterm.js acknowledges the bytes it has drawn (`terminal_ack`), and
+the core stops reading from the server while too many are pending. See [ADR 0023](decisions/0023-terminal-backpressure.md).
+
+**Files.** `Files` hides the difference between local, SFTP and FTP behind one endpoint type. The transfer queue uses the same
+endpoints, writes to a partial file and renames it at the end. See [ADR 0031](decisions/0031-safe-writes.md).
+
+**Queries.** Each database tab is a session with one connection for the user and a helper one for the catalog and for
+cancelling. With an SSH host, the session goes through a tunnel on a random local port. The core checks for dangerous
+statements and for read-only mode, then streams rows until the page is full; `db_fetch_more` resumes the same stream. Values
+always travel as text, so that `BIGINT` and `DECIMAL` keep their precision. See ADRs
+[0040](decisions/0040-session-and-connections.md), [0041](decisions/0041-suspended-pages.md) and
+[0042](decisions/0042-values-as-text.md).
+
+**Sync.** The scheduler runs on startup, on unlocking, a few seconds after a change, at an interval and on request. The engine
+receives, merges and sends through a `SyncProvider`. See [sync-protocol.md](sync-protocol.md).
+
+**Locking.** Locking the vault wipes the data key and hides the interface, but does not close open terminals, database
+sessions or transfers. See [security.md](security.md#limitations).
+
+## Where to add things
+
+**A command**
+
+1. Implement it in the crate it belongs to, with tests there. Types that cross the boundary go in `crates/core`, with
+   `#[derive(TS)]` and `#[ts(export)]`.
+2. Add the wrapper in `src-tauri/src/commands/<area>.rs` and register it in `handler()`, in `commands/mod.rs`.
+3. Run `cargo test -p hostdeck-core` to regenerate the types, and add the function to `src/ipc/commands.ts`.
+4. Answer it in the simulator, `dev/mock/ipc.ts`. Unknown commands fail there with `unsupported`.
+5. Put any new text in both `src/i18n/en.ts` and `src/i18n/pt-BR.ts`.
+
+A Tauri plugin command also needs a permission in `src-tauri/capabilities/main.json`. Keep that list minimal.
+
+**A field in a saved record.** Add it to the struct in `crates/core/src/model.rs`. The struct has to accept data without the
+field: use `#[serde(default)]`, on the struct or on the field. Records from other versions pass through sync.
+
+**An error code.** Add it to `ErrorCode` in `crates/core/src/error.rs`, to `ERROR_CODES` in `src/lib/errors.ts` and to
+`errors` in both languages.
+
+**A database.** For one that speaks SQL, implement the `Driver` and `Conn` traits in `crates/db/src/driver/` and extend
+`DbDriver`. For another kind, implement `DbSession` directly.
+
+**A sync provider.** Implement `SyncProvider` (create, read, list, delete) in `crates/sync/src/provider/`, add a variant to
+`SyncProviderConfig` and to `SavedSyncConfig` in `crates/store`, and a form in `src/components/SyncProviderForm.vue`. Never
+derive `Serialize` for the configuration: it carries credentials.
+
+## Not implemented
+
+Part of the original scope, but not started: SQL Server, Redis, MongoDB and ClickHouse, and apps for Android and iOS. The
+crate features above exist for the latter, but no mobile build is tested.
