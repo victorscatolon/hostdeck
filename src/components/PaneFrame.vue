@@ -7,6 +7,7 @@ import { paneInfo } from "@/lib/pane-info";
 import { useConnections } from "@/stores/connections";
 import { useKeymap } from "@/stores/keymap";
 import { useTabs } from "@/stores/tabs";
+import { useVault } from "@/stores/vault";
 import DeckView from "@/views/DeckView.vue";
 import EnvBadge from "./EnvBadge.vue";
 import StateDot from "./StateDot.vue";
@@ -25,6 +26,9 @@ const VIEWS: Record<PaneKind, Component> = {
   files: defineAsyncComponent(() => import("@/views/FilesPane.vue")),
   editor: defineAsyncComponent(() => import("@/views/EditorPane.vue")),
   database: defineAsyncComponent(() => import("@/views/DatabasePane.vue")),
+  note: defineAsyncComponent(() => import("@/views/notes/NotePane.vue")),
+  noteGraph: defineAsyncComponent(() => import("@/views/notes/NoteGraphPane.vue")),
+  noteFile: defineAsyncComponent(() => import("@/views/notes/NoteFilePane.vue")),
   tunnels: defineAsyncComponent(() => import("@/views/TunnelsView.vue")),
   snippets: defineAsyncComponent(() => import("@/views/SnippetsView.vue")),
   credentials: defineAsyncComponent(() => import("@/views/CredentialsView.vue")),
@@ -32,6 +36,9 @@ const VIEWS: Record<PaneKind, Component> = {
   sync: defineAsyncComponent(() => import("@/views/SyncView.vue")),
   settings: defineAsyncComponent(() => import("@/views/SettingsView.vue")),
 };
+const vault = useVault();
+/** The graph and the attachments show content of the vault; `NotePane` takes care of the texts. */
+const shown = computed(() => vault.ready || !["noteGraph", "noteFile"].includes(props.leaf.pane.kind));
 const isDeck = computed(() => props.leaf.pane.kind === "deck");
 </script>
 <template>
@@ -54,7 +61,7 @@ const isDeck = computed(() => props.leaf.pane.kind === "deck");
     </header>
     <div v-if="info.env === 'production'" class="prod-strip" role="note" :aria-label="$t('env.productionNote')" />
     <div class="relative min-h-0 flex-1">
-      <component :is="VIEWS[leaf.pane.kind]" :leaf-id="leaf.id" :pane="leaf.pane" :visible="visible" :active="active && visible" />
+      <component :is="VIEWS[leaf.pane.kind]" v-if="shown" :leaf-id="leaf.id" :pane="leaf.pane" :visible="visible" :active="active && visible" />
     </div>
   </section>
 </template>

@@ -4,6 +4,7 @@ import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 import { t } from "@/i18n";
 import { updatePrepare, updatesEnabled } from "@/ipc/commands";
+import { mayLeaveNotes } from "@/lib/notes/actions";
 import { useSubmit } from "@/lib/use-form";
 import { useConnections } from "./connections";
 import { usePrefs } from "./prefs";
@@ -66,7 +67,7 @@ export const useUpdates = defineStore("updates", () => {
 
   /** The same guards as closing the window, plus what an update would interrupt. */
   async function mayRestart() {
-    if (!(await useTabs().mayCloseAll())) return false;
+    if (!(await useTabs().mayCloseAll()) || !(await mayLeaveNotes())) return false;
     const online = [...useConnections().byHost.values()].some((c) => c.state.state === "connected");
     if (!online && !useTransfers().live.length) return true;
     return useUi().confirm({ title: t("update.interruptTitle"), body: t("update.interruptBody"), confirmLabel: t("update.install") });

@@ -6,6 +6,7 @@ mod credential;
 mod dbeaver;
 mod dotenv;
 mod json;
+pub mod obsidian;
 mod onepassword;
 mod winscp;
 

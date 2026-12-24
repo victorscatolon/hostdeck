@@ -1,3 +1,4 @@
+import notes from "./notes/index.pt-BR";
 /** Arroba e barra vertical são sintaxe do vue-i18n: escreva {'@'} e {'|'}. */
 export default {
   common: {
@@ -9,12 +10,15 @@ export default {
     selectAll: "Selecionar tudo", tags: "Tags", unfavorite: "Tirar dos favoritos",
   },
   nav: { label: "Navegação", deck: "Deck", tunnels: "Túneis", snippets: "Snippets", credentials: "Chaves", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
+  notes,
   actions: {
     terminalSnippets: "Snippets no terminal", terminalHistory: "Histórico de comandos no terminal",
     palette: "Paleta de comandos", toggleSidebar: "Mostrar ou ocultar a barra lateral", focusSearch: "Buscar hosts e bancos", openDeck: "Ir para o deck",
     newHost: "Novo host", localTerminal: "Novo terminal local", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo",
     nextTab: "Próxima aba", previousTab: "Aba anterior", paneLeft: "Focar painel à esquerda", paneRight: "Focar painel à direita", paneUp: "Focar painel acima",
     paneDown: "Focar painel abaixo", find: "Localizar no painel", toggleTransfers: "Mostrar ou ocultar transferências", openSettings: "Abrir preferências",
+    newNote: "Nova nota", quickNote: "Buscar notas pelo nome", dailyNote: "Nota diária de hoje", noteGraph: "Grafo das notas", toggleNoteMode: "Alternar a nota entre edição e leitura",
+    toggleInspector: "Mostrar ou ocultar os detalhes da nota", searchNotes: "Buscar no texto das notas",
     lock: "Bloquear o cofre", goTo: "Ir para {name}",
   },
   colors: { none: "Sem cor", slate: "Ardósia", blue: "Azul", cyan: "Ciano", green: "Verde", olive: "Oliva", pink: "Rosa", indigo: "Índigo" },
@@ -138,7 +142,7 @@ export default {
   tabs: { label: "Abas", new: "Nova aba", close: "Fechar aba", closeNamed: "Fechar {name}", closeOthers: "Fechar as outras abas", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo", resize: "Redimensionar painéis" },
   palette: {
     placeholder: "Buscar hosts, bancos, chaves, snippets e ações", nothing: "Nada para “{text}”.",
-    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação" },
+    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota" },
   },
   workspaces: {
     title: "Workspaces", body: "Guarde o conjunto de abas e painéis abertos para voltar a ele depois.", saveCurrent: "Salvar abas atuais", namePlaceholder: "Nome do workspace", nothingOpen: "Abra um terminal, arquivos ou banco para ter o que salvar.",
@@ -179,7 +183,7 @@ export default {
     externalUploaded: "{name} enviado ao servidor", externalRemoteChanged: "{name} mudou no servidor e não foi enviado", externalFailed: "{name} não foi enviado", externalAction: "Sua cópia local continua no editor externo. Abra o arquivo de novo para comparar.", externalOverwrite: "Substituir no servidor",
   },
   cm: { Find: "Localizar", Replace: "Substituir", next: "próxima", previous: "anterior", all: "todas", match_case: "maiúsculas", regexp: "regex", by_word: "palavra inteira", replace: "substituir", replace_all: "substituir todas", close: "fechar", Go_to_line: "Ir para a linha", go: "ir" },
-  runSql: { menu: "Executar em um banco", title: "Executar {name}", body: "Escolha onde executar. Comandos perigosos ainda pedem confirmação.", open: "Só abrir", run: "Abrir e executar" },
+  runSql: { text: "Comandos a executar", menu: "Executar em um banco", title: "Executar {name}", body: "Escolha onde executar. Comandos perigosos ainda pedem confirmação.", open: "Só abrir", run: "Abrir e executar" },
   db: {
     new: "Novo banco", edit: "Editar banco", driverLabel: "Tipo", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite", sqlserver: "SQL Server", oracle: "Oracle", clickhouse: "ClickHouse", mongodb: "MongoDB", redis: "Redis" }, file: "Arquivo do banco", connectBy: "Conectar por", direct: "Conexão direta", tunnelHint: "O endereço abaixo é visto a partir do servidor. O túnel abre sozinho.",
     database: "Banco inicial", service: "Nome do serviço", number: "Número do banco", numberInvalid: "Use um número, como 0", mongoHint: "Também aceita endereços mongodb:// e mongodb+srv://.", tlsLabel: "TLS", tls: { disabled: "Desligado", preferred: "Preferir", required: "Exigir, sem validar o certificado", verifyCa: "Exigir e validar a autoridade", verifyFull: "Exigir e validar autoridade e nome" },

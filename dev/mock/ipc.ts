@@ -28,13 +28,14 @@ import { baseName, dirName } from "@/lib/paths";
 import { fillSnippet } from "@/lib/snippet";
 import { ABSENT_SECRETS, entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
 import { childrenOf, resultOf, statementAt, statementsOf, VERSIONS } from "./engines";
+import { notesMock } from "./notes";
 
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/only-throw-error, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/restrict-plus-operands, @typescript-eslint/require-await, no-control-regex, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/only-throw-error, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/restrict-plus-operands, no-control-regex, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
 type Args = Record<string, any>;
 interface MockWindow {
   __TAURI_INTERNALS__: unknown;
   __TAURI_EVENT_PLUGIN_INTERNALS__: unknown;
-  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; args: (cmd: string) => Args[] };
+  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; args: (cmd: string) => Args[]; notes: unknown };
 }
 
 const fail = (code: ErrorCode, message = "", detail: string | null = null): never => {
@@ -206,6 +207,7 @@ export function install() {
       await wait(120);
     }
   };
+  const notes = notesMock({ emit, fail, job, cancelled: (opId) => cancelled.has(opId), locked: () => vault.state === "locked" });
   const save = (kind: EditableKind, value: any) => {
     // As JSON, like the real IPC: forms send reactive objects, which cannot be cloned.
     const saved = { ...JSON.parse(JSON.stringify(value)), id: value.id || ids() };
@@ -608,13 +610,18 @@ export function install() {
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
     transformCallback: (cb: (data: unknown) => void) => (callbacks.set(nextCallback, cb), nextCallback++),
     unregisterCallback: (id: number) => callbacks.delete(id),
-    invoke: async (cmd: string, args: Args = {}) => {
+    invoke: async (cmd: string, args: Args = {}, options?: { headers?: Record<string, string> }) => {
       calls.push({ cmd, args });
       const run = commands[cmd];
+      const note = notes.run(cmd, args, options?.headers);
+      if (note) return (await note).value;
       if (!run) return fail("unsupported", `mock: ${cmd}`);
       return run(args);
     },
   };
   w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_: string, id: number) => listeners.delete(id) };
-  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), emit };
+  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), notes: notes.control, emit: (event, payload) => {
+    if (event === "vault:changed") Object.assign(vault, payload);
+    emit(event, payload);
+  } };
 }

@@ -1,0 +1,37 @@
+{
+  "aliases": [
+    "Only"
+  ],
+  "blocks": [
+    {
+      "id": "id",
+      "line": 8
+    }
+  ],
+  "headings": [
+    {
+      "level": 1,
+      "line": 5,
+      "text": "Windows"
+    }
+  ],
+  "links": [
+    {
+      "embed": false,
+      "line": 7,
+      "raw": "[[One]]",
+      "target": "One"
+    }
+  ],
+  "propertyLinks": [],
+  "propertyTags": [
+    "a",
+    "b"
+  ],
+  "tags": [
+    "tag"
+  ],
+  "tasks": [
+    false
+  ]
+}

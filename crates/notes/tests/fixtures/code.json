@@ -1,0 +1,47 @@
+{
+  "aliases": [],
+  "blocks": [],
+  "headings": [
+    {
+      "level": 1,
+      "line": 1,
+      "text": "Code, math and comments"
+    }
+  ],
+  "links": [
+    {
+      "embed": false,
+      "line": 3,
+      "raw": "[[Real]]",
+      "target": "Real"
+    },
+    {
+      "embed": false,
+      "line": 17,
+      "raw": "[[Visible]]",
+      "target": "Visible"
+    },
+    {
+      "embed": false,
+      "line": 35,
+      "raw": "[[Between]]",
+      "target": "Between"
+    },
+    {
+      "embed": false,
+      "line": 36,
+      "raw": "[[Not hidden]]",
+      "target": "Not hidden"
+    }
+  ],
+  "propertyLinks": [],
+  "propertyTags": [],
+  "tags": [
+    "real",
+    "visible",
+    "after",
+    "between",
+    "literal"
+  ],
+  "tasks": []
+}

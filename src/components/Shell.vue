@@ -3,12 +3,14 @@ import { nextTick, onBeforeUnmount, onMounted } from "vue";
 import { openLocalTerminal } from "@/lib/actions";
 import { comboFromEvent } from "@/lib/combo";
 import { newHost } from "@/lib/defaults";
+import { newNote, openDaily, openGraph, searchNotes } from "@/lib/notes/actions";
 import { useConnections } from "@/stores/connections";
 import { useKeymap, type ActionId } from "@/stores/keymap";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 import { useVault } from "@/stores/vault";
 import CommandPalette from "./CommandPalette.vue";
+import NotesSidebar from "./notes/NotesSidebar.vue";
 import NavRail from "./NavRail.vue";
 import PaneArea from "./PaneArea.vue";
 import Sidebar from "./Sidebar.vue";
@@ -23,10 +25,10 @@ const vault = useVault();
 const connections = useConnections();
 
 const run: Record<ActionId, () => unknown> = {
-  palette: () => (ui.paletteOpen = !ui.paletteOpen),
+  palette: () => ui.togglePalette(),
   toggleSidebar: ui.toggleSidebar,
   focusSearch: async () => {
-    if (!ui.sidebarOpen) ui.toggleSidebar();
+    ui.showSidebar("hosts");
     await nextTick();
     document.getElementById("sidebar-search")?.focus();
   },
@@ -45,6 +47,13 @@ const run: Record<ActionId, () => unknown> = {
   find: () => tabs.hooks.get(tabs.active.activeLeaf)?.find?.(),
   terminalSnippets: () => tabs.hooks.get(tabs.active.activeLeaf)?.panel?.("snippets"),
   terminalHistory: () => tabs.hooks.get(tabs.active.activeLeaf)?.panel?.("history"),
+  newNote: () => newNote(),
+  quickNote: () => ui.togglePalette("notes"),
+  dailyNote: () => openDaily(),
+  noteGraph: () => openGraph(),
+  toggleNoteMode: () => tabs.hooks.get(tabs.active.activeLeaf)?.toggleMode?.(),
+  toggleInspector: () => tabs.hooks.get(tabs.active.activeLeaf)?.inspect?.(),
+  searchNotes: () => searchNotes(),
   toggleTransfers: () => (ui.dockOpen = !ui.dockOpen),
   openSettings: () => tabs.openSingleton("settings"),
   lock: () => vault.lock(),
@@ -56,11 +65,13 @@ function onKey(e: KeyboardEvent) {
   if (e.target instanceof Element && e.target.closest("[data-capture-keys]")) return;
   const combo = comboFromEvent(e);
   if (!combo) return;
+  // Combinations the focused element uses for something else at the moment.
+  if (e.target instanceof Element && e.target.closest(`[data-keep-keys~="${CSS.escape(combo)}"]`)) return;
   const action = keymap.actionFor.get(combo);
   const index = /^Mod\+([1-9])$/.exec(combo);
   if (!action && !index) return;
   const blocked = ui.dialogs.length > 0 || connections.questions.length > 0;
-  if (blocked || (ui.paletteOpen && action !== "palette")) return;
+  if (blocked || (ui.paletteOpen && action !== "palette" && action !== "quickNote")) return;
   e.preventDefault();
   e.stopPropagation();
   if (action) void run[action]();
@@ -72,13 +83,15 @@ onBeforeUnmount(() => removeEventListener("keydown", onKey, { capture: true }));
 <template>
   <div class="grid h-full grid-cols-[44px_auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]">
     <NavRail />
-    <Sidebar v-show="ui.sidebarOpen" />
+    <Sidebar v-if="ui.sidebarMode === 'hosts'" v-show="ui.sidebarOpen" class="col-start-2 row-start-1" />
+    <!-- Not just hidden while the vault is locked: they have names and text of the notes. -->
+    <NotesSidebar v-if="vault.ready && ui.sidebarMode === 'notes'" v-show="ui.sidebarOpen" class="col-start-2 row-start-1" />
     <div class="col-start-3 flex min-h-0 flex-col">
       <TabBar />
       <PaneArea />
       <TransferDock v-if="ui.dockOpen" />
     </div>
     <StatusBar class="col-span-3" />
-    <CommandPalette v-if="ui.paletteOpen" />
+    <CommandPalette v-if="vault.ready && ui.paletteOpen" :key="ui.paletteScope" />
   </div>
 </template>

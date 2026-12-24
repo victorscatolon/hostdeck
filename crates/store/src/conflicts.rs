@@ -1,14 +1,15 @@
 use hostdeck_core::model::EntityKind;
 use hostdeck_core::sync::SyncConflict;
 use hostdeck_core::{Error, Hlc, Result};
+use hostdeck_vault::Vault;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
-use sqlx::Row;
+use sqlx::{Row, SqliteConnection};
 use std::sync::Arc;
 
 use crate::change::{Change, Lost, Seen};
-use crate::writer::Writer;
+use crate::writer::{CONTENT_FIELDS, Writer, decode_row};
 use crate::{Store, StoreEvent, db};
 
 const AAD: &str = "conflict";
@@ -20,11 +21,15 @@ struct Saved {
     at: Hlc,
     seen: Arc<Seen>,
     detected_at: u64,
+    /// Fields that have to be restored together with this one.
+    #[serde(default)]
+    with: Map<String, Value>,
 }
 
 impl Drop for Saved {
     fn drop(&mut self) {
         crate::change::wipe(&mut self.value);
+        self.with.values_mut().for_each(crate::change::wipe);
     }
 }
 
@@ -49,8 +54,21 @@ impl Writer<'_> {
         &mut self,
         kind: &str,
         entity: &str,
-        lost: Vec<Lost>,
+        mut lost: Vec<Lost>,
     ) -> Result<()> {
+        // Size and hash of an attachment are not a conflict of their own.
+        let mut described: Vec<Lost> = Vec::new();
+        if kind == EntityKind::NoteFile.as_str() {
+            described = lost
+                .extract_if(.., |l| CONTENT_FIELDS.contains(&&*l.field))
+                .collect();
+        }
+        // What did not lose is equal in the winner.
+        let current = match lost.iter().any(|l| l.field == "contentId") {
+            true => self.load(kind, entity).await?.map(|r| r.values()),
+            false => None,
+        }
+        .unwrap_or_default();
         let rows = sqlx::query(
             "SELECT id, data FROM conflicts WHERE kind = ? AND entity_id = ? AND dismissed = 0",
         )
@@ -90,12 +108,25 @@ impl Writer<'_> {
                 self.close_conflict(&old).await?;
                 open.retain(|(id, _)| *id != old);
             }
+            let mut with = Map::new();
+            if item.field == "contentId" {
+                for field in CONTENT_FIELDS {
+                    let own = described
+                        .iter()
+                        .find(|l| l.field == field && l.cell.at == item.cell.at)
+                        .map(|l| &l.cell.value);
+                    if let Some(value) = own.or_else(|| current.get(field)) {
+                        with.insert(field.to_owned(), value.clone());
+                    }
+                }
+            }
             let saved = Saved {
                 field: item.field.clone(),
                 value: item.cell.value.clone(),
                 at: item.cell.at.clone(),
                 seen: item.cell.seen.clone(),
                 detected_at: self.now(),
+                with,
             };
             let plain = zeroize::Zeroizing::new(serde_json::to_vec(&saved)?);
             let data = self.vault.seal(AAD, &id, &plain)?;
@@ -118,6 +149,22 @@ impl Writer<'_> {
         Ok(())
     }
 
+    pub(crate) async fn is_open_conflict(
+        &mut self,
+        kind: &str,
+        entity: &str,
+        lost: &Lost,
+    ) -> Result<bool> {
+        Ok(
+            sqlx::query("SELECT 1 FROM conflicts WHERE id = ? AND dismissed = 0")
+                .bind(conflict_id(kind, entity, lost))
+                .fetch_optional(&mut *self.tx)
+                .await
+                .map_err(db)?
+                .is_some(),
+        )
+    }
+
     /// Deletes the content and keeps the id, so that it is not recorded again.
     async fn close_conflict(&mut self, id: &str) -> Result<bool> {
         let changed = sqlx::query(
@@ -131,6 +178,43 @@ impl Writer<'_> {
         self.event(StoreEvent::Conflicts);
         Ok(changed > 0)
     }
+}
+
+/// `contentId`, `size` and `sha256` of the contents that restoring some open conflict would use:
+/// the losing one, or that of a deleted attachment.
+pub(crate) async fn conflict_contents(
+    vault: &Vault,
+    conn: &mut SqliteConnection,
+) -> Result<Vec<Map<String, Value>>> {
+    let rows = sqlx::query(
+        "SELECT id, entity_id, data FROM conflicts WHERE kind = 'noteFile' AND dismissed = 0",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db)?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (id, entity): (String, String) =
+            (row.try_get(0).map_err(db)?, row.try_get(1).map_err(db)?);
+        let data: Vec<u8> = row.try_get(2).map_err(db)?;
+        let mut saved: Saved = serde_json::from_slice(&vault.open(AAD, &id, &data)?)?;
+        if saved.field == "contentId" {
+            let mut fields = std::mem::take(&mut saved.with);
+            fields.insert("contentId".into(), saved.value.take());
+            out.push(fields);
+            continue;
+        }
+        let record =
+            sqlx::query("SELECT kind, id, data FROM records WHERE kind = 'noteFile' AND id = ?")
+                .bind(entity)
+                .fetch_optional(&mut *conn)
+                .await
+                .map_err(db)?;
+        if let Some(row) = record {
+            out.push(decode_row(vault, &row)?.values());
+        }
+    }
+    Ok(out)
 }
 
 fn display_name(record: Option<&Change>, id: &str) -> String {
@@ -190,6 +274,8 @@ impl Store {
     }
 
     /// Writes the losing version back as a new edit. If the record had been deleted, it returns.
+    /// `NotFound` with detail `contentPending`, without changing anything, when it needs a content
+    /// that neither this device nor the storage has.
     pub async fn restore_conflict(&self, id: &str) -> Result<()> {
         let mut w = self.writer().await?;
         let row = sqlx::query(
@@ -204,12 +290,31 @@ impl Store {
         let entity: String = row.try_get(1).map_err(db)?;
         let data: Vec<u8> = row.try_get(2).map_err(db)?;
         let saved: Saved = serde_json::from_slice(&w.vault.open(AAD, id, &data)?)?;
+        if kind == EntityKind::NoteFile.as_str() {
+            let record = w.load(&kind, &entity).await?;
+            let content = match saved.field.as_str() {
+                "contentId" => Some(saved.value.clone()),
+                // Only a deleted attachment may have lost its content.
+                _ => record
+                    .filter(|r| !r.is_alive())
+                    .and_then(|r| r.values().remove("contentId")),
+            };
+            if let Some(content) = content.as_ref().and_then(Value::as_str)
+                && !w.has_content(content).await?
+            {
+                return Err(
+                    Error::not_found("content of the attachment").with_detail("contentPending")
+                );
+            }
+        }
         w.edit(&kind, &entity, |raw| {
             let same = raw.and_then(|r| r.get(&saved.field)) == Some(&saved.value);
             Ok(if same {
                 Map::new()
             } else {
-                Map::from_iter([(saved.field.clone(), saved.value.clone())])
+                let mut fields = saved.with.clone();
+                fields.insert(saved.field.clone(), saved.value.clone());
+                fields
             })
         })
         .await?;
@@ -219,8 +324,13 @@ impl Store {
 
     pub async fn dismiss_conflict(&self, id: &str) -> Result<()> {
         let mut w = self.writer().await?;
+        let used = w.contents_in_use().await?;
         if !w.close_conflict(id).await? {
             return Err(Error::not_found("conflict"));
+        }
+        // With sync on, that waits for the grace period.
+        if !w.attached {
+            w.drop_contents(used.into_keys().collect()).await?;
         }
         w.commit().await
     }

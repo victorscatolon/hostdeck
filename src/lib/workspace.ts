@@ -56,6 +56,12 @@ function parsePane(v: unknown): PaneSpec | null {
       const file = parseRef(v.file);
       return file && { kind: "editor", file };
     }
+    case "note":
+      return str(v.noteId) ? { kind: "note", noteId: v.noteId, mode: v.mode === "source" || v.mode === "read" ? v.mode : "live" } : null;
+    case "noteGraph":
+      return str(v.notebookId) ? { kind: "noteGraph", notebookId: v.notebookId, noteId: str(v.noteId) ? v.noteId : null } : null;
+    case "noteFile":
+      return str(v.fileId) ? { kind: "noteFile", fileId: v.fileId } : null;
     case "database": {
       if (!str(v.connectionId)) return null;
       const queries: QueryDraft[] = (Array.isArray(v.queries) ? v.queries : []).filter(isObj).map((q) => ({

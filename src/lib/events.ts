@@ -5,6 +5,7 @@ import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
 import { useForwards } from "@/stores/forwards";
 import { useKeymap } from "@/stores/keymap";
+import { useNotes } from "@/stores/notes";
 import { usePrefs } from "@/stores/prefs";
 import { useSync } from "@/stores/sync";
 import { useUi } from "@/stores/ui";
@@ -28,6 +29,9 @@ export async function bindCoreEvents(): Promise<UnlistenFn> {
         usePrefs().load().catch(ui.fail);
         useKeymap().load().catch(ui.fail);
       }
+    }),
+    on("notes:changed", (e) => {
+      if (useVault().ready) useNotes().changed(e).catch(ui.fail);
     }),
     on("ssh:connection", connections.update),
     on("ssh:host-key", (p) => connections.ask({ type: "hostKey", ...p })),

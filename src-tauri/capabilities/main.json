@@ -19,6 +19,6 @@
     "updater:allow-download",
     "updater:allow-install",
     "process:allow-restart",
-    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://*" }, { "url": "http://*" }] }
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://*" }, { "url": "http://*" }, { "url": "mailto:*" }] }
   ]
 }

@@ -27,10 +27,15 @@ pub enum EntityKind {
     SyncConfig,
     /// Token, API key or password kept on its own, not tied to a host.
     Credential,
+    /// The notes have their own commands (`crates/notes`).
+    Notebook,
+    NoteFolder,
+    Note,
+    NoteFile,
 }
 
 impl EntityKind {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 17] = [
         Self::Group,
         Self::Host,
         Self::Identity,
@@ -44,6 +49,10 @@ impl EntityKind {
         Self::KnownHost,
         Self::SyncConfig,
         Self::Credential,
+        Self::Notebook,
+        Self::NoteFolder,
+        Self::Note,
+        Self::NoteFile,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -61,11 +70,22 @@ impl EntityKind {
             Self::KnownHost => "knownHost",
             Self::SyncConfig => "syncConfig",
             Self::Credential => "credential",
+            Self::Notebook => "notebook",
+            Self::NoteFolder => "noteFolder",
+            Self::Note => "note",
+            Self::NoteFile => "noteFile",
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|k| k.as_str() == s)
+    }
+
+    pub fn is_note(self) -> bool {
+        matches!(
+            self,
+            Self::Notebook | Self::NoteFolder | Self::Note | Self::NoteFile
+        )
     }
 
     pub fn syncs(self, include_secrets: bool) -> bool {
@@ -521,7 +541,7 @@ impl Default for Preferences {
 /// Custom shortcuts: action -> combination ("Mod+K").
 pub type Keymap = BTreeMap<String, String>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum VaultState {

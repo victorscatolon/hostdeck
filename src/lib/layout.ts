@@ -10,12 +10,17 @@ export interface QueryDraft {
   sql: string;
   savedQueryId: string | null;
 }
+/** Live preview, plain Markdown or reading. */
+export type NoteMode = "live" | "source" | "read";
 export type SingletonKind = "deck" | "tunnels" | "snippets" | "credentials" | "identities" | "sync" | "settings";
 export type PaneSpec =
   | { kind: SingletonKind }
   | { kind: "terminal"; source: TerminalSource }
   | { kind: "files"; left: FileRef; right: FileRef }
   | { kind: "editor"; file: FileRef }
+  | { kind: "note"; noteId: string; mode?: NoteMode; subpath?: string | null }
+  | { kind: "noteGraph"; notebookId: string; /** Local graph of a note. */ noteId: string | null }
+  | { kind: "noteFile"; fileId: string }
   | { kind: "database"; connectionId: string; queries: QueryDraft[]; autoRun?: boolean };
 export type PaneKind = PaneSpec["kind"];
 

@@ -121,12 +121,15 @@ impl Change {
 
     /// Visible fields, without the `id`.
     pub(crate) fn view(&self) -> Option<Map<String, Value>> {
-        self.is_alive().then(|| {
-            self.fields
-                .iter()
-                .map(|(k, c)| (k.clone(), c.value.clone()))
-                .collect()
-        })
+        self.is_alive().then(|| self.values())
+    }
+
+    /// The fields without the `id`, even those kept under a tombstone.
+    pub(crate) fn values(&self) -> Map<String, Value> {
+        self.fields
+            .iter()
+            .map(|(k, c)| (k.clone(), c.value.clone()))
+            .collect()
     }
 
     /// Incorporates `other` (same kind and id) and returns the versions that lost without the

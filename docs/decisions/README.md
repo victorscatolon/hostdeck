@@ -87,6 +87,15 @@ and limits are those of the moment of the decision.
 | [0081](0081-secrets-in-a-shell.md) | Secrets in a shell |
 | [0082](0082-importing-credentials.md) | Importing credentials |
 
+## Notes
+
+| ADR | Decision |
+|---|---|
+| [0070](0070-notes-in-the-vault.md) | Notes as encrypted records, with the index in memory |
+| [0071](0071-attachments-outside-the-records.md) | Attachments outside the records |
+| [0072](0072-markdown-in-the-editor-and-the-core.md) | Markdown read by the editor and by the core |
+| [0073](0073-mermaid-and-katex.md) | Mermaid and KaTeX, loaded on demand |
+
 ## Adding one
 
 Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A

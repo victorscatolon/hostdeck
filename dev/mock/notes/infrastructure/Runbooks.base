@@ -1,0 +1,54 @@
+filters:
+  and:
+    - file.hasTag("runbook")
+    - '!file.inFolder("Templates")'
+formulas:
+  hours: (minutes / 60).round(2)
+properties:
+  note.minutes:
+    displayName: Minutes
+  formula.hours:
+    displayName: Hours
+views:
+  - type: table
+    name: All runbooks
+    order:
+      - file.name
+      - area
+      - severity
+      - minutes
+      - formula.hours
+      - reviewed
+      - automated
+      - owner
+    sort:
+      - property: severity
+        direction: ASC
+      - property: file.name
+        direction: ASC
+    summaries:
+      minutes: Average
+  - type: table
+    name: By area
+    groupBy:
+      property: area
+      direction: ASC
+    order:
+      - file.name
+      - severity
+      - reviewed
+  - type: cards
+    name: Cards
+    image: cover
+    order:
+      - file.name
+      - area
+      - owner
+  - type: list
+    name: Urgent
+    filters:
+      and:
+        - severity == 1
+    order:
+      - file.name
+      - minutes

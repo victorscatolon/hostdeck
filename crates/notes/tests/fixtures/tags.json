@@ -1,0 +1,53 @@
+{
+  "aliases": [],
+  "blocks": [],
+  "headings": [
+    {
+      "level": 1,
+      "line": 8,
+      "text": "#heading-tag in a heading"
+    }
+  ],
+  "links": [
+    {
+      "embed": false,
+      "line": 6,
+      "raw": "[[Note#heading]]",
+      "target": "Note#heading"
+    },
+    {
+      "embed": false,
+      "line": 6,
+      "raw": "[text #inlink](x.md)",
+      "target": "x.md"
+    }
+  ],
+  "propertyLinks": [],
+  "propertyTags": [],
+  "tags": [
+    "start",
+    "middle",
+    "end",
+    "a/b/c",
+    "with-dash",
+    "with_underscore",
+    "UPPER",
+    "upper",
+    "123a",
+    "y2024/08",
+    "ação",
+    "日本語",
+    "emoji🎉",
+    "trailing",
+    "dot",
+    "comma",
+    "paren",
+    "heading-tag",
+    "item",
+    "task",
+    "quoted"
+  ],
+  "tasks": [
+    false
+  ]
+}

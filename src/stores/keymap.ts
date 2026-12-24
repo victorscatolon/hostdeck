@@ -27,6 +27,13 @@ export const DEFAULT_KEYMAP = {
   terminalSnippets: "Mod+Shift+S",
   terminalHistory: "Mod+Shift+Y",
   toggleTransfers: "Mod+Shift+J",
+  newNote: "Mod+Shift+M",
+  quickNote: "Mod+Shift+O",
+  dailyNote: "Mod+Shift+A",
+  noteGraph: "Mod+Alt+G",
+  toggleNoteMode: "Mod+Shift+R",
+  toggleInspector: "Mod+Shift+I",
+  searchNotes: "Mod+Shift+P",
   openSettings: "Mod+,",
   lock: "Mod+Shift+X",
 } as const;
@@ -44,7 +51,9 @@ export const useKeymap = defineStore("keymap", () => {
   );
   const actionFor = computed(() => {
     const map = new Map<string, ActionId>();
-    for (const a of ACTIONS) if (combos.value[a]) map.set(combos.value[a], a);
+    const chosen = (a: ActionId) => overrides.value[a] !== undefined;
+    // What the user assigned comes last, to win over a default with the same combo.
+    for (const a of [...ACTIONS.filter((x) => !chosen(x)), ...ACTIONS.filter(chosen)]) if (combos.value[a]) map.set(combos.value[a], a);
     return map;
   });
   const conflictOf = (action: ActionId) =>
