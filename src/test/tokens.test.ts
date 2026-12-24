@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { APP_THEMES } from "@/lib/app-themes";
 import css from "@/styles/tokens.css?raw";
 
 function theme(selector: string): Record<string, string> {
@@ -29,12 +30,17 @@ const shapes: [string, string[]][] = [
   ...["slate", "blue", "cyan", "green", "olive", "pink", "indigo"].map((c): [string, string[]] => [`tag-${c}`, ["bg", "panel", "raised"]]),
 ];
 
-describe.each([["light", '[data-theme="light"]'], ["dark", '[data-theme="dark"]']])("AA contrast in the %s theme", (_, selector) => {
-  const c = theme(selector);
+describe.each(["light", "dark", ...APP_THEMES.map((v) => v.id)])("AA contrast in the %s theme", (id) => {
+  const c = theme(`[data-theme="${id}"]`);
+  it("defines every colour", () => expect(Object.keys(c)).toEqual(Object.keys(theme('[data-theme="dark"]'))));
   it.each(text.flatMap(([fg, bgs]) => bgs.map((bg) => [fg, bg] as const)))("text %s over %s ≥ 4.5", (fg, bg) => {
     expect(ratio(c[fg], c[bg])).toBeGreaterThanOrEqual(4.5);
   });
   it.each(shapes.flatMap(([fg, bgs]) => bgs.map((bg) => [fg, bg] as const)))("outline %s over %s ≥ 3", (fg, bg) => {
     expect(ratio(c[fg], c[bg])).toBeGreaterThanOrEqual(3);
   });
+});
+
+it.each(APP_THEMES)("the terminal of $name has the app's background", ({ id, terminal }) => {
+  expect(terminal.background).toBe(theme(`[data-theme="${id}"]`).bg);
 });

@@ -94,7 +94,7 @@ the app. See [ADR 0055](decisions/0055-ipc-simulator.md).
 
 | Parameter | Effect |
 |---|---|
-| `theme=light`, `locale=pt-BR` | Initial preferences |
+| `theme=light`, `locale=pt-BR` | Initial preferences; `theme` also takes the ids in `src/lib/app-themes.ts` |
 | `state=missing`, `state=locked` | Vault not created, or locked |
 | `empty` | No saved data |
 | `transfers` | Transfers in the queue |

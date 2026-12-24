@@ -24,6 +24,7 @@ import { CommandTracker } from "@/lib/command-tracker";
 import { toAppError } from "@/lib/errors";
 import type { PaneSpec } from "@/lib/layout";
 import { TerminalSession } from "@/lib/terminal-session";
+import { appTheme } from "@/lib/app-themes";
 import { terminalTheme } from "@/lib/terminal-themes";
 import { useEntities } from "@/stores/entities";
 import { useKeymap } from "@/stores/keymap";
@@ -62,7 +63,7 @@ const term = new Terminal({
   lineHeight: 1.15,
   minimumContrastRatio: 4.5,
   macOptionIsMeta: true,
-  theme: terminalTheme(p.terminalTheme, prefs.dark),
+  theme: terminalTheme(p.terminalTheme, prefs.theme),
   linkHandler: { activate: (e, uri) => openLink(e, uri), allowNonHttpProtocols: false },
 });
 const fit = new FitAddon();
@@ -221,11 +222,15 @@ const caseSensitive = ref(false);
 const regex = ref(false);
 const matches = shallowRef<{ index: number; count: number }>({ index: -1, count: 0 });
 const findInput = ref<HTMLInputElement | null>(null);
-const findOptions = (): ISearchOptions => ({
-  caseSensitive: caseSensitive.value,
-  regex: regex.value,
-  decorations: { matchBackground: "#7a5a16", matchOverviewRuler: "#d98a12", activeMatchBackground: "#1f7a6d", activeMatchColorOverviewRuler: "#4dbdab" },
-});
+function findOptions(): ISearchOptions {
+  // Only a terminal that follows an app theme takes the colours of the current match from it.
+  const own = prefs.value.terminalTheme === "hostdeck" ? appTheme(prefs.theme)?.terminal : undefined;
+  return {
+    caseSensitive: caseSensitive.value,
+    regex: regex.value,
+    decorations: { matchBackground: "#7a5a16", matchOverviewRuler: "#d98a12", activeMatchBackground: own?.selectionBackground ?? "#1f7a6d", activeMatchColorOverviewRuler: own?.cursor ?? "#4dbdab" },
+  };
+}
 function find(back = false, incremental = false) {
   if (!query.value) {
     search.clearDecorations();
@@ -313,7 +318,7 @@ watch(() => prefs.value, (v) => {
   syncRenderer();
   scheduleFit();
 });
-watch([() => prefs.value.terminalTheme, () => prefs.dark], ([name, dark]) => (term.options.theme = terminalTheme(name, dark)));
+watch([() => prefs.value.terminalTheme, () => prefs.theme], ([name, app]) => (term.options.theme = terminalTheme(name, app)));
 
 onMounted(async () => {
   // Without the font ready, xterm measures the wrong cell.
@@ -352,7 +357,7 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <div class="flex h-full flex-col" :data-renderer="renderer" :style="{ background: terminalTheme(prefs.value.terminalTheme, prefs.dark).background }">
+  <div class="flex h-full flex-col" :data-renderer="renderer" :style="{ background: terminalTheme(prefs.value.terminalTheme, prefs.theme).background }">
     <Teleport defer :to="`#pane-tools-${leafId}`">
       <IconButton :icon="Search" :size="14" :label="t('terminal.find')" :combo="displayCombo(keymap.combos.find)" :on="finding" @click="finding ? closeFind() : openFind()" />
       <IconButton :icon="PanelRight" :size="14" :label="t('terminal.panel')" :combo="displayCombo(keymap.combos.terminalSnippets)" :on="panel !== null" @click="openPanel(panel ? null : lastPanel())" />

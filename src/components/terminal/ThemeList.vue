@@ -10,7 +10,7 @@ const { t } = useI18n();
 const prefs = usePrefs();
 const ui = useUi();
 const list = ref<HTMLElement | null>(null);
-const themes = computed(() => TERMINAL_THEMES.map((id) => ({ id, name: themeName(id), colors: terminalTheme(id, prefs.dark) })));
+const themes = computed(() => TERMINAL_THEMES.map((id) => ({ id, name: themeName(id), colors: terminalTheme(id, prefs.theme) })));
 const current = computed(() => (TERMINAL_THEMES.includes(prefs.value.terminalTheme) ? prefs.value.terminalTheme : "hostdeck"));
 const use = (id: string) => void prefs.update({ terminalTheme: id }).catch(ui.fail);
 onMounted(() => list.value?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: "nearest" }));

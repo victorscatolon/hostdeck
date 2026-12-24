@@ -2,7 +2,7 @@
 
 export type Preferences = { locale: string, 
 /**
- * "system" | "light" | "dark"
+ * "system" | "light" | "dark" | id of a theme in `src/lib/app-themes.ts`
  */
 theme: string, gpuAcceleration: boolean, terminalFontFamily: string, terminalFontSize: number, terminalTheme: string, terminalScrollback: number, 
 /**
