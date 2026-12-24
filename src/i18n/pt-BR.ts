@@ -17,6 +17,8 @@ export default {
     newHost: "Novo host", localTerminal: "Novo terminal local", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo",
     nextTab: "Próxima aba", previousTab: "Aba anterior", paneLeft: "Focar painel à esquerda", paneRight: "Focar painel à direita", paneUp: "Focar painel acima",
     paneDown: "Focar painel abaixo", find: "Localizar no painel", toggleTransfers: "Mostrar ou ocultar transferências", openSettings: "Abrir preferências",
+    newNote: "Nova nota", quickNote: "Buscar notas pelo nome", dailyNote: "Nota diária de hoje", noteGraph: "Grafo das notas", toggleNoteMode: "Alternar a nota entre edição e leitura",
+    toggleInspector: "Mostrar ou ocultar os detalhes da nota", searchNotes: "Buscar no texto das notas",
     lock: "Bloquear o cofre", goTo: "Ir para {name}",
   },
   colors: { none: "Sem cor", slate: "Ardósia", blue: "Azul", cyan: "Ciano", green: "Verde", olive: "Oliva", pink: "Rosa", indigo: "Índigo" },
@@ -111,7 +113,7 @@ export default {
   tabs: { label: "Abas", new: "Nova aba", close: "Fechar aba", closeNamed: "Fechar {name}", closeOthers: "Fechar as outras abas", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo", resize: "Redimensionar painéis" },
   palette: {
     placeholder: "Buscar hosts, bancos, snippets e ações", nothing: "Nada para “{text}”.",
-    type: { host: "host", database: "banco", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação" },
+    type: { host: "host", database: "banco", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota" },
   },
   workspaces: {
     title: "Workspaces", body: "Guarde o conjunto de abas e painéis abertos para voltar a ele depois.", saveCurrent: "Salvar abas atuais", namePlaceholder: "Nome do workspace", nothingOpen: "Abra um terminal, arquivos ou banco para ter o que salvar.",

@@ -3,10 +3,12 @@ import { computed, ref, shallowRef } from "vue";
 import type { Notebook } from "@/ipc/bindings/Notebook";
 import type { NoteFile } from "@/ipc/bindings/NoteFile";
 import type { NoteFolder } from "@/ipc/bindings/NoteFolder";
+import type { NoteItemRef } from "@/ipc/bindings/NoteItemRef";
 import type { NoteMeta } from "@/ipc/bindings/NoteMeta";
 import type { NotesChanged } from "@/ipc/bindings/NotesChanged";
 import type { NotesTree } from "@/ipc/bindings/NotesTree";
-import { notebookList, notesTree } from "@/ipc/commands";
+import { notebookList, notebookSave, notesTree } from "@/ipc/commands";
+import { noteDocsChanged, noteMetaChanged } from "@/lib/notes/doc";
 
 const CURRENT = "notes.notebook";
 
@@ -42,10 +44,34 @@ export const useNotes = defineStore("notes", () => {
   }
   /** Handler of `notes:changed`. */
   async function changed(e: NotesChanged) {
-    if (e.notebooks || (!e.trees.length && !e.notes.length)) await load();
+    const everything = !e.notebooks && !e.trees.length && !e.notes.length;
+    noteDocsChanged(everything ? null : e.notes);
+    if (e.notebooks || everything) await load();
     else await Promise.all(e.trees.map(loadTree));
+    noteMetaChanged((id) => noteById.value.get(id));
     changes.value++;
   }
+  async function saveNotebook(value: Notebook) {
+    const saved = await notebookSave(value);
+    const known = notebooks.value.some((n) => n.id === saved.id);
+    notebooks.value = known ? notebooks.value.map((n) => (n.id === saved.id ? saved : n)) : [...notebooks.value, saved];
+    if (!known) await loadTree(saved.id);
+    return saved;
+  }
 
-  return { notebooks, trees, currentId, current, loaded, changes, noteById, folderById, fileById, load, loadTree, select, changed };
+  /** Row of the tree being renamed, as `n:id`, `f:id` or `a:id`. */
+  const renaming = ref<string | null>(null);
+  const tab = ref<"files" | "search" | "tags" | "bookmarks" | "trash">("files");
+  const query = ref("");
+  /** Item the tree must expand to and scroll to. */
+  const revealed = shallowRef<NoteItemRef | null>(null);
+  /** Increases to ask for the focus in the search field. */
+  const focusSearch = ref(0);
+  /** Shows the results of a query in the side bar. */
+  function search(text: string) {
+    query.value = text;
+    tab.value = "search";
+  }
+
+  return { notebooks, trees, currentId, current, loaded, changes, noteById, folderById, fileById, load, loadTree, select, changed, saveNotebook, renaming, tab, query, search, revealed, focusSearch };
 });

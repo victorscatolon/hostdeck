@@ -32,11 +32,18 @@ export interface PaneHooks {
   find?: () => void;
   /** Receives the focus when the pane becomes the active one. */
   focus?: () => void;
-  /** Terminals only: writes to the shell (insert snippet). */
+  /** Writes to the shell (snippet) or at the cursor of a note (template). */
   insert?: (text: string) => void;
   /** Terminals only: opens the side panel on a tab, or closes it when it is already there. */
   panel?: (tab: TerminalPanelTab) => void;
+  /** Notes only: scrolls to a line (from 1) or to a `#heading` or `#^block`, and puts the cursor there. */
+  reveal?: (target: NoteAnchor) => void;
+  /** Notes only: between editing and reading. */
+  toggleMode?: () => void;
+  /** Notes only: shows or hides the details at the side. */
+  inspect?: () => void;
 }
+export type NoteAnchor = { line: number } | { subpath: string };
 
 const tabOf = (pane: PaneSpec, id: string = newId()): Tab => {
   const l = leaf(pane);
@@ -51,10 +58,18 @@ export const useTabs = defineStore("tabs", () => {
   const active = computed(() => tabs.value.find((x) => x.id === activeId.value) ?? tabs.value[0]);
   const activeLeaf = computed<Leaf | undefined>(() => findLeaf(active.value.root, active.value.activeLeaf));
   const hooks = new Map<string, PaneHooks>();
+  /** A pane and the view inside it can both register; the last one wins on the same hook. */
+  const parts = new Map<string, PaneHooks[]>();
 
   const register = (leafId: string, h: PaneHooks) => {
-    hooks.set(leafId, h);
-    return () => hooks.delete(leafId);
+    const apply = (list: PaneHooks[]) => {
+      parts.set(leafId, list);
+      if (list.length) return void hooks.set(leafId, Object.assign({}, ...list) as PaneHooks);
+      parts.delete(leafId);
+      hooks.delete(leafId);
+    };
+    apply([...(parts.get(leafId) ?? []), h]);
+    return () => apply((parts.get(leafId) ?? []).filter((x) => x !== h));
   };
   const replace = (tab: Tab) => (tabs.value = tabs.value.map((x) => (x.id === tab.id ? tab : x)));
   const tabOfLeaf = (leafId: string) => tabs.value.find((x) => findLeaf(x.root, leafId));

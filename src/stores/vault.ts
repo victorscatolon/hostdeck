@@ -4,6 +4,7 @@ import type { AppError } from "@/ipc/bindings/AppError";
 import type { VaultStatus } from "@/ipc/bindings/VaultStatus";
 import * as ipc from "@/ipc/commands";
 import { toAppError } from "@/lib/errors";
+import { flushNoteDocs } from "@/lib/notes/doc";
 
 export const useVault = defineStore("vault", () => {
   const status = ref<VaultStatus | null>(null);
@@ -37,6 +38,8 @@ export const useVault = defineStore("vault", () => {
     await refresh();
   }
   async function lock() {
+    // A save that hangs does not keep the vault open: the text stays in memory until it opens again.
+    await Promise.race([flushNoteDocs(), new Promise((done) => setTimeout(done, 3000))]);
     await ipc.vaultLock();
     await refresh();
   }

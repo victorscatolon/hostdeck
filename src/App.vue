@@ -2,6 +2,8 @@
 import { ConfigProvider } from "reka-ui";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { bindCoreEvents } from "./lib/events";
+import { mayLeaveNotes } from "./lib/notes/actions";
+import { lockNoteDocs, unlockNoteDocs } from "./lib/notes/doc";
 import { guardClose } from "./lib/window";
 import { useConnections } from "./stores/connections";
 import { useEntities } from "./stores/entities";
@@ -42,9 +44,12 @@ async function start() {
   for (const r of results) if (r.status === "rejected") ui.fail(r.reason);
 }
 watch(() => vault.ready, (ready) => ready && void start(), { immediate: true });
+// Synchronous, so that the texts are forgotten before the panes that show them unmount.
 watch(() => vault.ready, (ready) => {
-  if (!ready) ui.paletteOpen = false;
-});
+  if (ready) return unlockNoteDocs();
+  lockNoteDocs();
+  ui.paletteOpen = false;
+}, { flush: "sync" });
 
 const block = (e: Event) => {
   // The WebView's native menu (reload, inspect) is not part of the app.
@@ -59,7 +64,7 @@ onMounted(async () => {
   addEventListener("dragover", noDrop);
   addEventListener("drop", noDrop);
   off = await bindCoreEvents();
-  await guardClose(async () => !vault.ready || (await useTabs().mayCloseAll()));
+  await guardClose(async () => (!vault.ready || (await useTabs().mayCloseAll())) && (await mayLeaveNotes()));
   await vault.refresh();
 });
 onBeforeUnmount(() => {

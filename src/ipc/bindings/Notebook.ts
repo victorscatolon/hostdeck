@@ -16,7 +16,11 @@ dailyFormat: string,
 /**
  * Path of the template note, without extension.
  */
-dailyTemplate: string | null, templatesFolder: string, attachmentsFolder: string, 
+dailyTemplate: string | null, templatesFolder: string, 
+/**
+ * `./` is the folder of the note, and `./x` a folder inside it.
+ */
+attachmentsFolder: string, 
 /**
  * Property name -> `text`, `list`, `number`, `checkbox`, `date`, `datetime` or `tags`.
  */

@@ -27,6 +27,13 @@ export const DEFAULT_KEYMAP = {
   terminalSnippets: "Mod+Shift+S",
   terminalHistory: "Mod+Shift+Y",
   toggleTransfers: "Mod+Shift+J",
+  newNote: "Mod+Shift+M",
+  quickNote: "Mod+Shift+O",
+  dailyNote: "Mod+Shift+A",
+  noteGraph: "Mod+Alt+G",
+  toggleNoteMode: "Mod+Shift+R",
+  toggleInspector: "Mod+Shift+I",
+  searchNotes: "Mod+Shift+P",
   openSettings: "Mod+,",
   lock: "Mod+Shift+X",
 } as const;

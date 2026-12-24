@@ -19,19 +19,20 @@ const entities = useEntities();
 const { t } = useI18n();
 const { busy, error, submit } = useSubmit();
 // Databases of the same host first: it is the most likely case.
-const hostId = props.file.side.type === "remote" ? props.file.side.hostId : null;
+const hostId = props.file?.side.type === "remote" ? props.file.side.hostId : null;
+const name = props.file ? baseName(props.file.path) : (props.sql?.name ?? "");
 const options = computed(() => [...entities.lists.dbConnection].sort((a, b) => Number(b.hostId === hostId) - Number(a.hostId === hostId)));
 const chosen = ref<string>(options.value[0]?.id ?? "");
 const subtitle = (d: DbConnection) => [t(`db.driver.${d.driver}`), d.hostId && t("db.via", { host: entities.hostById.get(d.hostId)?.name ?? "" })].filter(Boolean).join(" ");
 const go = (autoRun: boolean) =>
   submit(async () => {
-    const { content } = await fileReadText(props.file);
-    useTabs().open({ kind: "database", connectionId: chosen.value, queries: [{ title: baseName(props.file.path), sql: content, savedQueryId: null }], autoRun });
+    const content = props.file ? (await fileReadText(props.file)).content : (props.sql?.text ?? "");
+    useTabs().open({ kind: "database", connectionId: chosen.value, queries: [{ title: name, sql: content, savedQueryId: null }], autoRun });
     emit("close");
   });
 </script>
 <template>
-  <UiDialog :title="t('runSql.title', { name: baseName(file.path) })" :description="t('runSql.body')" :width="480" @close="emit('close')">
+  <UiDialog :title="t('runSql.title', { name })" :description="t('runSql.body')" :width="480" @close="emit('close')">
     <UiEmpty v-if="!options.length" small :title="t('db.none')" :body="t('db.noneBody')" />
     <div v-else role="radiogroup" :aria-label="t('sidebar.databases')" class="max-h-[46vh] overflow-y-auto rounded-md border border-line">
       <label v-for="d in options" :key="d.id" class="flex items-center gap-2.5 border-b border-line px-3 py-2 last:border-0" :class="chosen === d.id && 'bg-accent-soft'">

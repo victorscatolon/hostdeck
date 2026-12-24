@@ -14,3 +14,5 @@ export const guardClose = (mayClose: () => Promise<boolean>) =>
   getCurrentWindow().onCloseRequested(async (e) => {
     if (!(await mayClose())) e.preventDefault();
   });
+/** Closes without asking anyone. */
+export const closeWindow = () => getCurrentWindow().destroy();

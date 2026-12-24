@@ -22,7 +22,7 @@ const current = computed(() => leaves(tabs.active.root).map((l) => l.pane.kind))
 <template>
   <nav class="flex flex-col items-center gap-1 border-r border-line bg-panel py-2" :aria-label="$t('nav.label')">
     <IconButton class="size-8!" :icon="PanelLeft" :size="17" :label="$t('actions.toggleSidebar')" :combo="displayCombo(keymap.combos.toggleSidebar)" :aria-expanded="ui.sidebarOpen" @click="ui.toggleSidebar" />
-    <IconButton class="size-8!" :icon="Search" :size="17" :label="$t('actions.palette')" :combo="displayCombo(keymap.combos.palette)" @click="ui.paletteOpen = true" />
+    <IconButton class="size-8!" :icon="Search" :size="17" :label="$t('actions.palette')" :combo="displayCombo(keymap.combos.palette)" @click="ui.togglePalette()" />
     <div class="my-1 h-px w-5 bg-line" />
     <IconButton
       v-for="n in top"
