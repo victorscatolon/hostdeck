@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Database, FileText, Folder, KeyRound, LayoutGrid, Network, RefreshCw, ScrollText, Settings, SquareTerminal } from "@lucide/vue";
+import { ArrowLeftRight, Database, FileText, Folder, KeyRound, KeySquare, LayoutGrid, Network, RefreshCw, ScrollText, Settings, SquareTerminal } from "@lucide/vue";
 import type { Component } from "vue";
 import { t } from "@/i18n";
 import type { Environment } from "@/ipc/bindings/Environment";
@@ -19,7 +19,7 @@ export interface PaneInfo {
 export const sideName = (side: FileSide) =>
   side.type === "local" ? t("files.local") : (useEntities().hostById.get(side.hostId)?.name ?? t("host.missing"));
 
-const ICONS = { deck: LayoutGrid, tunnels: Network, snippets: ScrollText, identities: KeyRound, sync: RefreshCw, settings: Settings };
+const ICONS = { deck: LayoutGrid, tunnels: Network, snippets: ScrollText, credentials: KeySquare, identities: KeyRound, sync: RefreshCw, settings: Settings };
 
 export function paneInfo(pane: PaneSpec): PaneInfo {
   const entities = useEntities();

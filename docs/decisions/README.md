@@ -75,6 +75,16 @@ and limits are those of the moment of the decision.
 | ADR | Decision |
 |---|---|
 | [0060](0060-importing-from-other-programs.md) | Importing from WinSCP and DBeaver |
+| [0061](0061-terminal-command-history.md) | Terminal command history |
+| [0062](0062-database-groups.md) | Groups for databases |
+
+## Credentials
+
+| ADR | Decision |
+|---|---|
+| [0080](0080-credentials.md) | Credentials as records of their own |
+| [0081](0081-secrets-in-a-shell.md) | Secrets in a shell |
+| [0082](0082-importing-credentials.md) | Importing credentials |
 
 ## Adding one
 

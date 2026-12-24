@@ -19,6 +19,7 @@ const DIALOGS: Record<DialogName, Component> = {
   host: defineAsyncComponent(() => import("@/dialogs/HostDialog.vue")),
   group: defineAsyncComponent(() => import("@/dialogs/GroupDialog.vue")),
   identity: defineAsyncComponent(() => import("@/dialogs/IdentityDialog.vue")),
+  credential: defineAsyncComponent(() => import("@/dialogs/CredentialDialog.vue")),
   database: defineAsyncComponent(() => import("@/dialogs/DatabaseDialog.vue")),
   forward: defineAsyncComponent(() => import("@/dialogs/ForwardDialog.vue")),
   snippet: defineAsyncComponent(() => import("@/dialogs/SnippetDialog.vue")),

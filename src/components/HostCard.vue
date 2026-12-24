@@ -7,6 +7,7 @@ import { tagColor } from "@/lib/defaults";
 import { hostAddress, isSsh } from "@/lib/host";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
+import BrandIcon from "./BrandIcon.vue";
 import EnvBadge from "./EnvBadge.vue";
 import StateDot from "./StateDot.vue";
 import UiContextMenu from "./ui/UiContextMenu.vue";
@@ -29,18 +30,23 @@ const dbItems = computed(() => dbs.value.map((d) => ({ label: d.name, icon: Data
     <article class="group/card flex flex-col overflow-hidden rounded-md border border-line bg-raised hover:border-edge" :aria-label="host.name">
       <div v-if="host.environment === 'production'" class="prod-strip" />
       <div class="flex-1 px-3 pb-2" :class="host.environment === 'production' ? 'pt-[7px]' : 'pt-[11px]'">
-        <div class="flex items-center gap-2">
-          <StateDot :state="state" />
-          <h3 class="min-w-0 truncate text-base font-semibold" :title="host.name">{{ host.name }}</h3>
-          <span v-if="color" class="size-2 shrink-0 rounded-[2px]" :style="{ background: color }" />
-          <span class="flex-1" />
-          <button type="button" class="icon-btn -my-1 -mr-1.5 size-6! focus-visible:opacity-100 group-hover/card:opacity-100" :class="host.favorite ? 'text-accent' : 'opacity-0'" :aria-label="$t(host.favorite ? 'common.unfavorite' : 'common.favorite')" @click="toggleFavorite('host', host)">
-            <Star :size="13" :fill="host.favorite ? 'currentColor' : 'none'" aria-hidden="true" />
-          </button>
-          <EnvBadge :env="host.environment" />
+        <div class="flex items-center gap-2.5">
+          <BrandIcon :os="host.os" :size="32" />
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <StateDot :state="state" />
+              <h3 class="min-w-0 truncate text-base font-semibold" :title="host.name">{{ host.name }}</h3>
+              <span v-if="color" class="size-2 shrink-0 rounded-[2px]" :style="{ background: color }" />
+              <span class="flex-1" />
+              <button type="button" class="icon-btn -my-1 -mr-1.5 size-6! focus-visible:opacity-100 group-hover/card:opacity-100" :class="host.favorite ? 'text-accent' : 'opacity-0'" :aria-label="$t(host.favorite ? 'common.unfavorite' : 'common.favorite')" @click="toggleFavorite('host', host)">
+                <Star :size="13" :fill="host.favorite ? 'currentColor' : 'none'" aria-hidden="true" />
+              </button>
+              <EnvBadge :env="host.environment" />
+            </div>
+            <p class="mt-0.5 truncate font-mono text-xs text-muted" :title="address">{{ address }}</p>
+          </div>
         </div>
-        <p class="mt-0.5 truncate pl-4 font-mono text-xs text-muted" :title="address">{{ address }}</p>
-        <p class="mt-1 h-4 truncate pl-4 text-xs text-faint">
+        <p class="mt-1.5 h-4 truncate text-xs text-faint">
           <span v-if="latency !== null" class="tabular-nums text-muted">{{ latency }} ms{{ host.tags.length ? " · " : "" }}</span>{{ host.tags.join(", ") }}
         </p>
       </div>

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { computed, reactive } from "vue";
+import type { CredentialRef } from "@/ipc/bindings/CredentialRef";
 import type { FileEntry } from "@/ipc/bindings/FileEntry";
 import type { Group } from "@/ipc/bindings/Group";
 import { comboFromEvent, displayCombo, isValidCombo, normalizeCombo } from "@/lib/combo";
@@ -8,7 +10,8 @@ import { arrange } from "@/lib/file-list";
 import { score } from "@/lib/fuzzy";
 import { baseName, crumbs, dirName, formatMode, isInside, joinPath } from "@/lib/paths";
 import { QueryRun } from "@/lib/query-run";
-import { fillSnippet, snippetVars } from "@/lib/snippet";
+import { newCredential } from "@/lib/defaults";
+import { credentialValues, fillSnippet, snippetCredentials, snippetVars } from "@/lib/snippet";
 import { completionSchema, selectAll } from "@/lib/sql";
 import { buildForest, descendants, flatten, prune } from "@/lib/tree";
 
@@ -40,6 +43,21 @@ describe("exact numeric order in text", () => {
 });
 
 describe("snippets", () => {
+  it("notices a credential chosen in a form", () => {
+    const byId = new Map([["c", { ...newCredential(), id: "c", secretId: "s" }]]);
+    const form = reactive<{ body: string; credentials: Record<string, CredentialRef> }>({ body: "{{a}}", credentials: {} });
+    const bound = computed(() => snippetCredentials(form, byId));
+    expect(bound.value).toEqual({});
+    form.credentials.a = { credentialId: "c", fieldId: null };
+    expect(Object.keys(bound.value)).toEqual(["a"]);
+  });
+  it("fills variables with credentials that still exist", () => {
+    const c = { ...newCredential(), id: "c", name: "GitHub", secretId: "s1", totpSecretId: "s3", fields: [{ id: "f", label: "Recovery", secretId: "s2" }, { id: "g", label: "Empty", secretId: null }] };
+    const ref = (credentialId: string, fieldId: string | null = null) => ({ credentialId, fieldId });
+    const credentials = { a: ref("c"), b: ref("c", "f"), gone: ref("x"), empty: ref("c", "g"), unused: ref("c") };
+    expect(snippetCredentials({ body: "{{a}} {{b}} {{gone}} {{empty}} {{toString}}", credentials }, new Map([["c", c]]))).toEqual({ a: ref("c"), b: ref("c", "f") });
+    expect(credentialValues([c]).map((v) => [v.label, v.secretId])).toEqual([["GitHub", "s1"], ["GitHub: Recovery", "s2"]]);
+  });
   it("lists variables once, with the first default", () => {
     expect(snippetVars("x {{a}} {{b:1 2}} {{a:z}} {{ação}}")).toEqual([
       { name: "a", initial: "z" },
@@ -80,7 +98,7 @@ describe("paths", () => {
 });
 
 describe("groups", () => {
-  const g = (id: string, parentId: string | null): Group => ({ id, name: id, parentId, color: null, sort: 0 });
+  const g = (id: string, parentId: string | null): Group => ({ id, name: id, scope: "host", parentId, color: null, sort: 0 });
   it("a cycle created by the sync hides nothing", () => {
     const forest = buildForest([g("a", "b"), g("b", "a"), g("c", "c"), g("d", "b")], [{ groupId: "a" }, { groupId: "gone" }]);
     expect(flatten(forest.roots).map((n) => n.group.id).sort()).toEqual(["a", "b", "c", "d"]);

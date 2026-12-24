@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { Command, Database, FileCode, LayoutGrid, Plus, ScrollText, Server } from "@lucide/vue";
+import { Command, Database, FileCode, KeySquare, LayoutGrid, Plus, ScrollText, Server } from "@lucide/vue";
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { computed, nextTick, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
+import type { DbDriver } from "@/ipc/bindings/DbDriver";
 import type { Environment } from "@/ipc/bindings/Environment";
 import { openDatabase, openFiles, openHost, openLocalTerminal } from "@/lib/actions";
 import { displayCombo, isMac } from "@/lib/combo";
-import { newDb, newForward, newGroup, newHost, newIdentity, newSnippet } from "@/lib/defaults";
+import { copyValue, credentialText, projectPaths } from "@/lib/credentials";
+import { newCredential, newDb, newForward, newGroup, newHost, newIdentity, newSnippet } from "@/lib/defaults";
 import { hostAddress } from "@/lib/host";
 import { score } from "@/lib/fuzzy";
 import { openWorkspace, saveWorkspace } from "@/lib/workspaces";
@@ -15,6 +17,7 @@ import { useKeymap, type ActionId } from "@/stores/keymap";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 import { useVault } from "@/stores/vault";
+import BrandIcon from "./BrandIcon.vue";
 import EnvBadge from "./EnvBadge.vue";
 
 const ui = useUi();
@@ -26,7 +29,9 @@ const { t } = useI18n();
 
 interface Entry {
   id: string;
-  type: "host" | "database" | "snippet" | "query" | "workspace" | "action";
+  /** Logo shown instead of the icon. */
+  brand?: { os?: string | null; driver?: DbDriver };
+  type: "host" | "database" | "credential" | "snippet" | "query" | "workspace" | "action";
   icon: Component;
   title: string;
   detail: string;
@@ -34,8 +39,10 @@ interface Entry {
   env?: Environment;
   shortcut?: string;
   run: () => unknown;
-  /** Mod+Enter and Alt+Enter: files and database of the host. */
+  /** Mod+Enter and Alt+Enter: files and database of the host; Mod+Enter edits a credential. */
   mod?: () => unknown;
+  /** What Enter does, for the footer. */
+  hint?: string;
   alt?: () => unknown;
 }
 const text = ref("");
@@ -52,6 +59,7 @@ const action = (id: string, title: string, run: () => unknown, key?: ActionId, i
   shortcut: key && displayCombo(keymap.combos[key]),
   run,
 });
+const projects = computed(() => projectPaths(entities.lists.group));
 const entries = computed<Entry[]>(() => [
   ...entities.lists.host.map((h): Entry => {
     const db = entities.dbsByHost.get(h.id)?.[0];
@@ -59,6 +67,7 @@ const entries = computed<Entry[]>(() => [
       id: `h:${h.id}`,
       type: "host",
       icon: Server,
+      brand: { os: h.os },
       title: h.name,
       detail: hostAddress(h, entities.userOf(h)),
       search: `${h.name} ${h.address} ${entities.userOf(h)} ${h.tags.join(" ")}`,
@@ -72,12 +81,30 @@ const entries = computed<Entry[]>(() => [
     id: `d:${d.id}`,
     type: "database",
     icon: Database,
+    brand: { driver: d.driver },
     title: d.name,
     detail: t(`db.driver.${d.driver}`),
     search: `${d.name} ${d.database ?? ""} ${d.driver} ${d.tags.join(" ")}`,
     env: entities.dbEnv(d.id),
     run: () => openDatabase(d.id),
   })),
+  ...entities.lists.credential.map((c): Entry => {
+    const project = projects.value.get(c.groupId ?? "");
+    const { secretId } = c;
+    const edit = () => ui.open("credential", { value: c });
+    return {
+      id: `c:${c.id}`,
+      type: "credential",
+      icon: KeySquare,
+      title: c.name,
+      detail: [project, c.username].filter(Boolean).join(" · "),
+      search: credentialText(c, project),
+      // Without a main value there is nothing to copy.
+      hint: secretId ? t("credential.copyShort") : t("common.edit"),
+      run: secretId ? () => copyValue(secretId) : edit,
+      mod: secretId ? edit : undefined,
+    };
+  }),
   ...entities.lists.snippet.map((s): Entry => ({
     id: `s:${s.id}`,
     type: "snippet",
@@ -112,16 +139,18 @@ const entries = computed<Entry[]>(() => [
   action("newHost", t("host.new"), () => ui.open("host", { value: newHost() }), "newHost", Plus),
   action("newDb", t("db.new"), () => ui.open("database", { value: newDb() }), undefined, Plus),
   action("newGroup", t("group.new"), () => ui.open("group", { value: newGroup() }), undefined, Plus),
+  action("newCredential", t("credential.new"), () => ui.open("credential", { value: newCredential() }), undefined, Plus),
+  action("newProject", t("project.new"), () => ui.open("group", { value: newGroup("credential") }), undefined, Plus),
   action("newIdentity", t("identity.new"), () => ui.open("identity", { value: newIdentity() }), undefined, Plus),
   action("newForward", t("tunnel.new"), () => ui.open("forward", { value: newForward() }), undefined, Plus),
   action("newSnippet", t("snippet.new"), () => ui.open("snippet", { value: newSnippet() }), undefined, Plus),
   action("import", t("sshImport.title"), () => ui.open("sshImport", {})),
-  ...(["winscp", "dbeaver"] as const).map((source) => action(`import:${source}`, t("import.title", { name: t(`import.${source}.name`) }), () => ui.open("import", { source }))),
+  ...(["winscp", "dbeaver", "dotenv", "bitwarden", "onepassword"] as const).map((source) => action(`import:${source}`, t("import.title", { name: t(`import.${source}.name`) }), () => ui.open("import", { source }))),
   action("saveWorkspace", t("workspaces.saveCurrent"), async () => {
     const name = await ui.prompt({ title: t("workspaces.saveCurrent"), label: t("common.name") });
     if (name) await saveWorkspace(name);
   }),
-  ...(["tunnels", "snippets", "identities", "sync"] as const).map((k) => action(k, t("actions.goTo", { name: t(`nav.${k}`) }), () => tabs.openSingleton(k))),
+  ...(["tunnels", "snippets", "credentials", "identities", "sync"] as const).map((k) => action(k, t("actions.goTo", { name: t(`nav.${k}`) }), () => tabs.openSingleton(k))),
   action("settings", t("actions.openSettings"), () => tabs.openSingleton("settings"), "openSettings"),
   action("transfers", t("actions.toggleTransfers"), () => (ui.dockOpen = !ui.dockOpen), "toggleTransfers"),
   action("sidebar", t("actions.toggleSidebar"), ui.toggleSidebar, "toggleSidebar"),
@@ -189,7 +218,8 @@ const selected = computed(() => results.value[index.value]);
             @pointermove="index = i"
             @click="pick(e)"
           >
-            <component :is="e.icon" :size="15" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
+            <BrandIcon v-if="e.brand" v-bind="e.brand" />
+            <component :is="e.icon" v-else :size="15" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
             <span class="max-w-[60%] shrink-0 truncate">{{ e.title }}</span>
             <EnvBadge v-if="e.env" :env="e.env" />
             <span class="min-w-0 flex-1 truncate font-mono text-xs text-muted">{{ e.detail }}</span>
@@ -202,6 +232,10 @@ const selected = computed(() => results.value[index.value]);
           <span><span class="kbd">Enter</span> {{ t("deck.terminal") }}</span>
           <span><span class="kbd">{{ displayCombo("Mod+Enter") }}</span> {{ t("deck.files") }}</span>
           <span v-if="selected.alt"><span class="kbd">{{ displayCombo("Alt+Enter") }}</span> {{ t("deck.database") }}</span>
+        </footer>
+        <footer v-else-if="selected?.type === 'credential'" class="flex gap-4 border-t border-line px-4 py-1.5 text-xs text-muted">
+          <span><span class="kbd">Enter</span> {{ selected.hint }}</span>
+          <span v-if="selected.mod"><span class="kbd">{{ displayCombo("Mod+Enter") }}</span> {{ t("common.edit") }}</span>
         </footer>
       </DialogContent>
     </DialogPortal>

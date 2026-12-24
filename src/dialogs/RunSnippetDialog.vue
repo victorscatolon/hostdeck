@@ -12,7 +12,7 @@ import UiSpinner from "@/components/ui/UiSpinner.vue";
 import { opCancel, snippetRun, type SnippetResult } from "@/ipc/commands";
 import { score } from "@/lib/fuzzy";
 import { isSsh } from "@/lib/host";
-import { fillSnippet, snippetVars } from "@/lib/snippet";
+import { credentialValues, fillSnippet, snippetCredentials, snippetVars } from "@/lib/snippet";
 import { useSubmit } from "@/lib/use-form";
 import { useEntities } from "@/stores/entities";
 import type { DialogMap } from "@/stores/ui";
@@ -24,9 +24,16 @@ const { t } = useI18n();
 const { busy, error, submit } = useSubmit();
 
 const step = ref<"setup" | "review" | "results">("setup");
-const vars = snippetVars(props.snippet.body);
+const credentials = snippetCredentials(props.snippet, entities.credentialById);
+const all = snippetVars(props.snippet.body);
+const vars = all.filter((v) => !Object.hasOwn(credentials, v.name));
+/** Name of the credential of each variable, to show in place of the value. */
+const keys = Object.entries(credentials).map(([name, ref]) => ({
+  name,
+  label: credentialValues(entities.lists.credential).find((v) => v.ref.credentialId === ref.credentialId && v.ref.fieldId === ref.fieldId)?.label ?? "",
+}));
 const values = reactive<Record<string, string>>(Object.fromEntries(vars.map((v) => [v.name, v.initial])));
-const command = computed(() => fillSnippet(props.snippet.body, values));
+const command = computed(() => fillSnippet(props.snippet.body, { ...values, ...Object.fromEntries(keys.map((k) => [k.name, `‹${k.label}›`])) }));
 const missing = computed(() => vars.filter((v) => !values[v.name]).map((v) => v.name));
 const selected = ref(new Set(props.hostIds));
 const filter = ref("");
@@ -57,7 +64,7 @@ const allShown = computed({
 function run() {
   results.clear();
   step.value = "results";
-  void submit(() => snippetRun(command.value, targets.value.map((h) => h.id), opId, (r) => results.set(r.hostId, r)));
+  void submit(() => snippetRun({ body: props.snippet.body, values: { ...values }, credentials }, targets.value.map((h) => h.id), opId, (r) => results.set(r.hostId, r)));
 }
 const good = (r: SnippetResult) => r.error === null && r.exitCode === 0;
 </script>
@@ -67,6 +74,7 @@ const good = (r: SnippetResult) => r.error === null && r.exitCode === 0;
       <div v-if="vars.length" class="mb-4 grid grid-cols-2 gap-x-4 gap-y-3">
         <UiField v-for="v in vars" :key="v.name" v-slot="{ id }" :label="v.name"><input :id="id" v-model="values[v.name]" type="text" class="field font-mono" spellcheck="false" autocomplete="off" /></UiField>
       </div>
+      <p v-if="keys.length" class="mb-4 text-xs text-muted">{{ t("snippet.usesKeys") }} <span v-for="(k, i) in keys" :key="k.name">{{ i ? ", " : "" }}<span class="font-mono">{{ k.name }}</span> ({{ k.label }})</span></p>
       <div class="mb-1.5 flex items-center gap-3">
         <UiCheck v-model="allShown" :label="t('snippet.targets', { n: selected.size }, selected.size)" class="font-semibold" />
         <input v-model="filter" type="text" class="field ml-auto max-w-56" :placeholder="t('snippet.filterHosts')" :aria-label="t('snippet.filterHosts')" />

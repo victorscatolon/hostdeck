@@ -1,0 +1,58 @@
+<script setup lang="ts">
+import { History, KeySquare, Palette, ScrollText, X } from "@lucide/vue";
+import { useI18n } from "vue-i18n";
+import IconButton from "@/components/ui/IconButton.vue";
+import type { TerminalDelivery, TerminalPanelTab } from "@/stores/tabs";
+import CommandHistory from "./CommandHistory.vue";
+import KeyList from "./KeyList.vue";
+import SnippetList from "./SnippetList.vue";
+import ThemeList from "./ThemeList.vue";
+
+defineProps<{ tab: TerminalPanelTab; hostId: string | null; stamp: number; disabled: boolean }>();
+const emit = defineEmits<{ "update:tab": [tab: TerminalPanelTab]; close: []; insert: [text: string]; run: [text: string]; deliver: [item: TerminalDelivery] }>();
+const { t } = useI18n();
+const TABS = [
+  { id: "snippets", icon: ScrollText, label: "nav.snippets" },
+  { id: "keys", icon: KeySquare, label: "terminal.keys" },
+  { id: "history", icon: History, label: "terminal.history" },
+  { id: "themes", icon: Palette, label: "terminal.themes" },
+] as const;
+function move(e: KeyboardEvent, at: number) {
+  const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+  if (!step) return;
+  const next = (at + step + TABS.length) % TABS.length;
+  emit("update:tab", TABS[next].id);
+  ((e.currentTarget as HTMLElement).parentElement?.children[next] as HTMLElement | undefined)?.focus();
+}
+</script>
+<template>
+  <aside class="flex w-[300px] max-w-[65%] shrink-0 flex-col border-l border-line bg-panel" :aria-label="t('terminal.panel')" @keydown.esc="emit('close')">
+    <div class="flex items-center gap-1 border-b border-line p-1.5">
+      <div role="tablist" class="flex flex-1 gap-0.5" :aria-label="t('terminal.panel')">
+        <button
+          v-for="(x, i) in TABS"
+          :key="x.id"
+          type="button"
+          role="tab"
+          class="icon-btn"
+          :aria-selected="tab === x.id"
+          :data-on="tab === x.id"
+          :tabindex="tab === x.id ? 0 : -1"
+          :aria-label="t(x.label)"
+          :title="t(x.label)"
+          @click="emit('update:tab', x.id)"
+          @keydown="move($event, i)"
+        >
+          <component :is="x.icon" :size="15" :stroke-width="1.75" aria-hidden="true" />
+        </button>
+      </div>
+      <IconButton :icon="X" :size="14" :label="t('common.close')" @click="emit('close')" />
+    </div>
+    <div role="tabpanel" class="min-h-0 flex-1" :aria-label="t(TABS.find((x) => x.id === tab)!.label)">
+      <SnippetList v-if="tab === 'snippets'" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" @deliver="emit('deliver', $event)" />
+      <KeyList v-else-if="tab === 'keys'" :disabled="disabled" @deliver="emit('deliver', $event)" />
+      <CommandHistory v-else-if="tab === 'history'" :host-id="hostId" :stamp="stamp" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" />
+      <ThemeList v-else />
+    </div>
+  </aside>
+</template>

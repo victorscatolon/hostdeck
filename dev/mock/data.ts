@@ -1,7 +1,8 @@
 import type { CellKind } from "@/ipc/bindings/CellKind";
 import type { FileEntry } from "@/ipc/bindings/FileEntry";
 import type { EntityMap, EditableKind } from "@/ipc/commands";
-import { newAuth, newDb, newForward, newHost } from "@/lib/defaults";
+import { localDay } from "@/lib/credentials";
+import { newAuth, newCredential, newDb, newForward, newHost } from "@/lib/defaults";
 
 const day = 86_400_000;
 export const now = Date.UTC(2026, 10, 18, 14, 32);
@@ -9,26 +10,41 @@ type Db = { [K in EditableKind]: EntityMap[K][] };
 
 const host = (id: string, name: string, address: string, patch: Partial<EntityMap["host"]>): EntityMap["host"] => ({ ...newHost(), id, name, address, username: "deploy", ...patch });
 
+const credential = (id: string, name: string, patch: Partial<EntityMap["credential"]>): EntityMap["credential"] => ({ ...newCredential(), id, name, secretId: `s-${id}`, ...patch });
+/** Relative to the real day, so that the expiry marks do not change with time. */
+const inDays = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return localDay(d);
+};
+/** Values that "stayed on the other device". */
+export const ABSENT_SECRETS = ["s-k-backup"];
+
 export function entities(empty: boolean): Db {
-  const none: Db = { group: [], host: [], identity: [], dbConnection: [], snippet: [], savedQuery: [], forward: [], workspace: [] };
+  const none: Db = { group: [], host: [], identity: [], dbConnection: [], snippet: [], savedQuery: [], forward: [], workspace: [], credential: [] };
   if (empty) return none;
   return {
     group: [
-      { id: "g-shop", name: "Online shop", parentId: null, color: "blue", sort: 0 },
-      { id: "g-shop-prod", name: "Production", parentId: "g-shop", color: null, sort: 0 },
-      { id: "g-shop-staging", name: "Staging", parentId: "g-shop", color: null, sort: 1 },
-      { id: "g-internal", name: "Internal tools", parentId: null, color: "green", sort: 1 },
+      { id: "g-shop", name: "Online shop", scope: "host", parentId: null, color: "blue", sort: 0 },
+      { id: "g-shop-prod", name: "Production", scope: "host", parentId: "g-shop", color: null, sort: 0 },
+      { id: "g-shop-staging", name: "Staging", scope: "host", parentId: "g-shop", color: null, sort: 1 },
+      { id: "g-internal", name: "Internal tools", scope: "host", parentId: null, color: "green", sort: 1 },
+      { id: "g-bi", name: "Analytics", scope: "database", parentId: null, color: "olive", sort: 0 },
+      { id: "g-bi-dev", name: "Drafts", scope: "database", parentId: "g-bi", color: null, sort: 0 },
+      { id: "g-p-shop", name: "Online shop", scope: "credential", parentId: null, color: "blue", sort: 0 },
+      { id: "g-p-pay", name: "Payments", scope: "credential", parentId: "g-p-shop", color: "pink", sort: 0 },
+      { id: "g-p-infra", name: "Infrastructure", scope: "credential", parentId: null, color: "green", sort: 1 },
     ],
     host: [
-      host("h-web1", "web-01", "10.20.0.11", { groupId: "g-shop-prod", environment: "production", tags: ["nginx", "php"], favorite: true, jumpHostIds: ["h-bastion"], identityId: "i-deploy" }),
-      host("h-web2", "web-02", "10.20.0.12", { groupId: "g-shop-prod", environment: "production", tags: ["nginx", "php"], jumpHostIds: ["h-bastion"], identityId: "i-deploy" }),
-      host("h-db1", "db-primary", "10.20.0.21", { groupId: "g-shop-prod", environment: "production", tags: ["postgres"], color: "indigo", username: "postgres" }),
-      host("h-hml", "shop-staging", "staging.shop.example.com", { groupId: "g-shop-staging", environment: "staging", tags: ["nginx", "postgres"], port: 2222 }),
-      host("h-git", "gitea", "git.internal.example.com", { groupId: "g-internal", tags: ["docker"], username: "git-admin" }),
-      host("h-mon", "monitoring", "10.30.0.5", { groupId: "g-internal", tags: ["docker", "grafana"], color: "cyan" }),
-      host("h-bastion", "bastion", "bastion.example.com", { tags: ["access"], favorite: true, username: "alex", auth: { ...newAuth(), passwordSecretId: "s-1" } }),
+      host("h-web1", "web-01", "10.20.0.11", { os: "ubuntu", groupId: "g-shop-prod", environment: "production", tags: ["nginx", "php"], favorite: true, jumpHostIds: ["h-bastion"], identityId: "i-deploy" }),
+      host("h-web2", "web-02", "10.20.0.12", { os: "ubuntu", groupId: "g-shop-prod", environment: "production", tags: ["nginx", "php"], jumpHostIds: ["h-bastion"], identityId: "i-deploy" }),
+      host("h-db1", "db-primary", "10.20.0.21", { os: "debian", groupId: "g-shop-prod", environment: "production", tags: ["postgres"], color: "indigo", username: "postgres" }),
+      host("h-hml", "shop-staging", "staging.shop.example.com", { os: "rocky", groupId: "g-shop-staging", environment: "staging", tags: ["nginx", "postgres"], port: 2222 }),
+      host("h-git", "gitea", "git.internal.example.com", { os: "alpine", groupId: "g-internal", tags: ["docker"], username: "git-admin" }),
+      host("h-mon", "monitoring", "10.30.0.5", { os: "fedora", groupId: "g-internal", tags: ["docker", "grafana"], color: "cyan" }),
+      host("h-bastion", "bastion", "bastion.example.com", { os: "freebsd", tags: ["access"], favorite: true, username: "alex", auth: { ...newAuth(), passwordSecretId: "s-1" } }),
       host("h-ftp", "hosted-site", "ftp.hosting.example.com", { protocol: "ftps", port: 21, username: "site", tags: ["hosting"] }),
-      host("h-dev", "vm-local", "192.168.56.10", { environment: "dev", username: "dev" }),
+      host("h-dev", "vm-local", "192.168.56.10", { os: "arch", environment: "dev", username: "dev" }),
     ],
     identity: [
       { id: "i-deploy", name: "Deploy", username: "deploy", auth: { ...newAuth(), methods: ["privateKey"], keySecretId: "s-2" } },
@@ -38,13 +54,13 @@ export function entities(empty: boolean): Db {
       { ...newDb(), id: "d-shop", name: "shop (primary)", hostId: "h-db1", username: "app", database: "shop", environment: "production", tags: ["postgres"] },
       { ...newDb(), id: "d-hml", name: "shop-staging", hostId: "h-hml", username: "app", database: "shop", environment: "staging" },
       { ...newDb(), id: "d-graf", name: "grafana", hostId: "h-mon", driver: "mysql", port: 3306, username: "grafana", database: "grafana" },
-      { ...newDb(), id: "d-local", name: "reports.db", driver: "sqlite", filePath: "D:\\data\\reports.db", environment: "dev" },
-      { ...newDb(), id: "d-dw", name: "warehouse", driver: "postgres", address: "dw.example.com", username: "readonly", readOnly: true },
+      { ...newDb(), id: "d-local", groupId: "g-bi-dev", name: "reports.db", driver: "sqlite", filePath: "D:\\data\\reports.db", environment: "dev" },
+      { ...newDb(), id: "d-dw", groupId: "g-bi", name: "warehouse", driver: "postgres", address: "dw.example.com", username: "readonly", readOnly: true },
     ],
     snippet: [
-      { id: "sn-1", name: "Restart service", body: "sudo systemctl restart {{service:nginx}}\nsudo systemctl status {{service:nginx}} --no-pager", description: "Restarts it and shows the status", tags: ["systemd"] },
-      { id: "sn-2", name: "Disk usage", body: "df -h {{path:/}}", description: "", tags: [] },
-      { id: "sn-3", name: "Latest Nginx errors", body: "sudo tail -n {{lines:50}} /var/log/nginx/error.log", description: "Last lines of the error log", tags: ["nginx"] },
+      { id: "sn-1", name: "Restart service", body: "sudo systemctl restart {{service:nginx}}\nsudo systemctl status {{service:nginx}} --no-pager", description: "Restarts it and shows the status", tags: ["systemd"], credentials: {} },
+      { id: "sn-2", name: "Disk usage", body: "df -h {{path:/}}", description: "", tags: [], credentials: {} },
+      { id: "sn-3", name: "Latest Nginx errors", body: "sudo tail -n {{lines:50}} /var/log/nginx/error.log", description: "Last lines of the error log", tags: ["nginx"], credentials: {} },
     ],
     savedQuery: [
       { id: "q-1", name: "Today's orders", sql: "SELECT id, status, total\nFROM public.orders\nWHERE created_at >= current_date\nORDER BY created_at DESC;", connectionId: "d-shop", tags: [] },
@@ -55,6 +71,14 @@ export function entities(empty: boolean): Db {
       { ...newForward(), id: "f-3", name: "Test webhook", hostId: "h-hml", kind: "remote", bindPort: 9000, targetPort: 8080 },
     ],
     workspace: [],
+    credential: [
+      credential("k-git", "GitHub deploy token", { username: "shop-bot", url: "https://github.com/settings/tokens", groupId: "g-p-shop", tags: ["ci", "git"], favorite: true, expiresAt: inDays(6), notes: "Read-only access to the shop repositories." }),
+      credential("k-pay", "Payment gateway", { kind: "apiKey", username: "acct_example", url: "dashboard.example.com/keys", groupId: "g-p-pay", tags: ["production"], fields: [{ id: "f-hook", label: "Webhook secret", secretId: "s-k-hook" }, { id: "f-codes", label: "Recovery codes", secretId: "s-k-codes" }], totpSecretId: "s-k-pay-totp" }),
+      credential("k-mail", "Mail sender", { kind: "apiKey", groupId: "g-p-shop", expiresAt: inDays(-3), tags: ["smtp"] }),
+      credential("k-cloud", "Cloud console", { kind: "password", username: "alex@example.com", url: "https://console.example.com", groupId: "g-p-infra", totpSecretId: "s-k-cloud-totp", expiresAt: inDays(120) }),
+      credential("k-backup", "Backup encryption key", { kind: "privateKey", groupId: "g-p-infra", notes: "Kept on the office desktop." }),
+      credential("k-wifi", "Office Wi-Fi", { kind: "other", secretId: null, fields: [{ id: "f-guest", label: "Guest network", secretId: "s-k-guest" }] }),
+    ],
   };
 }
 

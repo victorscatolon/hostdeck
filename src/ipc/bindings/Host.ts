@@ -11,4 +11,8 @@ identityId: string | null, username: string, auth: AuthConfig,
 /**
  * Jumps in order, from the nearest to the farthest (host ids).
  */
-jumpHostIds: Array<string>, keepaliveSecs: number, autoReconnect: boolean, startupCommand: string | null, notes: string, };
+jumpHostIds: Array<string>, keepaliveSecs: number, autoReconnect: boolean, startupCommand: string | null, notes: string, 
+/**
+ * System detected on connecting: the `ID` of `/etc/os-release` or "macos", "windows"...
+ */
+os: string | null, };

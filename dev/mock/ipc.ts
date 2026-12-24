@@ -1,6 +1,7 @@
 /** Core simulator to see the UI in the browser. Never goes into the production bundle. */
 import type { ActiveForward } from "@/ipc/bindings/ActiveForward";
 import type { AppError } from "@/ipc/bindings/AppError";
+import type { CommandHistoryItem } from "@/ipc/bindings/CommandHistoryItem";
 import type { ConnectionInfo } from "@/ipc/bindings/ConnectionInfo";
 import type { Danger } from "@/ipc/bindings/Danger";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
@@ -16,14 +17,16 @@ import type { Preferences } from "@/ipc/bindings/Preferences";
 import type { QueryEvent } from "@/ipc/bindings/QueryEvent";
 import type { QueryHistoryItem } from "@/ipc/bindings/QueryHistoryItem";
 import type { RowEdit } from "@/ipc/bindings/RowEdit";
+import type { SnippetCall } from "@/ipc/bindings/SnippetCall";
 import type { SyncStatus } from "@/ipc/bindings/SyncStatus";
 import type { TransferInfo } from "@/ipc/bindings/TransferInfo";
 import type { TransferRequest } from "@/ipc/bindings/TransferRequest";
 import type { VaultStatus } from "@/ipc/bindings/VaultStatus";
-import type { EditableKind, TerminalSource } from "@/ipc/commands";
+import type { EditableKind, HistoryScope, TerminalSource } from "@/ipc/commands";
 import { defaultPreferences } from "@/lib/defaults";
 import { baseName, dirName } from "@/lib/paths";
-import { entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
+import { fillSnippet } from "@/lib/snippet";
+import { ABSENT_SECRETS, entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/only-throw-error, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/restrict-plus-operands, @typescript-eslint/require-await, no-control-regex, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
 type Args = Record<string, any>;
@@ -115,6 +118,8 @@ export function install() {
   const startTicking = () => (ticking ??= setInterval(tick, 200));
 
   // Terminal
+  let sentCommands: CommandHistoryItem[] = ["docker compose ps", "tail -f storage/logs/app.log", "git pull --ff-only", "df -h", "journalctl -u nginx --since today"].map((command, i) => ({ id: `c-${i}`, hostId: i === 3 ? null : "h-web1", command, executedAt: now - i * 3_700_000 }));
+  const inScope = (c: CommandHistoryItem, scope: HistoryScope) => scope.type === "all" || c.hostId === (scope.type === "host" ? scope.hostId : null);
   const terminals = new Map<string, { send: (m: unknown) => void; line: string; prompt: string; sent: number; acked: number }>();
   const encoder = new TextEncoder();
   const say = (id: string, text: string) => {
@@ -200,12 +205,24 @@ export function install() {
     }
   };
   const save = (kind: EditableKind, value: any) => {
-    const saved = { ...structuredClone(value), id: value.id || ids() };
+    // As JSON, like the real IPC: forms send reactive objects, which cannot be cloned.
+    const saved = { ...JSON.parse(JSON.stringify(value)), id: value.id || ids() };
     const list = db[kind] as { id: string }[];
     const at = list.findIndex((x) => x.id === saved.id);
     if (at >= 0) list[at] = saved;
     else list.push(saved);
     return structuredClone(saved);
+  };
+
+  const absent = new Set(ABSENT_SECRETS);
+  const typed = new Map<string, string>();
+  const secret = (id: string): string => (absent.has(id) ? fail("notFound", "not found: secret") : (typed.get(id) ?? "example-secret"));
+  /** Not a real code: it only changes with the period, like one. */
+  const totp = (id: string) => {
+    secret(id);
+    const secs = Math.floor(Date.now() / 1000);
+    const seed = Array.from(id).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 1_000_003, Math.floor(secs / 30) % 1_000_003);
+    return { code: String((seed * 7919) % 1_000_000).padStart(6, "0"), periodSecs: 30, remainingSecs: 30 - (secs % 30) };
   };
 
   const commands: Record<string, (a: Args) => unknown> = {
@@ -225,10 +242,23 @@ export function install() {
     entity_list: (a) => structuredClone(db[a.kind as EditableKind]),
     entity_save: (a) => save(a.kind, a.value),
     entity_delete: (a) => void ((db as Args)[a.kind] = (db as Args)[a.kind].filter((x: { id: string }) => x.id !== a.id)),
-    secret_set: (a) => a.id ?? `s-${ids()}`,
-    secret_reveal: () => "example-secret",
-    secret_copy: () => undefined,
-    secret_delete: () => undefined,
+    secret_set: (a) => {
+      const id: string = a.id ?? `s-${ids()}`;
+      absent.delete(id);
+      typed.set(id, a.value);
+      return id;
+    },
+    secret_reveal: (a) => secret(a.id),
+    secret_copy: (a) => void secret(a.id),
+    secret_delete: (a) => (secret(a.id), void absent.add(a.id)),
+    credential_totp: (a) => totp(a.secretId),
+    credential_totp_copy: (a) => void totp(a.secretId),
+    credential_totp_check: (a) => !/^(otpauth:\/\/totp[/?].*secret=[a-z2-7]+|[a-z2-7\s-]{8,}=*$)/i.test(a.value) && fail("invalidInput", "not a valid one-time code key"),
+    password_generate: (a) => {
+      const all = [a.options.lowercase && "abcdefghijklmnopqrstuvwxyz", a.options.uppercase && "ABCDEFGHIJKLMNOPQRSTUVWXYZ", a.options.digits && "0123456789", a.options.symbols && "!#$%&*+-.:;=?@^_~|"].filter(Boolean).join("");
+      const chars = a.options.avoidAmbiguous ? all.replace(/[Il1|O0o]/g, "") : all;
+      return Array.from({ length: a.options.length }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    },
     preferences_get: () => ({ ...prefs }),
     preferences_set: (a) => void (prefs = a.value),
     keymap_get: () => ({ ...keymap }),
@@ -244,26 +274,45 @@ export function install() {
       await wait(150);
       if (params.has("noimport") && !a.path) fail("notFound", "not found: data-sources.json");
       const entry = (e: Partial<ImportEntry> & Pick<ImportEntry, "id" | "name" | "target">): ImportEntry => ({ folder: null, via: [], password: "saved", unsupported: null, ignored: [], exists: false, ...e });
+      if (["dotenv", "bitwarden", "onepassword"].includes(a.source)) {
+        if (!a.path) fail("notFound", "not found: import file");
+        if (a.source === "bitwarden" && a.password !== "demo") fail("wrongPassword", "the export needs its password");
+        return a.source === "dotenv"
+          ? { path: a.path, plainText: true, entries: [
+              entry({ id: "STRIPE_API_KEY", name: "STRIPE_API_KEY", target: "" }),
+              entry({ id: "DB_PASSWORD", name: "DB_PASSWORD", target: "", exists: !!a.groupId }),
+              entry({ id: "MOTD", name: "MOTD", target: "", unsupported: "unclosedQuotes" }),
+            ] }
+          : { path: a.path, plainText: a.source === "onepassword", entries: [
+              entry({ id: "c1", name: "Registrar", folder: "Clients / Shop", target: "alex · registrar.example.com", ignored: ["passwordHistory", "passkeys"] }),
+              entry({ id: "c2", name: "Mail API", folder: "Clients / Shop", target: "api.example.com" }),
+              entry({ id: "c3", name: "Contract", target: "", password: "none", unsupported: "document", ignored: ["attachments"] }),
+            ] };
+      }
       return a.source === "winscp"
-        ? { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\WinSCP.ini", entries: [
+        ? { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\WinSCP.ini", plainText: false, entries: [
             entry({ id: "w1", name: "shop-web", folder: "Clients / Shop", target: "deploy@203.0.113.10:22" }),
             entry({ id: "w2", name: "shop-internal", folder: "Clients / Shop", target: "root@10.0.0.5:22", via: ["deploy@203.0.113.10:22"], ignored: ["Proxy"] }),
             entry({ id: "w3", name: "old-site", target: "ftp://site@ftp.example.com:21", password: "saved" }),
             entry({ id: "w5", name: "cloud-backup", target: "key@s3.example.com:443", unsupported: "S3" }),
             entry({ id: "w4", name: "web-01", target: "deploy@web-01:22", exists: true }),
           ] }
-        : { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\DBeaverData", entries: [
+        : { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\DBeaverData", plainText: false, entries: [
             entry({ id: "d1", name: "reports", folder: "Clients", target: "readonly@db.example.com:5432/reports" }),
             entry({ id: "d2", name: "legacy", target: "root@localhost:3306", via: ["bob@gw.example.com:22"], password: "unreadable" }),
             entry({ id: "d3", name: "erp", target: "erp@10.0.0.9:1521", unsupported: "oracle_thin" }),
           ] };
     },
     import_run: (a) => {
+      if (["dotenv", "bitwarden", "onepassword"].includes(a.source)) {
+        for (const id of a.ids) save("credential", { ...db.credential[0], id: "", name: a.source === "dotenv" ? id : `imported-${id}`, groupId: a.groupId, favorite: false });
+        return { hosts: 0, databases: 0, credentials: a.ids.length };
+      }
       for (const id of a.ids) {
         if (a.source === "winscp") save("host", { ...db.host[0], id: "", name: `imported-${id}`, groupId: null, identityId: null, favorite: false });
         else save("dbConnection", { ...db.dbConnection[0], id: "", name: `imported-${id}`, hostId: null, favorite: false });
       }
-      return a.source === "winscp" ? { hosts: a.ids.length, databases: 0 } : { hosts: 0, databases: a.ids.length };
+      return a.source === "winscp" ? { hosts: a.ids.length, databases: 0, credentials: 0 } : { hosts: 0, databases: a.ids.length, credentials: 0 };
     },
     ssh_connections: () => [...connections.values()],
     ssh_disconnect: (a) => {
@@ -305,8 +354,23 @@ export function install() {
       }
     },
     terminal_resize: () => undefined,
+    terminal_history_add: (a) => {
+      if (prefs.terminalHistory) sentCommands.unshift({ id: ids(), hostId: a.hostId, command: a.command, executedAt: Date.now() });
+    },
+    terminal_history: (a) => {
+      const seen = new Set<string>();
+      return sentCommands.filter((c) => inScope(c, a.scope) && c.command.toLowerCase().includes((a.search as string).toLowerCase()) && !seen.has(c.command) && seen.add(c.command)).slice(0, a.limit);
+    },
+    terminal_history_clear: (a) => void (sentCommands = sentCommands.filter((c) => !inScope(c, a.scope))),
     terminal_ack: (a) => void (terminals.get(a.id)!.acked += a.bytes),
     terminal_close: (a) => void terminals.delete(a.id),
+    // The value is not shown: the simulator has none of the core's quoting.
+    terminal_paste_secret: (a) => commands.terminal_write({ id: a.id, data: "••••••••" }),
+    terminal_send_snippet: (a) => {
+      const call = a.call as SnippetCall;
+      const hidden = Object.fromEntries(Object.keys(call.credentials).map((k) => [k, "'••••••••'"]));
+      return commands.terminal_write({ id: a.id, data: fillSnippet(call.body, { ...call.values, ...hidden }) + (a.submit ? "\r" : "") });
+    },
     snippet_run: async (a) => {
       const send = sender<unknown>(a.channel);
       for (const hostId of a.hostIds as string[]) {

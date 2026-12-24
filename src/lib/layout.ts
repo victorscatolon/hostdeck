@@ -10,7 +10,7 @@ export interface QueryDraft {
   sql: string;
   savedQueryId: string | null;
 }
-export type SingletonKind = "deck" | "tunnels" | "snippets" | "identities" | "sync" | "settings";
+export type SingletonKind = "deck" | "tunnels" | "snippets" | "credentials" | "identities" | "sync" | "settings";
 export type PaneSpec =
   | { kind: SingletonKind }
   | { kind: "terminal"; source: TerminalSource }

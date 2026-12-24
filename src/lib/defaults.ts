@@ -1,8 +1,10 @@
 import type { AuthConfig } from "@/ipc/bindings/AuthConfig";
+import type { Credential } from "@/ipc/bindings/Credential";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import type { DbDriver } from "@/ipc/bindings/DbDriver";
 import type { Forward } from "@/ipc/bindings/Forward";
 import type { Group } from "@/ipc/bindings/Group";
+import type { GroupScope } from "@/ipc/bindings/GroupScope";
 import type { Host } from "@/ipc/bindings/Host";
 import type { Identity } from "@/ipc/bindings/Identity";
 import type { Preferences } from "@/ipc/bindings/Preferences";
@@ -34,8 +36,16 @@ export const newHost = (): Host => ({
   autoReconnect: true,
   startupCommand: null,
   notes: "",
+  os: null,
 });
-export const newGroup = (): Group => ({ id: "", name: "", parentId: null, color: null, sort: 0 });
+export const newGroup = (scope: GroupScope = "host", parentId: string | null = null): Group => ({
+  id: "",
+  name: "",
+  scope,
+  parentId,
+  color: null,
+  sort: 0,
+});
 export const newIdentity = (): Identity => ({ id: "", name: "", username: "", auth: newAuth() });
 export const DEFAULT_PORT: Record<DbDriver, number> = { mysql: 3306, postgres: 5432, sqlite: 0 };
 export const newDb = (): DbConnection => ({
@@ -43,6 +53,7 @@ export const newDb = (): DbConnection => ({
   name: "",
   driver: "postgres",
   hostId: null,
+  groupId: null,
   address: "localhost",
   port: 5432,
   username: "",
@@ -68,7 +79,22 @@ export const newForward = (): Forward => ({
   targetPort: 80,
   autoStart: false,
 });
-export const newSnippet = (): Snippet => ({ id: "", name: "", body: "", description: "", tags: [] });
+export const newSnippet = (): Snippet => ({ id: "", name: "", body: "", description: "", tags: [], credentials: {} });
+export const newCredential = (groupId: string | null = null): Credential => ({
+  id: "",
+  name: "",
+  kind: "token",
+  username: "",
+  url: "",
+  groupId,
+  tags: [],
+  favorite: false,
+  notes: "",
+  secretId: null,
+  fields: [],
+  totpSecretId: null,
+  expiresAt: null,
+});
 
 /** Values used before the vault opens; the same as the core's. */
 export const defaultPreferences = (): Preferences => ({
@@ -79,6 +105,7 @@ export const defaultPreferences = (): Preferences => ({
   terminalFontSize: 13,
   terminalTheme: "hostdeck",
   terminalScrollback: 10_000,
+  terminalHistory: true,
   transferParallelism: 3,
   lockAfterMinutes: 15,
   clearClipboardSeconds: 30,

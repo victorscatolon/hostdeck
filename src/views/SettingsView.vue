@@ -12,8 +12,9 @@ import UiSwitch from "@/components/ui/UiSwitch.vue";
 import ViewPage from "@/components/ViewPage.vue";
 import type { Preferences } from "@/ipc/bindings/Preferences";
 import { vaultChangePassword } from "@/ipc/commands";
+import { APP_THEMES } from "@/lib/app-themes";
 import { comboFromEvent, displayCombo, isValidCombo } from "@/lib/combo";
-import { TERMINAL_THEMES, terminalTheme } from "@/lib/terminal-themes";
+import { TERMINAL_THEMES, terminalTheme, themeName } from "@/lib/terminal-themes";
 import { useSubmit } from "@/lib/use-form";
 import { ACTIONS, defaultCombo, useKeymap, type ActionId } from "@/stores/keymap";
 import { usePrefs } from "@/stores/prefs";
@@ -28,9 +29,9 @@ const p = computed(() => prefs.value);
 const set = (patch: Partial<Preferences>) => prefs.update(patch).catch(ui.fail);
 
 const locales = [{ value: "pt-BR", label: "Português (Brasil)" }, { value: "en", label: "English" }];
-const themes = computed(() => ["system", "light", "dark"].map((v) => ({ value: v, label: t(`settings.theme.${v}`) })));
-const termThemes = computed(() => TERMINAL_THEMES.map((v) => ({ value: v, label: t(`settings.terminalTheme.${v}`) })));
-const swatch = computed(() => terminalTheme(p.value.terminalTheme, prefs.dark));
+const themes = computed(() => [...["system", "light", "dark"].map((v) => ({ value: v, label: t(`settings.theme.${v}`) })), ...APP_THEMES.map((v) => ({ value: v.id, label: v.name }))]);
+const termThemes = computed(() => TERMINAL_THEMES.map((v) => ({ value: v, label: themeName(v) })));
+const swatch = computed(() => terminalTheme(p.value.terminalTheme, prefs.theme));
 type NumKey = { [K in keyof Preferences]: Preferences[K] extends number ? K : never }[keyof Preferences];
 const LIMITS: Record<NumKey, [number, number]> = { terminalFontSize: [8, 32], terminalScrollback: [0, 200000], transferParallelism: [1, 16], lockAfterMinutes: [0, 1440], clearClipboardSeconds: [0, 600], syncIntervalMinutes: [0, 1440], queryPageSize: [50, 10000] };
 /** Saves on leaving the field, already within the limits. */
@@ -99,6 +100,7 @@ const jump = (s: string) => page.value?.querySelector(`#set-${s}`)?.scrollIntoVi
         </div>
         <pre class="overflow-hidden rounded-md border border-line px-3 py-2.5" aria-hidden="true" :style="{ background: swatch.background, color: swatch.foreground, fontFamily: `'${p.terminalFontFamily}', 'JetBrains Mono', monospace`, fontSize: `${p.terminalFontSize}px`, lineHeight: 1.35 }"><span :style="{ color: swatch.green }">deploy@web-01</span>:<span :style="{ color: swatch.blue }">~/app</span>$ systemctl status nginx
 <span :style="{ color: swatch.green }">●</span> nginx.service <span :style="{ color: swatch.brightBlack }">active (running)</span>  <span :style="{ color: swatch.yellow }">warn</span> <span :style="{ color: swatch.red }">error</span></pre>
+        <UiSwitch :model-value="p.terminalHistory" :label="t('settings.terminalHistory')" :hint="t('settings.terminalHistoryHint')" @update:model-value="set({ terminalHistory: $event })" />
       </section>
       <section id="set-files" class="group-set">
         <h2>{{ t("settings.files") }}</h2>

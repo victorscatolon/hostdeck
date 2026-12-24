@@ -1,7 +1,8 @@
 use super::App;
-use crate::state::{AppState, lock};
-use hostdeck_core::model::Host;
-use hostdeck_core::ssh::TerminalSize;
+use crate::state::{AppState, lock, now_ms};
+use hostdeck_core::model::{Host, SnippetCall};
+use hostdeck_core::ssh::{CommandHistoryItem, TerminalSize};
+use hostdeck_core::template::{Shell, paste};
 use hostdeck_core::{Result, new_id};
 use hostdeck_ssh::{
     LocalTerminalOptions, TerminalOptions, TerminalOutput, TerminalReceiver, open_local_terminal,
@@ -93,6 +94,42 @@ pub async fn terminal_write(app: App<'_>, id: String, data: String) -> Result<()
     app.terminal(&id)?.write(data.as_bytes()).await
 }
 
+/// Writes a saved secret without going through the UI. Never sends Enter.
+#[tauri::command]
+pub async fn terminal_paste_secret(
+    app: App<'_>,
+    id: String,
+    secret_id: String,
+    bracketed: bool,
+) -> Result<()> {
+    let terminal = app.terminal(&id)?;
+    let value = app.store.secret_get(&secret_id).await?;
+    terminal
+        .write(paste(&value, bracketed, false)?.expose().as_bytes())
+        .await
+}
+
+#[tauri::command]
+pub async fn terminal_send_snippet(
+    app: App<'_>,
+    id: String,
+    call: SnippetCall,
+    bracketed: bool,
+    local: bool,
+    submit: bool,
+) -> Result<()> {
+    let terminal = app.terminal(&id)?;
+    let shell = if local && cfg!(windows) {
+        Shell::PowerShell
+    } else {
+        Shell::Posix
+    };
+    let filled = super::credentials::fill(&app, &call, shell).await?;
+    terminal
+        .write(paste(&filled.text, bracketed, submit)?.expose().as_bytes())
+        .await
+}
+
 #[tauri::command]
 pub fn terminal_resize(app: App<'_>, id: String, size: TerminalSize) -> Result<()> {
     app.terminal(&id)?.resize(size);
@@ -110,4 +147,65 @@ pub fn terminal_ack(app: App<'_>, id: String, bytes: usize) {
 #[tauri::command]
 pub fn terminal_close(app: App<'_>, id: String) {
     lock(&app.terminals).remove(&id);
+}
+
+/// Which terminals a history command is about.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", tag = "type")]
+pub enum HistoryScope {
+    All,
+    Local,
+    #[serde(rename_all = "camelCase")]
+    Host {
+        host_id: String,
+    },
+}
+
+impl HistoryScope {
+    fn filter(&self) -> Option<Option<&str>> {
+        match self {
+            Self::All => None,
+            Self::Local => Some(None),
+            Self::Host { host_id } => Some(Some(host_id)),
+        }
+    }
+}
+
+/// Does nothing with the history turned off or the vault locked: the terminal goes on either way.
+#[tauri::command]
+pub async fn terminal_history_add(
+    app: App<'_>,
+    host_id: Option<String>,
+    command: String,
+) -> Result<()> {
+    if !app.store.is_unlocked() || !app.store.preferences().await?.terminal_history {
+        return Ok(());
+    }
+    if app.store.reveals_secret(&command).await? {
+        return Ok(());
+    }
+    let item = CommandHistoryItem {
+        id: String::new(),
+        host_id,
+        command,
+        executed_at: now_ms(),
+    };
+    app.store.command_history_add(&item).await
+}
+
+#[tauri::command]
+pub async fn terminal_history(
+    app: App<'_>,
+    scope: HistoryScope,
+    search: String,
+    limit: u32,
+) -> Result<Vec<CommandHistoryItem>> {
+    app.store
+        .command_history(scope.filter(), &search, limit)
+        .await
+}
+
+#[tauri::command]
+pub async fn terminal_history_clear(app: App<'_>, scope: HistoryScope) -> Result<()> {
+    app.store.command_history_clear(scope.filter()).await
 }

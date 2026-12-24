@@ -18,13 +18,13 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | Folder | Responsibility | Depends on |
 |---|---|---|
 | `crates/core` | Models, errors, logical clock and the traits other crates share. Source of the TypeScript types | — |
-| `crates/vault` | Key derivation, encryption, recovery kit, system keychain. No other I/O | core |
-| `crates/store` | Local SQLite: encrypted records, per-field merge, outbox, query history, accepted server keys | core, vault |
+| `crates/vault` | Key derivation, encryption, recovery kit, system keychain, one-time codes, password generator. No other I/O | core |
+| `crates/store` | Local SQLite: encrypted records, per-field merge, outbox, query and command history, accepted server keys | core, vault |
 | `crates/ssh` | Connection pool, authentication, host keys, terminals (remote and local), tunnels, `~/.ssh/config` | core |
 | `crates/transfer` | Local, SFTP and FTP/FTPS files, transfer queue, folder comparison, external editing | core |
 | `crates/db` | MySQL/MariaDB, PostgreSQL and SQLite: sessions, SQL analysis, editing, export, import, dump | core |
 | `crates/sync` | Sync engine, scheduler, storage providers, OAuth, backup file | core, vault, store |
-| `crates/import` | Reads WinSCP sessions and DBeaver connections into the store | core, store |
+| `crates/import` | Reads WinSCP sessions, DBeaver connections, `.env` files and Bitwarden and 1Password exports into the store | core, vault, store |
 | `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
 | `src` | Vue interface | the IPC contract |
 | `dev` | IPC simulator and browser tests, outside the production bundle | `src` |

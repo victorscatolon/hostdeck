@@ -19,6 +19,7 @@ tauri-build = { version = "2.8", features = [] }
 [dependencies]
 hostdeck-core.workspace = true
 hostdeck-store = { workspace = true, features = ["keychain"] }
+hostdeck-vault.workspace = true
 hostdeck-ssh.workspace = true
 hostdeck-transfer.workspace = true
 hostdeck-db.workspace = true

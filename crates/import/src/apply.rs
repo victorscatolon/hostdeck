@@ -1,8 +1,9 @@
 //! Writing the chosen items.
-use crate::{Draft, HostDraft, Item, Login};
+use crate::{CredentialDraft, Draft, HostDraft, Item, Login};
 use hostdeck_core::import::ImportSummary;
 use hostdeck_core::model::{
-    AuthConfig, AuthMethodKind, DbConnection, DbDriver, Group, Host, Identity,
+    AuthConfig, AuthMethodKind, Credential, CredentialField, DbConnection, DbDriver, Group,
+    GroupScope, Host, Identity,
 };
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use hostdeck_store::Store;
@@ -13,6 +14,7 @@ pub struct Known {
     hosts: Vec<Host>,
     identities: Vec<Identity>,
     databases: Vec<DbConnection>,
+    credentials: Vec<Credential>,
 }
 
 impl Known {
@@ -22,6 +24,41 @@ impl Known {
             hosts: store.list().await?,
             identities: store.list().await?,
             databases: store.list().await?,
+            credentials: store.list().await?,
+        })
+    }
+
+    /// The project may have been deleted while the dialog was open.
+    pub fn check_project(&self, id: Option<&str>) -> Result<()> {
+        let is_project = |g: &Group| g.scope == GroupScope::Credential && Some(&*g.id) == id;
+        if id.is_none() || self.groups.iter().any(is_project) {
+            Ok(())
+        } else {
+            Err(Error::not_found("project"))
+        }
+    }
+
+    fn group(&self, name: &str, parent: Option<&str>, scope: GroupScope) -> Option<&Group> {
+        self.groups
+            .iter()
+            .find(|g| g.name == name && g.parent_id.as_deref() == parent && g.scope == scope)
+    }
+
+    /// Credential with the same name and user in the project where the item would go.
+    pub fn has_credential(&self, item: &Item, new: &Credential, project: Option<&str>) -> bool {
+        let mut group = if item.folder.is_empty() {
+            project
+        } else {
+            None
+        };
+        for name in &item.folder {
+            match self.group(name, group, GroupScope::Credential) {
+                Some(found) => group = Some(&found.id),
+                None => return false,
+            }
+        }
+        self.credentials.iter().any(|c| {
+            c.group_id.as_deref() == group && c.name == new.name && c.username == new.username
         })
     }
 
@@ -56,16 +93,21 @@ impl Known {
     }
 }
 
-pub async fn run(store: &Store, mut items: Vec<Item>) -> Result<ImportSummary> {
+pub async fn run(
+    store: &Store,
+    mut items: Vec<Item>,
+    project: Option<&str>,
+) -> Result<ImportSummary> {
     let mut to = Target {
         store,
         known: Known::load(store).await?,
         made: ImportSummary::default(),
     };
+    to.known.check_project(project)?;
     // A jump that was also chosen goes in first, with its own name and folder.
     items.sort_by_key(|i| !i.jumps.is_empty());
     for item in items {
-        to.add(item).await?;
+        to.add(item, project).await?;
     }
     Ok(to.made)
 }
@@ -77,19 +119,26 @@ struct Target<'a> {
 }
 
 impl Target<'_> {
-    async fn add(&mut self, item: Item) -> Result<()> {
+    async fn add(&mut self, item: Item, project: Option<&str>) -> Result<()> {
         match item.draft {
             Draft::Unsupported { kind, .. } => Err(Error::new(
                 ErrorCode::Unsupported,
                 format!("{kind} is not supported"),
             )),
+            Draft::Credential(draft) => {
+                let group_id = match self.group(&item.folder, GroupScope::Credential).await? {
+                    None => project.map(str::to_owned),
+                    own => own,
+                };
+                self.credential(*draft, group_id).await
+            }
             Draft::Host(HostDraft {
                 protocol,
                 login,
                 notes,
             }) => {
                 let jump_host_ids = self.jumps(item.jumps).await?;
-                let group_id = self.group(&item.folder).await?;
+                let group_id = self.group(&item.folder, GroupScope::Host).await?;
                 let host = Host {
                     name: item.name,
                     protocol,
@@ -105,8 +154,8 @@ impl Target<'_> {
                 let mut connection = draft.connection;
                 // The list of jumps belongs to the tunnel's host, not to the database.
                 connection.host_id = self.jumps(item.jumps).await?.into_iter().next();
-                // Databases have no folder: it becomes a tag, so that it can still be filtered.
-                connection.tags = item.folder.into_iter().filter(|f| !f.is_empty()).collect();
+                let folder: Vec<_> = item.folder.into_iter().filter(|f| !f.is_empty()).collect();
+                connection.group_id = self.group(&folder, GroupScope::Database).await?;
                 if connection.driver != DbDriver::Sqlite {
                     connection.password_secret_id = self.secret(draft.password).await?;
                 }
@@ -116,6 +165,27 @@ impl Target<'_> {
                 Ok(())
             }
         }
+    }
+
+    async fn credential(&mut self, draft: CredentialDraft, group_id: Option<String>) -> Result<()> {
+        let mut fields = Vec::with_capacity(draft.fields.len());
+        for (label, value) in draft.fields {
+            fields.push(CredentialField {
+                id: hostdeck_core::new_id(),
+                label,
+                secret_id: self.secret(Some(value)).await?,
+            });
+        }
+        let credential = Credential {
+            group_id,
+            secret_id: self.secret(draft.value).await?,
+            totp_secret_id: self.secret(draft.totp).await?,
+            fields,
+            ..draft.credential
+        };
+        self.store.save(&credential).await?;
+        self.made.credentials += 1;
+        Ok(())
     }
 
     /// Creates the missing hosts along the way. Returns the id of the last one, which already
@@ -185,20 +255,16 @@ impl Target<'_> {
     }
 
     /// Group for the path, creating the missing levels.
-    async fn group(&mut self, path: &[String]) -> Result<Option<String>> {
+    async fn group(&mut self, path: &[String], scope: GroupScope) -> Result<Option<String>> {
         let mut parent: Option<String> = None;
         for name in path {
-            let found = self
-                .known
-                .groups
-                .iter()
-                .find(|g| g.name == *name && g.parent_id == parent);
-            let id = match found {
+            let id = match self.known.group(name, parent.as_deref(), scope) {
                 Some(g) => g.id.clone(),
                 None => {
                     let group = Group {
                         name: name.clone(),
                         parent_id: parent,
+                        scope,
                         ..Group::default()
                     };
                     let saved = self.store.save(&group).await?;

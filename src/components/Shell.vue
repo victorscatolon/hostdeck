@@ -43,6 +43,8 @@ const run: Record<ActionId, () => unknown> = {
   paneUp: () => tabs.focusNeighbor("up"),
   paneDown: () => tabs.focusNeighbor("down"),
   find: () => tabs.hooks.get(tabs.active.activeLeaf)?.find?.(),
+  terminalSnippets: () => tabs.hooks.get(tabs.active.activeLeaf)?.panel?.("snippets"),
+  terminalHistory: () => tabs.hooks.get(tabs.active.activeLeaf)?.panel?.("history"),
   toggleTransfers: () => (ui.dockOpen = !ui.dockOpen),
   openSettings: () => tabs.openSingleton("settings"),
   lock: () => vault.lock(),

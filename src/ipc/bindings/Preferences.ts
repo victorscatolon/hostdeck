@@ -2,9 +2,13 @@
 
 export type Preferences = { locale: string, 
 /**
- * "system" | "light" | "dark"
+ * "system" | "light" | "dark" | id of a theme in `src/lib/app-themes.ts`
  */
-theme: string, gpuAcceleration: boolean, terminalFontFamily: string, terminalFontSize: number, terminalTheme: string, terminalScrollback: number, transferParallelism: number, lockAfterMinutes: number, clearClipboardSeconds: number, syncIntervalMinutes: number, externalEditor: string | null, queryPageSize: number, 
+theme: string, gpuAcceleration: boolean, terminalFontFamily: string, terminalFontSize: number, terminalTheme: string, terminalScrollback: number, 
+/**
+ * Keeps the commands typed in the terminals, encrypted and only on this device.
+ */
+terminalHistory: boolean, transferParallelism: number, lockAfterMinutes: number, clearClipboardSeconds: number, syncIntervalMinutes: number, externalEditor: string | null, queryPageSize: number, 
 /**
  * Looks for a new version when the app opens and once a day.
  */

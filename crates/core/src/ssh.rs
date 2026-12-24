@@ -173,3 +173,15 @@ pub struct SshConfigEntry {
     /// Directives read but not applied, to warn the user.
     pub ignored: Vec<String>,
 }
+
+/// Command sent in a terminal. Local: never syncs.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CommandHistoryItem {
+    pub id: String,
+    /// `None` for the local terminal.
+    pub host_id: Option<String>,
+    pub command: String,
+    pub executed_at: u64,
+}

@@ -5,8 +5,10 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { ActiveForward } from "./bindings/ActiveForward";
 import type { AuthPrompt } from "./bindings/AuthPrompt";
+import type { CommandHistoryItem } from "./bindings/CommandHistoryItem";
 import type { CompletionTable } from "./bindings/CompletionTable";
 import type { ConnectionInfo } from "./bindings/ConnectionInfo";
+import type { Credential } from "./bindings/Credential";
 import type { CsvImport } from "./bindings/CsvImport";
 import type { CsvPreview } from "./bindings/CsvPreview";
 import type { Danger } from "./bindings/Danger";
@@ -27,12 +29,14 @@ import type { Identity } from "./bindings/Identity";
 import type { JobProgress } from "./bindings/JobProgress";
 import type { OAuthService } from "./bindings/OAuthService";
 import type { OverwritePolicy } from "./bindings/OverwritePolicy";
+import type { PasswordOptions } from "./bindings/PasswordOptions";
 import type { Preferences } from "./bindings/Preferences";
 import type { QueryEvent } from "./bindings/QueryEvent";
 import type { QueryHistoryItem } from "./bindings/QueryHistoryItem";
 import type { RowEdit } from "./bindings/RowEdit";
 import type { SavedQuery } from "./bindings/SavedQuery";
 import type { Snippet } from "./bindings/Snippet";
+import type { SnippetCall } from "./bindings/SnippetCall";
 import type { ImportPreview } from "./bindings/ImportPreview";
 import type { ImportSource } from "./bindings/ImportSource";
 import type { ImportSummary } from "./bindings/ImportSummary";
@@ -46,6 +50,7 @@ import type { TableRef } from "./bindings/TableRef";
 import type { TerminalEvent } from "./bindings/TerminalEvent";
 import type { TerminalSize } from "./bindings/TerminalSize";
 import type { TextFile } from "./bindings/TextFile";
+import type { TotpCode } from "./bindings/TotpCode";
 import type { TransferInfo } from "./bindings/TransferInfo";
 import type { TransferRequest } from "./bindings/TransferRequest";
 import type { VaultStatus } from "./bindings/VaultStatus";
@@ -61,6 +66,7 @@ export interface EntityMap {
   savedQuery: SavedQuery;
   forward: Forward;
   workspace: Workspace;
+  credential: Credential;
 }
 export type EditableKind = keyof EntityMap;
 
@@ -113,6 +119,12 @@ export const secretReveal = (id: string) => invoke<string>("secret_reveal", { id
 /** Copies without going through the UI and clears the clipboard afterwards. */
 export const secretCopy = (id: string) => invoke<void>("secret_copy", { id });
 export const secretDelete = (id: string) => invoke<void>("secret_delete", { id });
+/** Current one-time code. The key never leaves the core. */
+export const credentialTotp = (secretId: string) => invoke<TotpCode>("credential_totp", { secretId });
+export const credentialTotpCopy = (secretId: string) => invoke<void>("credential_totp_copy", { secretId });
+/** Fails with `invalidInput` if it is neither a Base32 key nor an `otpauth://totp` address. */
+export const credentialTotpCheck = (value: string) => invoke<void>("credential_totp_check", { value });
+export const passwordGenerate = (options: PasswordOptions) => invoke<string>("password_generate", { options });
 export const preferencesGet = () => invoke<Preferences>("preferences_get");
 export const preferencesSet = (value: Preferences) => invoke<void>("preferences_set", { value });
 export const keymapGet = () => invoke<Record<string, string>>("keymap_get");
@@ -123,11 +135,15 @@ export const sshConfigPreview = (path: string | null) => invoke<SshConfigEntry[]
 /** Imports the chosen aliases, also creating the jump hosts they need. */
 export const sshConfigImport = (path: string | null, aliases: string[]) =>
   invoke<Host[]>("ssh_config_import", { path, aliases });
-/** WinSCP hosts or DBeaver databases; a null `path` searches the program's default location. */
-export const importPreview = (source: ImportSource, path: string | null) => invoke<ImportPreview>("import_preview", { source, path });
+/**
+ * WinSCP hosts, DBeaver databases or credentials; a null `path` searches the program's default location.
+ * Fails with `wrongPassword` if the file needs a password. `groupId` is the project of what has no folder.
+ */
+export const importPreview = (source: ImportSource, path: string | null, password: string | null, groupId: string | null) =>
+  invoke<ImportPreview>("import_preview", { source, path, password, groupId });
 /** Creates the chosen ones, with folders, jump hosts and passwords (which go straight to the vault). */
-export const importRun = (source: ImportSource, path: string | null, ids: string[]) =>
-  invoke<ImportSummary>("import_run", { source, path, ids });
+export const importRun = (source: ImportSource, path: string | null, ids: string[], password: string | null, groupId: string | null) =>
+  invoke<ImportSummary>("import_run", { source, path, ids, password, groupId });
 export const sshConnections = () => invoke<ConnectionInfo[]>("ssh_connections");
 export const sshDisconnect = (hostId: string) => invoke<void>("ssh_disconnect", { hostId });
 export const sshAnswerHostKey = (requestId: string, accept: boolean) =>
@@ -151,9 +167,24 @@ export const terminalOpen = (
   onMessage: (message: ArrayBuffer | TerminalEvent) => void,
 ) => invoke<string>("terminal_open", { source, size, channel: channel(onMessage) });
 export const terminalWrite = (id: string, data: string) => invoke<void>("terminal_write", { id, data });
+/** Pastes a saved secret without going through the UI and without Enter. Several lines require bracketed paste. */
+export const terminalPasteSecret = (id: string, secretId: string, bracketed: boolean) =>
+  invoke<void>("terminal_paste_secret", { id, secretId, bracketed });
+/** Fills the snippet in the core, quoting the credentials for the shell. `submit` also sends Enter. */
+export const terminalSendSnippet = (id: string, call: SnippetCall, bracketed: boolean, local: boolean, submit: boolean) =>
+  invoke<void>("terminal_send_snippet", { id, call, bracketed, local, submit });
 export const terminalResize = (id: string, size: TerminalSize) => invoke<void>("terminal_resize", { id, size });
 export const terminalAck = (id: string, bytes: number) => invoke<void>("terminal_ack", { id, bytes });
 export const terminalClose = (id: string) => invoke<void>("terminal_close", { id });
+/** Terminals a history request refers to. */
+export type HistoryScope = { type: "all" } | { type: "local" } | { type: "host"; hostId: string };
+/** `null` is the local terminal. Ignored by the core when the history is turned off. */
+export const terminalHistoryAdd = (hostId: string | null, command: string) =>
+  invoke<void>("terminal_history_add", { hostId, command });
+/** Most recent first, without repeated commands. */
+export const terminalHistory = (scope: HistoryScope, search: string, limit: number) =>
+  invoke<CommandHistoryItem[]>("terminal_history", { scope, search, limit });
+export const terminalHistoryClear = (scope: HistoryScope) => invoke<void>("terminal_history_clear", { scope });
 export interface SnippetResult {
   hostId: string;
   exitCode: number | null;
@@ -162,8 +193,8 @@ export interface SnippetResult {
   error: string | null;
 }
 /** One result per host, as they finish. Cancelling ends those still running. */
-export const snippetRun = (command: string, hostIds: string[], opId: string, onResult: (r: SnippetResult) => void) =>
-  invoke<void>("snippet_run", { command, hostIds, opId, channel: channel(onResult) });
+export const snippetRun = (call: SnippetCall, hostIds: string[], opId: string, onResult: (r: SnippetResult) => void) =>
+  invoke<void>("snippet_run", { call, hostIds, opId, channel: channel(onResult) });
 
 // Tunnels
 export const forwardList = () => invoke<ActiveForward[]>("forward_list");

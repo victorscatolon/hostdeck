@@ -64,6 +64,30 @@ const flows = {
     await closeTab(p, "web-01");
     await until(p, "terminal_close");
   },
+  async "terminal: the side panel records, inserts and runs commands"(p) {
+    await terminal(p);
+    await p.keyboard.type("ls\r");
+    await until(p, "terminal_history_add");
+    assert.equal((await args(p, "terminal_history_add"))[0].command, "ls");
+    await p.keyboard.press("Control+Shift+Y");
+    await p.getByRole("button", { name: "Run ls", exact: true }).click();
+    await until(p, "terminal_history_add", 2);
+    await p.getByRole("tab", { name: "Themes" }).click();
+    await p.getByRole("radio", { name: "Nord" }).click();
+    await until(p, "preferences_set");
+  },
+  async "databases: a group and a database inside it"(p) {
+    const dialog = p.getByRole("dialog");
+    await p.locator("aside").getByText("Databases", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "New group" }).click();
+    await dialog.locator("input").first().fill("Reports");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await until(p, "entity_save");
+    assert.equal((await args(p, "entity_save"))[0].value.scope, "database");
+    await p.locator("aside").getByText("Reports", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "New database in this group" }).click();
+    await dialog.waitFor();
+  },
   async "terminal: pasting several lines asks for confirmation"(p) {
     await terminal(p);
     await p.evaluate(() => {
@@ -263,7 +287,138 @@ const flows = {
     await dialog.getByRole("checkbox").click();
     await go.click();
     const [run] = await until(p, "snippet_run");
-    assert.deepEqual([run.command, run.hostIds.toSorted()], ["df -h /", ["h-web1", "h-web2"]]);
+    assert.deepEqual([run.call.body, run.call.values, run.hostIds.toSorted()], ["df -h {{path:/}}", { path: "/" }, ["h-web1", "h-web2"]]);
+  },
+  async "keys: search, reveal, codes and a value that did not sync"(p) {
+    const shot = async (name) => process.env.SHOTS_DIR && (await p.screenshot({ path: `${process.env.SHOTS_DIR}/keys-${name}.png` }));
+    const row = (name) => p.getByRole("listitem", { name, exact: true });
+    await rail(p, "Keys");
+    await row("Payment gateway").getByRole("button", { name: "Copy the value of Payment gateway" }).click();
+    assert.deepEqual(await until(p, "secret_copy"), [{ id: "s-k-pay" }]);
+    assert.equal((await args(p, "secret_reveal")).length + (await args(p, "credential_totp")).length, 0, "nothing is read without a request");
+    await row("Payment gateway").getByRole("button", { name: "Show Webhook secret" }).click();
+    await p.locator("[data-test=revealed]").getByText("example-secret").waitFor();
+    await row("Payment gateway").getByRole("button", { name: "Show the one-time code of Payment gateway" }).click();
+    await p.locator("[data-test=totp]").waitFor();
+    await shot("revealed");
+    // Another tab hides the pane: both have to be gone on the way back.
+    await rail(p, "Deck");
+    await rail(p, "Keys");
+    assert.equal(await p.locator("[data-test=revealed], [data-test=totp]").count(), 0);
+    await row("Mail sender").getByRole("button", { name: "Show Mail sender" }).click();
+    await p.locator("[data-test=revealed]").waitFor();
+    const vault = (state) => p.evaluate((s) => globalThis.__mock.emit("vault:changed", { state: s, keychainAvailable: true, keychainEnabled: false }), state);
+    await vault("locked");
+    await p.locator("[data-test=revealed]").waitFor({ state: "detached" });
+    await vault("unlocked");
+    await row("Mail sender").waitFor();
+    assert.equal(await p.locator("[data-test=revealed]").count(), 0, "unlocking does not bring the value back");
+    await row("Backup encryption key").getByRole("button", { name: "Show Backup encryption key" }).click();
+    await p.getByRole("alert").getByText("This value isn't on this device").waitFor();
+    await p.getByRole("alert").getByRole("button", { name: "Dismiss notice" }).click();
+
+    await p.getByRole("navigation", { name: "Projects" }).getByRole("button", { name: /^Infrastructure/ }).click();
+    await p.getByLabel("Search keys").fill("webhook");
+    await p.getByRole("button", { name: "Show 1 from other projects" }).click();
+    await row("Payment gateway").waitFor();
+  },
+  async "keys: saves the values in the vault and leaves no orphans"(p) {
+    const dialog = p.getByRole("dialog");
+    await rail(p, "Keys");
+    await p.getByRole("button", { name: "New key", exact: true }).click();
+    await dialog.getByLabel("Name").first().fill("Registry");
+    await dialog.getByRole("button", { name: "Generate password" }).click();
+    const generated = await dialog.locator("[data-test=generated]").filter({ hasText: /\S{24}/ }).textContent();
+    await dialog.getByRole("button", { name: "Use this password" }).click();
+    await dialog.getByRole("button", { name: "Add secret" }).click();
+    await dialog.getByRole("group", { name: "Secret 1" }).getByLabel("Name").fill("Codes");
+    await dialog.getByRole("group", { name: "Codes" }).getByLabel("Value").fill("one\ntwo");
+    await dialog.getByLabel("One-time code key").fill("not a key!");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.getByText("This isn't a valid key").waitFor();
+    assert.equal((await args(p, "secret_set")).length, 0, "nothing is written before the key is accepted");
+    await dialog.getByLabel("One-time code key").fill("JBSWY3DPEHPK3PXP");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    const [{ value: saved }] = await until(p, "entity_save");
+    assert.deepEqual((await args(p, "secret_set")).map((a) => a.value), [generated, "JBSWY3DPEHPK3PXP", "one\ntwo"]);
+    assert.ok(saved.secretId && saved.totpSecretId && saved.fields[0].secretId);
+    assert.ok(![generated, "JBSWY", "two"].some((s) => JSON.stringify(saved).includes(s)));
+    await dialog.waitFor({ state: "detached" });
+
+    await p.getByRole("button", { name: "Edit Registry" }).click();
+    await dialog.getByRole("button", { name: "Remove Codes" }).click();
+    assert.equal((await args(p, "secret_delete")).length, 0);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    assert.deepEqual(await until(p, "secret_delete"), [{ id: saved.fields[0].secretId }]);
+  },
+  async "keys: the palette copies with Enter and edits with Ctrl+Enter"(p) {
+    const find = async (text) => {
+      await p.keyboard.press("Control+K");
+      await p.keyboard.type(text);
+    };
+    await find("github deploy");
+    await p.getByRole("dialog").getByText("Copy value").waitFor();
+    await p.keyboard.press("Enter");
+    assert.deepEqual(await until(p, "secret_copy"), [{ id: "s-k-git" }]);
+    await find("github deploy");
+    await p.keyboard.press("Control+Enter");
+    assert.equal(await p.getByRole("dialog", { name: "Edit key" }).getByLabel("Name").first().inputValue(), "GitHub deploy token");
+  },
+  async "keys: pasted in a terminal without entering the history"(p) {
+    await terminal(p);
+    await p.keyboard.press("Control+Shift+S");
+    await p.getByRole("tab", { name: "Keys" }).click();
+    await p.getByRole("textbox", { name: "Search keys" }).fill("github");
+    if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/keys-terminal.png` });
+    await p.getByRole("button", { name: "Paste GitHub deploy token" }).click();
+    const [paste] = await until(p, "terminal_paste_secret");
+    assert.equal(paste.secretId, "s-k-git");
+    await p.waitForTimeout(200);
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(300);
+    await p.keyboard.type("ls\r");
+    const kept = await until(p, "terminal_history_add");
+    assert.deepEqual(kept.map((c) => c.command), ["ls"]);
+    assert.equal((await args(p, "secret_reveal")).length, 0, "the value does not go through the interface");
+  },
+  async "keys: imports a protected export after asking for its password"(p) {
+    const dialog = p.getByRole("dialog");
+    await rail(p, "Keys");
+    await p.getByRole("button", { name: "Import", exact: true }).click();
+    await p.getByRole("menuitem", { name: "Import from Bitwarden" }).click();
+    await dialog.getByRole("button", { name: "Choose file" }).click();
+    await dialog.locator("input[type=password]").fill("nope");
+    await p.keyboard.press("Enter");
+    await dialog.locator("input[type=password][aria-invalid=true]").waitFor();
+    await dialog.locator("input[type=password]").fill("demo");
+    await p.keyboard.press("Enter");
+    assert.ok(await dialog.getByRole("checkbox", { name: "Contract" }).isDisabled(), "a document cannot be chosen");
+    if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/import-bitwarden.png` });
+    await dialog.getByRole("button", { name: "Import 2 items" }).click();
+    assert.deepEqual((await until(p, "import_run"))[0].ids, ["c1", "c2"]);
+    await p.getByRole("listitem", { name: "imported-c1" }).waitFor();
+  },
+  async "keys: fill a variable of a snippet"(p) {
+    const dialog = p.getByRole("dialog");
+    await rail(p, "Snippets");
+    await p.getByRole("button", { name: "New snippet" }).click();
+    await dialog.getByRole("textbox", { name: "Name" }).fill("Call the API");
+    await dialog.getByRole("textbox", { name: "Command" }).fill("curl -H 'Authorization: {{KEY}}' {{url:localhost}}");
+    await dialog.getByRole("combobox", { name: "Value of KEY" }).click();
+    await p.getByRole("option", { name: "Payment gateway: Webhook secret" }).click();
+    if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/keys-snippet.png` });
+    await dialog.getByRole("button", { name: "Save" }).click();
+    const ref = { KEY: { credentialId: "k-pay", fieldId: "f-hook" } };
+    assert.deepEqual((await until(p, "entity_save"))[0].value.credentials, ref);
+    await p.getByRole("listitem").filter({ hasText: "Call the API" }).getByRole("button", { name: "Run" }).click();
+    await dialog.getByText("web-01", { exact: true }).click();
+    await dialog.locator("footer .btn-primary").click();
+    await dialog.getByText("‹Payment gateway: Webhook secret›").waitFor();
+    if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/keys-snippet-run.png` });
+    await dialog.getByRole("checkbox").click();
+    await dialog.locator("footer .btn-primary").click();
+    const [{ call }] = await until(p, "snippet_run");
+    assert.deepEqual([call.values, call.credentials], [{ url: "localhost" }, ref]);
   },
   async "2FA: answers the server's request"(p) {
     await p.evaluate(() => globalThis.__mock.emit("ssh:auth-prompt", { requestId: "r9", prompt: { hostLabel: "bastion", name: "", instructions: "", prompts: [{ label: "Code:", echo: true }] } }));
