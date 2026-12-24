@@ -1,0 +1,33 @@
+# Serviços reais para os testes de integração. Só escutam em 127.0.0.1 e em portas altas próprias.
+name: hostdeck-test
+services:
+  ssh:
+    build: ./sshd
+    ports: ["127.0.0.1:42022:22"]
+    mem_limit: 256m
+  # Alcançável apenas a partir de `ssh`: exercita jump host.
+  ssh-inner:
+    build: ./sshd
+    mem_limit: 256m
+  mysql:
+    image: mysql:8.4
+    environment: { MYSQL_ROOT_PASSWORD: hostdeck-test, MYSQL_DATABASE: hostdeck, MYSQL_USER: deck, MYSQL_PASSWORD: deck-test }
+    command: ["--innodb-buffer-pool-size=64M", "--performance-schema=OFF"]
+    ports: ["127.0.0.1:43306:3306"]
+    mem_limit: 768m
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_PASSWORD: deck-test, POSTGRES_USER: deck, POSTGRES_DB: hostdeck }
+    ports: ["127.0.0.1:45432:5432"]
+    mem_limit: 384m
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: ["server", "/data"]
+    environment: { MINIO_ROOT_USER: hostdeck, MINIO_ROOT_PASSWORD: hostdeck-test }
+    ports: ["127.0.0.1:49000:9000"]
+    mem_limit: 384m
+  webdav:
+    image: rclone/rclone:latest
+    command: ["serve", "webdav", "/data", "--addr", ":8080", "--user", "deck", "--pass", "deck-test"]
+    ports: ["127.0.0.1:48080:8080"]
+    mem_limit: 128m

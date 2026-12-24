@@ -1,0 +1,349 @@
+//! Entidades persistidas. Cada uma vira um registro JSON cifrado; o merge do sync é por campo
+//! de primeiro nível. Campos novos precisam de `#[serde(default)]`.
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use ts_rs::TS;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum EntityKind {
+    Group,
+    Host,
+    Identity,
+    DbConnection,
+    Snippet,
+    SavedQuery,
+    Forward,
+    /// Singletons: id "theme", "keymap" e "preferences".
+    Setting,
+    /// Só sincroniza com opção explícita.
+    Secret,
+    /// Local: nunca sincroniza.
+    Workspace,
+    /// Local: chaves de servidor aceitas.
+    KnownHost,
+    /// Local: configuração (com credenciais) do provedor de sync.
+    SyncConfig,
+}
+
+impl EntityKind {
+    pub const ALL: [Self; 12] = [
+        Self::Group,
+        Self::Host,
+        Self::Identity,
+        Self::DbConnection,
+        Self::Snippet,
+        Self::SavedQuery,
+        Self::Forward,
+        Self::Setting,
+        Self::Secret,
+        Self::Workspace,
+        Self::KnownHost,
+        Self::SyncConfig,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Group => "group",
+            Self::Host => "host",
+            Self::Identity => "identity",
+            Self::DbConnection => "dbConnection",
+            Self::Snippet => "snippet",
+            Self::SavedQuery => "savedQuery",
+            Self::Forward => "forward",
+            Self::Setting => "setting",
+            Self::Secret => "secret",
+            Self::Workspace => "workspace",
+            Self::KnownHost => "knownHost",
+            Self::SyncConfig => "syncConfig",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|k| k.as_str() == s)
+    }
+
+    pub fn syncs(self, include_secrets: bool) -> bool {
+        match self {
+            Self::Workspace | Self::KnownHost | Self::SyncConfig => false,
+            Self::Secret => include_secrets,
+            _ => true,
+        }
+    }
+}
+
+/// Associa cada tipo ao seu `EntityKind`.
+pub trait Entity: Serialize + serde::de::DeserializeOwned + Send + Sync {
+    const KIND: EntityKind;
+    fn id(&self) -> &str;
+}
+
+macro_rules! entity {
+    ($($t:ident),*) => {$(
+        impl Entity for $t {
+            const KIND: EntityKind = EntityKind::$t;
+            fn id(&self) -> &str { &self.id }
+        }
+    )*};
+}
+entity!(
+    Group,
+    Host,
+    Identity,
+    DbConnection,
+    Snippet,
+    SavedQuery,
+    Forward,
+    Workspace
+);
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Environment {
+    #[default]
+    None,
+    Dev,
+    Staging,
+    Production,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Group {
+    pub id: String,
+    pub name: String,
+    pub parent_id: Option<String>,
+    pub color: Option<String>,
+    pub sort: f64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Host {
+    pub id: String,
+    pub name: String,
+    pub address: String,
+    pub port: u16,
+    pub group_id: Option<String>,
+    pub tags: Vec<String>,
+    pub color: Option<String>,
+    pub favorite: bool,
+    pub environment: Environment,
+    /// Identidade reutilizável; quando ausente vale `username` + `auth` do host.
+    pub identity_id: Option<String>,
+    pub username: String,
+    pub auth: AuthConfig,
+    /// Saltos em ordem, do mais próximo ao mais distante (ids de hosts).
+    pub jump_host_ids: Vec<String>,
+    pub keepalive_secs: u32,
+    pub auto_reconnect: bool,
+    pub startup_command: Option<String>,
+    pub notes: String,
+}
+
+/// Métodos tentados em ordem. Segredos são referenciados por id, nunca embutidos.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct AuthConfig {
+    pub methods: Vec<AuthMethodKind>,
+    pub password_secret_id: Option<String>,
+    /// Segredo com o conteúdo da chave privada (PEM/OpenSSH/PPK).
+    pub key_secret_id: Option<String>,
+    /// Alternativa: caminho local, lido na hora de conectar.
+    pub key_path: Option<String>,
+    pub passphrase_secret_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum AuthMethodKind {
+    Agent,
+    PrivateKey,
+    Password,
+    KeyboardInteractive,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Identity {
+    pub id: String,
+    pub name: String,
+    pub username: String,
+    pub auth: AuthConfig,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum DbDriver {
+    #[default]
+    Mysql,
+    Postgres,
+    Sqlite,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum TlsMode {
+    Disabled,
+    #[default]
+    Preferred,
+    Required,
+    VerifyCa,
+    VerifyFull,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct DbConnection {
+    pub id: String,
+    pub name: String,
+    pub driver: DbDriver,
+    /// Host SSH do túnel. Com ele, `address` é resolvido a partir do servidor.
+    pub host_id: Option<String>,
+    pub address: String,
+    pub port: u16,
+    pub username: String,
+    pub password_secret_id: Option<String>,
+    pub database: Option<String>,
+    /// Caminho local do arquivo SQLite.
+    pub file_path: Option<String>,
+    pub tls: TlsMode,
+    pub ca_cert_path: Option<String>,
+    pub read_only: bool,
+    pub environment: Environment,
+    pub color: Option<String>,
+    pub favorite: bool,
+    pub tags: Vec<String>,
+}
+
+/// Corpo com `{{variavel}}`; `{{nome:padrão}}` define um valor inicial.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Snippet {
+    pub id: String,
+    pub name: String,
+    pub body: String,
+    pub description: String,
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct SavedQuery {
+    pub id: String,
+    pub name: String,
+    pub sql: String,
+    pub connection_id: Option<String>,
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ForwardKind {
+    #[default]
+    Local,
+    Remote,
+    Dynamic,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Forward {
+    pub id: String,
+    pub name: String,
+    pub host_id: String,
+    pub kind: ForwardKind,
+    pub bind_address: String,
+    /// 0 escolhe uma porta livre.
+    pub bind_port: u16,
+    /// Ignorados no modo dinâmico.
+    pub target_address: String,
+    pub target_port: u16,
+    pub auto_start: bool,
+}
+
+/// Layout opaco para o núcleo; a interface define e valida o formato.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Workspace {
+    pub id: String,
+    pub name: String,
+    pub layout: serde_json::Value,
+    pub updated_at: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Preferences {
+    pub locale: String,
+    /// "system" | "light" | "dark"
+    pub theme: String,
+    pub gpu_acceleration: bool,
+    pub terminal_font_family: String,
+    pub terminal_font_size: f64,
+    pub terminal_theme: String,
+    pub terminal_scrollback: u32,
+    pub transfer_parallelism: u32,
+    pub lock_after_minutes: u32,
+    pub clear_clipboard_seconds: u32,
+    pub sync_interval_minutes: u32,
+    pub external_editor: Option<String>,
+    pub query_page_size: u32,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            locale: "pt-BR".into(),
+            theme: "system".into(),
+            gpu_acceleration: true,
+            terminal_font_family: "JetBrains Mono".into(),
+            terminal_font_size: 13.0,
+            terminal_theme: "hostdeck".into(),
+            terminal_scrollback: 10_000,
+            transfer_parallelism: 3,
+            lock_after_minutes: 15,
+            clear_clipboard_seconds: 30,
+            sync_interval_minutes: 5,
+            external_editor: None,
+            query_page_size: 500,
+        }
+    }
+}
+
+/// Atalhos personalizados: ação -> combinação ("Mod+K").
+pub type Keymap = BTreeMap<String, String>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum VaultState {
+    Missing,
+    Locked,
+    Unlocked,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VaultStatus {
+    pub state: VaultState,
+    pub keychain_available: bool,
+    pub keychain_enabled: bool,
+}

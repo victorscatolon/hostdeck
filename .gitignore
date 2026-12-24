@@ -1,0 +1,10 @@
+/target
+/dist
+node_modules
+/src-tauri/gen/schemas
+*.log
+.env
+.env.*
+!.env.example
+*.key
+*.pem
