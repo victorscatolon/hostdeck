@@ -19,6 +19,7 @@ serde_json.workspace = true
 zeroize.workspace = true
 argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
+sha1 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11", default-features = false }
 base64 = "0.23"
 getrandom = "0.4"

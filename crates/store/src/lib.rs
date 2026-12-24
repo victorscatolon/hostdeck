@@ -6,6 +6,7 @@ mod backup;
 mod change;
 mod command_history;
 mod conflicts;
+mod credentials;
 mod entities;
 mod history;
 mod known_hosts;

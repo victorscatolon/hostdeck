@@ -6,7 +6,8 @@ import type { ImportPassword } from "./ImportPassword";
  */
 export type ImportEntry = { id: string, name: string, folder: string | null, 
 /**
- * Condensed address, such as `user@host:22`, or the SQLite file.
+ * Condensed address, such as `user@host:22`, or the SQLite file. For a credential, the user and
+ * the site, if any.
  */
 target: string, 
 /**
@@ -14,7 +15,7 @@ target: string,
  */
 via: Array<string>, password: ImportPassword, 
 /**
- * Protocol or driver Hostdeck does not support; the entry cannot be imported.
+ * Protocol, driver or kind of item Hostdeck does not support; the entry cannot be imported.
  */
 unsupported: string | null, 
 /**
@@ -22,6 +23,7 @@ unsupported: string | null,
  */
 ignored: Array<string>, 
 /**
- * There is already an entry with the same destination.
+ * There is already an entry with the same destination, or a credential with the same name and
+ * user in the same project.
  */
 exists: boolean, };

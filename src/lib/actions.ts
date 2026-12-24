@@ -19,6 +19,7 @@ import type { FileRef } from "@/ipc/bindings/FileRef";
 import type { Group } from "@/ipc/bindings/Group";
 import type { Host } from "@/ipc/bindings/Host";
 import type { Snippet } from "@/ipc/bindings/Snippet";
+import type { SnippetCall } from "@/ipc/bindings/SnippetCall";
 import { sshDisconnect } from "@/ipc/commands";
 import type { MenuItem } from "@/components/ui/types";
 import { useConnections } from "@/stores/connections";
@@ -28,7 +29,7 @@ import { useUi } from "@/stores/ui";
 import { newDb, newHost } from "./defaults";
 import { isSsh } from "./host";
 import type { PaneSpec, SplitDir } from "./layout";
-import { fillSnippet, snippetVars } from "./snippet";
+import { fillSnippet, snippetCredentials, snippetVars } from "./snippet";
 
 const LOCAL_HOME: FileRef = { side: { type: "local" }, path: "" };
 export const remoteRef = (hostId: string, path = ""): FileRef => ({ side: { type: "remote", hostId }, path });
@@ -55,15 +56,22 @@ export async function toggleFavorite(kind: "host" | "dbConnection", item: Host |
     : useEntities().save("dbConnection", value as DbConnection));
 }
 
-/** Asks for the variables, one by one; `null` when one of them is cancelled. */
-export async function snippetText(s: Snippet): Promise<string | null> {
+/**
+ * Asks for the variables, one by one; `null` when one of them is cancelled. With credentials, the core is the one that fills
+ * the text.
+ */
+export async function snippetInput(s: Snippet): Promise<{ text: string } | { call: SnippetCall } | null> {
+  const credentials = snippetCredentials(s, useEntities().credentialById);
   const values: Record<string, string> = {};
   for (const v of snippetVars(s.body)) {
+    if (Object.hasOwn(credentials, v.name)) continue;
     const value = await useUi().prompt({ title: s.name, label: v.name, value: v.initial, confirmLabel: t("common.continue") });
     if (value === null) return null;
     values[v.name] = value;
   }
-  return fillSnippet(s.body, values).replace(/\n+$/, "");
+  const body = s.body.replace(/\n+$/, "");
+  if (Object.keys(credentials).length) return { call: { body, values, credentials } };
+  return { text: fillSnippet(body, values).replace(/\n+$/, "") };
 }
 
 const usesHost = (pane: PaneSpec, id: string) => {

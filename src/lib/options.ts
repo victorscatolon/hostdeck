@@ -20,7 +20,7 @@ export function hostOptions(exclude: () => string[] = () => []) {
 export function groupOptions(scope: () => GroupScope, exclude: () => ReadonlySet<string> = () => new Set()) {
   const entities = useEntities();
   return computed(() => [
-    { value: "", label: t("group.none") },
+    { value: "", label: t(scope() === "credential" ? "project.none" : "group.none") },
     ...flatten(buildForest(scopedGroups(entities.lists.group, scope()), []).roots)
       .filter((n) => !exclude().has(n.group.id))
       .map((n) => ({ value: n.group.id, label: n.path.join(" / ") })),

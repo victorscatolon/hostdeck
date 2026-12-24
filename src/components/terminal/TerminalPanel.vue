@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { History, Palette, ScrollText, X } from "@lucide/vue";
+import { History, KeySquare, Palette, ScrollText, X } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
-import type { TerminalPanelTab } from "@/stores/tabs";
+import type { TerminalDelivery, TerminalPanelTab } from "@/stores/tabs";
 import CommandHistory from "./CommandHistory.vue";
+import KeyList from "./KeyList.vue";
 import SnippetList from "./SnippetList.vue";
 import ThemeList from "./ThemeList.vue";
 
 defineProps<{ tab: TerminalPanelTab; hostId: string | null; stamp: number; disabled: boolean }>();
-const emit = defineEmits<{ "update:tab": [tab: TerminalPanelTab]; close: []; insert: [text: string]; run: [text: string] }>();
+const emit = defineEmits<{ "update:tab": [tab: TerminalPanelTab]; close: []; insert: [text: string]; run: [text: string]; deliver: [item: TerminalDelivery] }>();
 const { t } = useI18n();
 const TABS = [
   { id: "snippets", icon: ScrollText, label: "nav.snippets" },
+  { id: "keys", icon: KeySquare, label: "terminal.keys" },
   { id: "history", icon: History, label: "terminal.history" },
   { id: "themes", icon: Palette, label: "terminal.themes" },
 ] as const;
@@ -47,7 +49,8 @@ function move(e: KeyboardEvent, at: number) {
       <IconButton :icon="X" :size="14" :label="t('common.close')" @click="emit('close')" />
     </div>
     <div role="tabpanel" class="min-h-0 flex-1" :aria-label="t(TABS.find((x) => x.id === tab)!.label)">
-      <SnippetList v-if="tab === 'snippets'" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" />
+      <SnippetList v-if="tab === 'snippets'" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" @deliver="emit('deliver', $event)" />
+      <KeyList v-else-if="tab === 'keys'" :disabled="disabled" @deliver="emit('deliver', $event)" />
       <CommandHistory v-else-if="tab === 'history'" :host-id="hostId" :stamp="stamp" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" />
       <ThemeList v-else />
     </div>

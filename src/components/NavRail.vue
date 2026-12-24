@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { KeyRound, LayoutGrid, Network, PanelLeft, RefreshCw, ScrollText, Search, Settings } from "@lucide/vue";
+import { KeyRound, KeySquare, LayoutGrid, Network, PanelLeft, RefreshCw, ScrollText, Search, Settings } from "@lucide/vue";
 import { computed } from "vue";
 import { displayCombo } from "@/lib/combo";
 import { leaves, type SingletonKind } from "@/lib/layout";
@@ -14,6 +14,7 @@ const top: { kind: SingletonKind; icon: typeof Network }[] = [
   { kind: "deck", icon: LayoutGrid },
   { kind: "tunnels", icon: Network },
   { kind: "snippets", icon: ScrollText },
+  { kind: "credentials", icon: KeySquare },
   { kind: "identities", icon: KeyRound },
   { kind: "sync", icon: RefreshCw },
 ];

@@ -17,6 +17,7 @@ import {
   type SingletonKind,
   type SplitDir,
 } from "@/lib/layout";
+import type { SnippetCall } from "@/ipc/bindings/SnippetCall";
 import type { SavedLayout } from "@/lib/workspace";
 
 export interface Tab {
@@ -24,8 +25,10 @@ export interface Tab {
   root: LayoutNode;
   activeLeaf: string;
 }
+/** What the core writes in a terminal by itself, because it has secrets. */
+export type TerminalDelivery = { type: "secret"; secretId: string } | { type: "snippet"; call: SnippetCall; submit: boolean };
 /** What a live pane offers the shell: state to save and a closing guard. */
-export type TerminalPanelTab = "snippets" | "history" | "themes";
+export type TerminalPanelTab = "snippets" | "keys" | "history" | "themes";
 export interface PaneHooks {
   snapshot?: () => PaneSpec;
   canClose?: () => boolean | Promise<boolean>;
@@ -34,6 +37,8 @@ export interface PaneHooks {
   focus?: () => void;
   /** Terminals only: writes to the shell (insert snippet). */
   insert?: (text: string) => void;
+  /** Terminals only: the same, for what has secrets. */
+  deliver?: (item: TerminalDelivery) => void;
   /** Terminals only: opens the side panel on a tab, or closes it when it is already there. */
   panel?: (tab: TerminalPanelTab) => void;
 }

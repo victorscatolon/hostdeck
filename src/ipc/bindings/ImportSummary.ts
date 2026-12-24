@@ -3,4 +3,4 @@
 /**
  * How many records were created, counting jump and tunnel hosts.
  */
-export type ImportSummary = { hosts: number, databases: number, };
+export type ImportSummary = { hosts: number, databases: number, credentials: number, };
