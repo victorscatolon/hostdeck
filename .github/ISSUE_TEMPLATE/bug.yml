@@ -1,0 +1,73 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Do not paste passwords, private keys, tokens, recovery kits, real hostnames, IP addresses or user names. Replace them with made-up values such as `web-01.example.com`, and check screenshots and logs too.
+
+        Security problems go through a [private report](https://github.com/victorscatolon/hostdeck/security/advisories/new), not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw and what you expected instead.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a host
+        2. ...
+    validations: { required: true }
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Terminal and SSH
+        - Tunnels
+        - Files and transfers
+        - Databases
+        - Vault and unlocking
+        - Sync and backup
+        - Import
+        - Interface
+        - Installation and updates
+        - Other
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Hostdeck version
+      description: The version, or the commit if you built it yourself.
+    validations: { required: true }
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows, macOS, Linux]
+    validations: { required: true }
+  - type: input
+    id: environment
+    attributes:
+      label: System and server versions
+      description: The system version and, if it matters, the kind and version of the server.
+      placeholder: Windows 11, OpenSSH 9.9, PostgreSQL 17
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Start the app with `HOSTDECK_LOG=info` to log to stderr. Remove anything private before pasting.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: I removed passwords, keys, real hostnames and other private data.
+          required: true
+        - label: I searched the existing issues.
+          required: true

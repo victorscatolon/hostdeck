@@ -1,10 +1,12 @@
 name: Release
 on:
   push: { tags: ["v*"] }
-permissions: { contents: write }
+permissions: { contents: read }
 
 jobs:
   build:
+    # Creates the draft release and uploads the installers.
+    permissions: { contents: write }
     strategy:
       fail-fast: false
       matrix:

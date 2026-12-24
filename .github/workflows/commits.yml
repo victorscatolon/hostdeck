@@ -1,0 +1,44 @@
+name: Commits
+on:
+  pull_request:
+    branches: [main, develop]
+    types: [opened, edited, synchronize, reopened]
+permissions: { contents: read }
+concurrency:
+  group: commits-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conventional:
+    name: Conventional Commits
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Check the title and the commits
+        shell: bash
+        # The title is untrusted text: it only reaches the script through the environment.
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          conventional='^(feat|fix|docs|test|ci|refactor|perf|chore|build|revert)(\([a-z0-9][a-z0-9,/_-]*\))?!?: [^[:space:]].*[^.[:space:]]$'
+          # Written by git, GitHub or Dependabot (its security updates may come without a prefix).
+          generated='^(Merge .+|Revert ".+"|[Bb]ump .+ from .+ to .+|[Bb]ump the .+ group.*)$'
+
+          # HEAD is GitHub's test merge: its first parent is the target branch and the second is the PR.
+          commits=$(git log --no-merges --format=%s HEAD^1..HEAD^2)
+
+          failed=0
+          while IFS= read -r subject; do
+            if [[ $subject =~ $conventional || $subject =~ $generated ]]; then
+              printf 'ok    %s\n' "$subject"
+            else
+              printf 'BAD   %s\n' "$subject"
+              failed=1
+            fi
+          done <<< "$PR_TITLE"$'\n'"$commits"
+
+          if [ "$failed" -ne 0 ]; then
+            echo 'Expected "type(scope): summary" with no final period. See CONTRIBUTING.md.'
+            exit 1
+          fi
