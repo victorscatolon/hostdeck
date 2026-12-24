@@ -112,7 +112,7 @@ export default {
     deleteTitle: "Delete {name}?", saved: "Workspace {name} saved", invalid: "Couldn't open {name}", invalidAction: "The format isn't recognized. Update Hostdeck or save the workspace again.",
   },
   status: {
-    label: "Status bar", online: "No hosts connected | {n} host connected | {n} hosts connected", tunnels: "No tunnels | {n} tunnel | {n} tunnels", tunnelError: "A tunnel has an error",
+    update: "Update {version}", label: "Status bar", online: "No hosts connected | {n} host connected | {n} hosts connected", tunnels: "No tunnels | {n} tunnel | {n} tunnels", tunnelError: "A tunnel has an error",
     transfers: "{n} transfer | {n} transfers", noTransfers: "No transfers", conflicts: "{n} conflict | {n} conflicts", failed: "{n} failure | {n} failures", pending: "{n} pending | {n} pending",
   },
   transfers: {
@@ -227,8 +227,14 @@ export default {
     pageSize: "Rows per page", pageSizeHint: "More rows are fetched as you scroll.", lockAfter: "Lock after inactivity, in minutes", clearClipboard: "Clear copied password after, in seconds", syncInterval: "Sync every, in minutes", zeroOff: "0 turns it off.",
     keychain: "Unlock with the system keychain", keychainHint: "Anyone who signs in to your system account can open the vault too.", keychainMissing: "This system's keychain isn't available.", changePassword: "Change master password", currentPassword: "Current password", passwordChanged: "Master password changed",
     shortcutsHint: "Click a shortcut and press the new combination. Backspace removes it, Esc cancels.", changeShortcut: "Change the shortcut for {name}", press: "Press the keys", unassigned: "No shortcut", shortcutConflict: "Also used by: {name}", resetOne: "Back to default", resetAll: "Reset all",
-    update: { idle: "The app only looks for updates when you ask.", latest: "You already have the latest version.", available: "Version {version} is available.", installed: "Version {version} is installed. Restart to use it.", check: "Check for updates", install: "Download and install", restart: "Restart", disabled: "This build has no update server." },
     licenses: { title: "Licenses", body: "Hostdeck is open source, under the MIT license. It includes software and fonts from other projects.", show: "View third-party licenses", missing: "This development build does not include the texts. Run `pnpm notices` to generate them." },
+  },
+  update: {
+    title: "Hostdeck {version}", view: "See update", check: "Check for updates", download: "Download", install: "Install and restart", restart: "Restart", later: "Later", disabled: "This build has no update server.",
+    automatic: "Check for updates automatically", automaticHint: "When the app opens and once a day. It asks GitHub for the latest version and sends no data about you.",
+    interruptTitle: "Restart to update?", interruptBody: "Open connections and running transfers will be interrupted.",
+    state: { idle: "Not checked yet.", latest: "You already have the latest version.", available: "Version {version} is available.", ready: "Version {version} is ready to install.", restart: "Restart to finish." },
+    hint: { idle: "Not checked yet.", latest: "You already have the latest version.", available: "A new version is available.", ready: "Downloaded. The app closes to install it.", restart: "Restart Hostdeck to finish. If the version does not change, try again." },
   },
   field: {
     name: "name", address: "address", port: "port", groupId: "group", parentId: "parent group", tags: "tags", color: "color", favorite: "favorite", environment: "environment", identityId: "identity", username: "user", auth: "authentication", jumpHostIds: "jump hosts", keepaliveSecs: "keepalive", autoReconnect: "reconnection", startupCommand: "startup command",

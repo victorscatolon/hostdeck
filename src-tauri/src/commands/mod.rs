@@ -27,6 +27,16 @@ fn updates_enabled(app: App<'_>) -> bool {
     app.updates
 }
 
+/// On Windows the updater ends the process without `RunEvent::Exit`, so the core closes before it.
+/// The other systems replace the files and restart, which goes through the normal exit.
+#[tauri::command]
+async fn update_prepare(app: App<'_>) -> Result<bool> {
+    if cfg!(windows) {
+        app.shutdown_in_time().await;
+    }
+    Ok(cfg!(windows))
+}
+
 /// Carries the progress of a core task to the UI's channel.
 fn progress(channel: Channel<JobProgress>) -> mpsc::Sender<JobProgress> {
     let (tx, mut rx) = mpsc::channel(8);
@@ -51,6 +61,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         op_cancel,
         updates_enabled,
+        update_prepare,
         vault::vault_status,
         vault::vault_create,
         vault::vault_unlock,

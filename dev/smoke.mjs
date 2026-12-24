@@ -233,6 +233,22 @@ const flows = {
     await p.getByRole("dialog").locator(".btn-danger").click();
     await until(p, "plugin:window|destroy");
   },
+  async "update: downloads, asks before interrupting connections and restarts"(p) {
+    await p.goto(`${BASE}?update`);
+    await p.getByRole("button", { name: "Update 0.2.0" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByText("search in the scrollback").waitFor();
+    await dialog.getByRole("button", { name: "Download" }).click();
+    const install = dialog.getByRole("button", { name: "Install and restart" });
+    await install.click();
+    const question = p.getByRole("dialog", { name: "Restart to update?" });
+    await question.getByRole("button", { name: "Cancel" }).click();
+    assert.equal((await args(p, "plugin:updater|install")).length, 0);
+    await install.click();
+    await question.getByRole("button", { name: "Install and restart" }).click();
+    await until(p, "plugin:updater|install");
+    await until(p, "plugin:process|restart");
+  },
   async "snippet: only runs after the host list is confirmed"(p) {
     await rail(p, "Snippets");
     await p.getByRole("button", { name: "Run" }).first().click();

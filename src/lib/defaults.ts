@@ -85,6 +85,7 @@ export const defaultPreferences = (): Preferences => ({
   syncIntervalMinutes: 5,
   externalEditor: null,
   queryPageSize: 500,
+  checkUpdates: true,
 });
 
 export const TAG_COLORS = ["slate", "blue", "cyan", "green", "olive", "pink", "indigo"] as const;

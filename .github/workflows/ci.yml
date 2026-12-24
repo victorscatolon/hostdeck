@@ -1,9 +1,11 @@
 name: CI
+# On main it runs inside release.yml, which only publishes if it passes.
 on:
-  push: { branches: [main, develop] }
+  push: { branches: [develop] }
+  workflow_call:
   pull_request: { branches: [main, develop] }
 permissions: { contents: read }
-# A new push cancels the previous run of the same PR; every push to main and develop runs to the end.
+# A new push cancels the previous run of the same PR; every push to develop and main runs to the end.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

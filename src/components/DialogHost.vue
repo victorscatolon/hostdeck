@@ -29,6 +29,7 @@ const DIALOGS: Record<DialogName, Component> = {
   pickDatabase: defineAsyncComponent(() => import("@/dialogs/PickDatabaseDialog.vue")),
   dumpRestore: defineAsyncComponent(() => import("@/dialogs/DumpRestoreDialog.vue")),
   workspaces: defineAsyncComponent(() => import("@/dialogs/WorkspacesDialog.vue")),
+  update: defineAsyncComponent(() => import("@/dialogs/UpdateDialog.vue")),
 };
 </script>
 <template>

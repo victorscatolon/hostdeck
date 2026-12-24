@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDownUp, Lock, Network, RefreshCw, TriangleAlert } from "@lucide/vue";
+import { ArrowDownUp, CircleArrowUp, Lock, Network, RefreshCw, TriangleAlert } from "@lucide/vue";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { formatBytes } from "@/lib/format";
@@ -11,6 +11,7 @@ import { useSync } from "@/stores/sync";
 import { useTabs } from "@/stores/tabs";
 import { useTransfers } from "@/stores/transfers";
 import { useUi } from "@/stores/ui";
+import { useUpdates } from "@/stores/updates";
 import { useVault } from "@/stores/vault";
 import StateDot from "./StateDot.vue";
 
@@ -22,6 +23,7 @@ const transfers = useTransfers();
 const sync = useSync();
 const ui = useUi();
 const vault = useVault();
+const updates = useUpdates();
 const { t } = useI18n();
 
 const info = computed(() => (tabs.activeLeaf ? paneInfo(tabs.activeLeaf.pane) : null));
@@ -48,6 +50,7 @@ const phase = computed(() => sync.status?.phase.state ?? "off");
     </span>
     <span v-else class="px-2">{{ $t("status.online", { n: online }, online) }}</span>
     <span class="flex-1" />
+    <button v-if="updates.pending" type="button" class="status-btn text-accent" @click="ui.open('update', {})"><CircleArrowUp :size="13" aria-hidden="true" />{{ $t("status.update", { version: updates.version }) }}</button>
     <button type="button" class="status-btn" @click="tabs.openSingleton('tunnels')">
       <Network :size="13" aria-hidden="true" />{{ $t("status.tunnels", { n: forwards.active.length }, forwards.active.length) }}
       <TriangleAlert v-if="forwards.active.some((f) => f.error)" :size="13" class="text-danger" :aria-label="$t('status.tunnelError')" />

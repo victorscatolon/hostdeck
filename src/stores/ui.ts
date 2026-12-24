@@ -65,6 +65,7 @@ export interface DialogMap {
   pickDatabase: { file: FileRef };
   dumpRestore: { mode: "dump" | "restore"; connection: DbConnection; path?: string };
   workspaces: Record<string, never>;
+  update: Record<string, never>;
 }
 export type DialogName = keyof DialogMap;
 export interface OpenDialog<K extends DialogName = DialogName> {

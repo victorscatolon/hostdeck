@@ -68,6 +68,7 @@ and limits are those of the moment of the decision.
 | [0054](0054-csp-and-frozen-prototype.md) | Strict CSP and frozen prototype |
 | [0055](0055-ipc-simulator.md) | Development-only IPC simulator |
 | [0056](0056-window-closing-and-updates.md) | Window and updates |
+| [0057](0057-automatic-updates-and-releases.md) | Automatic updates and releases |
 
 ## Import
 

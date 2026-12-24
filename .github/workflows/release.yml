@@ -1,14 +1,38 @@
 name: Release
+# Merging a new version into main publishes it. Other pushes to main only run CI.
 on:
-  push: { tags: ["v*"] }
+  push: { branches: [main] }
 permissions: { contents: read }
+concurrency: { group: release, cancel-in-progress: false }
 
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: version
+        run: |
+          version=$(node dev/release.ts version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "v$version is already published." >> "$GITHUB_STEP_SUMMARY"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            node dev/release.ts check
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   build:
-    # Creates the draft release and uploads the installers.
-    permissions: { contents: write }
+    needs: version
+    if: needs.version.outputs.publish == 'true'
     strategy:
-      fail-fast: false
       matrix:
         include:
           - { os: windows-latest, args: "" }
@@ -17,32 +41,49 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check the updater configuration
-        shell: bash
-        run: "! grep -n FILL_IN_ src-tauri/tauri.release.conf.json"
+        with: { persist-credentials: false }
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libdbus-1-dev patchelf
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: pnpm }
+        with: { node-version: 24 }
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - if: runner.os == 'macOS'
         run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
       - run: pnpm install --frozen-lockfile
       # Without the secrets the build fails: an unsigned release would break automatic updates.
-      - uses: tauri-apps/tauri-action@v1
+      - run: pnpm tauri build --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          HOSTDECK_OAUTH_CLIENTS: ${{ secrets.HOSTDECK_OAUTH_CLIENTS }}
+      - uses: actions/upload-artifact@v7
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "Hostdeck ${{ github.ref_name }}"
-          releaseDraft: true
-          args: --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
+          name: installers-${{ runner.os }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            target/**/release/bundle/nsis/*-setup.exe*
+            target/**/release/bundle/dmg/*.dmg
+            target/**/release/bundle/macos/*.app.tar.gz*
+            target/**/release/bundle/appimage/*.AppImage*
+            target/**/release/bundle/deb/*.deb*
+            target/**/release/bundle/rpm/*.rpm*
+
+  publish:
+    needs: [version, ci, build]
+    runs-on: ubuntu-24.04
+    # The only job that can write, and it does not run code from dependencies.
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v8
+        with: { path: built, pattern: installers-* }
+      - run: node dev/release.ts assets built release
+      - run: node dev/release.ts notes > notes.md
+      # gh keeps the release as a draft until every file is uploaded, then publishes it and creates the tag.
+      - run: gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "Hostdeck $VERSION" --notes-file notes.md --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
