@@ -11,6 +11,8 @@ mod manager;
 mod os;
 mod session;
 mod shell;
+#[cfg(feature = "local-terminal")]
+mod shells;
 mod socks;
 mod stream;
 mod terminal;
@@ -21,6 +23,8 @@ pub use forward::LocalTunnel;
 pub use manager::{SshConnection, SshManager, SshOptions};
 pub use os::detect_os;
 pub use shell::shell_quote;
+#[cfg(feature = "local-terminal")]
+pub use shells::{ShellCommand, detect_shells, shell_command, write_scripts};
 #[cfg(feature = "local-terminal")]
 pub use terminal::local::{LocalTerminalOptions, open_local_terminal};
 pub use terminal::{

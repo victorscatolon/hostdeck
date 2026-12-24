@@ -5,6 +5,7 @@ use bytes::Bytes;
 use hostdeck_core::ssh::{TerminalEvent, TerminalSize};
 use hostdeck_core::{Error, Result};
 use portable_pty::{Child, ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
@@ -17,6 +18,7 @@ pub struct LocalTerminalOptions {
     /// `None` uses the default shell: PowerShell on Windows, `$SHELL` elsewhere.
     pub program: Option<String>,
     pub args: Vec<String>,
+    pub env: Vec<(String, OsString)>,
     /// `None` uses the user's folder.
     pub cwd: Option<PathBuf>,
     pub startup_command: Option<String>,
@@ -29,6 +31,7 @@ impl Default for LocalTerminalOptions {
             size: TerminalSize { cols: 80, rows: 24 },
             program: None,
             args: Vec::new(),
+            env: Vec::new(),
             cwd: None,
             startup_command: None,
             flow: FlowOptions::default(),
@@ -66,6 +69,9 @@ fn command(options: &LocalTerminalOptions) -> Result<CommandBuilder> {
     #[cfg(not(windows))]
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
+    for (key, value) in &options.env {
+        command.env(key, value);
+    }
     Ok(command)
 }
 

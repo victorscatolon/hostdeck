@@ -125,6 +125,63 @@ pub struct ConnectionInfo {
     pub latency_ms: Option<u32>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ShellKind {
+    PowerShell,
+    Bash,
+    Zsh,
+    Cmd,
+    /// Whatever the distribution uses, reached through `wsl.exe`.
+    Wsl,
+    Other,
+}
+
+/// Shell installed on this computer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LocalShell {
+    /// The same on every computer: "powershell", "gitbash", "wsl:Ubuntu".
+    pub id: String,
+    pub name: String,
+    pub kind: ShellKind,
+    pub program: String,
+    pub distro: Option<String>,
+}
+
+/// Terminal just opened.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OpenedTerminal {
+    pub id: String,
+    /// `None` on a host.
+    pub shell: Option<LocalShell>,
+    /// Value that authenticates the marks around each command. `None` when the shell sends none.
+    pub mark: Option<String>,
+}
+
+/// Suggestion for what is being typed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Completion {
+    pub text: String,
+    pub kind: CompletionKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CompletionKind {
+    Folder,
+    File,
+    Branch,
+    Command,
+}
+
 /// Control events; the output itself goes as raw bytes on the same channel.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", tag = "type")]
