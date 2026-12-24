@@ -34,7 +34,7 @@ jobs:
         shell: bash
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --no-fail-fast
       - if: runner.os == 'Linux'
         name: Bindings TypeScript em dia
         run: git diff --exit-code -- src/ipc/bindings
@@ -46,9 +46,17 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
       - run: docker compose -f docker/compose.yml up -d --build
+      # O pg_dump precisa ser ao menos da versão do servidor; o da imagem é mais antigo.
+      - name: Cliente do PostgreSQL 17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/hostdeck-pgdg.list
+          sudo apt-get update && sudo apt-get install -y postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
       - name: Esperar o MySQL
         run: timeout 120 bash -c 'until docker compose -f docker/compose.yml exec -T mysql mysql -udeck -pdeck-test hostdeck -e "select 1"; do sleep 2; done'
-      - run: cargo test --locked -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -- --ignored
+      - run: cargo test --locked -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync --no-fail-fast -- --ignored
 
   audit:
     runs-on: ubuntu-24.04

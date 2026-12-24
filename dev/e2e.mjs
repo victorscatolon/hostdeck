@@ -2,7 +2,8 @@
  * Ponta a ponta no app real (WebView2 + núcleo), contra os serviços de `docker/compose.yml`. Só Windows.
  * O executável precisa da porta de depuração, que o build normal não abre:
  *   pnpm tauri build --no-bundle --config dev/e2e.conf.json
- * Uso: node dev/e2e.mjs <caminho do hostdeck.exe>. Variáveis: HOSTDECK_TEST_SSH_PORT, KEEP=1 (não fecha).
+ * Uso: node dev/e2e.mjs <caminho do hostdeck.exe>. Variáveis: HOSTDECK_TEST_SSH_PORT, KEEP=1 (não fecha),
+ * TRACE=arquivo.json (trace da rolagem, para o Perfetto).
  * Usa uma pasta de dados descartável; não toca nos dados do app instalado.
  */
 import assert from "node:assert/strict";
@@ -32,7 +33,7 @@ const launch = async () => {
     },
     stdio: ["ignore", "inherit", "inherit"],
   });
-  for (let i = 0; i < 200; i++) {
+  for (;;) {
     try {
       const browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`, { timeout: 2000 });
       const page = browser.contexts()[0]?.pages()[0];
@@ -45,11 +46,10 @@ const launch = async () => {
       await browser.close();
     } catch (e) {
       if (child.exitCode !== null) throw new Error(`o app saiu com código ${child.exitCode}`, { cause: e });
-      if (i > 60) throw e;
+      if (performance.now() - started > 40_000) throw e;
     }
     await sleep(100);
   }
-  throw new Error("o app não abriu");
 };
 const quit = async (app) => {
   await app.browser.close().catch(() => undefined);
@@ -347,22 +347,43 @@ steps["medidas: rolagem da grade com 100 mil linhas"] = async () => {
   await page.keyboard.press("Control+Enter");
   await eventually("100 mil linhas", async () => Number(await page.locator("[role=grid]").first().getAttribute("aria-rowcount")) >= 100_000, 40_000);
   const loaded = Date.now() - t;
-  const r = await page.evaluate(async () => {
-    const el = [...document.querySelectorAll("[role=grid], [role=grid] *, div")].find((e) => e.scrollHeight > 2_000_000);
-    const gaps = [];
-    el.scrollTop = 0;
-    let last = await new Promise(requestAnimationFrame);
-    const start = last;
-    while (last - start < 5000) {
-      el.scrollTop += 700;
-      const now = await new Promise(requestAnimationFrame);
-      gaps.push(now - last);
-      last = now;
-    }
-    gaps.sort((x, y) => x - y);
-    return { fps: (gaps.length * 1000) / (last - start), median: gaps[gaps.length >> 1], p99: gaps[Math.floor(gaps.length * 0.99)], slow: gaps.filter((g) => g > 18).length, frames: gaps.length, visible: document.visibilityState };
-  });
-  ctx.grid = `${r.fps.toFixed(0)} fps (mediana ${r.median.toFixed(1)} ms, p99 ${r.p99.toFixed(1)} ms, ${r.slow} de ${r.frames} quadros acima de 18 ms, janela ${r.visible}); carga em ${loaded} ms; com os dados: ${usage().memory} MB`;
+  const scroll = () =>
+    page.evaluate(async () => {
+      const el = [...document.querySelectorAll("[role=grid], [role=grid] *, div")].find((e) => e.scrollHeight > 2_000_000);
+      const gaps = [];
+      const long = [];
+      const observer = new PerformanceObserver((l) => long.push(...l.getEntries().map((e) => Math.round(e.duration))));
+      observer.observe({ entryTypes: ["longtask"] });
+      el.scrollTop = 0;
+      let last = await new Promise(requestAnimationFrame);
+      const start = last;
+      while (last - start < 5000) {
+        el.scrollTop += 700;
+        const now = await new Promise(requestAnimationFrame);
+        gaps.push(now - last);
+        last = now;
+      }
+      observer.disconnect();
+      gaps.sort((x, y) => x - y);
+      return { fps: (gaps.length * 1000) / (last - start), median: gaps[gaps.length >> 1], p99: gaps[Math.floor(gaps.length * 0.99)], slow: gaps.filter((g) => g > 18).length, frames: gaps.length, long };
+    });
+  const text = (r) => `${r.fps.toFixed(0)} fps (mediana ${r.median.toFixed(1)} ms, p99 ${r.p99.toFixed(1)} ms, ${r.slow} de ${r.frames} quadros acima de 18 ms, tarefas longas: ${r.long.join(", ") || "nenhuma"})`;
+  const during = await scroll();
+  await sleep(3000);
+  const trace = process.env.TRACE ? await page.context().newCDPSession(page) : null;
+  const events = [];
+  if (trace) {
+    trace.on("Tracing.dataCollected", (d) => events.push(...d.value));
+    await trace.send("Tracing.start", { transferMode: "ReportEvents", categories: "devtools.timeline,disabled-by-default-devtools.timeline,v8,cc,gpu,viz,toplevel" });
+  }
+  const settled = [await scroll(), await scroll()];
+  if (trace) {
+    const done = new Promise((r) => trace.once("Tracing.tracingComplete", r));
+    await trace.send("Tracing.end");
+    await done;
+    writeFileSync(process.env.TRACE, JSON.stringify(events));
+  }
+  ctx.grid = `carga em ${loaded} ms; logo após a carga: ${text(during)}\n       depois: ${settled.map(text).join("\n       depois: ")}\n       com os dados: ${usage().memory} MB`;
 };
 
 let failed = 0;

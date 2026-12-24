@@ -413,6 +413,7 @@ mod tests {
         let a = unique(&Endpoint::Local, "A.txt", &mut used);
         let b = unique(&Endpoint::Local, "a.txt", &mut used);
         assert_eq!(a, "A.txt");
-        assert_eq!(b, if cfg!(windows) { "a (2).txt" } else { "a.txt" });
+        let ignores_case = cfg!(any(windows, target_os = "macos"));
+        assert_eq!(b, if ignores_case { "a (2).txt" } else { "a.txt" });
     }
 }

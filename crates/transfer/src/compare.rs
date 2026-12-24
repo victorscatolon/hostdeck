@@ -81,9 +81,9 @@ pub async fn compare(
         let (from, to) = (&from.endpoint, &to.endpoint);
         if source.side == target.side {
             let style = style_of(&source.side);
-            if style.contains(&source.path, &target.path)
-                || style.contains(&target.path, &source.path)
-            {
+            // O mesmo lado: a regra de maiúsculas de um vale para o outro.
+            let (a, b) = (from.key(&source.path), from.key(&target.path));
+            if style.contains(&a, &b) || style.contains(&b, &a) {
                 return Err(Error::invalid("folders overlap"));
             }
         }
