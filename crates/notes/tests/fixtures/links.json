@@ -1,0 +1,167 @@
+{
+  "aliases": [],
+  "blocks": [],
+  "headings": [
+    {
+      "level": 1,
+      "line": 1,
+      "text": "Links"
+    }
+  ],
+  "links": [
+    {
+      "embed": false,
+      "line": 3,
+      "raw": "[[Note]]",
+      "target": "Note"
+    },
+    {
+      "embed": false,
+      "line": 3,
+      "raw": "[[Note|alias]]",
+      "target": "Note"
+    },
+    {
+      "embed": false,
+      "line": 3,
+      "raw": "[[Folder/Note#Heading|alias]]",
+      "target": "Folder/Note#Heading"
+    },
+    {
+      "embed": false,
+      "line": 4,
+      "raw": "[[#Links]]",
+      "target": "#Links"
+    },
+    {
+      "embed": false,
+      "line": 4,
+      "raw": "[[#^block]]",
+      "target": "#^block"
+    },
+    {
+      "embed": false,
+      "line": 4,
+      "raw": "[[Note#A#B]]",
+      "target": "Note#A#B"
+    },
+    {
+      "embed": true,
+      "line": 5,
+      "raw": "![[image.png|300]]",
+      "target": "image.png"
+    },
+    {
+      "embed": true,
+      "line": 5,
+      "raw": "![[Note#^abc]]",
+      "target": "Note#^abc"
+    },
+    {
+      "embed": true,
+      "line": 5,
+      "raw": "![alt text](files/photo%201.png)",
+      "target": "files/photo 1.png"
+    },
+    {
+      "embed": false,
+      "line": 7,
+      "raw": "[text](Other%20note.md)",
+      "target": "Other note.md"
+    },
+    {
+      "embed": false,
+      "line": 7,
+      "raw": "[text](<Other note.md#Some heading>)",
+      "target": "Other note.md#Some heading"
+    },
+    {
+      "embed": false,
+      "line": 7,
+      "raw": "[title](a.md \"title\")",
+      "target": "a.md"
+    },
+    {
+      "embed": false,
+      "line": 8,
+      "raw": "[parens](a(1).md)",
+      "target": "a(1).md"
+    },
+    {
+      "embed": false,
+      "line": 8,
+      "raw": "[relative](../up/x.md)",
+      "target": "../up/x.md"
+    },
+    {
+      "embed": false,
+      "line": 8,
+      "raw": "[anchor](#Links)",
+      "target": "#Links"
+    },
+    {
+      "embed": false,
+      "line": 8,
+      "raw": "[accents](caf%C3%A9.md)",
+      "target": "café.md"
+    },
+    {
+      "embed": false,
+      "line": 13,
+      "raw": "[[In bold]]",
+      "target": "In bold"
+    },
+    {
+      "embed": false,
+      "line": 13,
+      "raw": "[[In italic]]",
+      "target": "In italic"
+    },
+    {
+      "embed": false,
+      "line": 13,
+      "raw": "[[Struck]]",
+      "target": "Struck"
+    },
+    {
+      "embed": false,
+      "line": 17,
+      "raw": "[[Cell\\|alias]]",
+      "target": "Cell"
+    },
+    {
+      "embed": true,
+      "line": 17,
+      "raw": "![[pic.png\\|100]]",
+      "target": "pic.png"
+    },
+    {
+      "embed": false,
+      "line": 19,
+      "raw": "[[Callout link]]",
+      "target": "Callout link"
+    },
+    {
+      "embed": false,
+      "line": 20,
+      "raw": "[[Quoted]]",
+      "target": "Quoted"
+    },
+    {
+      "embed": false,
+      "line": 22,
+      "raw": "[[ Spaced ]]",
+      "target": "Spaced"
+    },
+    {
+      "embed": false,
+      "line": 24,
+      "raw": "[[a]b]]",
+      "target": "a]b"
+    }
+  ],
+  "propertyLinks": [],
+  "propertyTags": [],
+  "tags": [],
+  "tasks": []
+}
