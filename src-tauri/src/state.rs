@@ -277,7 +277,9 @@ impl AppState {
 
 /// `oauth.json` in the data folder replaces the client IDs embedded at build time.
 fn oauth_clients(dir: &Path) -> OAuthClients {
+    // In GitHub Actions, a secret that does not exist arrives as an empty variable.
     let embedded = option_env!("HOSTDECK_OAUTH_CLIENTS")
+        .filter(|json| !json.trim().is_empty())
         .unwrap_or("{}")
         .to_owned();
     let text = std::fs::read_to_string(dir.join("oauth.json")).unwrap_or(embedded);
