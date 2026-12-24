@@ -17,9 +17,10 @@ CREATE TABLE note_versions (
 );
 CREATE INDEX note_versions_note ON note_versions (note, seq);
 
--- State of each attachment in the sync repository in use.
+-- Contents in the sync repository in use. `state` is 'sent' (this device's copy is confirmed), 'stored'
+-- (another device's copy) or empty. `unused_since` is when no live record was first found.
 CREATE TABLE blob_sync (
     id TEXT PRIMARY KEY,
-    state TEXT NOT NULL,
-    at INTEGER NOT NULL
+    state TEXT NOT NULL DEFAULT '',
+    unused_since INTEGER
 ) WITHOUT ROWID;

@@ -5,12 +5,16 @@ use hostdeck_vault::Vault;
 use serde_json::{Map, Value};
 use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, Sqlite, Transaction};
+use std::collections::HashSet;
 use std::sync::Arc;
 use tokio::sync::MutexGuard;
 use zeroize::Zeroizing;
 
 use crate::change::{Cell, Change, Seen, Tombstone};
 use crate::{Store, StoreEvent, db, get_u64, to_i64};
+
+/// Fields of a `noteFile` that only make sense with its `contentId`.
+pub(crate) const CONTENT_FIELDS: [&str; 2] = ["size", "sha256"];
 
 pub(crate) struct Writer<'a> {
     store: &'a Store,
@@ -21,7 +25,9 @@ pub(crate) struct Writer<'a> {
     /// the whole state is enqueued.
     pub(crate) attached: bool,
     pub(crate) include_secrets: bool,
+    /// In order, without repetition.
     events: Vec<StoreEvent>,
+    emitted: HashSet<StoreEvent>,
     _guard: MutexGuard<'a, ()>,
 }
 
@@ -62,6 +68,7 @@ impl Store {
             attached: false,
             include_secrets: false,
             events: Vec::new(),
+            emitted: HashSet::new(),
             _guard: guard,
         };
         writer.attached = writer.flag("sync_attached").await?;
@@ -107,6 +114,28 @@ impl Writer<'_> {
             .map_err(db)?
             .map(|row| decode_row(&self.vault, &row))
             .transpose()
+    }
+
+    /// Position of every record, or of those of one kind: reading them one by one with
+    /// [`Writer::load_row`] keeps only one in memory.
+    pub(crate) async fn rows(&mut self, kind: Option<&str>) -> Result<Vec<i64>> {
+        sqlx::query("SELECT rowid FROM records WHERE ?1 IS NULL OR kind = ?1 ORDER BY rowid")
+            .bind(kind)
+            .fetch_all(&mut *self.tx)
+            .await
+            .map_err(db)?
+            .iter()
+            .map(|row| row.try_get(0).map_err(db))
+            .collect()
+    }
+
+    pub(crate) async fn load_row(&mut self, rowid: i64) -> Result<Change> {
+        let row = sqlx::query("SELECT kind, id, data FROM records WHERE rowid = ?")
+            .bind(rowid)
+            .fetch_one(&mut *self.tx)
+            .await
+            .map_err(db)?;
+        decode_row(&self.vault, &row)
     }
 
     pub(crate) async fn load_all(&mut self) -> Result<Vec<Change>> {
@@ -169,9 +198,17 @@ impl Writer<'_> {
     ) -> Result<bool> {
         let current = self.load(kind, id).await?;
         let view = current.as_ref().and_then(Change::view);
-        let changed = decide(view.as_ref())?;
+        let mut changed = decide(view.as_ref())?;
         if changed.is_empty() {
             return Ok(false);
+        }
+        if changed.contains_key("contentId") {
+            // They describe the content: written together, a concurrent replacement cannot mix them.
+            for field in CONTENT_FIELDS {
+                if let Some(value) = view.as_ref().and_then(|v| v.get(field)) {
+                    changed.entry(field).or_insert_with(|| value.clone());
+                }
+            }
         }
         let (at, seen) = self.tick().await?;
         let mut change = Change::new(kind, id);
@@ -246,10 +283,23 @@ impl Writer<'_> {
         let (kind, id) = (change.kind.clone(), change.id.clone());
         let before = self.load(&kind, &id).await?;
         let mut record = before.clone().unwrap_or_else(|| Change::new(&*kind, &*id));
-        let lost = record.merge(change);
+        let mut lost = record.merge(change);
         if before.as_ref() != Some(&record) {
             self.put(&record).await?;
             self.changed(&kind, id.clone(), true);
+        }
+        if matches!(
+            EntityKind::parse(&kind),
+            Some(
+                EntityKind::Notebook
+                    | EntityKind::NoteFolder
+                    | EntityKind::Note
+                    | EntityKind::NoteFile
+            )
+        ) {
+            lost = self
+                .settle_note_kinds(before.as_ref(), &record, lost)
+                .await?;
         }
         if !lost.is_empty() {
             self.record_conflicts(&kind, &id, lost).await?;
@@ -264,7 +314,7 @@ impl Writer<'_> {
     }
 
     pub(crate) fn event(&mut self, event: StoreEvent) {
-        if !self.events.contains(&event) {
+        if self.emitted.insert(event.clone()) {
             self.events.push(event);
         }
     }

@@ -396,7 +396,7 @@ impl Default for Preferences {
 /// Custom shortcuts: action -> combination ("Mod+K").
 pub type Keymap = BTreeMap<String, String>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum VaultState {

@@ -3,6 +3,7 @@
 //! [`Store`] is cheap to clone. With the vault locked, everything that reads or writes data returns
 //! `VaultLocked`.
 mod backup;
+mod blobs;
 mod change;
 mod command_history;
 mod conflicts;
@@ -15,7 +16,8 @@ mod sync_state;
 mod vault;
 mod writer;
 
-pub use backup::PlainRecord;
+pub use backup::{BackupReader, PlainRecord};
+pub use blobs::{BlobState, BlobWriter, NoteContent};
 pub use change::{Cell, Change, Lost, Seen, Tombstone};
 pub use command_history::COMMAND_HISTORY_LIMIT;
 pub use history::HISTORY_LIMIT;
@@ -35,7 +37,7 @@ use tokio::sync::broadcast;
 type TimeSource = Arc<dyn Fn() -> u64 + Send + Sync>;
 
 /// Notice emitted after the commit. Whoever falls behind on the channel must reload everything.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum StoreEvent {
     Vault(VaultState),
     /// `remote` indicates a change coming from the sync.
@@ -100,6 +102,7 @@ impl Store {
             .execute(&pool)
             .await
             .map_err(db)?;
+        blobs::clear_staged(&pool).await?;
         let clock = load_clock(&pool, &now).await?;
         Ok(Self(Arc::new(Inner {
             pool,

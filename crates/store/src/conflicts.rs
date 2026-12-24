@@ -8,7 +8,7 @@ use sqlx::Row;
 use std::sync::Arc;
 
 use crate::change::{Change, Lost, Seen};
-use crate::writer::Writer;
+use crate::writer::{CONTENT_FIELDS, Writer};
 use crate::{Store, StoreEvent, db};
 
 const AAD: &str = "conflict";
@@ -20,11 +20,15 @@ struct Saved {
     at: Hlc,
     seen: Arc<Seen>,
     detected_at: u64,
+    /// Fields that have to be restored together with this one.
+    #[serde(default)]
+    with: Map<String, Value>,
 }
 
 impl Drop for Saved {
     fn drop(&mut self) {
         crate::change::wipe(&mut self.value);
+        self.with.values_mut().for_each(crate::change::wipe);
     }
 }
 
@@ -49,8 +53,15 @@ impl Writer<'_> {
         &mut self,
         kind: &str,
         entity: &str,
-        lost: Vec<Lost>,
+        mut lost: Vec<Lost>,
     ) -> Result<()> {
+        // Size and hash of an attachment are not a conflict of their own.
+        let mut described: Vec<Lost> = Vec::new();
+        if kind == EntityKind::NoteFile.as_str() {
+            described = lost
+                .extract_if(.., |l| CONTENT_FIELDS.contains(&&*l.field))
+                .collect();
+        }
         let rows = sqlx::query(
             "SELECT id, data FROM conflicts WHERE kind = ? AND entity_id = ? AND dismissed = 0",
         )
@@ -96,6 +107,11 @@ impl Writer<'_> {
                 at: item.cell.at.clone(),
                 seen: item.cell.seen.clone(),
                 detected_at: self.now(),
+                with: described
+                    .iter()
+                    .filter(|l| item.field == "contentId" && l.cell.at == item.cell.at)
+                    .map(|l| (l.field.clone(), l.cell.value.clone()))
+                    .collect(),
             };
             let plain = zeroize::Zeroizing::new(serde_json::to_vec(&saved)?);
             let data = self.vault.seal(AAD, &id, &plain)?;
@@ -209,7 +225,9 @@ impl Store {
             Ok(if same {
                 Map::new()
             } else {
-                Map::from_iter([(saved.field.clone(), saved.value.clone())])
+                let mut fields = saved.with.clone();
+                fields.insert(saved.field.clone(), saved.value.clone());
+                fields
             })
         })
         .await?;

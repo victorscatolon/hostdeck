@@ -4,12 +4,16 @@ mod common;
 
 use common::{Cloud, Device, NOW, Rng, assert_converged};
 use hostdeck_core::model::{Host, Keymap};
+use hostdeck_core::notes::{Note, NoteFile, NoteRecord};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 const YEAR: u64 = 365 * 24 * 3600 * 1000;
 
 async fn random_edit(d: &Device, rng: &mut Rng, step: u64) {
+    if rng.below(2) == 0 {
+        return random_note_edit(d, rng, step).await;
+    }
     let id = format!("host-{}", rng.below(4));
     match rng.below(10) {
         0 => {
@@ -37,6 +41,57 @@ async fn random_edit(d: &Device, rng: &mut Rng, step: u64) {
     }
 }
 
+async fn random_note_edit(d: &Device, rng: &mut Rng, step: u64) {
+    let (note, file) = (format!("n{}", rng.below(3)), format!("f{}", rng.below(4)));
+    let trash = (rng.below(2) == 0).then_some(step);
+    match rng.below(9) {
+        0 => {
+            let records = [
+                NoteRecord::Note(Note {
+                    id: note,
+                    ..Note::default()
+                }),
+                NoteRecord::File(NoteFile {
+                    id: file,
+                    ..NoteFile::default()
+                }),
+            ];
+            d.store.notes_delete(&records).await.unwrap();
+        }
+        1..=3 => {
+            // Between nothing and several parts; the size tells nothing about who wrote it.
+            let size = [0, 300, 700, 2000][rng.below(4) as usize];
+            let mut data = vec![step as u8; size];
+            data.extend(d.name.bytes().take(size));
+            d.add_file(&file, &data).await;
+        }
+        4 | 5 => {
+            if let Ok(mut f) = d.store.get::<NoteFile>(&file).await {
+                f.name = format!("{}-{step}", d.name);
+                f.trashed_at = trash;
+                d.store.save(&f).await.unwrap();
+            }
+        }
+        6 => d.save_note(&note, |n| n.trashed_at = trash).await,
+        _ => {
+            d.save_note(&note, |n| n.body = format!("{} {step}", d.name))
+                .await;
+        }
+    }
+}
+
+/// Every attachment in use has its content, whatever happened to the device that had it.
+async fn assert_contents(devices: &[&Device], seed: u64) {
+    for d in devices {
+        for content in d.store.note_contents().await.unwrap() {
+            let data = d.store.blob(&content.id).await.unwrap();
+            let data = data.unwrap_or_else(|| panic!("seed {seed}: {} has no content", d.name));
+            assert_eq!(data.len() as u64, content.size, "seed {seed}");
+        }
+        assert_eq!(d.store.pending_blobs().await.unwrap(), 0, "seed {seed}");
+    }
+}
+
 /// Returns how many failures the simulation caused, so the test can prove they happened.
 async fn simulate(seed: u64) -> usize {
     let mut rng = Rng::new(seed);
@@ -50,6 +105,7 @@ async fn simulate(seed: u64) -> usize {
         let d = Device::with(&cloud, &format!("d{i}"), seed * 10 + i as u64, now, |o| {
             o.compact_after = 4;
             o.batch_bytes = 1500;
+            o.blob_part_bytes = 700;
         })
         .await;
         if i == 0 {
@@ -93,6 +149,7 @@ async fn simulate(seed: u64) -> usize {
         }
     }
     assert_converged(&devices.iter().collect::<Vec<_>>()).await;
+    assert_contents(&devices.iter().collect::<Vec<_>>(), seed).await;
     let names = devices[0].host_names().await;
     for d in &devices {
         assert_eq!(d.host_names().await, names, "seed {seed}");
@@ -102,6 +159,7 @@ async fn simulate(seed: u64) -> usize {
     let late = Device::new(&cloud, "late").await;
     late.join().await;
     assert_converged(&[&devices[0], &late]).await;
+    assert_contents(&[&late], seed).await;
     failures
 }
 

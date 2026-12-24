@@ -7,10 +7,10 @@ use futures::{StreamExt, TryStreamExt};
 use hostdeck_core::model::EntityKind;
 use hostdeck_core::sync::{SyncDevice, SyncPhase, SyncProviderConfig, SyncStatus};
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_store::{Change, SavedSyncConfig, Store};
+use hostdeck_store::{BlobState, Change, NoteContent, SavedSyncConfig, Store};
 use hostdeck_vault::{PasswordSlot, SymmetricKey};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::future::Future;
 use std::sync::{Arc, PoisonError};
 use std::time::Duration;
@@ -32,6 +32,9 @@ const PARALLEL: usize = 8;
 /// Times the listing is redone when someone else's compaction deletes objects during the read.
 const RELIST: usize = 5;
 const INFO_INTERVAL_MS: u64 = 60 * 60 * 1000;
+/// How long the content of an attachment nobody uses is kept: a device that was offline may still
+/// bring its record back.
+const BLOB_GRACE_MS: u64 = 30 * 24 * 60 * 60 * 1000;
 
 /// Builds the provider from the configuration. The app uses [`crate::Providers`].
 #[async_trait]
@@ -48,6 +51,8 @@ pub struct SyncOptions {
     pub compact_after: usize,
     /// Approximate size of each object, before compression.
     pub batch_bytes: usize,
+    /// Size of each piece of an attachment. Also what is lost when an upload is interrupted.
+    pub blob_part_bytes: usize,
     /// Time limit of each operation at the provider.
     pub timeout: Duration,
 }
@@ -59,6 +64,7 @@ impl SyncOptions {
             platform: platform.into(),
             compact_after: 64,
             batch_bytes: 1024 * 1024,
+            blob_part_bytes: 4 * 1024 * 1024,
             timeout: Duration::from_secs(180),
         }
     }
@@ -112,6 +118,9 @@ struct Attachment {
     /// Epochs replaced by this device, to be deleted from the storage.
     #[serde(default)]
     old_epochs: Vec<String>,
+    /// Keys of those epochs, to save the attachments that are only there.
+    #[serde(default)]
+    old_keys: BTreeMap<String, SyncKey>,
 }
 
 impl Attachment {
@@ -150,6 +159,8 @@ struct Stream {
     snapshots: BTreeMap<(u64, String), (BTreeMap<u32, String>, u32)>,
     infos: BTreeMap<u64, String>,
     removed: Vec<String>,
+    /// (content id, total) -> parts present.
+    blobs: BTreeMap<(String, u32), BTreeMap<u32, String>>,
 }
 
 impl Stream {
@@ -166,9 +177,28 @@ impl Stream {
         let snap = self.snapshots.keys().next_back().map_or(0, |(s, _)| *s);
         log.max(snap)
     }
+    /// The changes, which are what a compaction replaces.
     fn data_names(&self) -> impl Iterator<Item = &String> {
         let snapshots = self.snapshots.values().flat_map(|(p, _)| p.values());
         snapshots.chain(self.logs.values())
+    }
+    /// Everything except the marks of removed streams.
+    fn content_names(&self) -> impl Iterator<Item = &String> {
+        let blobs = self.blobs.values().flat_map(BTreeMap::values);
+        self.data_names().chain(blobs).chain(self.infos.values())
+    }
+    /// Contents with all parts present.
+    fn complete_blobs(&self) -> impl Iterator<Item = &str> {
+        self.blobs
+            .iter()
+            .filter(|((_, total), parts)| parts.len() == *total as usize)
+            .map(|((id, _), _)| id.as_str())
+    }
+    fn complete_blob(&self, id: &str) -> Option<&BTreeMap<u32, String>> {
+        self.blobs
+            .range((id.to_owned(), 0)..=(id.to_owned(), u32::MAX))
+            .find(|((_, total), parts)| parts.len() == *total as usize)
+            .map(|(_, parts)| parts)
     }
 }
 
@@ -207,6 +237,9 @@ impl Listing {
                             s.infos.insert(n, name);
                         }
                         Part::Removed(target) => s.removed.push(target),
+                        Part::Blob { id, index, total } => {
+                            s.blobs.entry((id, total)).or_default().insert(index, name);
+                        }
                     }
                 }
                 None => {}
@@ -222,6 +255,18 @@ impl Listing {
 
     fn stream(&self, epoch: &str, stream: &str) -> Option<&Stream> {
         self.epochs.get(epoch)?.get(stream)
+    }
+
+    /// Contents that streams other than `except` have. Those of a stream already marked as removed
+    /// do not count: they are about to be deleted.
+    fn stored_blobs(&self, epoch: &str, except: &[&str]) -> BTreeSet<&str> {
+        self.epochs
+            .get(epoch)
+            .into_iter()
+            .flatten()
+            .filter(|(name, _)| !except.contains(&name.as_str()) && !self.is_removed(epoch, name))
+            .flat_map(|(_, stream)| stream.complete_blobs())
+            .collect()
     }
 
     fn is_removed(&self, epoch: &str, stream: &str) -> bool {
@@ -271,14 +316,26 @@ struct Inner {
     /// Open provider, to reuse connections and tokens.
     provider: std::sync::Mutex<Option<Arc<dyn SyncProvider>>>,
     kick: Notify,
+    /// Copies of attachments whose pieces are intact but do not match the record: downloading them
+    /// again would give the same.
+    mismatched: std::sync::Mutex<HashSet<(String, NoteContent)>>,
 }
 
 /// Cheap to clone.
 #[derive(Clone)]
 pub struct SyncEngine(Arc<Inner>);
 
+/// Result of a synchronization in which all the records were exchanged.
+struct Synced {
+    report: SyncReport,
+    /// First damaged attachment found. It does not prevent anything else.
+    damaged_blob: Option<Error>,
+}
+
 enum Step {
-    Done(SyncReport),
+    Done(Synced),
+    /// Changes appeared during the transfer of attachments: they go first.
+    Again(SyncReport),
     /// The attachment changed halfway: start over with the new one.
     Restart,
 }
@@ -300,6 +357,7 @@ impl SyncEngine {
             op: Mutex::new(()),
             provider: std::sync::Mutex::new(None),
             kick: Notify::new(),
+            mismatched: std::sync::Mutex::default(),
         }))
     }
 
@@ -322,7 +380,7 @@ impl SyncEngine {
             Err(e) if e.code == ErrorCode::VaultLocked => return Ok(()),
             other => other?,
         };
-        let pending = self.0.store.pending_ops().await?;
+        let pending = self.0.store.pending_ops().await? + self.0.store.pending_blobs().await?;
         let include_secrets = self.0.store.include_secrets().await?;
         self.0.status.send_modify(|s| {
             s.pending_ops = pending;
@@ -466,7 +524,19 @@ impl SyncEngine {
     /// A complete synchronization: receives, sends and, if it is time, compacts. Interrupting at
     /// any point is safe.
     pub async fn sync_once(&self, cancel: &CancellationToken) -> Result<SyncReport> {
-        self.exclusive(cancel, self.run_sync()).await
+        self.exclusive(cancel, async {
+            let synced = self.run_sync().await?;
+            match synced.damaged_blob {
+                Some(error) => {
+                    self.set_phase(SyncPhase::Failed {
+                        error: error.clone(),
+                    });
+                    Err(error)
+                }
+                None => Ok(synced.report),
+            }
+        })
+        .await
     }
 
     /// Turning it on also sends the secrets that already exist. Turning it off does not delete
@@ -515,7 +585,12 @@ impl SyncEngine {
             return Err(Error::invalid("use disable to leave from this device"));
         }
         self.exclusive(cancel, async {
-            self.run_sync().await?;
+            // The device being removed may be the one that left something damaged.
+            if let Err(e) = self.run_sync().await
+                && e.code != ErrorCode::Corrupted
+            {
+                return Err(e);
+            }
             let (att, provider) = self.current().await?;
             let listing = Listing::fetch(&*provider).await?;
             let targets: Vec<String> = self
@@ -532,7 +607,12 @@ impl SyncEngine {
             let mut removals: BTreeSet<String> = self.removals().await?;
             removals.extend(targets);
             self.0.store.state_set(REMOVALS, &removals).await?;
-            self.run_sync().await.map(drop)
+            match self.run_sync().await {
+                Err(e) if e.code != ErrorCode::Corrupted || !self.removals().await?.is_empty() => {
+                    Err(e)
+                }
+                _ => Ok(()),
+            }
         })
         .await
     }
@@ -549,6 +629,8 @@ impl SyncEngine {
                 self.new_attachment(old.config.0.clone(), SymmetricKey::random()?, random_hex()?)?;
             att.old_epochs = old.old_epochs.clone();
             att.old_epochs.push(old.epoch.clone());
+            att.old_keys.clone_from(&old.old_keys);
+            att.old_keys.insert(old.epoch.clone(), old.key.clone());
             let listing = Listing::fetch(&*provider).await?;
             let generation = listing.next_generation();
             // The new key must be saved before the repository points to it.
@@ -677,6 +759,7 @@ impl SyncEngine {
             slot: self.0.store.share_envelope()?.0,
             last_sync: None,
             old_epochs: Vec::new(),
+            old_keys: BTreeMap::new(),
         })
     }
 
@@ -752,12 +835,23 @@ impl SyncEngine {
         Ok(EpochCheck::Same(current))
     }
 
-    async fn run_sync(&self) -> Result<SyncReport> {
+    async fn run_sync(&self) -> Result<Synced> {
         let result = async {
+            let (mut sent, mut received, mut restarts) = (0, 0, 0);
             // Each restart replaces the attachment with one that will not need this again.
-            for _ in 0..4 {
-                if let Step::Done(report) = self.sync_step().await? {
-                    return Ok(report);
+            while restarts < 4 {
+                match self.sync_step().await? {
+                    Step::Done(mut synced) => {
+                        synced.report.sent += sent;
+                        synced.report.received += received;
+                        return Ok(synced);
+                    }
+                    // At least one attachment was transferred, so this ends.
+                    Step::Again(report) => {
+                        sent += report.sent;
+                        received += report.received;
+                    }
+                    Step::Restart => restarts += 1,
                 }
             }
             Err(Error::new(
@@ -807,6 +901,13 @@ impl SyncEngine {
             self.new_identity(&att).await?;
             return Ok(Step::Restart);
         }
+        // Only after the records, which are small and must not wait for the attachments.
+        let Some(unsent) = self.push_blobs(&att, p, &listing, &mut report).await? else {
+            return Ok(Step::Again(report));
+        };
+        let Some(unread) = self.pull_blobs(&att, p, &mut listing, &mut report).await? else {
+            return Ok(Step::Again(report));
+        };
         for target in self.removals().await? {
             if !self
                 .finish_removal(&mut att, p, &target, &mut report)
@@ -816,14 +917,21 @@ impl SyncEngine {
                 return Ok(Step::Restart);
             }
         }
-        self.clean_old_epochs(&mut att, p, &listing).await?;
+        self.clean_old_epochs(&mut att, p, &mut report).await?;
         self.compact(&att, p).await?;
+        // A blocked log may have records that still use a content.
+        if damaged.is_none() {
+            self.clean_blobs(&att, p, listing).await?;
+        }
         if let Some(e) = damaged {
             return Err(e);
         }
         att.last_sync = Some(self.0.store.now());
         self.0.store.state_set(ATTACHMENT, &att).await?;
-        Ok(Step::Done(report))
+        Ok(Step::Done(Synced {
+            report,
+            damaged_blob: unsent.or(unread),
+        }))
     }
 
     async fn new_identity(&self, att: &Attachment) -> Result<()> {
@@ -1175,11 +1283,20 @@ impl SyncEngine {
         }
         let listing = Listing::fetch(p).await?;
         if let Some(objects) = listing.stream(&att.epoch, target) {
-            let (changes, _) = self.fold(att, p, objects, true).await?;
+            let (mut changes, _) = self.fold(att, p, objects, true).await?;
+            // Refused by every device, ours included.
+            changes.retain(|c| EntityKind::parse(&c.kind).is_none_or(|k| k.syncs(true)));
+            // Our own stream is never read back: what the removed device wrote after our last read,
+            // or after a damaged item, would be missing here.
+            self.0.store.apply_remote(changes.clone(), None).await?;
             self.0.store.outbox_add(&changes).await?;
             if !self.push(att, p, None, report).await? {
                 return Ok(false);
             }
+            // Even what no record uses: another device may still bring the record back.
+            let lost = BTreeMap::from([(target, objects)]);
+            self.keep_blobs(att, p, &listing, (&lost, &att.key.0), None, report)
+                .await?;
             let markers = objects.removed.iter().map(|r| {
                 Name::Object {
                     epoch: att.epoch.clone(),
@@ -1196,7 +1313,7 @@ impl SyncEngine {
                     _ => p.delete(&old).await?,
                 }
             }
-            for name in objects.data_names().chain(objects.infos.values()) {
+            for name in objects.content_names() {
                 p.delete(name).await?;
             }
         }
@@ -1210,21 +1327,42 @@ impl SyncEngine {
         &self,
         att: &mut Attachment,
         p: &dyn SyncProvider,
-        listing: &Listing,
+        report: &mut SyncReport,
     ) -> Result<()> {
         if att.old_epochs.is_empty() {
             return Ok(());
         }
+        let used: BTreeSet<String> = self
+            .0
+            .store
+            .note_contents()
+            .await?
+            .into_iter()
+            .map(|c| c.id)
+            .collect();
         for epoch in &att.old_epochs {
-            for (stream, objects) in listing.epochs.get(epoch).into_iter().flatten() {
-                for name in objects.data_names().chain(objects.infos.values()) {
+            // Again for each one: the previous may have added contents to our stream.
+            let listing = Listing::fetch(p).await?;
+            let streams: BTreeMap<&str, &Stream> = listing
+                .epochs
+                .get(epoch)
+                .into_iter()
+                .flatten()
+                .map(|(name, stream)| (name.as_str(), stream))
+                .collect();
+            if let Some(key) = att.old_keys.get(epoch) {
+                self.keep_blobs(att, p, &listing, (&streams, &key.0), Some(&used), report)
+                    .await?;
+            }
+            for (stream, objects) in streams {
+                for name in objects.content_names() {
                     p.delete(name).await?;
                 }
                 for target in &objects.removed {
                     let part = Part::Removed(target.clone());
                     let name = Name::Object {
                         epoch: epoch.clone(),
-                        stream: stream.clone(),
+                        stream: stream.to_owned(),
                         part,
                     };
                     p.delete(&name.to_string()).await?;
@@ -1232,8 +1370,377 @@ impl SyncEngine {
             }
         }
         att.old_epochs.clear();
+        att.old_keys.clear();
         self.0.store.state_set(ATTACHMENT, att).await
     }
+
+    // Attachments
+
+    /// There is something more urgent than the next attachment.
+    async fn records_waiting(&self) -> Result<bool> {
+        Ok(self.0.store.pending_ops().await? > 0)
+    }
+
+    /// Sends the contents in use that no stream has. Returns the first one that cannot be read
+    /// here, or `None` if it stopped because there are records to send.
+    async fn push_blobs(
+        &self,
+        att: &Attachment,
+        p: &dyn SyncProvider,
+        listing: &Listing,
+        report: &mut SyncReport,
+    ) -> Result<Option<Option<Error>>> {
+        let store = &self.0.store;
+        let (local, sent) = (store.blob_ids().await?, store.blobs_sent().await?);
+        let elsewhere = listing.stored_blobs(&att.epoch, &[&att.stream]);
+        let own = listing.stream(&att.epoch, &att.stream);
+        let mut stored = Vec::new();
+        let mut waiting = Vec::new();
+        for content in store.note_contents().await? {
+            let id = content.id;
+            let confirmed =
+                sent.contains(&id) && own.is_some_and(|s| s.complete_blob(&id).is_some());
+            if confirmed || !local.contains(&id) {
+                continue;
+            }
+            if elsewhere.contains(id.as_str()) {
+                stored.push(id);
+            } else {
+                waiting.push(id);
+            }
+        }
+        store.blobs_mark(&stored, BlobState::Stored).await?;
+        // Whatever the last listing said, these are not there now.
+        store.blobs_mark(&waiting, BlobState::Pending).await?;
+        let mut damaged = None;
+        for id in waiting {
+            match self.send_blob(att, p, own, &id, report).await {
+                Ok(()) => {}
+                Err(e) if e.code == ErrorCode::Corrupted => damaged = damaged.or(Some(e)),
+                Err(e) => return Err(e),
+            }
+            self.refresh_status().await?;
+            if self.records_waiting().await? {
+                return Ok(None);
+            }
+        }
+        Ok(Some(damaged))
+    }
+
+    /// Sends a content of this device, from where the previous attempt stopped.
+    async fn send_blob(
+        &self,
+        att: &Attachment,
+        p: &dyn SyncProvider,
+        own: Option<&Stream>,
+        id: &str,
+        report: &mut SyncReport,
+    ) -> Result<()> {
+        let store = &self.0.store;
+        let size = store.blob_size(id).await?.unwrap_or(0);
+        let part = self.0.options.blob_part_bytes.max(1);
+        // An empty file still has one part.
+        let total = u32::try_from(size.div_ceil(part as u64).max(1))
+            .map_err(|_| Error::internal("attachment too large"))?;
+        let present = own.and_then(|s| s.blobs.get(&(id.to_owned(), total)));
+        for index in 0..total {
+            if already_sent(present, index) {
+                continue;
+            }
+            let data = store
+                .blob_read(id, u64::from(index) * part as u64, part)
+                .await?;
+            self.put_blob_part(att, p, id, (index, total), &data)
+                .await?;
+            report.sent += 1;
+        }
+        store.blobs_mark(&[id.to_owned()], BlobState::Sent).await
+    }
+
+    async fn put_blob_part(
+        &self,
+        att: &Attachment,
+        p: &dyn SyncProvider,
+        id: &str,
+        (index, total): (u32, u32),
+        plain: &[u8],
+    ) -> Result<()> {
+        let name = att.name(Part::Blob {
+            id: id.to_owned(),
+            index,
+            total,
+        });
+        let data = format::seal_bytes(&att.key.0, &name, plain)?;
+        match p.put(&name, data.clone()).await {
+            Err(e) if e.code == ErrorCode::AlreadyExists => {}
+            other => return other,
+        }
+        // Encrypting again gives other bytes, so what counts is the content.
+        let existing = p.get(&name).await?;
+        if format::open_bytes(&att.key.0, &name, &existing).is_ok_and(|old| **old == *plain) {
+            return Ok(());
+        }
+        p.delete(&name).await?;
+        p.put(&name, data).await
+    }
+
+    /// Downloads the contents in use that are missing here, one at a time. One that nobody has
+    /// finished sending just waits. Returns the first damaged one, or `None` if it stopped because
+    /// there are records to send.
+    async fn pull_blobs(
+        &self,
+        att: &Attachment,
+        p: &dyn SyncProvider,
+        listing: &mut Listing,
+        report: &mut SyncReport,
+    ) -> Result<Option<Option<Error>>> {
+        let store = &self.0.store;
+        let mut damaged = None;
+        for _ in 0..RELIST {
+            damaged = None;
+            let mut again = false;
+            let local = store.blob_ids().await?;
+            for content in store.note_contents().await? {
+                if local.contains(&content.id) {
+                    continue;
+                }
+                let mut failure = None;
+                for (stream, objects) in listing.epochs.get(&att.epoch).into_iter().flatten() {
+                    let Some(parts) = objects.complete_blob(&content.id) else {
+                        continue;
+                    };
+                    match self.fetch_blob(att, p, stream, parts, &content).await {
+                        Ok(()) => {
+                            report.received += parts.len();
+                            failure = None;
+                            // Just verified, wherever it came from.
+                            let state = if *stream == att.stream {
+                                BlobState::Sent
+                            } else {
+                                BlobState::Stored
+                            };
+                            store
+                                .blobs_mark(std::slice::from_ref(&content.id), state)
+                                .await?;
+                            if self.records_waiting().await? {
+                                return Ok(None);
+                            }
+                            break;
+                        }
+                        // Its device was removed in the meantime; someone else has it now.
+                        Err(e) if e.code == ErrorCode::NotFound => again = true,
+                        Err(e) if e.code == ErrorCode::Corrupted => failure = Some(e),
+                        Err(e) => return Err(e),
+                    }
+                }
+                damaged = damaged.or(failure);
+            }
+            if !again {
+                break;
+            }
+            *listing = Listing::fetch(p).await?;
+        }
+        Ok(Some(damaged))
+    }
+
+    fn mismatched(&self) -> std::sync::MutexGuard<'_, HashSet<(String, NoteContent)>> {
+        self.0
+            .mismatched
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    async fn fetch_blob(
+        &self,
+        att: &Attachment,
+        p: &dyn SyncProvider,
+        stream: &str,
+        parts: &BTreeMap<u32, String>,
+        content: &NoteContent,
+    ) -> Result<()> {
+        let mismatch = || {
+            Error::new(
+                ErrorCode::Corrupted,
+                "attachment content does not match its record",
+            )
+        };
+        let copy = (stream.to_owned(), content.clone());
+        if self.mismatched().contains(&copy) {
+            return Err(mismatch());
+        }
+        let read = async |name: &str| format::open_bytes(&att.key.0, name, &p.get(name).await?);
+        // An interrupted upload can only have damaged the last part. Starting with it avoids
+        // downloading the rest in vain on every synchronization.
+        let mut names: Vec<&str> = parts.values().map(String::as_str).collect();
+        let Some(last) = names.pop() else {
+            return Err(mismatch());
+        };
+        let tail = read(last).await?;
+        let mut writer = self.0.store.blob_writer("sync", &content.id).await?;
+        let mut size = tail.len() as u64;
+        for name in names {
+            let data = read(name).await?;
+            size += data.len() as u64;
+            // Never stores more than the record announces.
+            if size > content.size {
+                break;
+            }
+            writer.write(&data).await?;
+        }
+        if size <= content.size {
+            writer.write(&tail).await?;
+        }
+        let result = writer.finish(content).await;
+        if result
+            .as_ref()
+            .is_err_and(|e| e.code == ErrorCode::Corrupted)
+        {
+            self.mismatched().insert(copy);
+        }
+        result
+    }
+
+    /// Before the streams of `lost` are deleted, copies to ours the contents that would go with
+    /// them. `key` is the one they were written with; `only` limits the contents.
+    async fn keep_blobs(
+        &self,
+        att: &Attachment,
+        p: &dyn SyncProvider,
+        listing: &Listing,
+        (lost, key): (&BTreeMap<&str, &Stream>, &SymmetricKey),
+        only: Option<&BTreeSet<String>>,
+        report: &mut SyncReport,
+    ) -> Result<()> {
+        let store = &self.0.store;
+        let except: Vec<&str> = lost.keys().copied().chain([att.stream.as_str()]).collect();
+        let mut kept: BTreeSet<String> = listing
+            .stored_blobs(&att.epoch, &except)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        let own = listing.stream(&att.epoch, &att.stream);
+        let sent = store.blobs_sent().await?;
+        let own_ids = own.into_iter().flat_map(Stream::complete_blobs);
+        kept.extend(own_ids.filter(|id| sent.contains(*id)).map(str::to_owned));
+        for source in lost.values() {
+            for id in source.complete_blobs() {
+                if kept.contains(id) || only.is_some_and(|o| !o.contains(id)) {
+                    continue;
+                }
+                let mut result = if store.has_blob(id).await? {
+                    self.send_blob(att, p, own, id, report).await
+                } else {
+                    Err(Error::new(ErrorCode::Corrupted, "attachment is not here"))
+                };
+                if result
+                    .as_ref()
+                    .is_err_and(|e| e.code == ErrorCode::Corrupted)
+                {
+                    result = self.copy_blob(att, p, own, (source, key), id, report).await;
+                }
+                match result {
+                    Ok(()) => drop(kept.insert(id.to_owned())),
+                    // Another stream may have a good copy; otherwise, nobody had one.
+                    Err(e) if e.code == ErrorCode::Corrupted => {
+                        tracing::warn!("a damaged attachment could not be kept");
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// From one place of the storage to our stream, without going through the local database.
+    async fn copy_blob(
+        &self,
+        att: &Attachment,
+        p: &dyn SyncProvider,
+        own: Option<&Stream>,
+        (source, key): (&Stream, &SymmetricKey),
+        id: &str,
+        report: &mut SyncReport,
+    ) -> Result<()> {
+        let Some(parts) = source.complete_blob(id) else {
+            return Ok(());
+        };
+        let total = u32::try_from(parts.len()).map_err(|_| Error::internal("too many parts"))?;
+        let present = own.and_then(|s| s.blobs.get(&(id.to_owned(), total)));
+        for (index, name) in parts {
+            if already_sent(present, *index) {
+                continue;
+            }
+            let data = format::open_bytes(key, name, &p.get(name).await?)?;
+            self.put_blob_part(att, p, id, (*index, total), &data)
+                .await?;
+            report.sent += 1;
+        }
+        self.0
+            .store
+            .blobs_mark(&[id.to_owned()], BlobState::Sent)
+            .await
+    }
+
+    /// Deletes from our stream, and from this device, the contents that no record has used for a
+    /// while, and what is left of uploads that are no longer needed.
+    async fn clean_blobs(
+        &self,
+        att: &Attachment,
+        p: &dyn SyncProvider,
+        mut listing: Listing,
+    ) -> Result<()> {
+        let store = &self.0.store;
+        let used: BTreeSet<String> = store
+            .note_contents()
+            .await?
+            .into_iter()
+            .map(|c| c.id)
+            .collect();
+        // The first pass uses the listing from the beginning; only if there is something to delete is
+        // it worth another.
+        for fresh in [false, true] {
+            if fresh {
+                listing = Listing::fetch(p).await?;
+            }
+            let empty = Stream::default();
+            let own = listing.stream(&att.epoch, &att.stream).unwrap_or(&empty);
+            let ids = own.blobs.keys().map(|(id, _)| id.clone()).collect();
+            let expired = store.blobs_unused(&ids, BLOB_GRACE_MS).await?;
+            let elsewhere = listing.stored_blobs(&att.epoch, &[&att.stream]);
+            let leftover = |id: &String, total: u32, parts: usize| {
+                parts != total as usize
+                    && (!used.contains(id)
+                        || elsewhere.contains(id.as_str())
+                        || own.complete_blob(id).is_some())
+            };
+            let garbage: Vec<&String> = own
+                .blobs
+                .iter()
+                .filter(|((id, total), parts)| {
+                    expired.contains(id) || leftover(id, *total, parts.len())
+                })
+                .flat_map(|(_, parts)| parts.values())
+                .collect();
+            if garbage.is_empty() && expired.is_empty() {
+                return Ok(());
+            }
+            if fresh {
+                for name in garbage {
+                    p.delete(name).await?;
+                }
+                store.blobs_forget(&expired).await?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Parts are sent in order, each after the previous was confirmed: only the last one present may be
+/// incomplete.
+fn already_sent(present: Option<&BTreeMap<u32, String>>, index: u32) -> bool {
+    present.is_some_and(|parts| {
+        parts.contains_key(&index) && parts.keys().next_back().is_some_and(|last| *last > index)
+    })
 }
 
 enum EpochCheck {

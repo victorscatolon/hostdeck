@@ -20,6 +20,7 @@ pub struct Notebook {
     /// Path of the template note, without extension.
     pub daily_template: Option<String>,
     pub templates_folder: String,
+    /// `./` is the folder of the note, and `./x` a folder inside it.
     pub attachments_folder: String,
     /// Property name -> `text`, `list`, `number`, `checkbox`, `date`, `datetime` or `tags`.
     pub property_types: BTreeMap<String, String>,

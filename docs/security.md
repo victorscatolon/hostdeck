@@ -28,8 +28,15 @@ This describes what the code does today, including what it does not protect. To 
 - Terminal command history follows the same rules and can be turned off. It reads what the shell shows, so a password that is
   not echoed is never recorded ([ADR 0061](decisions/0061-terminal-command-history.md)).
 
+- Notes are encrypted records. The content of the attachments is encrypted in chunks of 1 MiB, whose order and end are
+  authenticated. The local versions of a note are encrypted too and never leave the device.
+- Deleting a note permanently erases its text and its versions; other devices do the same on syncing. The sync
+  storage keeps the encrypted text until the device that sent it compacts its log. A text that lost to a
+  concurrent edit stays, encrypted, in the list of conflicts until it is restored or dismissed.
+
 The database file, `hostdeck.db`, does not expose names, addresses or credentials. It does show record kinds and random ids,
-device ids, clock values and how many records there are.
+device ids, clock values and how many records there are. For notes, it also shows the size of each attachment and the date and
+size of each version.
 
 Details: [ADR 0010](decisions/0010-key-hierarchy.md).
 
@@ -80,9 +87,12 @@ for that.
 
 - Off by default. Everything is encrypted before leaving the device; the provider never gets a name, address or credential.
   The object name is authenticated, so one object cannot be passed off as another.
+- Attachments of notes are sent encrypted, without name or type. The provider can see how many there are and their approximate
+  size. A deleted one stays in the storage, encrypted, for at least 30 days.
 - Passwords and keys only sync if the user turns that on, per device.
 - Removing a device does not take back what it downloaded, nor its key. Rotate the key after removing one you do not trust.
-- The backup file has its own password and **always includes passwords and private keys**, encrypted.
+- The backup file has its own password and **always includes passwords and private keys**, encrypted, and the notes with their
+  attachments. A file that was cut, reordered or changed is refused before anything is restored.
 - OAuth uses PKCE in the system browser. Tokens are kept encrypted in the local database.
 
 The format and what the provider can learn are in [sync-protocol.md](sync-protocol.md).

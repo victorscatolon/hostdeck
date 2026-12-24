@@ -1,26 +1,24 @@
 //! What the notes need besides ordinary records: batches, text saved against a revision, local
-//! versions and the content of the attachments.
+//! versions and their own rules for concurrent edits.
 use hostdeck_core::notes::{NoteFile, NoteRecord, NoteSaved, NoteVersion};
 use hostdeck_core::{Error, ErrorCode, Result};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use sqlx::Row;
-use zeroize::Zeroizing;
 
+use crate::change::{Change, Lost};
 use crate::entities::{diff, to_fields};
 use crate::writer::Writer;
 use crate::{Store, db, get_u64, to_i64};
 
-const BLOB_AAD: &str = "blob";
 const VERSION_AAD: &str = "noteVersion";
-const CHUNK: usize = 1024 * 1024;
 /// Largest attachment accepted.
 pub const NOTE_FILE_LIMIT: u64 = 100 * 1024 * 1024;
 /// A new version is kept only this long after the previous one.
 const VERSION_INTERVAL_MS: u64 = 5 * 60 * 1000;
 const VERSION_LIMIT: u32 = 100;
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -90,6 +88,59 @@ impl Writer<'_> {
         Ok(())
     }
 
+    /// Rules of the notes for a remote change already merged into `record`. Receives the versions
+    /// that lost and returns those worth keeping.
+    pub(crate) async fn settle_note_kinds(
+        &mut self,
+        before: Option<&Change>,
+        record: &Change,
+        mut lost: Vec<Lost>,
+    ) -> Result<Vec<Lost>> {
+        let alive = record.is_alive();
+        // Two trashings, or a trashing and an edit, lose nothing: the item is still in the trash.
+        // Only a restore undone by a permanent deletion matters.
+        lost.retain(|l| match l.field.as_str() {
+            "createdAt" | "updatedAt" => false,
+            "trashedAt" => !alive && l.cell.value.is_null(),
+            "body" => l.cell.value.as_str() != Some(""),
+            _ => true,
+        });
+        if record.kind != "note" {
+            return Ok(lost);
+        }
+        if !alive && before.is_some_and(Change::is_alive) {
+            self.forget_versions(&record.id).await?;
+        }
+        // Deleting permanently erases the text first. An edit its author had not seen may keep the
+        // note, or be worth restoring; whoever still has the text gives it back.
+        let erased = record.fields.get("body").is_some_and(|body| {
+            body.value.as_str() == Some("")
+                && record
+                    .deleted
+                    .as_ref()
+                    .is_some_and(|d| d.at > body.at && d.at.device == body.at.device)
+        });
+        let text = before
+            .and_then(|b| b.fields.get("body"))
+            .filter(|c| erased && c.value.as_str().is_some_and(|t| !t.is_empty()));
+        if let Some(text) = text {
+            if alive {
+                let body = text.value.clone();
+                self.edit(&record.kind, &record.id, |_| {
+                    Ok(Map::from_iter([("body".to_owned(), body)]))
+                })
+                .await?;
+            } else if !lost.is_empty() && !lost.iter().any(|l| l.field == "body") {
+                lost.retain(|l| l.field != "trashedAt");
+                lost.push(Lost {
+                    field: "body".into(),
+                    cell: text.clone(),
+                });
+            }
+        }
+        Ok(lost)
+    }
+
     async fn forget_versions(&mut self, note: &str) -> Result<()> {
         sqlx::query("DELETE FROM note_versions WHERE note = ?")
             .bind(note)
@@ -104,7 +155,27 @@ impl Store {
     /// Creates or updates everything in one transaction. The ids must be filled in. A replaced
     /// text goes to the version history.
     pub async fn notes_save(&self, records: &[NoteRecord]) -> Result<()> {
+        self.notes_save_checked(records, &[]).await
+    }
+
+    /// Like [`Store::notes_save`], but only if the current text of each note in `expected` (id and
+    /// [`note_revision`]) is still that one. Otherwise nothing is written and it returns
+    /// `RemoteChanged`, also for a note that no longer exists.
+    pub async fn notes_save_checked(
+        &self,
+        records: &[NoteRecord],
+        expected: &[(String, String)],
+    ) -> Result<()> {
         let mut w = self.writer().await?;
+        for (id, revision) in expected {
+            let current = w.load("note", id).await?.and_then(|c| c.view());
+            if current.is_none_or(|fields| note_revision(body_of(&fields)) != *revision) {
+                return Err(Error::new(
+                    ErrorCode::RemoteChanged,
+                    "a note changed since it was read",
+                ));
+            }
+        }
         for record in records {
             match record {
                 NoteRecord::Notebook(r) => w.save_record(r).await?,
@@ -164,6 +235,7 @@ impl Store {
     /// attachments. What no longer exists is ignored.
     pub async fn notes_delete(&self, records: &[NoteRecord]) -> Result<()> {
         let mut w = self.writer().await?;
+        let mut contents = Vec::new();
         for record in records {
             let (kind, id) = match record {
                 NoteRecord::Notebook(r) => ("notebook", &r.id),
@@ -171,9 +243,9 @@ impl Store {
                 NoteRecord::Note(r) => ("note", &r.id),
                 NoteRecord::File(r) => ("noteFile", &r.id),
             };
-            if !w.load(kind, id).await?.is_some_and(|c| c.is_alive()) {
+            let Some(fields) = w.load(kind, id).await?.and_then(|c| c.view()) else {
                 continue;
-            }
+            };
             match record {
                 NoteRecord::Note(_) => {
                     // The tombstone keeps the fields; the text must not stay in it.
@@ -188,17 +260,15 @@ impl Store {
                     .await?;
                     w.forget_versions(id).await?;
                 }
-                NoteRecord::File(file) => {
-                    sqlx::query("DELETE FROM blobs WHERE id = ?")
-                        .bind(&file.content_id)
-                        .execute(&mut *w.tx)
-                        .await
-                        .map_err(db)?;
+                NoteRecord::File(_) => {
+                    let content = fields.get("contentId").and_then(Value::as_str);
+                    contents.extend(content.map(str::to_owned));
                 }
                 NoteRecord::Notebook(_) | NoteRecord::Folder(_) => {}
             }
             w.delete(kind, id).await?;
         }
+        w.drop_contents(contents).await?;
         w.commit().await
     }
 
@@ -249,81 +319,14 @@ impl Store {
         file.size = data.len() as u64;
         file.sha256 = hex(&Sha256::digest(data));
         let mut w = self.writer().await?;
+        let replaced = w.load("noteFile", &file.id).await?.and_then(|c| {
+            let fields = c.view()?;
+            Some(fields.get("contentId")?.as_str()?.to_owned())
+        });
         w.put_blob(&file.content_id, data).await?;
         w.save_record(&file).await?;
+        w.drop_contents(replaced.into_iter().collect()).await?;
         w.commit().await?;
         Ok(file)
-    }
-
-    /// `None` when the content has not arrived from the sync yet.
-    pub async fn blob(&self, content_id: &str) -> Result<Option<Zeroizing<Vec<u8>>>> {
-        let vault = self.unlocked()?;
-        let rows = sqlx::query("SELECT chunk, data FROM blobs WHERE id = ? ORDER BY chunk")
-            .bind(content_id)
-            .fetch_all(&self.0.pool)
-            .await
-            .map_err(db)?;
-        if rows.is_empty() {
-            return Ok(None);
-        }
-        let last = rows.len() - 1;
-        let mut out = Zeroizing::new(Vec::new());
-        for (i, row) in rows.iter().enumerate() {
-            let data: Vec<u8> = row.try_get(1).map_err(db)?;
-            out.extend_from_slice(&vault.open(
-                BLOB_AAD,
-                &chunk_id(content_id, i, i == last),
-                &data,
-            )?);
-        }
-        Ok(Some(out))
-    }
-
-    /// Writes content received from another device. Repeating it is harmless.
-    pub async fn blob_put(&self, content_id: &str, data: &[u8]) -> Result<()> {
-        let mut w = self.writer().await?;
-        w.put_blob(content_id, data).await?;
-        w.commit().await
-    }
-
-    pub async fn has_blob(&self, content_id: &str) -> Result<bool> {
-        Ok(sqlx::query("SELECT 1 FROM blobs WHERE id = ? LIMIT 1")
-            .bind(content_id)
-            .fetch_optional(&self.0.pool)
-            .await
-            .map_err(db)?
-            .is_some())
-    }
-}
-
-/// Order and end are authenticated: a missing or swapped chunk does not open.
-fn chunk_id(id: &str, index: usize, last: bool) -> String {
-    format!("{id}/{index}/{}", u8::from(last))
-}
-
-impl Writer<'_> {
-    pub(crate) async fn put_blob(&mut self, id: &str, data: &[u8]) -> Result<()> {
-        sqlx::query("DELETE FROM blobs WHERE id = ?")
-            .bind(id)
-            .execute(&mut *self.tx)
-            .await
-            .map_err(db)?;
-        // An empty file still has one chunk.
-        let total = data.len().div_ceil(CHUNK).max(1);
-        for i in 0..total {
-            let end = data.len().min((i + 1) * CHUNK);
-            let part = data.get(i * CHUNK..end).unwrap_or_default();
-            let sealed = self
-                .vault
-                .seal(BLOB_AAD, &chunk_id(id, i, i + 1 == total), part)?;
-            sqlx::query("INSERT INTO blobs (id, chunk, data) VALUES (?, ?, ?)")
-                .bind(id)
-                .bind(to_i64(i as u64))
-                .bind(sealed)
-                .execute(&mut *self.tx)
-                .await
-                .map_err(db)?;
-        }
-        Ok(())
     }
 }
