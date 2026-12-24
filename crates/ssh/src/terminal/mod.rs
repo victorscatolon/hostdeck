@@ -1,0 +1,338 @@
+//! Sessão de terminal: a mesma interface para o shell remoto e o local.
+#[cfg(feature = "local-terminal")]
+pub(crate) mod local;
+mod ssh;
+
+use bytes::{Bytes, BytesMut};
+use hostdeck_core::ssh::{TerminalEvent, TerminalSize};
+use hostdeck_core::{Error, ErrorCode, Result};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::Duration;
+use tokio::sync::{Notify, mpsc, watch};
+use tokio::time::Instant;
+use tokio_util::sync::{CancellationToken, DropGuard};
+
+#[derive(Debug, Clone)]
+pub struct FlowOptions {
+    /// Bytes entregues e não confirmados a partir dos quais a leitura para. Pode ser ultrapassado
+    /// em no máximo um lote.
+    pub max_unacked: usize,
+    pub max_batch: usize,
+    /// Intervalo mínimo entre lotes. O primeiro byte após uma pausa sai na hora, sem esperar.
+    pub batch_delay: Duration,
+}
+
+impl Default for FlowOptions {
+    fn default() -> Self {
+        Self {
+            max_unacked: 512 * 1024,
+            max_batch: 64 * 1024,
+            batch_delay: Duration::from_millis(4),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct TerminalOptions {
+    pub size: TerminalSize,
+    /// Aceita caminho absoluto, `~`, `~/...` ou relativo à pasta inicial. Exige `/bin/sh` no servidor.
+    pub cwd: Option<String>,
+    /// Digitado no shell a cada abertura, inclusive depois de uma reconexão.
+    pub startup_command: Option<String>,
+    pub term: String,
+    pub flow: FlowOptions,
+}
+
+impl Default for TerminalOptions {
+    fn default() -> Self {
+        Self {
+            size: TerminalSize { cols: 80, rows: 24 },
+            cwd: None,
+            startup_command: None,
+            term: "xterm-256color".into(),
+            flow: FlowOptions::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum TerminalOutput {
+    Data(Vec<u8>),
+    Event(TerminalEvent),
+}
+
+struct Flow {
+    options: FlowOptions,
+    unacked: AtomicUsize,
+    acked: Notify,
+}
+
+impl Flow {
+    async fn ready(&self) {
+        while self.unacked.load(Ordering::Acquire) >= self.options.max_unacked.max(1) {
+            self.acked.notified().await;
+        }
+    }
+    fn ack(&self, bytes: usize) {
+        let _ = self
+            .unacked
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+                Some(n.saturating_sub(bytes))
+            });
+        self.acked.notify_one();
+    }
+}
+
+/// Controle de um terminal aberto. Descartar encerra o shell.
+pub struct TerminalSession {
+    input: mpsc::Sender<Vec<u8>>,
+    size: watch::Sender<TerminalSize>,
+    flow: Arc<Flow>,
+    connected: Arc<AtomicBool>,
+    stop: DropGuard,
+}
+
+/// Saída de um terminal. Termina (`None`) depois de `Exit`, de uma desconexão definitiva ou do
+/// fechamento. Descartar também encerra o shell.
+pub struct TerminalReceiver {
+    output: mpsc::Receiver<TerminalOutput>,
+}
+
+impl TerminalReceiver {
+    pub async fn recv(&mut self) -> Option<TerminalOutput> {
+        self.output.recv().await
+    }
+}
+
+impl TerminalSession {
+    /// Envia o que foi digitado. Não depende da saída: Ctrl+C passa mesmo com a leitura pausada. Falha
+    /// durante uma reconexão, para que nada digitado às cegas rode depois.
+    pub async fn write(&self, data: &[u8]) -> Result<()> {
+        let closed = || Error::new(ErrorCode::Network, "the terminal is not connected");
+        if !self.connected.load(Ordering::Acquire) {
+            return Err(closed());
+        }
+        if data.is_empty() {
+            return Ok(());
+        }
+        self.input.send(data.to_vec()).await.map_err(|_| closed())
+    }
+
+    /// Só o último tamanho importa, e ele vale também para o shell reaberto após uma queda.
+    pub fn resize(&self, size: TerminalSize) {
+        self.size.send_replace(clamp(size));
+    }
+
+    /// Confirma bytes já desenhados.
+    pub fn ack(&self, bytes: usize) {
+        self.flow.ack(bytes);
+    }
+
+    pub fn unacked(&self) -> usize {
+        self.flow.unacked.load(Ordering::Acquire)
+    }
+
+    pub fn close(self) {
+        drop(self.stop);
+    }
+}
+
+fn clamp(size: TerminalSize) -> TerminalSize {
+    TerminalSize {
+        cols: size.cols.max(1),
+        rows: size.rows.max(1),
+    }
+}
+
+/// Lado do núcleo de uma `TerminalSession`.
+struct Backend {
+    input: mpsc::Receiver<Vec<u8>>,
+    size: watch::Receiver<TerminalSize>,
+    output: Output,
+    connected: Arc<AtomicBool>,
+    stop: CancellationToken,
+}
+
+fn create(size: TerminalSize, flow: FlowOptions) -> (TerminalSession, TerminalReceiver, Backend) {
+    let (input_tx, input) = mpsc::channel(64);
+    let (output_tx, output) = mpsc::channel(16);
+    let (size_tx, size) = watch::channel(clamp(size));
+    let flow = Arc::new(Flow {
+        options: flow,
+        unacked: AtomicUsize::new(0),
+        acked: Notify::new(),
+    });
+    let connected = Arc::new(AtomicBool::new(true));
+    let stop = CancellationToken::new();
+    (
+        TerminalSession {
+            input: input_tx,
+            size: size_tx,
+            flow: flow.clone(),
+            connected: connected.clone(),
+            stop: stop.clone().drop_guard(),
+        },
+        TerminalReceiver { output },
+        Backend {
+            input,
+            size,
+            output: Output {
+                tx: output_tx,
+                flow,
+            },
+            connected,
+            stop,
+        },
+    )
+}
+
+/// Quem recebia a saída foi embora.
+struct Gone;
+
+struct Output {
+    tx: mpsc::Sender<TerminalOutput>,
+    flow: Arc<Flow>,
+}
+
+trait Source {
+    /// Próximo pedaço de saída; `None` no fim. Precisa poder ser cancelado sem perder dados.
+    fn next(&mut self) -> impl Future<Output = Option<Bytes>> + Send;
+}
+
+impl Output {
+    async fn event(&self, event: TerminalEvent) -> Result<(), Gone> {
+        self.tx
+            .send(TerminalOutput::Event(event))
+            .await
+            .map_err(|_| Gone)
+    }
+
+    async fn emit(&self, data: Vec<u8>) -> Result<(), Gone> {
+        self.flow.ready().await;
+        self.flow.unacked.fetch_add(data.len(), Ordering::AcqRel);
+        self.tx
+            .send(TerminalOutput::Data(data))
+            .await
+            .map_err(|_| Gone)
+    }
+
+    /// Leva a saída da fonte ao receptor até ela acabar. Só lê quando há crédito.
+    async fn pump(&self, source: &mut impl Source) -> Result<(), Gone> {
+        let max = self.flow.options.max_batch.max(1);
+        let delay = self.flow.options.batch_delay;
+        let mut buf = BytesMut::new();
+        let mut last: Option<Instant> = None;
+        loop {
+            while buf.len() >= max {
+                self.emit(buf.split_to(max).to_vec()).await?;
+                last = Some(Instant::now());
+            }
+            if buf.is_empty() {
+                self.flow.ready().await;
+                match source.next().await {
+                    Some(chunk) => buf.extend_from_slice(&chunk),
+                    None => return Ok(()),
+                }
+                continue;
+            }
+            let more = match last.map(|l| l + delay).filter(|d| *d > Instant::now()) {
+                Some(deadline) => tokio::select! {
+                    chunk = source.next() => Some(chunk),
+                    () = tokio::time::sleep_until(deadline) => None,
+                },
+                None => None,
+            };
+            match more {
+                Some(Some(chunk)) => buf.extend_from_slice(&chunk),
+                end => {
+                    self.emit(std::mem::take(&mut buf).to_vec()).await?;
+                    last = Some(Instant::now());
+                    if end.is_some() {
+                        return Ok(());
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Chunks(mpsc::UnboundedReceiver<Bytes>);
+    impl Source for Chunks {
+        async fn next(&mut self) -> Option<Bytes> {
+            self.0.recv().await
+        }
+    }
+
+    fn setup(
+        flow: FlowOptions,
+    ) -> (
+        TerminalSession,
+        TerminalReceiver,
+        mpsc::UnboundedSender<Bytes>,
+    ) {
+        let (session, receiver, backend) = create(TerminalSize { cols: 0, rows: 0 }, flow);
+        let (tx, rx) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let _ = backend.output.pump(&mut Chunks(rx)).await;
+        });
+        (session, receiver, tx)
+    }
+
+    async fn data(rx: &mut TerminalReceiver) -> Option<Vec<u8>> {
+        match tokio::time::timeout(Duration::from_millis(200), rx.recv()).await {
+            Ok(Some(TerminalOutput::Data(d))) => Some(d),
+            _ => None,
+        }
+    }
+
+    #[tokio::test]
+    async fn stops_at_the_limit_and_resumes_on_ack() {
+        let (session, mut rx, tx) = setup(FlowOptions {
+            max_unacked: 100,
+            max_batch: 40,
+            batch_delay: Duration::from_millis(1),
+        });
+        let sent: Vec<u8> = (0..=255).cycle().take(1000).collect();
+        for chunk in sent.chunks(7) {
+            tx.send(Bytes::copy_from_slice(chunk)).unwrap();
+        }
+        drop(tx);
+        let mut got = Vec::new();
+        while let Some(d) = data(&mut rx).await {
+            assert!(d.len() <= 40);
+            got.extend(d);
+        }
+        assert!((100..140).contains(&got.len()), "parou em {}", got.len());
+        assert_eq!(session.unacked(), got.len());
+        session.ack(got.len());
+        while let Some(d) = data(&mut rx).await {
+            session.ack(d.len());
+            got.extend(d);
+        }
+        assert_eq!(got, sent);
+        // Confirmar a mais não estoura o contador.
+        session.ack(usize::MAX);
+        assert_eq!(session.unacked(), 0);
+    }
+
+    #[tokio::test]
+    async fn first_chunk_is_immediate_and_the_rest_is_batched() {
+        let (_session, mut rx, tx) = setup(FlowOptions {
+            batch_delay: Duration::from_millis(80),
+            ..FlowOptions::default()
+        });
+        let start = Instant::now();
+        tx.send(Bytes::from_static(b"a")).unwrap();
+        assert_eq!(data(&mut rx).await.unwrap(), b"a");
+        assert!(start.elapsed() < Duration::from_millis(60));
+        tx.send(Bytes::from_static(b"b")).unwrap();
+        tx.send(Bytes::from_static(b"c")).unwrap();
+        assert_eq!(data(&mut rx).await.unwrap(), b"bc");
+        assert!(start.elapsed() >= Duration::from_millis(75));
+    }
+}

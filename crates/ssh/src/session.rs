@@ -1,0 +1,484 @@
+use crate::auth;
+use crate::channel::OpenChannel;
+use crate::error::{HandlerError, connection_lost, from_russh, timeout};
+use crate::hostkey::{self, Verdict};
+use crate::manager::SshOptions;
+use crate::stream::Guarded;
+use hostdeck_core::ssh::{BoxStream, HostKeyDecision, SshDelegate, SshTarget};
+use hostdeck_core::{Error, ErrorCode, Result};
+
+use russh::client::{self, ChannelOpenHandle, DisconnectReason, Msg};
+use russh::keys::{PublicKey, PublicKeyOrCertificate};
+use russh::{Channel, Disconnect, SshId};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+use tokio::net::TcpStream;
+use tokio::sync::{mpsc, oneshot};
+use tokio_util::sync::{CancellationToken, DropGuard};
+
+const MAX_HOPS: usize = 16;
+
+/// Os dados protegidos continuam válidos mesmo se outra tarefa entrou em pânico com a trava.
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Conexão vinda de um forward remoto, ainda não aceita.
+pub(crate) struct Incoming {
+    pub channel: Channel<Msg>,
+    pub reply: ChannelOpenHandle,
+}
+
+type Listeners = HashMap<u32, Vec<(String, mpsc::Sender<Incoming>)>>;
+
+/// Para onde vão as conexões que o servidor abre em portas encaminhadas por esta sessão.
+#[derive(Default)]
+pub(crate) struct RemoteForwards(Mutex<Listeners>);
+
+impl RemoteForwards {
+    fn find(&self, address: &str, port: u32) -> Option<mpsc::Sender<Incoming>> {
+        let map = lock(&self.0);
+        let list = map.get(&port)?;
+        list.iter()
+            .find(|(a, _)| a == address)
+            .or(list.first())
+            .map(|(_, tx)| tx.clone())
+    }
+}
+
+/// Registro de uma porta encaminhada; some ao ser descartado.
+pub(crate) struct Registration {
+    forwards: Arc<RemoteForwards>,
+    address: String,
+    port: u32,
+}
+
+impl Drop for Registration {
+    fn drop(&mut self) {
+        let mut map = lock(&self.forwards.0);
+        if let Some(list) = map.get_mut(&self.port) {
+            list.retain(|(a, _)| *a != self.address);
+            if list.is_empty() {
+                map.remove(&self.port);
+            }
+        }
+    }
+}
+
+pub(crate) struct ClientHandler {
+    address: String,
+    port: u16,
+    known: Vec<PublicKey>,
+    delegate: Arc<dyn SshDelegate>,
+    kill: CancellationToken,
+    waiting: Arc<AtomicBool>,
+    reason: Arc<Mutex<Option<String>>>,
+    forwards: Arc<RemoteForwards>,
+    /// O russh descarta o handler quando a tarefa da sessão termina, antes de soltar os canais.
+    _closed: DropGuard,
+}
+
+impl ClientHandler {
+    async fn ask(&self, key: &PublicKey) -> Result<()> {
+        let info = hostkey::info(&self.address, self.port, key)?;
+        match self.delegate.confirm_new_key(info.clone()).await? {
+            HostKeyDecision::Accept => self.delegate.remember_key(info).await,
+            HostKeyDecision::Reject => Err(Error::new(
+                ErrorCode::HostKeyUnknown,
+                format!(
+                    "the server key of {}:{} was not accepted",
+                    self.address, self.port
+                ),
+            )
+            .with_detail(format!("{} {}", info.algorithm, info.fingerprint))),
+        }
+    }
+}
+
+impl client::Handler for ClientHandler {
+    type Error = HandlerError;
+
+    async fn check_server_key(
+        &mut self,
+        key: &PublicKeyOrCertificate,
+    ) -> Result<bool, HandlerError> {
+        let key = key.public_key();
+        match hostkey::check(&self.address, self.port, &self.known, &key) {
+            Verdict::Known => Ok(true),
+            Verdict::Changed(e) => Err(HandlerError::App(e)),
+            Verdict::Unknown => {
+                let _waiting = Waiting::start(&self.waiting);
+                tokio::select! {
+                    r = self.ask(&key) => r.map(|()| true).map_err(HandlerError::App),
+                    () = self.kill.cancelled() => Err(HandlerError::App(Error::cancelled())),
+                }
+            }
+        }
+    }
+
+    async fn server_channel_open_forwarded_tcpip(
+        &mut self,
+        channel: Channel<Msg>,
+        connected_address: &str,
+        connected_port: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> Result<(), HandlerError> {
+        // Sem destino, ou com a fila cheia, `reply` é descartado e o russh recusa o canal.
+        if let Some(tx) = self.forwards.find(connected_address, connected_port) {
+            let _ = tx.try_send(Incoming { channel, reply });
+        }
+        Ok(())
+    }
+
+    async fn disconnected(
+        &mut self,
+        reason: DisconnectReason<HandlerError>,
+    ) -> Result<(), HandlerError> {
+        let text = match reason {
+            DisconnectReason::ReceivedDisconnect(info) => {
+                format!("closed by the server: {}", info.message)
+            }
+            DisconnectReason::Error(e) => Error::from(e).message,
+        };
+        *lock(&self.reason) = Some(text);
+        Ok(())
+    }
+}
+
+/// Suspende o prazo do handshake enquanto a decisão está com o usuário ou com o agent.
+pub(crate) struct Waiting<'a>(&'a AtomicBool);
+
+impl<'a> Waiting<'a> {
+    pub fn start(flag: &'a AtomicBool) -> Self {
+        flag.store(true, Ordering::Relaxed);
+        Self(flag)
+    }
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Relaxed);
+    }
+}
+
+async fn with_deadline<T>(
+    limit: Duration,
+    paused: &AtomicBool,
+    work: impl Future<Output = Result<T>>,
+) -> Result<T> {
+    const TICK: Duration = Duration::from_millis(250);
+    tokio::pin!(work);
+    let mut left = limit;
+    loop {
+        tokio::select! {
+            r = &mut work => return r,
+            () = tokio::time::sleep(TICK.min(left)) => {
+                if !paused.load(Ordering::Relaxed) {
+                    left = left.saturating_sub(TICK);
+                    if left.is_zero() {
+                        return Err(timeout("SSH handshake"));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Uma sessão SSH autenticada, com os saltos que a sustentam.
+pub(crate) struct Session {
+    handle: client::Handle<ClientHandler>,
+    /// Dispara quando a tarefa da sessão terminou, por qualquer motivo.
+    pub closed: CancellationToken,
+    kill: CancellationToken,
+    reason: Arc<Mutex<Option<String>>>,
+    forwards: Arc<RemoteForwards>,
+    via: Option<Arc<Session>>,
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.kill.cancel();
+    }
+}
+
+fn flatten<'a>(target: &'a SshTarget, hops: &mut Vec<&'a SshTarget>) -> Result<()> {
+    for jump in &target.jumps {
+        flatten(jump, hops)?;
+    }
+    hops.push(target);
+    if hops.len() > MAX_HOPS {
+        return Err(Error::invalid("too many jump hosts"));
+    }
+    Ok(())
+}
+
+async fn dial(address: &str, port: u16, limit: Duration) -> Result<TcpStream> {
+    let host = address.trim_start_matches('[').trim_end_matches(']');
+    let addresses: Vec<_> = tokio::time::timeout(limit, tokio::net::lookup_host((host, port)))
+        .await
+        .map_err(|_| timeout("name resolution"))?
+        .map_err(|e| {
+            Error::new(ErrorCode::Network, format!("could not resolve {host}"))
+                .with_detail(e.to_string())
+        })?
+        .collect();
+    // Divide o prazo para que um endereço inalcançável (IPv6 sem rota) não consuma o dos outros.
+    let each = limit / u32::try_from(addresses.len().max(1)).unwrap_or(1);
+    let mut last = Error::new(ErrorCode::Network, format!("no address found for {host}"));
+    for addr in addresses {
+        match tokio::time::timeout(each, TcpStream::connect(addr)).await {
+            Ok(Ok(stream)) => {
+                stream.set_nodelay(true)?;
+                return Ok(stream);
+            }
+            Ok(Err(e)) => {
+                last = Error::new(ErrorCode::Network, format!("could not connect to {addr}"))
+                    .with_detail(e.to_string());
+            }
+            Err(_) => last = timeout(&format!("connecting to {addr}")),
+        }
+    }
+    Err(last)
+}
+
+impl Session {
+    pub async fn establish(
+        target: &SshTarget,
+        delegate: &Arc<dyn SshDelegate>,
+        options: &SshOptions,
+    ) -> Result<Arc<Self>> {
+        let mut hops = Vec::new();
+        flatten(target, &mut hops)?;
+        let many = hops.len() > 1;
+        let mut via: Option<Arc<Session>> = None;
+        for hop in hops {
+            let result = async {
+                let limit = options.connect_timeout;
+                let stream: BoxStream = match &via {
+                    None => Box::new(dial(&hop.address, hop.port, limit).await?),
+                    Some(prev) => {
+                        tokio::time::timeout(limit, prev.open_tcp(&hop.address, hop.port))
+                            .await
+                            .map_err(|_| timeout("connecting through the jump host"))??
+                    }
+                };
+                Self::handshake(stream, hop, delegate, options).await
+            }
+            .await;
+            let mut session = result.map_err(|mut e: Error| {
+                if many {
+                    e.message = format!("{}: {}", hop.label, e.message);
+                }
+                e
+            })?;
+            session.via = via.take();
+            via = Some(Arc::new(session));
+        }
+        via.ok_or_else(connection_lost)
+    }
+
+    async fn handshake(
+        stream: BoxStream,
+        hop: &SshTarget,
+        delegate: &Arc<dyn SshDelegate>,
+        options: &SshOptions,
+    ) -> Result<Self> {
+        let known = hostkey::parse_known(&delegate.known_keys(&hop.address, hop.port).await?)?;
+        let mut config = client::Config::default();
+        config.client_id =
+            SshId::Standard(concat!("SSH-2.0-Hostdeck_", env!("CARGO_PKG_VERSION")).into());
+        config.preferred = hostkey::preferred(&known);
+        config.keepalive_interval =
+            (hop.keepalive_secs > 0).then(|| Duration::from_secs(hop.keepalive_secs.into()));
+        config.keepalive_max = 3;
+
+        let kill = CancellationToken::new();
+        // Se este future for abandonado, a tarefa que o russh já criou termina junto.
+        let abandon = kill.clone().drop_guard();
+        let closed = CancellationToken::new();
+        let waiting = Arc::new(AtomicBool::new(false));
+        let reason = Arc::new(Mutex::new(None));
+        let forwards = Arc::new(RemoteForwards::default());
+        let handler = ClientHandler {
+            address: hop.address.clone(),
+            port: hop.port,
+            known,
+            delegate: delegate.clone(),
+            kill: kill.clone(),
+            waiting: waiting.clone(),
+            reason: reason.clone(),
+            forwards: forwards.clone(),
+            _closed: closed.clone().drop_guard(),
+        };
+        let stream = Guarded::transport(stream, kill.clone());
+        let handle = with_deadline(options.handshake_timeout, &waiting, async {
+            let mut handle = client::connect_stream(Arc::new(config), stream, handler)
+                .await
+                .map_err(Error::from)?;
+            auth::authenticate(&mut handle, hop, delegate, options, &waiting, &reason).await?;
+            Ok(handle)
+        })
+        .await?;
+        abandon.disarm();
+        Ok(Self {
+            handle,
+            closed,
+            kill,
+            reason,
+            forwards,
+            via: None,
+        })
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.closed.is_cancelled()
+    }
+
+    pub fn close_reason(&self) -> Error {
+        let mut e = connection_lost();
+        e.detail = lock(&self.reason).clone();
+        e
+    }
+
+    /// Encerra com aviso ao servidor e garante o fim da tarefa mesmo se a rede não responder.
+    pub async fn shutdown(&self) {
+        let mut next = Some(self);
+        while let Some(session) = next {
+            let _ = tokio::time::timeout(Duration::from_secs(1), async {
+                let _ = session
+                    .handle
+                    .disconnect(Disconnect::ByApplication, "", "")
+                    .await;
+                session.closed.cancelled().await;
+            })
+            .await;
+            session.kill.cancel();
+            next = session.via.as_deref();
+        }
+    }
+
+    /// Ida e volta medida por um pedido respondido pelo próprio servidor SSH.
+    pub async fn ping(&self) -> Option<Duration> {
+        let start = Instant::now();
+        self.handle.send_ping().await.ok()?;
+        (!self.is_closed()).then(|| start.elapsed())
+    }
+
+    /// A abertura roda em tarefa própria: se quem pediu desistir, o canal confirmado depois é fechado
+    /// em vez de ficar aberto no servidor.
+    async fn open<F, Fut>(self: &Arc<Self>, open: F) -> Result<OpenChannel>
+    where
+        F: FnOnce(Arc<Self>) -> Fut + Send + 'static,
+        Fut: Future<Output = Result<Channel<Msg>, russh::Error>> + Send,
+    {
+        let (tx, rx) = oneshot::channel();
+        let session = self.clone();
+        tokio::spawn(async move {
+            let closed = session.closed.clone();
+            let result = tokio::select! {
+                r = open(session) => r.map(|c| OpenChannel::new(c, closed)).map_err(from_russh),
+                () = closed.cancelled() => Err(connection_lost()),
+            };
+            let _ = tx.send(result);
+        });
+        rx.await.map_err(|_| connection_lost())?
+    }
+
+    pub async fn open_session(self: &Arc<Self>) -> Result<OpenChannel> {
+        self.open(|s| async move { s.handle.channel_open_session().await })
+            .await
+    }
+
+    pub async fn open_tcp(self: &Arc<Self>, address: &str, port: u16) -> Result<BoxStream> {
+        let address = address.to_owned();
+        let channel = self
+            .open(move |s| async move {
+                s.handle
+                    .channel_open_direct_tcpip(address, port.into(), "127.0.0.1", 0)
+                    .await
+            })
+            .await?;
+        self.stream(channel)
+    }
+
+    pub async fn open_subsystem(self: &Arc<Self>, name: &str) -> Result<BoxStream> {
+        let mut channel = self.open_session().await?;
+        channel
+            .get()?
+            .request_subsystem(true, name)
+            .await
+            .map_err(from_russh)?;
+        channel.expect_success(&format!("subsystem {name}")).await?;
+        self.stream(channel)
+    }
+
+    fn stream(&self, channel: OpenChannel) -> Result<BoxStream> {
+        Ok(self.wrap(channel.into_channel()?))
+    }
+
+    pub fn wrap(&self, channel: Channel<Msg>) -> BoxStream {
+        Box::new(Guarded::channel(channel.into_stream(), self.closed.clone()))
+    }
+
+    fn register(&self, address: &str, port: u32, tx: mpsc::Sender<Incoming>) -> Registration {
+        lock(&self.forwards.0)
+            .entry(port)
+            .or_default()
+            .push((address.to_owned(), tx));
+        Registration {
+            forwards: self.forwards.clone(),
+            address: address.to_owned(),
+            port,
+        }
+    }
+
+    /// Pede ao servidor que escute em `address:port` (0 = ele escolhe) e devolve a porta efetiva.
+    pub async fn listen(
+        &self,
+        address: &str,
+        port: u16,
+        tx: mpsc::Sender<Incoming>,
+    ) -> Result<(u16, Registration)> {
+        // Registrar antes evita recusar uma conexão que chegue junto com a confirmação.
+        let early = (port != 0).then(|| self.register(address, port.into(), tx.clone()));
+        let bound = tokio::time::timeout(
+            Duration::from_secs(15),
+            self.handle.tcpip_forward(address, port.into()),
+        )
+        .await
+        .map_err(|_| timeout("remote port forwarding"))?
+        .map_err(|e| match e {
+            russh::Error::RequestDenied => Error::new(
+                ErrorCode::PermissionDenied,
+                format!("the server refused to listen on port {port}"),
+            ),
+            e => from_russh(e),
+        })?;
+        if let Some(registration) = early {
+            return Ok((port, registration));
+        }
+        let port = u16::try_from(bound)
+            .ok()
+            .filter(|p| *p != 0)
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorCode::Network,
+                    "the server did not report the chosen port",
+                )
+            })?;
+        Ok((port, self.register(address, port.into(), tx)))
+    }
+
+    pub async fn unlisten(&self, address: &str, port: u16) {
+        let _ = tokio::time::timeout(
+            Duration::from_secs(3),
+            self.handle.cancel_tcpip_forward(address, port.into()),
+        )
+        .await;
+    }
+}
