@@ -1,0 +1,424 @@
+//! OAuth 2.0 com PKCE no navegador do sistema e retorno por loopback (RFC 8252).
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use futures::future::BoxFuture;
+use hostdeck_core::sync::OAuthService;
+use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use reqwest::{Client, StatusCode, Url};
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::{Mutex, mpsc};
+use tokio_util::sync::CancellationToken;
+
+use crate::provider::http;
+
+/// Tempo para o usuário concluir a autorização no navegador.
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
+
+/// Chamado sempre que o serviço troca o refresh token (o OneDrive troca a cada uso).
+pub type TokenSaver = Arc<dyn Fn(Secret) -> BoxFuture<'static, Result<()>> + Send + Sync>;
+
+/// Registro do app em um serviço. Veja `docs/oauth-setup.md`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OAuthClient {
+    pub client_id: String,
+    /// O Google exige um "segredo" também em apps instalados; ele não é confidencial.
+    #[serde(default)]
+    pub client_secret: Option<Secret>,
+    /// Porta fixa de retorno. O Dropbox só aceita endereços cadastrados com a porta exata.
+    #[serde(default)]
+    pub redirect_port: Option<u16>,
+    /// Substitui os endereços do serviço (testes e nuvens nacionais).
+    #[serde(default)]
+    pub endpoints: Option<Endpoints>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Endpoints {
+    pub authorize: String,
+    pub token: String,
+    pub api: String,
+    /// Host de upload e download.
+    pub content: String,
+}
+
+/// Configuração injetada pelo app. Serviço ausente fica indisponível.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OAuthClients {
+    pub google_drive: Option<OAuthClient>,
+    pub dropbox: Option<OAuthClient>,
+    pub one_drive: Option<OAuthClient>,
+}
+
+impl OAuthClients {
+    fn slot(&self, service: OAuthService) -> Option<&OAuthClient> {
+        match service {
+            OAuthService::GoogleDrive => &self.google_drive,
+            OAuthService::Dropbox => &self.dropbox,
+            OAuthService::OneDrive => &self.one_drive,
+        }
+        .as_ref()
+        .filter(|c| !c.client_id.is_empty())
+    }
+
+    pub fn configured(&self) -> Vec<OAuthService> {
+        [
+            OAuthService::GoogleDrive,
+            OAuthService::Dropbox,
+            OAuthService::OneDrive,
+        ]
+        .into_iter()
+        .filter(|s| self.slot(*s).is_some())
+        .collect()
+    }
+
+    pub fn get(&self, service: OAuthService) -> Result<&OAuthClient> {
+        self.slot(service).ok_or_else(|| {
+            Error::new(
+                ErrorCode::Unsupported,
+                "this build has no client id for the service",
+            )
+        })
+    }
+}
+
+/// Porta cadastrada no Dropbox quando a configuração não define outra.
+pub const DROPBOX_REDIRECT_PORT: u16 = 48653;
+
+struct Service {
+    endpoints: Endpoints,
+    scope: &'static str,
+    extra: &'static [(&'static str, &'static str)],
+    redirect_host: &'static str,
+    default_port: u16,
+}
+
+fn service(kind: OAuthService) -> Service {
+    let endpoints = |authorize: &str, token: &str, api: &str, content: &str| Endpoints {
+        authorize: authorize.into(),
+        token: token.into(),
+        api: api.into(),
+        content: content.into(),
+    };
+    match kind {
+        OAuthService::GoogleDrive => Service {
+            endpoints: endpoints(
+                "https://accounts.google.com/o/oauth2/v2/auth",
+                "https://oauth2.googleapis.com/token",
+                "https://www.googleapis.com",
+                "https://www.googleapis.com",
+            ),
+            scope: "https://www.googleapis.com/auth/drive.file",
+            // Sem `prompt=consent` o Google só devolve refresh token na primeira autorização.
+            extra: &[("access_type", "offline"), ("prompt", "consent")],
+            redirect_host: "127.0.0.1",
+            default_port: 0,
+        },
+        OAuthService::Dropbox => Service {
+            endpoints: endpoints(
+                "https://www.dropbox.com/oauth2/authorize",
+                "https://api.dropboxapi.com/oauth2/token",
+                "https://api.dropboxapi.com",
+                "https://content.dropboxapi.com",
+            ),
+            scope: "files.metadata.read files.content.read files.content.write",
+            extra: &[("token_access_type", "offline")],
+            redirect_host: "localhost",
+            default_port: DROPBOX_REDIRECT_PORT,
+        },
+        OAuthService::OneDrive => Service {
+            endpoints: endpoints(
+                "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+                "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+                "https://graph.microsoft.com",
+                "https://graph.microsoft.com",
+            ),
+            scope: "Files.ReadWrite.AppFolder offline_access",
+            extra: &[],
+            // A Microsoft ignora a porta só para "localhost".
+            redirect_host: "localhost",
+            default_port: 0,
+        },
+    }
+}
+
+#[derive(Deserialize)]
+struct TokenAnswer {
+    access_token: Secret,
+    #[serde(default)]
+    refresh_token: Option<Secret>,
+    #[serde(default)]
+    expires_in: Option<u64>,
+}
+
+pub(crate) fn expired() -> Error {
+    Error::new(ErrorCode::AuthFailed, "cloud authorization is required")
+        .with_detail(crate::detail::OAUTH_EXPIRED)
+}
+
+async fn request_token(
+    http: &Client,
+    url: &str,
+    client: &OAuthClient,
+    fields: &[(&str, &str)],
+) -> Result<TokenAnswer> {
+    let mut form = fields.to_vec();
+    form.push(("client_id", &client.client_id));
+    if let Some(secret) = &client.client_secret {
+        form.push(("client_secret", secret.expose()));
+    }
+    let response = http
+        .post(url)
+        .form(&form)
+        .send()
+        .await
+        .map_err(|e| http::network(&e))?;
+    match response.status() {
+        s if s.is_success() => http::json(response).await,
+        // Token revogado, vencido ou código inválido.
+        StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED => Err(expired()),
+        s => Err(Error::new(
+            ErrorCode::Network,
+            format!("authorization server answered HTTP {}", s.as_u16()),
+        )),
+    }
+}
+
+fn random_token() -> Result<Secret> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|_| Error::internal("system random source unavailable"))?;
+    Ok(Secret::new(URL_SAFE_NO_PAD.encode(bytes)))
+}
+
+/// Executa a autorização completa e devolve o refresh token.
+///
+/// `open_url` deve abrir o endereço no navegador do sistema, nunca em uma WebView do app.
+pub async fn authorize(
+    kind: OAuthService,
+    client: &OAuthClient,
+    open_url: impl FnOnce(&str) -> Result<()> + Send,
+    cancel: &CancellationToken,
+) -> Result<Secret> {
+    let service = service(kind);
+    let endpoints = client.endpoints.as_ref().unwrap_or(&service.endpoints);
+    let port = client.redirect_port.unwrap_or(service.default_port);
+    let listener = TcpListener::bind(("127.0.0.1", port)).await.map_err(|e| {
+        Error::new(
+            ErrorCode::Io,
+            format!("could not listen on the redirect port {port}: {}", e.kind()),
+        )
+    })?;
+    let port = listener.local_addr()?.port();
+    // "localhost" pode resolver primeiro para IPv6; sem suporte a ele, o navegador usa o IPv4.
+    let listener6 = TcpListener::bind(("::1", port)).await.ok();
+    let redirect = format!("http://{}:{port}/callback", service.redirect_host);
+
+    let verifier = random_token()?;
+    let state = random_token()?;
+    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.expose()));
+    let mut url = Url::parse(&endpoints.authorize)
+        .map_err(|_| Error::invalid("invalid authorization address"))?;
+    url.query_pairs_mut()
+        .append_pair("response_type", "code")
+        .append_pair("client_id", &client.client_id)
+        .append_pair("redirect_uri", &redirect)
+        .append_pair("scope", service.scope)
+        .append_pair("state", state.expose())
+        .append_pair("code_challenge", &challenge)
+        .append_pair("code_challenge_method", "S256")
+        .extend_pairs(service.extra);
+    open_url(url.as_str())?;
+
+    let code = tokio::select! {
+        biased;
+        () = cancel.cancelled() => return Err(Error::cancelled()),
+        r = tokio::time::timeout(LOGIN_TIMEOUT, wait_for_code(listener, listener6, &state)) => {
+            r.map_err(|_| Error::new(ErrorCode::Timeout, "authorization was not completed"))??
+        }
+    };
+    let http = http::client()?;
+    let fields = [
+        ("grant_type", "authorization_code"),
+        ("code", code.expose()),
+        ("redirect_uri", &redirect),
+        ("code_verifier", verifier.expose()),
+    ];
+    let answer = tokio::select! {
+        biased;
+        () = cancel.cancelled() => return Err(Error::cancelled()),
+        r = request_token(&http, &endpoints.token, client, &fields) => r?,
+    };
+    answer.refresh_token.ok_or_else(|| {
+        Error::new(
+            ErrorCode::AuthFailed,
+            "the service did not grant offline access",
+        )
+    })
+}
+
+/// Atende o navegador até chegar o retorno com o `state` certo. Cada conexão roda à parte porque
+/// navegadores abrem conexões especulativas que nunca enviam nada.
+async fn wait_for_code(v4: TcpListener, v6: Option<TcpListener>, state: &Secret) -> Result<Secret> {
+    let (tx, mut rx) = mpsc::channel(4);
+    let mut tasks = tokio::task::JoinSet::new();
+    loop {
+        let accept6 = async {
+            match &v6 {
+                Some(l) => l.accept().await,
+                None => std::future::pending().await,
+            }
+        };
+        let stream = tokio::select! {
+            Some(result) = rx.recv() => {
+                // Deixa a página de conclusão terminar de ser enviada.
+                return result;
+            }
+            r = v4.accept() => r?.0,
+            r = accept6 => r?.0,
+        };
+        let (tx, state) = (tx.clone(), state.clone());
+        tasks.spawn(async move {
+            let answer = tokio::time::timeout(Duration::from_secs(10), serve(stream, &state)).await;
+            if let Ok(Some(result)) = answer {
+                let _ = tx.send(result).await;
+            }
+        });
+    }
+}
+
+/// `None` para pedidos que não são o retorno esperado (favicon, `state` errado).
+async fn serve(mut stream: TcpStream, state: &Secret) -> Option<Result<Secret>> {
+    let mut data = Vec::new();
+    while !data.windows(4).any(|w| w == b"\r\n\r\n") {
+        let mut chunk = [0u8; 2048];
+        let n = stream.read(&mut chunk).await.ok()?;
+        if n == 0 || data.len() > 16 * 1024 {
+            return None;
+        }
+        data.extend_from_slice(&chunk[..n]);
+    }
+    let head = String::from_utf8(data).ok()?;
+    let target = head.strip_prefix("GET ")?.split(' ').next()?;
+    let url = Url::parse("http://localhost").ok()?.join(target).ok()?;
+    let get = |key: &str| {
+        url.query_pairs()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.into_owned())
+    };
+    let result = if url.path() != "/callback" || get("state").as_deref() != Some(state.expose()) {
+        None
+    } else if let Some(code) = get("code") {
+        Some(Ok(Secret::new(code)))
+    } else {
+        Some(Err(Error::new(
+            ErrorCode::AuthFailed,
+            "authorization was denied",
+        )))
+    };
+    let (status, text) = match &result {
+        Some(Ok(_)) => (
+            "200 OK",
+            "Autoriza&ccedil;&atilde;o conclu&iacute;da. Volte ao Hostdeck. / Done. Return to Hostdeck.",
+        ),
+        Some(Err(_)) => (
+            "200 OK",
+            "Autoriza&ccedil;&atilde;o negada. Volte ao Hostdeck. / Denied. Return to Hostdeck.",
+        ),
+        None => ("404 Not Found", "Not found"),
+    };
+    let body = format!("<!doctype html><title>Hostdeck</title><p>{text}</p>");
+    let answer = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\
+         Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    // O código já foi recebido: falhar ao mostrar a página não invalida a autorização.
+    let _ = stream.write_all(answer.as_bytes()).await;
+    let _ = stream.shutdown().await;
+    result
+}
+
+/// Token de acesso renovado sob demanda.
+pub struct OAuthSession {
+    http: Client,
+    client: OAuthClient,
+    endpoints: Endpoints,
+    save: TokenSaver,
+    tokens: Mutex<Tokens>,
+}
+
+struct Tokens {
+    refresh: Secret,
+    access: Option<(Secret, Instant)>,
+}
+
+impl OAuthSession {
+    pub fn new(
+        kind: OAuthService,
+        client: OAuthClient,
+        refresh_token: Secret,
+        save: TokenSaver,
+    ) -> Result<Self> {
+        let endpoints = client
+            .endpoints
+            .clone()
+            .unwrap_or_else(|| service(kind).endpoints);
+        Ok(Self {
+            http: http::client()?,
+            client,
+            endpoints,
+            save,
+            tokens: Mutex::new(Tokens {
+                refresh: refresh_token,
+                access: None,
+            }),
+        })
+    }
+
+    pub(crate) fn http(&self) -> &Client {
+        &self.http
+    }
+
+    pub(crate) fn endpoints(&self) -> &Endpoints {
+        &self.endpoints
+    }
+
+    pub(crate) async fn access_token(&self) -> Result<Secret> {
+        // A trava cobre a renovação: pedidos simultâneos não gastam o mesmo refresh token.
+        let mut tokens = self.tokens.lock().await;
+        if let Some((token, until)) = &tokens.access
+            && Instant::now() < *until
+        {
+            return Ok(token.clone());
+        }
+        let fields = [
+            ("grant_type", "refresh_token"),
+            ("refresh_token", tokens.refresh.expose()),
+        ];
+        let answer =
+            request_token(&self.http, &self.endpoints.token, &self.client, &fields).await?;
+        if let Some(new) = answer.refresh_token
+            && new != tokens.refresh
+        {
+            tokens.refresh = new.clone();
+            (self.save)(new).await?;
+        }
+        // Renova um minuto antes de vencer.
+        let life = Duration::from_secs(answer.expires_in.unwrap_or(3600).saturating_sub(60));
+        tokens.access = Some((answer.access_token.clone(), Instant::now() + life));
+        Ok(answer.access_token)
+    }
+
+    /// Descarta o token recusado, se ainda for o atual.
+    pub(crate) async fn invalidate(&self, token: &Secret) {
+        let mut tokens = self.tokens.lock().await;
+        if tokens.access.as_ref().is_some_and(|(t, _)| t == token) {
+            tokens.access = None;
+        }
+    }
+}

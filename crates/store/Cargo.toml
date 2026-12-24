@@ -1,0 +1,27 @@
+[package]
+name = "hostdeck-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+keychain = ["hostdeck-vault/keychain"]
+
+[dependencies]
+hostdeck-core.workspace = true
+hostdeck-vault.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+zeroize.workspace = true
+sha2 = { version = "0.11", default-features = false }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+tempfile = "3"
