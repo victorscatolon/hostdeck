@@ -72,6 +72,14 @@ export default {
     emptyBody: "O arquivo não tem entradas Host com nome próprio.", selected: "{n} de {total} selecionados", exists: "já cadastrado", via: "via {hosts}", ignored: "Não importado: {list}",
     run: "Importar {n} host | Importar {n} hosts", done: "{n} host importado | {n} hosts importados",
   },
+  import: {
+    title: "Importar do {name}", action: "Importar", pick: "Escolher arquivo", missing: "{name} não encontrado neste computador", empty: "Nada para importar neste arquivo",
+    selected: "{n} de {total} selecionados", exists: "já cadastrado", via: "via {hosts}", ignored: "Não importado: {list}", unsupported: "O Hostdeck não atende {kind}",
+    unreadable: "A senha está protegida por uma senha mestra e não será importada", run: "Importar {n} item | Importar {n} itens", done: "Importado: {list}",
+    hosts: "{n} host | {n} hosts", databases: "{n} banco | {n} bancos",
+    winscp: { name: "WinSCP", body: "Traz as sessões SFTP e SCP com pastas, túneis e senhas salvas, que vão direto para o cofre. As pastas iniciais de cada sessão não vêm.", missing: "Escolha um WinSCP.ini. Para gerar um, abra o WinSCP e use Ferramentas, Exportar/Fazer backup da configuração." },
+    dbeaver: { name: "DBeaver", body: "Traz as conexões MySQL, MariaDB, PostgreSQL e SQLite com túneis SSH e senhas salvas, que vão direto para o cofre.", missing: "Escolha o data-sources.json, que fica na pasta .dbeaver do projeto." },
+  },
   hostKey: {
     newTitle: "Primeira conexão com este servidor", newBody: "Confira se a impressão digital é a do servidor antes de confiar nele.", server: "Servidor", algorithm: "Algoritmo", fingerprint: "Impressão digital",
     newHow: "Para conferir, peça a quem administra o servidor o resultado de:", accept: "Confiar e conectar", reject: "Não conectar",

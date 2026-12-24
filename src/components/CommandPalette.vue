@@ -115,6 +115,7 @@ const entries = computed<Entry[]>(() => [
   action("newForward", t("tunnel.new"), () => ui.open("forward", { value: newForward() }), undefined, Plus),
   action("newSnippet", t("snippet.new"), () => ui.open("snippet", { value: newSnippet() }), undefined, Plus),
   action("import", t("sshImport.title"), () => ui.open("sshImport", {})),
+  ...(["winscp", "dbeaver"] as const).map((source) => action(`import:${source}`, t("import.title", { name: t(`import.${source}.name`) }), () => ui.open("import", { source }))),
   action("saveWorkspace", t("workspaces.saveCurrent"), async () => {
     const name = await ui.prompt({ title: t("workspaces.saveCurrent"), label: t("common.name") });
     if (name) await saveWorkspace(name);

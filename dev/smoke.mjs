@@ -33,6 +33,28 @@ const type = async (p, sql) => {
 };
 
 const flows = {
+  async "importar: escolhe entre as sessões do WinSCP e os bancos do DBeaver"(p) {
+    const dialog = p.getByRole("dialog");
+    const start = async (name) => {
+      await p.keyboard.press("Control+K");
+      await p.keyboard.type(`importar do ${name}`);
+      await p.keyboard.press("Enter");
+      await dialog.getByRole("listitem").first().waitFor();
+      if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/importar-${name}.png` });
+    };
+    await start("winscp");
+    assert.ok(await dialog.getByRole("checkbox", { name: "site-antigo" }).isDisabled(), "FTP não pode ser escolhido");
+    await dialog.getByRole("checkbox", { name: "Clientes / Loja / loja-interno" }).click();
+    await dialog.getByRole("button", { name: "Importar 1 item" }).click();
+    const [host] = await until(p, "import_run");
+    assert.deepEqual([host.source, host.ids], ["winscp", ["w1"]], "o já cadastrado começa desmarcado");
+    await p.getByText("importado-w1").first().waitFor();
+    await dialog.waitFor({ state: "detached" });
+    await start("dbeaver");
+    await dialog.getByRole("button", { name: "Importar 2 itens" }).click();
+    assert.deepEqual((await until(p, "import_run", 2))[1].ids, ["d1", "d2"]);
+    await p.getByText("importado-d2").first().waitFor();
+  },
   async "terminal: digita, confirma bytes e fecha a sessão"(p) {
     await terminal(p);
     await p.keyboard.type("ls\r");

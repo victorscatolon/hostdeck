@@ -11,6 +11,7 @@ import type { FileEntry } from "@/ipc/bindings/FileEntry";
 import type { FileRef } from "@/ipc/bindings/FileRef";
 import type { FolderChange } from "@/ipc/bindings/FolderChange";
 import type { Forward } from "@/ipc/bindings/Forward";
+import type { ImportEntry } from "@/ipc/bindings/ImportEntry";
 import type { Preferences } from "@/ipc/bindings/Preferences";
 import type { QueryEvent } from "@/ipc/bindings/QueryEvent";
 import type { QueryHistoryItem } from "@/ipc/bindings/QueryHistoryItem";
@@ -239,6 +240,30 @@ export function install() {
       { alias: "cache-01", hostName: "10.20.0.41", port: 2200, user: "deploy", identityFile: null, proxyJump: ["bastion"], ignored: [] },
     ]),
     ssh_config_import: (a) => a.aliases.map((alias: string) => save("host", { ...db.host[0], id: "", name: alias, address: `${alias}.exemplo.com.br`, groupId: null, identityId: null, environment: "none", favorite: false })),
+    import_preview: async (a) => {
+      await wait(150);
+      if (params.has("noimport") && !a.path) fail("notFound", "not found: data-sources.json");
+      const entry = (e: Partial<ImportEntry> & Pick<ImportEntry, "id" | "name" | "target">): ImportEntry => ({ folder: null, via: [], password: "saved", unsupported: null, ignored: [], exists: false, ...e });
+      return a.source === "winscp"
+        ? { path: a.path ?? "C:\\Users\\victor\\AppData\\Roaming\\WinSCP.ini", entries: [
+            entry({ id: "w1", name: "loja-web", folder: "Clientes / Loja", target: "deploy@203.0.113.10:22" }),
+            entry({ id: "w2", name: "loja-interno", folder: "Clientes / Loja", target: "root@10.0.0.5:22", via: ["deploy@203.0.113.10:22"], ignored: ["Proxy"] }),
+            entry({ id: "w3", name: "site-antigo", target: "site@ftp.exemplo.com.br:21", unsupported: "FTP" }),
+            entry({ id: "w4", name: "web-01", target: "deploy@web-01:22", exists: true }),
+          ] }
+        : { path: a.path ?? "C:\\Users\\victor\\AppData\\Roaming\\DBeaverData", entries: [
+            entry({ id: "d1", name: "relatorios", folder: "Clientes", target: "leitura@db.exemplo.com.br:5432/relatorios" }),
+            entry({ id: "d2", name: "legado", target: "root@localhost:3306", via: ["bob@gw.exemplo.com.br:22"], password: "unreadable" }),
+            entry({ id: "d3", name: "erp", target: "erp@10.0.0.9:1521", unsupported: "oracle_thin" }),
+          ] };
+    },
+    import_run: (a) => {
+      for (const id of a.ids) {
+        if (a.source === "winscp") save("host", { ...db.host[0], id: "", name: `importado-${id}`, groupId: null, identityId: null, favorite: false });
+        else save("dbConnection", { ...db.dbConnection[0], id: "", name: `importado-${id}`, hostId: null, favorite: false });
+      }
+      return a.source === "winscp" ? { hosts: a.ids.length, databases: 0 } : { hosts: 0, databases: a.ids.length };
+    },
     ssh_connections: () => [...connections.values()],
     ssh_disconnect: (a) => {
       const info: ConnectionInfo = { hostId: a.hostId, state: { state: "disconnected", reason: null }, latencyMs: null };

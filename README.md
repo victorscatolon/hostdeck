@@ -10,6 +10,7 @@ servidor uma vez e abra terminal, arquivos e bancos a partir dele. Um banco aces
 - **Bancos:** MySQL/MariaDB, PostgreSQL e SQLite, com edição em transação, exportação, importação, EXPLAIN e dump/restore.
 - **Segurança:** dados cifrados com senha mestra (Argon2id, XChaCha20-Poly1305), chave de servidor trocada é bloqueada,
   confirmação digitada para comandos destrutivos em banco.
+- **Importação:** `~/.ssh/config`, sessões do WinSCP e conexões do DBeaver, com senhas e túneis.
 - **Sync opcional** e cifrado de ponta a ponta: pasta local, S3, WebDAV, SFTP, Google Drive, Dropbox e OneDrive.
 
 As imagens usam dados de exemplo.
@@ -52,6 +53,7 @@ No Windows com Docker dentro do WSL, a porta do SSH pode travar com tráfego int
 | `crates/transfer` | SFTP e fila de transferências |
 | `crates/db` | drivers, execução, introspecção, edição |
 | `crates/sync` | provedores e protocolo |
+| `crates/import` | importação do WinSCP e do DBeaver |
 | `src-tauri` | comandos, eventos e ciclo de vida; camada fina |
 | `src` | interface Vue; `src/ipc/commands.ts` é o contrato |
 | `dev` | simulador de IPC e testes no navegador, fora do bundle |

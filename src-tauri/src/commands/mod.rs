@@ -2,6 +2,7 @@
 mod db;
 mod entities;
 mod files;
+mod import;
 mod ssh;
 mod sync;
 mod terminal;
@@ -70,6 +71,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         entities::preferences_set,
         entities::keymap_get,
         entities::keymap_set,
+        import::import_preview,
+        import::import_run,
         ssh::ssh_config_preview,
         ssh::ssh_config_import,
         ssh::ssh_connections,

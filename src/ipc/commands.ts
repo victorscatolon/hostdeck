@@ -33,6 +33,9 @@ import type { QueryHistoryItem } from "./bindings/QueryHistoryItem";
 import type { RowEdit } from "./bindings/RowEdit";
 import type { SavedQuery } from "./bindings/SavedQuery";
 import type { Snippet } from "./bindings/Snippet";
+import type { ImportPreview } from "./bindings/ImportPreview";
+import type { ImportSource } from "./bindings/ImportSource";
+import type { ImportSummary } from "./bindings/ImportSummary";
 import type { SshConfigEntry } from "./bindings/SshConfigEntry";
 import type { SyncConflict } from "./bindings/SyncConflict";
 import type { SyncDevice } from "./bindings/SyncDevice";
@@ -120,6 +123,11 @@ export const sshConfigPreview = (path: string | null) => invoke<SshConfigEntry[]
 /** Importa os aliases escolhidos, criando também os jump hosts necessários. */
 export const sshConfigImport = (path: string | null, aliases: string[]) =>
   invoke<Host[]>("ssh_config_import", { path, aliases });
+/** Hosts do WinSCP ou bancos do DBeaver; `path` nulo procura no local padrão do programa. */
+export const importPreview = (source: ImportSource, path: string | null) => invoke<ImportPreview>("import_preview", { source, path });
+/** Cria os escolhidos, com pastas, hosts de salto e senhas (que vão direto para o cofre). */
+export const importRun = (source: ImportSource, path: string | null, ids: string[]) =>
+  invoke<ImportSummary>("import_run", { source, path, ids });
 export const sshConnections = () => invoke<ConnectionInfo[]>("ssh_connections");
 export const sshDisconnect = (hostId: string) => invoke<void>("ssh_disconnect", { hostId });
 export const sshAnswerHostKey = (requestId: string, accept: boolean) =>

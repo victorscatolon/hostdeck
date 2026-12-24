@@ -1,0 +1,212 @@
+//! Arquivo de origem até o cofre, com dados inventados no formato real dos dois programas.
+#![allow(clippy::unwrap_used)]
+use aes::cipher::{BlockModeEncrypt, KeyIvInit, block_padding::Pkcs7};
+use hostdeck_core::import::{ImportPassword, ImportSource};
+use hostdeck_core::model::{AuthMethodKind, DbConnection, DbDriver, Group, Host};
+use hostdeck_core::{ErrorCode, Secret};
+use hostdeck_store::Store;
+use hostdeck_vault::KdfParams;
+use serde_json::json;
+use std::path::PathBuf;
+use tempfile::TempDir;
+
+async fn new_store() -> (TempDir, Store) {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("deck.db")).await.unwrap();
+    store
+        .create_vault_with(Secret::new("mestra"), KdfParams::INSECURE_FAST)
+        .await
+        .unwrap();
+    (dir, store)
+}
+
+fn hide(text: &str) -> String {
+    let head = [0xFF, 0, u8::try_from(text.len()).unwrap(), 1, 7];
+    let bytes = head.iter().chain(text.as_bytes());
+    bytes.map(|b| format!("{:02X}", !b ^ 0xA3)).collect()
+}
+
+async fn password(store: &Store, id: Option<&String>) -> String {
+    store.secret_get(id.unwrap()).await.unwrap().expose().into()
+}
+
+#[tokio::test]
+async fn winscp() {
+    let (dir, store) = new_store().await;
+    let file = dir.path().join("WinSCP.ini");
+    let text = [
+        "[Configuration\\Security]\r\nUseMasterPassword=0\r\n".to_owned(),
+        // O salto vem depois de quem o usa, e também é uma sessão com nome próprio.
+        format!(
+            "[Sessions\\Clientes/interno]\r\nHostName=10.0.0.5\r\nUserName=root\r\nPassword={}\r\n\
+             Tunnel=1\r\nTunnelHostName=gw\r\nTunnelUserName=ana\r\nTunnelPassword={}\r\n",
+            hide("root10.0.0.5s3nha"),
+            hide("anagwpulo"),
+        ),
+        format!(
+            "[Sessions\\Clientes/Entrada]\r\nHostName=gw\r\nUserName=ana\r\nPassword={}\r\n",
+            hide("anagwpulo")
+        ),
+        "[Sessions\\ftp]\r\nHostName=f\r\nUserName=u\r\nFSProtocol=5\r\nPortNumber=21\r\n".into(),
+        "[Sessions\\mestra]\r\nHostName=m\r\nUserName=u\r\nPassword=A35D00\r\n".into(),
+    ]
+    .concat();
+    std::fs::write(&file, text).unwrap();
+    let source = ImportSource::Winscp;
+    let preview = hostdeck_import::preview(&store, source, Some(file.clone()))
+        .await
+        .unwrap();
+    let by = |name: &str| {
+        preview
+            .entries
+            .iter()
+            .find(|e| e.name == name)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(preview.entries.len(), 4);
+    assert_eq!(by("ftp").unsupported.as_deref(), Some("FTP"));
+    assert_eq!(by("mestra").password, ImportPassword::Unreadable);
+    assert_eq!(by("interno").via, ["ana@gw:22"]);
+    assert_eq!(by("interno").password, ImportPassword::Saved);
+    assert!(preview.entries.iter().all(|e| !e.exists));
+
+    let ids = ["interno", "Entrada", "mestra"].map(|n| by(n).id);
+    let made = hostdeck_import::run(&store, source, Some(file.clone()), &ids)
+        .await
+        .unwrap();
+    assert_eq!(
+        (made.hosts, made.databases),
+        (3, 0),
+        "o salto não é duplicado"
+    );
+    let hosts: Vec<Host> = store.list().await.unwrap();
+    let host = |name: &str| hosts.iter().find(|h| h.name == name).unwrap();
+    assert_eq!(host("interno").jump_host_ids, [host("Entrada").id.clone()]);
+    assert_eq!(
+        password(&store, host("interno").auth.password_secret_id.as_ref()).await,
+        "s3nha"
+    );
+    assert_eq!(
+        password(&store, host("Entrada").auth.password_secret_id.as_ref()).await,
+        "pulo"
+    );
+    assert!(host("mestra").auth.password_secret_id.is_none());
+    assert_eq!(
+        host("mestra").auth.methods[0],
+        AuthMethodKind::Password,
+        "pede ao conectar"
+    );
+    let groups: Vec<Group> = store.list().await.unwrap();
+    assert_eq!(groups.len(), 1);
+    assert_eq!(host("interno").group_id.as_ref(), Some(&groups[0].id));
+    assert!(host("mestra").group_id.is_none());
+
+    let again = hostdeck_import::preview(&store, source, Some(file.clone()))
+        .await
+        .unwrap();
+    let repeated = again.entries.iter().filter(|e| e.exists).count();
+    assert_eq!(repeated, 3);
+    let error = hostdeck_import::run(&store, source, Some(file), &[by("ftp").id]).await;
+    assert_eq!(error.unwrap_err().code, ErrorCode::Unsupported);
+}
+
+#[tokio::test]
+async fn dbeaver() {
+    let (dir, store) = new_store().await;
+    let project = dir.path().join(".dbeaver");
+    std::fs::create_dir(&project).unwrap();
+    let file: PathBuf = project.join("data-sources.json");
+    let tunnel = json!({ "ssh_tunnel": { "enabled": true, "save-password": true, "properties": {
+        "host": "gw", "port": 22, "authType": "PASSWORD", "jumpServer.count": 0
+    } } });
+    let sources = json!({ "folders": {}, "connections": {
+        "a": { "provider": "postgresql", "driver": "postgres-jdbc", "name": "loja", "folder": "Clientes/X",
+               "save-password": true, "read-only": true,
+               "configuration": { "host": "db", "port": "5433", "database": "app", "auth-model": "native", "type": "dev" } },
+        "b": { "provider": "mysql", "driver": "mariaDB", "name": "pelo túnel", "save-password": true,
+               "configuration": { "host": "localhost", "port": "3306", "handlers": tunnel } },
+        "c": { "provider": "sqlite", "driver": "sqlite_jdbc", "name": "arquivo",
+               "configuration": { "database": "C:/dados/x.db" } },
+        "d": { "provider": "oracle", "driver": "oracle_thin", "name": "legado",
+               "configuration": { "host": "o", "port": "1521" } }
+    } });
+    std::fs::write(&file, sources.to_string()).unwrap();
+    let secrets = json!({
+        "a": { "#connection": { "user": "app", "password": "pa" } },
+        "b": { "#connection": { "user": "root", "password": "pb" },
+               "network/ssh_tunnel": { "user": "bob", "password": "ps" } }
+    });
+    let key = *b"\xba\xbb\x4a\x9f\x77\x4a\xb8\x53\xc9\x6c\x2d\x65\x3d\xfe\x54\x4a";
+    let iv = [7u8; 16];
+    let plain = secrets.to_string();
+    let mut body = vec![0; plain.len() + 16];
+    body[..plain.len()].copy_from_slice(plain.as_bytes());
+    let body = cbc::Encryptor::<aes::Aes128>::new(&key.into(), &iv.into())
+        .encrypt_padded::<Pkcs7>(&mut body, plain.len())
+        .unwrap();
+    let config = project.join("credentials-config.json");
+    std::fs::write(&config, [&iv[..], body].concat()).unwrap();
+
+    let source = ImportSource::Dbeaver;
+    let preview = hostdeck_import::preview(&store, source, Some(file.clone()))
+        .await
+        .unwrap();
+    let by = |name: &str| {
+        preview
+            .entries
+            .iter()
+            .find(|e| e.name == name)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(by("loja").target, "app@db:5433/app");
+    assert_eq!(by("pelo túnel").via, ["bob@gw:22"]);
+    assert_eq!(by("legado").unsupported.as_deref(), Some("oracle_thin"));
+    let ids = ["loja", "pelo túnel", "arquivo"].map(|n| by(n).id);
+    let made = hostdeck_import::run(&store, source, Some(file.clone()), &ids)
+        .await
+        .unwrap();
+    assert_eq!((made.hosts, made.databases), (1, 3));
+
+    let list: Vec<DbConnection> = store.list().await.unwrap();
+    let db = |name: &str| list.iter().find(|d| d.name == name).unwrap();
+    let host = store.list::<Host>().await.unwrap().remove(0);
+    assert_eq!(db("pelo túnel").host_id.as_ref(), Some(&host.id));
+    assert_eq!(
+        password(&store, host.auth.password_secret_id.as_ref()).await,
+        "ps"
+    );
+    assert_eq!(
+        password(&store, db("pelo túnel").password_secret_id.as_ref()).await,
+        "pb"
+    );
+    assert_eq!(
+        password(&store, db("loja").password_secret_id.as_ref()).await,
+        "pa"
+    );
+    assert_eq!(db("loja").tags, ["Clientes", "X"]);
+    assert!(db("loja").read_only);
+    assert_eq!(db("arquivo").driver, DbDriver::Sqlite);
+    assert_eq!(db("arquivo").file_path.as_deref(), Some("C:/dados/x.db"));
+    let again = hostdeck_import::preview(&store, source, Some(file.clone()))
+        .await
+        .unwrap();
+    assert_eq!(again.entries.iter().filter(|e| e.exists).count(), 3);
+
+    // Senha mestra no projeto: as conexões continuam visíveis, só as senhas não.
+    std::fs::write(&config, [1u8; 48]).unwrap();
+    let locked = hostdeck_import::preview(&store, source, Some(file.clone()))
+        .await
+        .unwrap();
+    let loja = locked.entries.iter().find(|e| e.name == "loja").unwrap();
+    assert_eq!(loja.password, ImportPassword::Unreadable);
+
+    std::fs::write(&file, "{}").unwrap();
+    let error = hostdeck_import::preview(&store, source, Some(file))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, ErrorCode::InvalidInput);
+    let missing = hostdeck_import::preview(&store, source, Some(dir.path().join("nada"))).await;
+    assert_eq!(missing.unwrap_err().code, ErrorCode::NotFound);
+}

@@ -9,6 +9,7 @@ import type { Forward } from "@/ipc/bindings/Forward";
 import type { Group } from "@/ipc/bindings/Group";
 import type { Host } from "@/ipc/bindings/Host";
 import type { Identity } from "@/ipc/bindings/Identity";
+import type { ImportSource } from "@/ipc/bindings/ImportSource";
 import type { Snippet } from "@/ipc/bindings/Snippet";
 import { toAppError } from "@/lib/errors";
 
@@ -56,6 +57,7 @@ export interface DialogMap {
   snippet: { value: Snippet };
   runSnippet: { snippet: Snippet; hostIds: string[] };
   sshImport: Record<string, never>;
+  import: { source: ImportSource };
   confirm: ConfirmOptions & { resolve: (ok: boolean) => void };
   prompt: PromptOptions & { resolve: (value: string | null) => void };
   danger: { dangers: Danger[]; connection: DbConnection; resolve: (typed: string[] | null) => void };

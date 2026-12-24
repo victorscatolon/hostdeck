@@ -139,6 +139,8 @@ const addItems = computed<MenuItem[]>(() => [
   { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup() }) },
   { separator: true },
   { label: t("sshImport.title"), icon: FileInput, run: () => ui.open("sshImport", {}) },
+  { label: t("import.title", { name: t("import.winscp.name") }), icon: FileInput, run: () => ui.open("import", { source: "winscp" }) },
+  { label: t("import.title", { name: t("import.dbeaver.name") }), icon: FileInput, run: () => ui.open("import", { source: "dbeaver" }) },
 ]);
 
 function setWidth(px: number) {

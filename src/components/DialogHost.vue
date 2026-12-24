@@ -24,6 +24,7 @@ const DIALOGS: Record<DialogName, Component> = {
   snippet: defineAsyncComponent(() => import("@/dialogs/SnippetDialog.vue")),
   runSnippet: defineAsyncComponent(() => import("@/dialogs/RunSnippetDialog.vue")),
   sshImport: defineAsyncComponent(() => import("@/dialogs/SshImportDialog.vue")),
+  import: defineAsyncComponent(() => import("@/dialogs/ImportDialog.vue")),
   hostKeyChanged: defineAsyncComponent(() => import("@/dialogs/HostKeyChangedDialog.vue")),
   pickDatabase: defineAsyncComponent(() => import("@/dialogs/PickDatabaseDialog.vue")),
   dumpRestore: defineAsyncComponent(() => import("@/dialogs/DumpRestoreDialog.vue")),

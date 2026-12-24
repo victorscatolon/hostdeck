@@ -73,6 +73,14 @@ export default {
     emptyBody: "The file has no Host entries with a name of their own.", selected: "{n} of {total} selected", exists: "already added", via: "via {hosts}", ignored: "Not imported: {list}",
     run: "Import {n} host | Import {n} hosts", done: "{n} host imported | {n} hosts imported",
   },
+  import: {
+    title: "Import from {name}", action: "Import", pick: "Choose file", missing: "{name} was not found on this computer", empty: "Nothing to import in this file",
+    selected: "{n} of {total} selected", exists: "already added", via: "via {hosts}", ignored: "Not imported: {list}", unsupported: "Hostdeck does not support {kind}",
+    unreadable: "The password is protected by a master password and will not be imported", run: "Import {n} item | Import {n} items", done: "Imported: {list}",
+    hosts: "{n} host | {n} hosts", databases: "{n} database | {n} databases",
+    winscp: { name: "WinSCP", body: "Brings SFTP and SCP sessions with their folders, tunnels and saved passwords, which go straight to the vault. Each session's starting folders are left out.", missing: "Choose a WinSCP.ini. To create one, open WinSCP and use Tools, Export/Backup Configuration." },
+    dbeaver: { name: "DBeaver", body: "Brings MySQL, MariaDB, PostgreSQL and SQLite connections with their SSH tunnels and saved passwords, which go straight to the vault.", missing: "Choose data-sources.json, found in the project's .dbeaver folder." },
+  },
   hostKey: {
     newTitle: "First connection to this server", newBody: "Check that the fingerprint belongs to the server before trusting it.", server: "Server", algorithm: "Algorithm", fingerprint: "Fingerprint",
     newHow: "To check it, ask the server's administrator for the output of:", accept: "Trust and connect", reject: "Don't connect",

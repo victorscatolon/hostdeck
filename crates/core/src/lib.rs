@@ -3,6 +3,7 @@ pub mod db;
 pub mod error;
 pub mod files;
 pub mod hlc;
+pub mod import;
 pub mod model;
 pub mod secret;
 pub mod ssh;

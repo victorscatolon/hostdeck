@@ -23,6 +23,7 @@ hostdeck-ssh = { path = "crates/ssh" }
 hostdeck-transfer = { path = "crates/transfer" }
 hostdeck-db = { path = "crates/db" }
 hostdeck-sync = { path = "crates/sync" }
+hostdeck-import = { path = "crates/import" }
 async-trait = "0.1"
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }

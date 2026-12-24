@@ -6,6 +6,7 @@ import EnvBadge from "@/components/EnvBadge.vue";
 import HostCard from "@/components/HostCard.vue";
 import UiContextMenu from "@/components/ui/UiContextMenu.vue";
 import UiEmpty from "@/components/ui/UiEmpty.vue";
+import UiMenu from "@/components/ui/UiMenu.vue";
 import type { Host } from "@/ipc/bindings/Host";
 import { databaseMenu, openDatabase } from "@/lib/actions";
 import { newDb, newHost, tagColor } from "@/lib/defaults";
@@ -34,12 +35,16 @@ const direct = computed(() => filter.databases.filter((d) => !d.hostId || !entit
 /** Só tags que filtram algo aqui; as de snippets ficam na tela deles. */
 const tags = computed(() => [...new Set([...entities.lists.host, ...entities.lists.dbConnection].flatMap((x) => x.tags))].sort((a, b) => a.localeCompare(b)));
 const empty = computed(() => entities.loaded && !entities.lists.host.length && !entities.lists.dbConnection.length);
+const importItems = computed(() => [
+  { label: t("sshImport.title"), run: () => ui.open("sshImport", {}) },
+  ...(["winscp", "dbeaver"] as const).map((source) => ({ label: t("import.title", { name: t(`import.${source}.name`) }), run: () => ui.open("import", { source }) })),
+]);
 </script>
 <template>
   <div class="h-full overflow-y-auto">
     <UiEmpty v-if="empty" class="pt-24" :icon="Server" :title="t('deck.emptyTitle')" :body="t('deck.emptyBody')">
       <button type="button" class="btn btn-primary" @click="ui.open('host', { value: newHost() })"><Plus :size="14" aria-hidden="true" />{{ t("host.new") }}</button>
-      <button type="button" class="btn" @click="ui.open('sshImport', {})"><FileInput :size="14" aria-hidden="true" />{{ t("sshImport.title") }}</button>
+      <UiMenu :items="importItems"><button type="button" class="btn"><FileInput :size="14" aria-hidden="true" />{{ t("import.action") }}</button></UiMenu>
       <button type="button" class="btn" @click="ui.open('database', { value: newDb() })"><Database :size="14" aria-hidden="true" />{{ t("db.new") }}</button>
     </UiEmpty>
     <div v-else class="px-5 pb-10 pt-4">

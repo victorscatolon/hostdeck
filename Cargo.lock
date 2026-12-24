@@ -2231,6 +2231,7 @@ dependencies = [
  "futures",
  "hostdeck-core",
  "hostdeck-db",
+ "hostdeck-import",
  "hostdeck-ssh",
  "hostdeck-store",
  "hostdeck-sync",
@@ -2281,6 +2282,22 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+]
+
+[[package]]
+name = "hostdeck-import"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "cbc",
+ "hostdeck-core",
+ "hostdeck-store",
+ "hostdeck-vault",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "zeroize",
 ]
 
 [[package]]
