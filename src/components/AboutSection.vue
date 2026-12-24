@@ -7,12 +7,14 @@ import { useI18n } from "vue-i18n";
 import { updatesEnabled } from "@/ipc/commands";
 import { useSubmit } from "@/lib/use-form";
 import { useTabs } from "@/stores/tabs";
+import LicensesDialog from "@/dialogs/LicensesDialog.vue";
 import UiError from "./ui/UiError.vue";
 import UiProgress from "./ui/UiProgress.vue";
 import UiSpinner from "./ui/UiSpinner.vue";
 
 const { t } = useI18n();
 const { busy, error, submit } = useSubmit();
+const licenses = ref(false);
 const version = ref("");
 const enabled = ref(false);
 const update = shallowRef<Update | null>(null);
@@ -61,4 +63,9 @@ onBeforeUnmount(() => void update.value?.close().catch(() => undefined));
   </div>
   <UiProgress v-if="progress" :done="progress.done" :total="progress.total || null" :label="t('settings.update.install')" />
   <UiError v-if="error" :error="error" inline />
+  <div class="flex items-center gap-3">
+    <p class="min-w-0 flex-1 text-xs text-muted">{{ t("settings.licenses.body") }}</p>
+    <button type="button" class="btn" @click="licenses = true">{{ t("settings.licenses.show") }}</button>
+  </div>
+  <LicensesDialog v-if="licenses" @close="licenses = false" />
 </template>

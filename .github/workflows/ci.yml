@@ -20,6 +20,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      # Fails if a dependency has no licence text to ship.
+      - run: pnpm notices
       - run: pnpm build
 
   rust:

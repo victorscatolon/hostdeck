@@ -27,6 +27,7 @@ pnpm tauri dev
 | `pnpm typecheck`, `pnpm lint`, `pnpm test` | Types, ESLint and the frontend unit tests |
 | `pnpm build` | Production bundle of the frontend, in `dist/` |
 | `pnpm check:bundle` | Checks that `dist/` has no simulator, `eval` or remote resource, and shows its size |
+| `pnpm notices` | Collects the third-party licences the app shows; `pnpm tauri build` runs it |
 | `cargo test --workspace` | Rust tests that need no service |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lints |
 | `cargo fmt --all` | Formatting |
