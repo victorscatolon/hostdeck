@@ -5,7 +5,7 @@ once and open terminal, files and databases from it. A database only reachable f
 
 ![Host deck](docs/screenshots/deck-dark.png)
 
-- **Terminal:** tabs and panes, WebGL with fallback, local, remote and SOCKS5 tunnels, snippets on several hosts, jump hosts.
+- **Terminal:** tabs and panes, command blocks and profiles for local shells, images pasted as files, local, remote and SOCKS5 tunnels, snippets on several hosts, jump hosts.
 - **Files:** two panes, a queue with pause and resume, editing that warns about changes on the server, folder comparison.
 - **Databases:** MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, ClickHouse, MongoDB and Redis. Transactional editing, import,
   EXPLAIN and dump/restore where the database allows it.

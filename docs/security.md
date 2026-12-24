@@ -27,6 +27,10 @@ This describes what the code does today, including what it does not protect. To 
 - Query history is encrypted, limited to the last 5,000 items and never synced.
 - Terminal command history follows the same rules and can be turned off. It reads what the shell shows, so a password that is
   not echoed is never recorded ([ADR 0061](decisions/0061-terminal-command-history.md)).
+- The open tabs, with their folders and unsaved queries, are encrypted and never synced.
+- What a program prints cannot pass for a command or a folder of a local shell: the marks carry a random value
+  ([ADR 0027](decisions/0027-command-blocks.md)). Paths in the output are only opened after a Ctrl+click, and network paths are
+  refused.
 
 The database file, `hostdeck.db`, does not expose names, addresses or credentials. It does show record kinds and random ids,
 device ids, clock values and how many records there are.
@@ -120,7 +124,8 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
   password. Argon2id makes each attempt expensive, but a weak password can fall. The interface asks for at least 10
   characters and does not measure strength.
 - **The provider can withhold data.** It can delete or hide objects, and omitting the newest ones is not detectable.
-- **Joined devices are trusted.** One of them can change a host's address or its startup command for the others.
+- **Joined devices are trusted.** One of them can change a host's address, or the startup command of a host or a
+  terminal profile, for the others.
 - **Files outside the vault are not encrypted**: exports, including those of a password manager after importing them, dumps, downloads and remote files open in an external editor. The
   latter sit in `external-edit` in the data folder until the app closes, or longer if a change could not be uploaded.
 - **The recovery kit, when copied, is not cleared from the clipboard.** Only secrets copied from the vault are.

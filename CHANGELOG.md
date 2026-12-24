@@ -13,7 +13,14 @@ No version has been published yet. This is what the first one will include.
   workspaces and custom keyboard shortcuts. Each host shows the logo of its operating system, detected on the first connection.
 - **Terminal:** SSH and local terminals in tabs and panes, drawn with WebGL when available. Authentication by agent, private
   key, password or keyboard-interactive; jump hosts; snippets that run on several hosts. A side
-  panel with snippets, the commands sent on each host and 31 colour themes.
+  panel with snippets, the commands sent on each host and 31 colour themes. Pasting an image or dropping files gives their paths to the program running in
+  the terminal, such as a coding agent; on a host, the files are sent there first.
+- **Local terminal:** a screen with the shells found on the computer, WSL included, and profiles with folder, startup command and
+  variables. Each command and its output form a block, with exit code and duration, to copy, filter, bookmark or run again; the
+  end of a long command is announced. Tabs show the folder and the git branch. Optional input editor with suggestions,
+  completion and history search. Ctrl+click opens a file named in the output, and typing can go to every terminal of a tab.
+- **Tabs:** reopen the last closed one, keep them on the side and, optionally, find them again when the app opens. A global
+  shortcut can show and hide the window.
 - **Keys:** tokens, API keys, passwords and other secrets, by project and with search. Extra secret fields, expiry dates, one-time
   codes (TOTP) and a password generator. A key can be pasted into a terminal or fill a variable of a snippet, without going
   into the command history.

@@ -30,6 +30,10 @@ and limits are those of the moment of the decision.
 | [0023](0023-terminal-backpressure.md) | Terminal backpressure by acknowledged bytes |
 | [0024](0024-local-terminal.md) | Local terminal with `portable-pty` |
 | [0025](0025-initial-folder-and-command.md) | Initial folder and command of the remote terminal |
+| [0026](0026-pasting-images-in-the-terminal.md) | Images and files pasted in the terminal |
+| [0027](0027-command-blocks.md) | Command blocks in the terminal |
+| [0028](0028-terminal-input-editor.md) | Input editor of the terminal |
+| [0029](0029-terminal-profiles-and-session.md) | Terminal profiles, last session and global shortcut |
 
 ## Files
 
