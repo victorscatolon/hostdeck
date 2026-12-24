@@ -77,6 +77,14 @@ and limits are those of the moment of the decision.
 | [0061](0061-terminal-command-history.md) | Terminal command history |
 | [0062](0062-database-groups.md) | Groups for databases |
 
+## Credentials
+
+| ADR | Decision |
+|---|---|
+| [0080](0080-credentials.md) | Credentials as records of their own |
+| [0081](0081-secrets-in-a-shell.md) | Secrets in a shell |
+| [0082](0082-importing-credentials.md) | Importing credentials |
+
 ## Adding one
 
 Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A
