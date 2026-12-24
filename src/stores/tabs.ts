@@ -1,0 +1,227 @@
+import { defineStore } from "pinia";
+import { computed, ref, shallowRef } from "vue";
+import {
+  findLeaf,
+  leaf,
+  leaves,
+  mapLeaf,
+  neighbor,
+  newId,
+  removeLeaf,
+  resizeSplit,
+  splitLeaf,
+  type Direction,
+  type LayoutNode,
+  type Leaf,
+  type PaneSpec,
+  type SingletonKind,
+  type SplitDir,
+} from "@/lib/layout";
+import type { SavedLayout } from "@/lib/workspace";
+
+export interface Tab {
+  id: string;
+  root: LayoutNode;
+  activeLeaf: string;
+}
+/** O que um painel vivo oferece à casca: estado para salvar e trava de fechamento. */
+export interface PaneHooks {
+  snapshot?: () => PaneSpec;
+  canClose?: () => boolean | Promise<boolean>;
+  find?: () => void;
+  /** Recebe o foco quando o painel vira o ativo. */
+  focus?: () => void;
+  /** Só terminais: escreve no shell (inserir snippet). */
+  insert?: (text: string) => void;
+}
+
+const tabOf = (pane: PaneSpec, id: string = newId()): Tab => {
+  const l = leaf(pane);
+  return { id, root: l, activeLeaf: l.id };
+};
+export const DECK_TAB = "deck";
+
+export const useTabs = defineStore("tabs", () => {
+  // A primeira aba é sempre o deck e não fecha.
+  const tabs = shallowRef<Tab[]>([tabOf({ kind: "deck" }, DECK_TAB)]);
+  const activeId = ref(DECK_TAB);
+  const active = computed(() => tabs.value.find((x) => x.id === activeId.value) ?? tabs.value[0]);
+  const activeLeaf = computed<Leaf | undefined>(() => findLeaf(active.value.root, active.value.activeLeaf));
+  const hooks = new Map<string, PaneHooks>();
+
+  const register = (leafId: string, h: PaneHooks) => {
+    hooks.set(leafId, h);
+    return () => hooks.delete(leafId);
+  };
+  const replace = (tab: Tab) => (tabs.value = tabs.value.map((x) => (x.id === tab.id ? tab : x)));
+  const tabOfLeaf = (leafId: string) => tabs.value.find((x) => findLeaf(x.root, leafId));
+
+  function activate(id: string) {
+    activeId.value = id;
+    requestAnimationFrame(() => hooks.get(active.value.activeLeaf)?.focus?.());
+  }
+  function focusLeaf(leafId: string, takeFocus = false) {
+    const tab = tabOfLeaf(leafId);
+    if (!tab) return;
+    if (tab.activeLeaf !== leafId) replace({ ...tab, activeLeaf: leafId });
+    if (activeId.value !== tab.id) activeId.value = tab.id;
+    if (takeFocus) requestAnimationFrame(() => hooks.get(leafId)?.focus?.());
+  }
+
+  /** Abre em nova aba ou ao lado do painel ativo. */
+  function open(pane: PaneSpec, split?: SplitDir): string {
+    const tab = active.value;
+    if (split && tab.id !== DECK_TAB) {
+      const added = leaf(pane);
+      replace({ ...tab, root: splitLeaf(tab.root, tab.activeLeaf, split, added), activeLeaf: added.id });
+      return added.id;
+    }
+    const created = tabOf(pane);
+    const at = tabs.value.findIndex((x) => x.id === activeId.value);
+    tabs.value = [...tabs.value.slice(0, at + 1), created, ...tabs.value.slice(at + 1)];
+    activeId.value = created.id;
+    return created.activeLeaf;
+  }
+  function openSingleton(kind: SingletonKind) {
+    if (kind === "deck") return activate(DECK_TAB);
+    for (const tab of tabs.value) {
+      const found = leaves(tab.root).find((l) => l.pane.kind === kind);
+      if (found) return focusLeaf(found.id, true);
+    }
+    open({ kind });
+  }
+  function duplicate(leafId: string, dir: SplitDir) {
+    const tab = tabOfLeaf(leafId);
+    const source = tab && findLeaf(tab.root, leafId);
+    if (!tab || !source || tab.id === DECK_TAB) return;
+    const pane = hooks.get(leafId)?.snapshot?.() ?? source.pane;
+    const copy: PaneSpec = pane.kind === "database" ? { ...pane, queries: [] } : structuredClone(pane);
+    const added = leaf(copy);
+    replace({ ...tab, root: splitLeaf(tab.root, leafId, dir, added), activeLeaf: added.id });
+  }
+
+  const mayClose = async (ids: string[]) => {
+    for (const id of ids) {
+      const guard = hooks.get(id)?.canClose;
+      if (!guard) continue;
+      focusLeaf(id);
+      if (!(await guard())) return false;
+    }
+    return true;
+  };
+  const mayCloseAll = () => mayClose(tabs.value.flatMap((x) => leaves(x.root).map((l) => l.id)));
+  function dropTab(id: string) {
+    const at = tabs.value.findIndex((x) => x.id === id);
+    if (at <= 0) return;
+    tabs.value = tabs.value.filter((x) => x.id !== id);
+    if (activeId.value === id) activate(tabs.value[Math.min(at, tabs.value.length - 1)].id);
+  }
+  async function closeTab(id: string) {
+    const tab = tabs.value.find((x) => x.id === id);
+    if (!tab || id === DECK_TAB) return false;
+    if (!(await mayClose(leaves(tab.root).map((l) => l.id)))) return false;
+    dropTab(id);
+    return true;
+  }
+  async function closeLeaf(leafId: string) {
+    if (!(await mayClose([leafId]))) return;
+    const tab = tabOfLeaf(leafId);
+    if (!tab || tab.id === DECK_TAB) return;
+    const root = removeLeaf(tab.root, leafId);
+    if (!root) return dropTab(tab.id);
+    const activeLeafId = tab.activeLeaf === leafId ? leaves(root)[0].id : tab.activeLeaf;
+    replace({ ...tab, root, activeLeaf: activeLeafId });
+    requestAnimationFrame(() => hooks.get(activeLeafId)?.focus?.());
+  }
+  async function closeOthers(id: string) {
+    for (const tab of tabs.value.filter((x) => x.id !== id && x.id !== DECK_TAB)) {
+      if (!(await closeTab(tab.id))) return;
+    }
+  }
+  /** Fecha o que dependia de uma entidade excluída. */
+  function closeWhere(match: (pane: PaneSpec) => boolean) {
+    for (const tab of [...tabs.value]) {
+      for (const l of leaves(tab.root).filter((x) => match(x.pane))) {
+        hooks.delete(l.id);
+        void closeLeaf(l.id);
+      }
+    }
+  }
+
+  function setPane(leafId: string, pane: PaneSpec) {
+    const tab = tabOfLeaf(leafId);
+    if (tab) replace({ ...tab, root: mapLeaf(tab.root, leafId, (l) => ({ ...l, pane })) });
+  }
+  function resize(tabId: string, splitId: string, index: number, delta: number) {
+    const tab = tabs.value.find((x) => x.id === tabId);
+    if (tab) replace({ ...tab, root: resizeSplit(tab.root, splitId, index, delta) });
+  }
+  function focusNeighbor(direction: Direction) {
+    const next = neighbor(active.value.root, active.value.activeLeaf, direction);
+    if (next) focusLeaf(next, true);
+  }
+  function cycle(step: number) {
+    const at = tabs.value.findIndex((x) => x.id === activeId.value);
+    activate(tabs.value[(at + step + tabs.value.length) % tabs.value.length].id);
+  }
+  function selectIndex(index: number) {
+    const tab = tabs.value[index];
+    if (tab) activate(tab.id);
+  }
+  function move(id: string, to: number) {
+    const from = tabs.value.findIndex((x) => x.id === id);
+    const target = Math.max(1, Math.min(to, tabs.value.length - 1));
+    if (from <= 0 || from === target) return;
+    const next = [...tabs.value];
+    next.splice(target, 0, ...next.splice(from, 1));
+    tabs.value = next;
+  }
+
+  function snapshot(): SavedLayout {
+    const fill = (node: LayoutNode): LayoutNode =>
+      node.type === "leaf"
+        ? { ...node, pane: hooks.get(node.id)?.snapshot?.() ?? node.pane }
+        : { ...node, children: node.children.map(fill) };
+    const rest = tabs.value.filter((x) => x.id !== DECK_TAB);
+    return {
+      version: 1,
+      active: rest.findIndex((x) => x.id === activeId.value),
+      tabs: rest.map((x) => ({ root: fill(x.root) })),
+    };
+  }
+  /** Troca todas as abas pelas do workspace; aborta se algum painel recusar fechar. */
+  async function restore(saved: SavedLayout) {
+    if (!(await mayCloseAll())) return false;
+    const restored = saved.tabs.map(({ root }) => ({ id: newId(), root, activeLeaf: leaves(root)[0].id }));
+    tabs.value = [tabs.value[0], ...restored];
+    activeId.value = restored[saved.active]?.id ?? DECK_TAB;
+    return true;
+  }
+
+  return {
+    tabs,
+    activeId,
+    active,
+    activeLeaf,
+    hooks,
+    register,
+    activate,
+    focusLeaf,
+    open,
+    openSingleton,
+    duplicate,
+    mayCloseAll,
+    closeTab,
+    closeLeaf,
+    closeOthers,
+    closeWhere,
+    setPane,
+    resize,
+    focusNeighbor,
+    cycle,
+    selectIndex,
+    move,
+    snapshot,
+    restore,
+  };
+});

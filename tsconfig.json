@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": { "types": ["vite/client", "node"], "allowImportingTsExtensions": true },
+  "include": ["src/**/*.ts", "src/**/*.vue", "dev/**/*.ts", "*.ts"],
+  "exclude": []
+}

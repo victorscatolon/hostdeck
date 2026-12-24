@@ -1,0 +1,49 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import EnvBadge from "@/components/EnvBadge.vue";
+import UiDialog from "@/components/ui/UiDialog.vue";
+import UiEmpty from "@/components/ui/UiEmpty.vue";
+import UiError from "@/components/ui/UiError.vue";
+import type { DbConnection } from "@/ipc/bindings/DbConnection";
+import { fileReadText } from "@/ipc/commands";
+import { baseName } from "@/lib/paths";
+import { useSubmit } from "@/lib/use-form";
+import { useEntities } from "@/stores/entities";
+import { useTabs } from "@/stores/tabs";
+import type { DialogMap } from "@/stores/ui";
+const props = defineProps<DialogMap["pickDatabase"]>();
+const emit = defineEmits<{ close: [] }>();
+const entities = useEntities();
+const { t } = useI18n();
+const { busy, error, submit } = useSubmit();
+// Bancos do mesmo host primeiro: é o caso mais provável.
+const hostId = props.file.side.type === "remote" ? props.file.side.hostId : null;
+const options = computed(() => [...entities.lists.dbConnection].sort((a, b) => Number(b.hostId === hostId) - Number(a.hostId === hostId)));
+const chosen = ref<string>(options.value[0]?.id ?? "");
+const subtitle = (d: DbConnection) => [t(`db.driver.${d.driver}`), d.hostId && t("db.via", { host: entities.hostById.get(d.hostId)?.name ?? "" })].filter(Boolean).join(" ");
+const go = (autoRun: boolean) =>
+  submit(async () => {
+    const { content } = await fileReadText(props.file);
+    useTabs().open({ kind: "database", connectionId: chosen.value, queries: [{ title: baseName(props.file.path), sql: content, savedQueryId: null }], autoRun });
+    emit("close");
+  });
+</script>
+<template>
+  <UiDialog :title="t('runSql.title', { name: baseName(file.path) })" :description="t('runSql.body')" :width="480" @close="emit('close')">
+    <UiEmpty v-if="!options.length" small :title="t('db.none')" :body="t('db.noneBody')" />
+    <div v-else role="radiogroup" :aria-label="t('sidebar.databases')" class="max-h-[46vh] overflow-y-auto rounded-md border border-line">
+      <label v-for="d in options" :key="d.id" class="flex items-center gap-2.5 border-b border-line px-3 py-2 last:border-0" :class="chosen === d.id && 'bg-accent-soft'">
+        <input v-model="chosen" type="radio" name="db" :value="d.id" class="accent-(--accent)" />
+        <span class="min-w-0 flex-1"><span class="block truncate font-medium">{{ d.name }}</span><span class="block truncate text-xs text-muted">{{ subtitle(d) }}</span></span>
+        <EnvBadge :env="entities.dbEnv(d.id)" />
+      </label>
+    </div>
+    <UiError v-if="error" class="mt-3" :error="error" inline />
+    <template #footer>
+      <button type="button" class="btn" @click="emit('close')">{{ t("common.cancel") }}</button>
+      <button type="button" class="btn" :disabled="busy || !chosen" @click="go(false)">{{ t("runSql.open") }}</button>
+      <button type="button" class="btn btn-primary" :disabled="busy || !chosen" @click="go(true)">{{ t("runSql.run") }}</button>
+    </template>
+  </UiDialog>
+</template>

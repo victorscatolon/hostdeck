@@ -1,0 +1,39 @@
+<script setup lang="ts">
+import { computed, defineAsyncComponent, type Component } from "vue";
+import { useConnections } from "@/stores/connections";
+import { useUi, type DialogName } from "@/stores/ui";
+import AuthPromptDialog from "@/dialogs/AuthPromptDialog.vue";
+import ConfirmDialog from "@/dialogs/ConfirmDialog.vue";
+import DangerDialog from "@/dialogs/DangerDialog.vue";
+import HostKeyDialog from "@/dialogs/HostKeyDialog.vue";
+import PromptDialog from "@/dialogs/PromptDialog.vue";
+
+const ui = useUi();
+const connections = useConnections();
+const question = computed(() => connections.questions[0]);
+
+const DIALOGS: Record<DialogName, Component> = {
+  confirm: ConfirmDialog,
+  prompt: PromptDialog,
+  danger: DangerDialog,
+  host: defineAsyncComponent(() => import("@/dialogs/HostDialog.vue")),
+  group: defineAsyncComponent(() => import("@/dialogs/GroupDialog.vue")),
+  identity: defineAsyncComponent(() => import("@/dialogs/IdentityDialog.vue")),
+  database: defineAsyncComponent(() => import("@/dialogs/DatabaseDialog.vue")),
+  forward: defineAsyncComponent(() => import("@/dialogs/ForwardDialog.vue")),
+  snippet: defineAsyncComponent(() => import("@/dialogs/SnippetDialog.vue")),
+  runSnippet: defineAsyncComponent(() => import("@/dialogs/RunSnippetDialog.vue")),
+  sshImport: defineAsyncComponent(() => import("@/dialogs/SshImportDialog.vue")),
+  hostKeyChanged: defineAsyncComponent(() => import("@/dialogs/HostKeyChangedDialog.vue")),
+  pickDatabase: defineAsyncComponent(() => import("@/dialogs/PickDatabaseDialog.vue")),
+  dumpRestore: defineAsyncComponent(() => import("@/dialogs/DumpRestoreDialog.vue")),
+  workspaces: defineAsyncComponent(() => import("@/dialogs/WorkspacesDialog.vue")),
+};
+</script>
+<template>
+  <component :is="DIALOGS[d.name]" v-for="d in ui.dialogs" :key="d.id" v-bind="d.props" @close="ui.close(d.id)" />
+  <template v-if="question">
+    <HostKeyDialog v-if="question.type === 'hostKey'" :key="question.requestId" :info="question.info" @answer="connections.answerKey(question.requestId, $event)" />
+    <AuthPromptDialog v-else :key="question.requestId" :prompt="question.prompt" @answer="connections.answerPrompt(question.requestId, $event)" />
+  </template>
+</template>

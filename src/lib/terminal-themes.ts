@@ -1,0 +1,69 @@
+import type { ITheme } from "@xterm/xterm";
+
+const dark: ITheme = {
+  background: "#0f1516",
+  foreground: "#dbe4e4",
+  cursor: "#4dbdab",
+  cursorAccent: "#0f1516",
+  selectionBackground: "#2b5a54",
+  black: "#1f2a2c",
+  red: "#ee7f76",
+  green: "#8fc77f",
+  yellow: "#e2b45c",
+  blue: "#7db0e4",
+  magenta: "#d694bd",
+  cyan: "#5fc6b6",
+  white: "#c9d4d5",
+  brightBlack: "#74888b",
+  brightRed: "#f79d95",
+  brightGreen: "#acd99d",
+  brightYellow: "#f0ca82",
+  brightBlue: "#a3c9f0",
+  brightMagenta: "#e6b3d2",
+  brightCyan: "#8adccf",
+  brightWhite: "#f1f6f6",
+};
+const light: ITheme = {
+  background: "#f5f8f8",
+  foreground: "#152022",
+  cursor: "#0a6e61",
+  cursorAccent: "#f5f8f8",
+  selectionBackground: "#bcdcd6",
+  black: "#152022",
+  red: "#b0261f",
+  green: "#2f6b22",
+  yellow: "#7a5200",
+  blue: "#1d5a94",
+  magenta: "#8a3b66",
+  cyan: "#0a6e61",
+  white: "#55666a",
+  brightBlack: "#5c6c70",
+  brightRed: "#c4372f",
+  brightGreen: "#3b7d2c",
+  brightYellow: "#8a5f00",
+  brightBlue: "#2a6cad",
+  brightMagenta: "#a04a7a",
+  brightCyan: "#127c6e",
+  brightWhite: "#2f3f42",
+};
+const contrast: ITheme = {
+  ...dark,
+  background: "#000000",
+  foreground: "#ffffff",
+  cursor: "#ffffff",
+  cursorAccent: "#000000",
+  selectionBackground: "#2f6f66",
+  brightBlack: "#9fb0b3",
+  white: "#e6eded",
+  brightWhite: "#ffffff",
+};
+
+/** "hostdeck" acompanha o tema do app; os outros são fixos. */
+export const TERMINAL_THEMES = ["hostdeck", "dark", "light", "contrast"] as const;
+
+export function terminalTheme(name: string, appDark: boolean): ITheme {
+  if (name === "dark") return dark;
+  if (name === "light") return light;
+  if (name === "contrast") return contrast;
+  return appDark ? dark : light;
+}

@@ -1,0 +1,132 @@
+<script setup lang="ts">
+import { open } from "@tauri-apps/plugin-dialog";
+import { computed, reactive, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import SecretInput from "@/components/SecretInput.vue";
+import UiColor from "@/components/ui/UiColor.vue";
+import UiDialog from "@/components/ui/UiDialog.vue";
+import UiError from "@/components/ui/UiError.vue";
+import UiField from "@/components/ui/UiField.vue";
+import UiSelect from "@/components/ui/UiSelect.vue";
+import UiSpinner from "@/components/ui/UiSpinner.vue";
+import UiSwitch from "@/components/ui/UiSwitch.vue";
+import UiTags from "@/components/ui/UiTags.vue";
+import type { DbConnection } from "@/ipc/bindings/DbConnection";
+import type { DbDriver } from "@/ipc/bindings/DbDriver";
+import type { Environment } from "@/ipc/bindings/Environment";
+import type { TlsMode } from "@/ipc/bindings/TlsMode";
+import { dbTest } from "@/ipc/commands";
+import { DEFAULT_PORT } from "@/lib/defaults";
+import { envOptions, hostOptions } from "@/lib/options";
+import { saveWithSecrets, secretDraft } from "@/lib/secrets";
+import { useSubmit } from "@/lib/use-form";
+import { useEntities } from "@/stores/entities";
+
+const props = defineProps<{ value: DbConnection }>();
+const emit = defineEmits<{ close: [] }>();
+const entities = useEntities();
+const { t } = useI18n();
+const saving = useSubmit();
+const testing = useSubmit();
+const form = reactive<DbConnection>({ ...props.value, tags: [...props.value.tags] });
+const password = ref(secretDraft(props.value.passwordSecretId));
+const touched = ref(false);
+const tested = ref<string | null>(null);
+const sqlite = computed(() => form.driver === "sqlite");
+
+const drivers = (["postgres", "mysql", "sqlite"] as const).map((v) => ({ value: v, label: t(`db.driver.${v}`) }));
+const tls = (["disabled", "preferred", "required", "verifyCa", "verifyFull"] as const).map((v) => ({ value: v, label: t(`db.tls.${v}`) }));
+const envs = envOptions();
+const hosts = hostOptions();
+const tunnel = computed(() => [{ value: "", label: t("db.direct") }, ...hosts.value]);
+watch(() => form.driver, (now, before) => {
+  if (form.port === DEFAULT_PORT[before] || !form.port) form.port = DEFAULT_PORT[now];
+});
+watch([form, password], () => (tested.value = null), { deep: true });
+
+const invalid = computed(() => ({
+  name: !form.name.trim(),
+  file: sqlite.value && !form.filePath?.trim(),
+  address: !sqlite.value && !form.address.trim(),
+  port: !sqlite.value && (!Number.isInteger(form.port) || form.port < 1 || form.port > 65535),
+  username: !sqlite.value && !form.username.trim(),
+}));
+const valid = computed(() => !Object.values(invalid.value).some(Boolean));
+const text = (e: Event) => (e.target as HTMLInputElement).value;
+const clean = (): DbConnection => ({
+  ...form,
+  name: form.name.trim(),
+  address: form.address.trim(),
+  username: form.username.trim(),
+  database: form.database?.trim() || null,
+  caCertPath: form.caCertPath?.trim() || null,
+  // SQLite é um arquivo local: túnel e TLS não se aplicam.
+  ...(sqlite.value ? { hostId: null, tls: "disabled" as const } : { filePath: null }),
+});
+async function pick(field: "filePath" | "caCertPath") {
+  const path = await open({ multiple: false });
+  if (path) form[field] = path;
+}
+const test = () => {
+  touched.value = true;
+  if (!valid.value) return;
+  void testing.submit(async () => {
+    tested.value = null;
+    const removed = password.value.removed ? { passwordSecretId: null } : {};
+    tested.value = await dbTest({ ...clean(), ...removed }, password.value.value || null);
+  });
+};
+const save = () => {
+  touched.value = true;
+  if (!valid.value) return;
+  void saving.submit(async () => {
+    await saveWithSecrets([password.value], ([passwordSecretId]) => entities.save("dbConnection", { ...clean(), passwordSecretId }));
+    emit("close");
+  });
+};
+</script>
+<template>
+  <UiDialog :title="t(value.id ? 'db.edit' : 'db.new')" :width="620" @close="$emit('close')">
+    <form id="db-form" class="flex flex-col gap-4" novalidate @submit.prevent="save">
+      <div class="grid grid-cols-[1fr_1fr_90px] gap-x-4 gap-y-3">
+        <UiField v-slot="{ id }" :label="t('db.driverLabel')"><UiSelect :id="id" :model-value="form.driver" :options="drivers" @update:model-value="form.driver = $event as DbDriver" /></UiField>
+        <UiField v-slot="{ id, invalid: bad }" class="col-span-2" :label="t('common.name')" :error="touched && invalid.name ? t('form.required') : null"><input :id="id" v-model="form.name" type="text" class="field" autocomplete="off" :aria-invalid="bad" /></UiField>
+        <template v-if="sqlite">
+          <UiField v-slot="{ id, invalid: bad }" class="col-span-3" :label="t('db.file')" :error="touched && invalid.file ? t('form.required') : null">
+            <div class="flex gap-2">
+              <input :id="id" :value="form.filePath ?? ''" type="text" class="field font-mono text-xs" spellcheck="false" :aria-invalid="bad" @input="form.filePath = text($event)" />
+              <button type="button" class="btn" @click="pick('filePath')">{{ t("common.browse") }}</button>
+            </div>
+          </UiField>
+        </template>
+        <template v-else>
+          <UiField v-slot="{ id }" class="col-span-3" :label="t('db.connectBy')" :hint="form.hostId ? t('db.tunnelHint') : undefined"><UiSelect :id="id" :model-value="form.hostId ?? ''" :options="tunnel" @update:model-value="form.hostId = $event || null" /></UiField>
+          <UiField v-slot="{ id, invalid: bad }" class="col-span-2" :label="t('host.address')" :error="touched && invalid.address ? t('form.required') : null"><input :id="id" v-model="form.address" type="text" class="field font-mono" spellcheck="false" :aria-invalid="bad" /></UiField>
+          <UiField v-slot="{ id, invalid: bad }" :label="t('host.port')" :error="touched && invalid.port ? t('form.portInvalid') : null"><input :id="id" v-model.number="form.port" type="number" min="1" max="65535" class="field font-mono" :aria-invalid="bad" /></UiField>
+          <UiField v-slot="{ id, invalid: bad }" :label="t('host.username')" :error="touched && invalid.username ? t('form.required') : null"><input :id="id" v-model="form.username" type="text" class="field font-mono" autocomplete="off" spellcheck="false" :aria-invalid="bad" /></UiField>
+          <UiField v-slot="{ id }" class="col-span-2" :label="t('auth.password')" optional><SecretInput :id="id" v-model="password" /></UiField>
+          <UiField v-slot="{ id }" :label="t('db.database')" optional><input :id="id" :value="form.database ?? ''" type="text" class="field font-mono" spellcheck="false" @input="form.database = text($event)" /></UiField>
+          <UiField v-slot="{ id }" class="col-span-2" :label="t('db.tlsLabel')"><UiSelect :id="id" :model-value="form.tls" :options="tls" @update:model-value="form.tls = $event as TlsMode" /></UiField>
+          <UiField v-if="form.tls === 'verifyCa' || form.tls === 'verifyFull'" v-slot="{ id }" class="col-span-3" :label="t('db.caCert')" optional :hint="t('db.caCertHint')">
+            <div class="flex gap-2">
+              <input :id="id" :value="form.caCertPath ?? ''" type="text" class="field font-mono text-xs" spellcheck="false" @input="form.caCertPath = text($event)" />
+              <button type="button" class="btn" @click="pick('caCertPath')">{{ t("common.browse") }}</button>
+            </div>
+          </UiField>
+        </template>
+        <UiField v-slot="{ id }" :label="t('env.label')"><UiSelect :id="id" :model-value="form.environment" :options="envs" @update:model-value="form.environment = $event as Environment" /></UiField>
+        <UiField class="col-span-2" :label="t('common.color')"><UiColor v-model="form.color" :label="t('common.color')" /></UiField>
+        <UiField v-slot="{ id }" class="col-span-3" :label="t('common.tags')" optional><UiTags :id="id" v-model="form.tags" :suggestions="entities.allTags" /></UiField>
+      </div>
+      <UiSwitch v-model="form.readOnly" class="border-t border-line pt-4" :label="t('db.readOnly')" :hint="t('db.readOnlyHint')" />
+      <p v-if="tested !== null" role="status" class="rounded-md bg-accent-soft px-3 py-2">{{ t("db.testOk") }}<span v-if="tested" class="font-mono text-xs"> {{ tested }}</span></p>
+      <UiError v-if="saving.error.value ?? testing.error.value" :error="(saving.error.value ?? testing.error.value)!" inline />
+    </form>
+    <template #footer>
+      <button type="button" class="btn" :disabled="testing.busy.value" @click="test"><UiSpinner v-if="testing.busy.value" />{{ t("db.test") }}</button>
+      <span class="flex-1" />
+      <button type="button" class="btn" @click="$emit('close')">{{ t("common.cancel") }}</button>
+      <button type="submit" form="db-form" class="btn btn-primary" :disabled="saving.busy.value">{{ t("common.save") }}</button>
+    </template>
+  </UiDialog>
+</template>

@@ -1,0 +1,41 @@
+<script setup lang="ts">
+import { KeyRound, LayoutGrid, Network, PanelLeft, RefreshCw, ScrollText, Search, Settings } from "@lucide/vue";
+import { computed } from "vue";
+import { displayCombo } from "@/lib/combo";
+import { leaves, type SingletonKind } from "@/lib/layout";
+import { useKeymap } from "@/stores/keymap";
+import { useTabs } from "@/stores/tabs";
+import { useUi } from "@/stores/ui";
+import IconButton from "./ui/IconButton.vue";
+const tabs = useTabs();
+const ui = useUi();
+const keymap = useKeymap();
+const top: { kind: SingletonKind; icon: typeof Network }[] = [
+  { kind: "deck", icon: LayoutGrid },
+  { kind: "tunnels", icon: Network },
+  { kind: "snippets", icon: ScrollText },
+  { kind: "identities", icon: KeyRound },
+  { kind: "sync", icon: RefreshCw },
+];
+const current = computed(() => leaves(tabs.active.root).map((l) => l.pane.kind));
+</script>
+<template>
+  <nav class="flex flex-col items-center gap-1 border-r border-line bg-panel py-2" :aria-label="$t('nav.label')">
+    <IconButton class="size-8!" :icon="PanelLeft" :size="17" :label="$t('actions.toggleSidebar')" :combo="displayCombo(keymap.combos.toggleSidebar)" :aria-expanded="ui.sidebarOpen" @click="ui.toggleSidebar" />
+    <IconButton class="size-8!" :icon="Search" :size="17" :label="$t('actions.palette')" :combo="displayCombo(keymap.combos.palette)" @click="ui.paletteOpen = true" />
+    <div class="my-1 h-px w-5 bg-line" />
+    <IconButton
+      v-for="n in top"
+      :key="n.kind"
+      class="size-8!"
+      :icon="n.icon"
+      :size="17"
+      :label="$t(`nav.${n.kind}`)"
+      :on="current.includes(n.kind)"
+      :aria-current="current.includes(n.kind) ? 'page' : undefined"
+      @click="tabs.openSingleton(n.kind)"
+    />
+    <div class="flex-1" />
+    <IconButton class="size-8!" :icon="Settings" :size="17" :label="$t('nav.settings')" :combo="displayCombo(keymap.combos.openSettings)" :on="current.includes('settings')" @click="tabs.openSingleton('settings')" />
+  </nav>
+</template>

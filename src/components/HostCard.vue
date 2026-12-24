@@ -1,0 +1,77 @@
+<script setup lang="ts">
+import { Database, Folder, SquareTerminal, Star } from "@lucide/vue";
+import { computed } from "vue";
+import type { Host } from "@/ipc/bindings/Host";
+import { hostMenu, newDbForHost, openDatabase, openFiles, openTerminal, toggleFavorite } from "@/lib/actions";
+import { tagColor } from "@/lib/defaults";
+import { useConnections } from "@/stores/connections";
+import { useEntities } from "@/stores/entities";
+import EnvBadge from "./EnvBadge.vue";
+import StateDot from "./StateDot.vue";
+import UiContextMenu from "./ui/UiContextMenu.vue";
+import UiMenu from "./ui/UiMenu.vue";
+
+const props = defineProps<{ host: Host }>();
+const entities = useEntities();
+const connections = useConnections();
+const dbs = computed(() => entities.dbsByHost.get(props.host.id) ?? []);
+const state = computed(() => connections.stateOf(props.host.id));
+const latency = computed(() => (state.value === "connected" ? (connections.byHost.get(props.host.id)?.latencyMs ?? null) : null));
+const address = computed(() => `${entities.userOf(props.host)}@${props.host.address}${props.host.port === 22 ? "" : `:${props.host.port}`}`);
+const color = computed(() => tagColor(props.host.color));
+// Um banco abre direto; vários perguntam qual; nenhum cadastra.
+const dbItems = computed(() => dbs.value.map((d) => ({ label: d.name, icon: Database, run: () => openDatabase(d.id) })));
+</script>
+<template>
+  <UiContextMenu :items="hostMenu(host)">
+    <article class="group/card flex flex-col overflow-hidden rounded-md border border-line bg-raised hover:border-edge" :aria-label="host.name">
+      <div v-if="host.environment === 'production'" class="prod-strip" />
+      <div class="flex-1 px-3 pb-2" :class="host.environment === 'production' ? 'pt-[7px]' : 'pt-[11px]'">
+        <div class="flex items-center gap-2">
+          <StateDot :state="state" />
+          <h3 class="min-w-0 truncate text-base font-semibold" :title="host.name">{{ host.name }}</h3>
+          <span v-if="color" class="size-2 shrink-0 rounded-[2px]" :style="{ background: color }" />
+          <span class="flex-1" />
+          <button type="button" class="icon-btn -my-1 -mr-1.5 size-6! focus-visible:opacity-100 group-hover/card:opacity-100" :class="host.favorite ? 'text-accent' : 'opacity-0'" :aria-label="$t(host.favorite ? 'common.unfavorite' : 'common.favorite')" @click="toggleFavorite('host', host)">
+            <Star :size="13" :fill="host.favorite ? 'currentColor' : 'none'" aria-hidden="true" />
+          </button>
+          <EnvBadge :env="host.environment" />
+        </div>
+        <p class="mt-0.5 truncate pl-4 font-mono text-xs text-muted" :title="address">{{ address }}</p>
+        <p class="mt-1 h-4 truncate pl-4 text-xs text-faint">
+          <span v-if="latency !== null" class="tabular-nums text-muted">{{ latency }} ms{{ host.tags.length ? " · " : "" }}</span>{{ host.tags.join(", ") }}
+        </p>
+      </div>
+      <div class="grid grid-cols-3 divide-x divide-line border-t border-line">
+        <button type="button" class="act" :aria-label="$t('host.terminalOf', { name: host.name })" @click="openTerminal(host.id)"><SquareTerminal :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("deck.terminal") }}</button>
+        <button type="button" class="act" :aria-label="$t('host.filesOf', { name: host.name })" @click="openFiles(host.id)"><Folder :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("deck.files") }}</button>
+        <UiMenu v-if="dbs.length > 1" :items="dbItems" align="end">
+          <button type="button" class="act" :aria-label="$t('host.databaseOf', { name: host.name })"><Database :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("deck.database") }}</button>
+        </UiMenu>
+        <button v-else type="button" class="act" :class="!dbs.length && 'text-faint!'" :aria-label="$t(dbs.length ? 'host.databaseOf' : 'host.addDatabaseTo', { name: host.name })" :title="dbs[0]?.name ?? $t('host.addDatabase')" @click="dbs[0] ? openDatabase(dbs[0].id) : newDbForHost(host)">
+          <Database :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t(dbs.length ? "deck.database" : "deck.addDatabase") }}
+        </button>
+      </div>
+    </article>
+  </UiContextMenu>
+</template>
+<style scoped>
+.act {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.act:hover,
+.act[data-state="open"] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.act:focus-visible {
+  outline-offset: -2px;
+}
+</style>

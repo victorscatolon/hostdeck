@@ -1,0 +1,506 @@
+/** Simulador do núcleo para ver a interface no navegador. Nunca entra no bundle de produção. */
+import type { ActiveForward } from "@/ipc/bindings/ActiveForward";
+import type { AppError } from "@/ipc/bindings/AppError";
+import type { ConnectionInfo } from "@/ipc/bindings/ConnectionInfo";
+import type { Danger } from "@/ipc/bindings/Danger";
+import type { DbConnection } from "@/ipc/bindings/DbConnection";
+import type { DbNode } from "@/ipc/bindings/DbNode";
+import type { DbNodeKind } from "@/ipc/bindings/DbNodeKind";
+import type { ErrorCode } from "@/ipc/bindings/ErrorCode";
+import type { FileEntry } from "@/ipc/bindings/FileEntry";
+import type { FileRef } from "@/ipc/bindings/FileRef";
+import type { FolderChange } from "@/ipc/bindings/FolderChange";
+import type { Forward } from "@/ipc/bindings/Forward";
+import type { Preferences } from "@/ipc/bindings/Preferences";
+import type { QueryEvent } from "@/ipc/bindings/QueryEvent";
+import type { QueryHistoryItem } from "@/ipc/bindings/QueryHistoryItem";
+import type { RowEdit } from "@/ipc/bindings/RowEdit";
+import type { SyncStatus } from "@/ipc/bindings/SyncStatus";
+import type { TransferInfo } from "@/ipc/bindings/TransferInfo";
+import type { TransferRequest } from "@/ipc/bindings/TransferRequest";
+import type { VaultStatus } from "@/ipc/bindings/VaultStatus";
+import type { EditableKind, TerminalSource } from "@/ipc/commands";
+import { defaultPreferences } from "@/lib/defaults";
+import { baseName, dirName } from "@/lib/paths";
+import { entities, LOCAL_HOME, now, PEDIDOS, pedido, REMOTE_HOME, TEXTS, tree } from "./data";
+
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/only-throw-error, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/restrict-plus-operands, @typescript-eslint/require-await, no-control-regex, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
+type Args = Record<string, any>;
+interface MockWindow {
+  __TAURI_INTERNALS__: unknown;
+  __TAURI_EVENT_PLUGIN_INTERNALS__: unknown;
+  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; args: (cmd: string) => Args[] };
+}
+
+const fail = (code: ErrorCode, message = "", detail: string | null = null): never => {
+  throw { code, message, detail } satisfies AppError;
+};
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function install() {
+  const params = new URLSearchParams(location.search);
+  const ids = () => Math.random().toString(36).slice(2, 10);
+  const callbacks = new Map<number, (data: unknown) => void>();
+  const listeners = new Map<number, { event: string; handler: number }>();
+  const calls: { cmd: string; args: Args }[] = [];
+  let nextCallback = 1;
+
+  const emit = (event: string, payload: unknown) => {
+    for (const [id, l] of listeners) if (l.event === event) callbacks.get(l.handler)?.({ event, id, payload });
+  };
+  /** Reproduz o protocolo do `Channel`: mensagens numeradas. */
+  const sender = <T>(channel: { id: number }) => {
+    let index = 0;
+    return (message: T) => callbacks.get(channel.id)?.({ index: index++, message });
+  };
+
+  const db = entities(params.has("empty"));
+  const vault: VaultStatus = { state: (params.get("state") as VaultStatus["state"] | null) ?? "unlocked", keychainAvailable: true, keychainEnabled: true };
+  let prefs: Preferences = { ...defaultPreferences(), theme: params.get("theme") ?? "dark", locale: params.get("locale") ?? "pt-BR", gpuAcceleration: !params.has("nogpu") };
+  let keymap: Record<string, string> = {};
+  const connections = new Map<string, ConnectionInfo>();
+  if (!params.has("empty")) for (const [id, latencyMs] of [["h-web1", 24], ["h-db1", 27], ["h-bastion", 18]] as const) connections.set(id, { hostId: id, state: { state: "connected" }, latencyMs });
+  const connect = async (hostId: string) => {
+    if (connections.get(hostId)?.state.state === "connected") return;
+    const set = (info: ConnectionInfo) => (connections.set(hostId, info), emit("ssh:connection", info));
+    set({ hostId, state: { state: "connecting" }, latencyMs: null });
+    await wait(250);
+    const host = db.host.find((h) => h.id === hostId);
+    if (hostId === "h-git") {
+      set({ hostId, state: { state: "disconnected", reason: "host key changed" }, latencyMs: null });
+      fail("hostKeyChanged", `the server key of ${host?.address}:22 does not match the saved one`, "expected ssh-ed25519 SHA256:mVx8Zq1n0R4kM2dGf7TtYpWc5aLsJb9eHoUi3NQvXyE\nreceived ssh-ed25519 SHA256:Qk7rT0bPz5LwCj2nXvEy9uHs4dFgMa8iKo1RtVcB6eY");
+    }
+    set({ hostId, state: { state: "connected" }, latencyMs: 12 + Math.floor(Math.random() * 30) });
+  };
+  const touchRef = async (r: FileRef) => r.side.type === "remote" && (await connect(r.side.hostId));
+
+  // Arquivos
+  const local = tree(false);
+  const remote = tree(true);
+  const fs = (r: FileRef) => (r.side.type === "local" ? local : remote);
+  const siblings = (r: FileRef) => fs(r).get(dirName(r.path)) ?? fail("notFound", r.path);
+  const texts = { ...TEXTS };
+  const version = (content: string) => ({ size: content.length, modified: now, sha256: `${content.length}:${content.slice(0, 40)}` });
+  const textOf = (r: FileRef) => (texts[baseName(r.path)] ??= `# ${baseName(r.path)}\n`);
+
+  // Transferências
+  const transfers = new Map<string, TransferInfo>();
+  let pushTransfers: ((items: TransferInfo[]) => void) | undefined;
+  let ticking: ReturnType<typeof setInterval> | undefined;
+  const make = (r: Pick<TransferRequest, "source" | "target">, patch: Partial<TransferInfo> = {}): TransferInfo => {
+    const size = fs(r.source).get(dirName(r.source.path))?.find((e) => e.path === r.source.path)?.size ?? 1_000_000;
+    return { id: ids(), source: r.source, target: r.target, state: "queued", totalBytes: Math.max(size, 1), doneBytes: 0, totalFiles: 1, doneFiles: 0, currentFile: null, bytesPerSecond: 0, etaSeconds: null, error: null, ...patch };
+  };
+  const put = (t: TransferInfo) => (transfers.set(t.id, t), pushTransfers?.([t]));
+  const finish = (t: TransferInfo) => {
+    const at = siblings(t.target);
+    const name = baseName(t.target.path);
+    if (!at.some((e) => e.name === name)) at.push({ name, path: t.target.path, kind: "file", targetIsDir: false, size: t.totalBytes, modified: Date.now(), mode: 0o644, owner: "deploy", group: "deploy", hidden: name.startsWith(".") });
+    put({ ...t, state: "done", doneBytes: t.totalBytes, doneFiles: 1, bytesPerSecond: 0, etaSeconds: null });
+  };
+  const tick = () => {
+    const running = [...transfers.values()].filter((t) => t.state === "running" || t.state === "queued");
+    if (!running.length) {
+      clearInterval(ticking);
+      ticking = undefined;
+      return;
+    }
+    for (const t of running) {
+      const doneBytes = Math.min(t.totalBytes, t.doneBytes + 2_600_000);
+      if (doneBytes >= t.totalBytes) finish(t);
+      else put({ ...t, state: "running", doneBytes, bytesPerSecond: 13_000_000, etaSeconds: Math.ceil((t.totalBytes - doneBytes) / 13_000_000) });
+    }
+  };
+  const startTicking = () => (ticking ??= setInterval(tick, 200));
+
+  // Terminal
+  const terminals = new Map<string, { send: (m: unknown) => void; line: string; prompt: string; sent: number; acked: number }>();
+  const encoder = new TextEncoder();
+  const say = (id: string, text: string) => {
+    const term = terminals.get(id);
+    if (!term) return;
+    const bytes = encoder.encode(text);
+    term.sent += bytes.byteLength;
+    term.send(bytes.buffer);
+  };
+  const G = "\x1b[32m", B = "\x1b[34m", Y = "\x1b[33m", R = "\x1b[31m", D = "\x1b[90m", X = "\x1b[0m";
+  const runShell = (id: string, line: string) => {
+    if (line === "exit") return terminals.get(id)?.send({ type: "exit", code: 0 });
+    if (line.startsWith("flood")) for (let i = 0; i < 400; i++) say(id, `${D}${i}${X} ${"abcdefghij".repeat(9)}\r\n`);
+    else if (line === "ls") say(id, `${B}app${X}  ${B}bootstrap${X}  ${B}public${X}  ${B}storage${X}  artisan  composer.json  nginx.conf\r\n`);
+    else if (line === "systemctl status nginx") {
+      say(id, `${G}●${X} nginx.service - A high performance web server and a reverse proxy server\r\n     Loaded: loaded (/lib/systemd/system/nginx.service; ${G}enabled${X})\r\n     Active: ${G}active (running)${X} since Mon 2026-11-16 03:12:44 UTC; 2 days ago\r\n   Main PID: 812 (nginx)\r\n      Tasks: 9 (limit: 9421)\r\n     Memory: 41.7M\r\n`);
+      say(id, `\r\n${D}Nov 18 14:31:02${X} web-01 nginx[812]: ${Y}[warn]${X} upstream response is buffered to a temporary file\r\n${D}Nov 18 14:31:40${X} web-01 nginx[812]: ${R}[error]${X} connect() failed (111: Connection refused) while connecting to upstream\r\n${D}docs: https://nginx.org/en/docs/${X}\r\n`);
+    } else if (line) say(id, `${line.split(" ")[0]}: command not found\r\n`);
+  };
+
+  // Bancos
+  interface Query { send: (e: QueryEvent) => void; sql: string; at: number; total: number; size: number; index: number }
+  const queries = new Map<string, Query>();
+  const sessions = new Map<string, DbConnection>();
+  const history: QueryHistoryItem[] = [];
+  const totalFor = (sql: string) => (/\beventos\b/i.test(sql) ? 100_000 : /limit\s+(\d+)/i.exec(sql) ? Number(/limit\s+(\d+)/i.exec(sql)![1]) : 1_842);
+  const page = (id: string) => {
+    const q = queries.get(id);
+    if (!q) return;
+    const end = Math.min(q.total, q.at + q.size);
+    while (q.at < end) {
+      const to = Math.min(end, q.at + 2000);
+      q.send({ type: "rows", index: q.index, rows: Array.from({ length: to - q.at }, (_, i) => pedido(q.at + i)) });
+      q.at = to;
+    }
+    if (q.at < q.total) q.send({ type: "pageEnd", index: q.index });
+    else {
+      q.send({ type: "statementDone", index: q.index, rowsAffected: 0, rowsReturned: q.total, elapsedMs: 38 });
+      q.send({ type: "finished" });
+      queries.delete(id);
+    }
+  };
+  const quote = (v: string | null) => (v === null ? "NULL" : `'${v.replaceAll("'", "''")}'`);
+  const node = (path: string[], kind: DbNodeKind, hasChildren = true, detail: string | null = null): DbNode => ({ path, name: path.at(-1)!, kind, detail, hasChildren });
+  const children = (path: string[]): DbNode[] => {
+    const at = path.at(-1);
+    if (!path.length) return [node(["public"], "schema"), node(["auditoria"], "schema")];
+    if (path.length === 1) return [node([...path, "tables"], "tableFolder"), node([...path, "views"], "viewFolder"), node([...path, "routines"], "routineFolder")];
+    if (at === "tables") return ["clientes", "cupons", "enderecos", "estoque", "eventos", "itens_pedido", "pagamentos", "pedidos", "produtos"].map((n) => node([...path, n], "table"));
+    if (at === "views") return [node([...path, "vendas_por_dia"], "view")];
+    if (at === "routines") return [node([...path, "recalcular_estoque"], "routine", false, "(produto_id int8)")];
+    if (at === "columns") return PEDIDOS.map((c) => node([...path, c.name], "column", false, c.dbType));
+    if (at === "indexes") return [node([...path, "pedidos_pkey"], "index", false, "id"), node([...path, "pedidos_status_idx"], "index", false, "status")];
+    if (at === "keys") return [node([...path, "pedidos_pkey"], "key", false, "PRIMARY KEY (id)")];
+    return [node([...path, "columns"], "columnFolder"), node([...path, "indexes"], "indexFolder"), node([...path, "keys"], "keyFolder")];
+  };
+  const dangersOf = (sql: string): Danger[] =>
+    sql.split(";").map((s) => s.trim()).filter(Boolean).flatMap((statement): Danger[] => {
+      if (/^drop\b/i.test(statement)) return [{ kind: "drop", statement, confirm: statement.split(/\s+/)[2] ?? "DROP" }];
+      if (/^truncate\b/i.test(statement)) return [{ kind: "truncate", statement, confirm: statement.split(/\s+/).at(-1)! }];
+      if (/^(update|delete)\b/i.test(statement) && !/\bwhere\b/i.test(statement)) return [{ kind: /^update/i.test(statement) ? "updateWithoutWhere" : "deleteWithoutWhere", statement, confirm: /^(?:update|delete\s+from)\s+(\S+)/i.exec(statement)?.[1] ?? "" }];
+      return [];
+    });
+
+  // Túneis e sync
+  let forwards: ActiveForward[] = params.has("empty") ? [] : [
+    { id: "f-1", hostId: "h-mon", name: "Grafana", kind: "local", bindAddress: "127.0.0.1", bindPort: 3000, target: "127.0.0.1:3000", connections: 2, bytesIn: 18_422_001, bytesOut: 402_113, error: null },
+    { id: "auto-1", hostId: "h-db1", name: "loja (primário)", kind: "local", bindAddress: "127.0.0.1", bindPort: 51_882, target: "localhost:5432", connections: 1, bytesIn: 882_104, bytesOut: 22_410, error: null },
+  ];
+  let sync: SyncStatus = params.has("empty") ? { phase: { state: "off" }, provider: null, lastSync: null, pendingOps: 0, includeSecrets: false } : { phase: { state: "idle" }, provider: "Cloudflare R2, bucket hostdeck-sync", lastSync: now - 180_000, pendingOps: 0, includeSecrets: false };
+  const setSync = (patch: Partial<SyncStatus>) => emit("sync:status", (sync = { ...sync, ...patch }));
+  let conflicts = [
+    { id: "c-1", kind: "host", entityId: "h-hml", entityName: "loja-hml", field: "address", losingValue: "10.21.0.8", winningValue: "hml.loja.exemplo.com.br", losingDevice: "MacBook de Victor", detectedAt: now - 7_200_000 },
+    { id: "c-2", kind: "snippet", entityId: "sn-2", entityName: "Uso de disco", field: "body", losingValue: "df -hT {{caminho:/}}", winningValue: "df -h {{caminho:/}}", losingDevice: "MacBook de Victor", detectedAt: now - 9_000_000 },
+  ];
+  const cancelled = new Set<string>();
+  const job = async (a: Args, unit: string, total: number) => {
+    const send = sender<unknown>(a.channel);
+    for (let i = 1; i <= 10; i++) {
+      if (cancelled.has(a.opId)) fail("cancelled");
+      send({ done: (total / 10) * i, total, unit });
+      await wait(120);
+    }
+  };
+  const save = (kind: EditableKind, value: any) => {
+    const saved = { ...structuredClone(value), id: value.id || ids() };
+    const list = db[kind] as { id: string }[];
+    const at = list.findIndex((x) => x.id === saved.id);
+    if (at >= 0) list[at] = saved;
+    else list.push(saved);
+    return structuredClone(saved);
+  };
+
+  const commands: Record<string, (a: Args) => unknown> = {
+    vault_status: () => ({ ...vault }),
+    vault_create: () => ((vault.state = "unlocked"), "K7QF-2M9D-XR4T-W8HB-5NCJ-6PZE-3VYA-9SGU"),
+    vault_recover: () => ((vault.state = "unlocked"), "B3XN-8TQE-5HRK-2WVD-7MFA-4CJY-6PSZ-9UGL"),
+    vault_unlock: async (a) => {
+      await wait(200);
+      if (a.password === "errada") fail("wrongPassword");
+      vault.state = "unlocked";
+    },
+    vault_unlock_keychain: () => void (vault.state = "unlocked"),
+    vault_lock: () => void (vault.state = "locked"),
+    vault_change_password: (a) => a.current === "errada" && fail("wrongPassword"),
+    vault_set_keychain: (a) => void (vault.keychainEnabled = a.enabled),
+    vault_touch: () => undefined,
+    entity_list: (a) => structuredClone(db[a.kind as EditableKind]),
+    entity_save: (a) => save(a.kind, a.value),
+    entity_delete: (a) => void ((db as Args)[a.kind] = (db as Args)[a.kind].filter((x: { id: string }) => x.id !== a.id)),
+    secret_set: (a) => a.id ?? `s-${ids()}`,
+    secret_reveal: () => "segredo-de-exemplo",
+    secret_copy: () => undefined,
+    secret_delete: () => undefined,
+    preferences_get: () => ({ ...prefs }),
+    preferences_set: (a) => void (prefs = a.value),
+    keymap_get: () => ({ ...keymap }),
+    keymap_set: (a) => void (keymap = a.value),
+
+    ssh_config_preview: async () => (await wait(150), [
+      { alias: "bastion", hostName: "bastion.exemplo.com.br", port: 22, user: "victor", identityFile: "~/.ssh/id_ed25519", proxyJump: [], ignored: [] },
+      { alias: "fila-01", hostName: "10.20.0.31", port: 22, user: "deploy", identityFile: "~/.ssh/deploy", proxyJump: ["bastion"], ignored: ["ControlMaster", "ControlPath"] },
+      { alias: "cache-01", hostName: "10.20.0.41", port: 2200, user: "deploy", identityFile: null, proxyJump: ["bastion"], ignored: [] },
+    ]),
+    ssh_config_import: (a) => a.aliases.map((alias: string) => save("host", { ...db.host[0], id: "", name: alias, address: `${alias}.exemplo.com.br`, groupId: null, identityId: null, environment: "none", favorite: false })),
+    ssh_connections: () => [...connections.values()],
+    ssh_disconnect: (a) => {
+      const info: ConnectionInfo = { hostId: a.hostId, state: { state: "disconnected", reason: null }, latencyMs: null };
+      connections.set(a.hostId, info);
+      emit("ssh:connection", info);
+    },
+    ssh_answer_host_key: () => undefined,
+    ssh_answer_prompt: () => undefined,
+    ssh_forget_host_key: () => undefined,
+
+    terminal_open: async (a) => {
+      const source = a.source as TerminalSource;
+      if (source.type === "ssh") await connect(source.hostId);
+      const host = source.type === "ssh" ? db.host.find((h) => h.id === source.hostId) : undefined;
+      const id = ids();
+      const prompt = host ? `${G}${host.username}@${host.name}${X}:${B}~/app${X}$ ` : `${B}PS C:\\Users\\victor>${X} `;
+      terminals.set(id, { send: sender(a.channel), line: "", prompt, sent: 0, acked: 0 });
+      say(id, host ? `Last login: Wed Nov 18 14:02:11 2026 from 10.8.0.4\r\n${prompt}` : prompt);
+      return id;
+    },
+    terminal_write: (a) => {
+      const term = terminals.get(a.id);
+      if (!term) return fail("notFound");
+      for (const ch of (a.data as string).replace(/\x1b\[20[01]~/g, "")) {
+        if (ch === "\r") {
+          const { line } = term;
+          term.line = "";
+          say(a.id, "\r\n");
+          runShell(a.id, line.trim());
+          if (line.trim() !== "exit") say(a.id, term.prompt);
+        } else if (ch === "\x7f") {
+          if (term.line) say(a.id, "\b \b");
+          term.line = term.line.slice(0, -1);
+        } else if (ch >= " ") {
+          term.line += ch;
+          say(a.id, ch);
+        }
+      }
+    },
+    terminal_resize: () => undefined,
+    terminal_ack: (a) => void (terminals.get(a.id)!.acked += a.bytes),
+    terminal_close: (a) => void terminals.delete(a.id),
+    snippet_run: async (a) => {
+      const send = sender<unknown>(a.channel);
+      for (const hostId of a.hostIds as string[]) {
+        await wait(300);
+        send(hostId === "h-git" ? { hostId, exitCode: null, stdout: "", stderr: "", error: "connection refused" } : { hostId, exitCode: 0, stdout: "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        80G   31G   46G  41% /\n", stderr: "", error: null });
+      }
+    },
+    forward_list: () => forwards,
+    forward_start: async (a) => {
+      const f = a.forward as Forward;
+      await wait(300);
+      const started: ActiveForward = { id: f.id, hostId: f.hostId, name: f.name, kind: f.kind, bindAddress: f.bindAddress, bindPort: f.bindPort || 49_731, target: f.kind === "dynamic" ? null : `${f.targetAddress}:${f.targetPort}`, connections: 0, bytesIn: 0, bytesOut: 0, error: null };
+      forwards = [...forwards, started];
+      return started;
+    },
+    forward_stop: (a) => void (forwards = forwards.filter((f) => f.id !== a.id)),
+
+    file_list: async (a) => {
+      const d = a.dir as FileRef;
+      await touchRef(d);
+      const path = d.path || (d.side.type === "local" ? LOCAL_HOME : REMOTE_HOME);
+      const list = fs(d).get(path) ?? fail(path.includes("root") ? "permissionDenied" : "notFound", path);
+      return { path, parent: path === "/" ? null : dirName(path), entries: structuredClone(list) };
+    },
+    file_create_dir: (a) => (siblings(a.target).push({ ...remote.get("/")![0], name: baseName(a.target.path), path: a.target.path, hidden: false }), void fs(a.target).set(a.target.path, [])),
+    file_create: (a) => void siblings(a.target).push({ ...remote.get("/")![0], kind: "file", size: 0, mode: 0o644, name: baseName(a.target.path), path: a.target.path, hidden: false }),
+    file_rename: (a) => void Object.assign(siblings(a.from).find((e) => e.path === a.from.path)!, { name: baseName(a.toPath), path: a.toPath }),
+    file_delete: (a) => {
+      for (const t of a.targets as FileRef[]) fs(t).set(dirName(t.path), siblings(t).filter((e) => e.path !== t.path));
+    },
+    file_chmod: (a) => void Object.assign(siblings(a.target).find((e) => e.path === a.target.path)!, { mode: a.mode }),
+    file_search: async (a) => {
+      const send = sender<FileEntry[]>(a.channel);
+      for (const [dir, list] of fs(a.dir)) {
+        if (!dir.startsWith(a.dir.path)) continue;
+        await wait(80);
+        send(list.filter((e) => e.name.includes(a.text)));
+      }
+    },
+    file_read_text: async (a) => {
+      await wait(80);
+      const content = textOf(a.target);
+      return { content, version: version(content) };
+    },
+    file_write_text: (a) => {
+      if (a.expected && a.expected.sha256 !== version(textOf(a.target)).sha256) fail("remoteChanged");
+      texts[baseName(a.target.path)] = a.content;
+      return version(a.content);
+    },
+    file_edit_external: () => undefined,
+    folder_compare: async (a): Promise<FolderChange[]> => {
+      await wait(400);
+      const s = fs(a.source).get(a.source.path)!.filter((e) => e.kind === "file");
+      const t = fs(a.target).get(a.target.path)!.filter((e) => e.kind === "file");
+      const names = [...new Set([...s, ...t].map((e) => e.name))];
+      return names.flatMap((relativePath): FolderChange[] => {
+        const source = s.find((e) => e.name === relativePath) ?? null;
+        const target = t.find((e) => e.name === relativePath) ?? null;
+        if (source && target) return source.size === target.size ? [] : [{ relativePath, action: relativePath === "composer.json" ? "conflict" : "copyToTarget", source, target }];
+        if (source) return [{ relativePath, action: "copyToTarget", source, target }];
+        return a.direction === "mirror" ? [] : [{ relativePath, action: a.direction === "both" ? "copyToSource" : "deleteInTarget", source, target }];
+      });
+    },
+    folder_apply: (a) => {
+      const list = (a.changes as FolderChange[]).filter((c) => c.action === "copyToTarget").map((c) => make({ source: { side: a.source.side, path: c.source!.path }, target: { side: a.target.side, path: `${a.target.path}/${c.relativePath}` } }));
+      list.forEach(put);
+      startTicking();
+      return list.map((t) => t.id);
+    },
+    transfer_subscribe: (a) => {
+      pushTransfers = sender(a.channel);
+      if (params.has("transfers")) {
+        const L = (path: string): FileRef => ({ side: { type: "local" }, path: `${LOCAL_HOME}\\${path}` });
+        const W = (path: string, hostId = "h-web1"): FileRef => ({ side: { type: "remote", hostId }, path: `${REMOTE_HOME}/${path}` });
+        for (const t of [
+          make({ source: L("composer.json"), target: W("composer.json") }, { state: "done", doneBytes: 2104, totalBytes: 2104 }),
+          make({ source: L("storage"), target: W("storage") }, { state: "failed", error: { code: "permissionDenied", message: "/var/www/loja/storage: permission denied", detail: null } }),
+          make({ source: W("backup-2026-11-17.sql.gz"), target: L("backup-2026-11-17.sql.gz") }, { state: "paused", totalBytes: 418_220_114, doneBytes: 171_000_000 }),
+          make({ source: L("deploy.sh"), target: W("deploy.sh") }, { state: "conflict", totalBytes: 1490 }),
+          make({ source: L("public"), target: W("public", "h-web2") }, { state: "paused", totalBytes: 88_400_000, doneBytes: 51_200_000, totalFiles: 1240, doneFiles: 702 }),
+        ]) transfers.set(t.id, t);
+      }
+      pushTransfers([...transfers.values()]);
+    },
+    transfer_enqueue: (a) => {
+      const list = (a.requests as TransferRequest[]).map((r) => make(r, siblings(r.target).some((e) => e.path === r.target.path) ? { state: "conflict" } : {}));
+      list.forEach(put);
+      startTicking();
+      return list.map((t) => t.id);
+    },
+    transfer_pause: (a) => put({ ...transfers.get(a.id)!, state: "paused", bytesPerSecond: 0 }),
+    transfer_resume: (a) => (put({ ...transfers.get(a.id)!, state: "running" }), void startTicking()),
+    transfer_retry: (a) => (put({ ...transfers.get(a.id)!, state: "queued", error: null }), void startTicking()),
+    transfer_cancel: (a) => put({ ...transfers.get(a.id)!, state: "cancelled", bytesPerSecond: 0 }),
+    transfer_resolve: (a) => (put({ ...transfers.get(a.id)!, state: a.policy === "skip" ? "skipped" : "queued" }), void startTicking()),
+    transfer_clear_finished: () => [...transfers.values()].filter((t) => ["done", "skipped", "failed", "cancelled"].includes(t.state)).forEach((t) => transfers.delete(t.id)),
+
+    db_test: async () => (await wait(400), "PostgreSQL 17.2"),
+    db_open: async (a) => {
+      const c = db.dbConnection.find((d) => d.id === a.connectionId) ?? fail("notFound");
+      if (c.hostId) await connect(c.hostId);
+      await wait(120);
+      const id = ids();
+      sessions.set(id, c);
+      return id;
+    },
+    db_close: (a) => void sessions.delete(a.sessionId),
+    db_children: async (a) => (await wait(60), children(a.path)),
+    db_completion: () => ["clientes", "cupons", "estoque", "eventos", "itens_pedido", "pagamentos", "pedidos", "produtos"].map((name) => ({ schema: "public", name, columns: PEDIDOS.map((c) => c.name) })),
+    db_ddl: () => "CREATE TABLE public.pedidos (\n  id bigint PRIMARY KEY,\n  cliente varchar(120) NOT NULL,\n  status varchar(20) NOT NULL,\n  total numeric(12, 2) NOT NULL\n);",
+    db_inspect: (a) => dangersOf(a.sql),
+    db_execute: (a) => {
+      const id = ids();
+      const send = sender<QueryEvent>(a.channel);
+      const list = (a.sql as string).split(";").map((s) => s.trim()).filter(Boolean);
+      setTimeout(() => {
+        for (const [index, sql] of list.entries()) {
+          send({ type: "statement", index, sql });
+          const last = index === list.length - 1;
+          if (/\berro\b/i.test(sql)) {
+            send({ type: "failed", index, error: { code: "database", message: 'relation "erro" does not exist', detail: "SQLSTATE 42P01, position 15" } });
+            return send({ type: "finished" });
+          }
+          if (/^(select|with)\b/i.test(sql)) {
+            send({ type: "columns", index, columns: PEDIDOS, editable: /\bpedidos\b/i.test(sql) ? { table: { schema: "public", name: "pedidos" }, keyColumns: ["id"] } : null });
+            const q: Query = { send, sql, at: 0, total: totalFor(sql), size: params.has("all") ? 1e9 : a.pageSize, index };
+            if (last) {
+              queries.set(id, q);
+              return page(id);
+            }
+            send({ type: "rows", index, rows: Array.from({ length: 20 }, (_, i) => pedido(i)) });
+            send({ type: "statementDone", index, rowsAffected: 0, rowsReturned: 20, elapsedMs: 12 });
+          } else send({ type: "statementDone", index, rowsAffected: 3, rowsReturned: 0, elapsedMs: 9 });
+        }
+        send({ type: "finished" });
+      }, 80);
+      history.unshift({ id: ids(), connectionId: sessions.get(a.sessionId)!.id, sql: a.sql, executedAt: Date.now(), elapsedMs: 38, rows: totalFor(a.sql), error: null });
+      return id;
+    },
+    db_fetch_more: (a) => void setTimeout(() => page(a.queryId), 60),
+    db_cancel: (a) => {
+      const q = queries.get(a.queryId);
+      queries.delete(a.queryId);
+      q?.send({ type: "failed", index: q.index, error: { code: "cancelled", message: "", detail: null } });
+      q?.send({ type: "finished" });
+    },
+    db_explain: async () => (await wait(150), "Limit  (cost=0.43..18.21 rows=100 width=96)\n  ->  Index Scan Backward using pedidos_criado_em_idx on pedidos  (cost=0.43..32714.10 rows=184213 width=96)\n        Filter: ((status)::text = 'pago'::text)"),
+    db_preview_edits: (a) => (a.edits as RowEdit[]).map((e) => {
+      const where = "key" in e ? e.key.map((k) => `"${k.column}" = ${quote(k.value)}`).join(" AND ") : "";
+      if (e.type === "delete") return `DELETE FROM "public"."pedidos" WHERE ${where};`;
+      if (e.type === "insert") return `INSERT INTO "public"."pedidos" (${e.values.map((v) => `"${v.column}"`).join(", ")}) VALUES (${e.values.map((v) => quote(v.value)).join(", ")});`;
+      return `UPDATE "public"."pedidos" SET ${e.changes.map((c) => `"${c.column}" = ${quote(c.value)}`).join(", ")} WHERE ${where};`;
+    }),
+    db_apply_edits: async (a) => (await wait(200), a.edits.length),
+    db_export: (a) => job(a, "rows", 1842),
+    db_csv_preview: () => ({ delimiter: ";", rows: [["cliente", "status", "total", "obs"], ["Ana Lima", "pago", "129.90", ""], ["Caio Reis", "enviado", "54.00", "frágil"], ["Lia Prado", "pago", "310.45", ""]] }),
+    db_csv_import: async (a) => (await job(a, "rows", 1200), 1200),
+    db_history: (a) => history.filter((h) => (!a.connectionId || h.connectionId === a.connectionId) && h.sql.includes(a.search)).slice(0, a.limit),
+    db_history_clear: () => void (history.length = 0),
+    db_dump: (a) => job(a, "bytes", 48_000_000),
+    db_restore: (a) => job(a, "bytes", 48_000_000),
+
+    sync_status: () => sync,
+    sync_configure: async () => (await wait(400), setSync({ phase: { state: "idle" }, provider: "Cloudflare R2, bucket hostdeck-sync", lastSync: Date.now() })),
+    sync_join: async () => (await wait(400), setSync({ phase: { state: "idle" }, provider: "Cloudflare R2, bucket hostdeck-sync", lastSync: Date.now() })),
+    sync_oauth: () => wait(500),
+    sync_oauth_configured: () => ["googleDrive"],
+    sync_disable: () => setSync({ phase: { state: "off" }, provider: null }),
+    sync_now: async () => {
+      setSync({ phase: { state: "syncing" } });
+      await wait(700);
+      setSync({ phase: { state: "idle" }, lastSync: Date.now() });
+    },
+    sync_set_include_secrets: (a) => setSync({ includeSecrets: a.enabled }),
+    sync_devices: () => [
+      { id: "dev-1", name: "Desktop de Victor", platform: "Windows 11", lastSeen: now, current: true },
+      { id: "dev-2", name: "MacBook de Victor", platform: "macOS 26", lastSeen: now - 7_200_000, current: false },
+      { id: "dev-3", name: "thinkpad", platform: "Ubuntu 26.04", lastSeen: now - 21 * 86_400_000, current: false },
+    ],
+    sync_remove_device: () => undefined,
+    sync_rotate_key: (a) => a.password === "errada" && fail("wrongPassword"),
+    sync_conflicts: () => (params.has("empty") ? [] : conflicts),
+    sync_restore_conflict: (a) => void (conflicts = conflicts.filter((c) => c.id !== a.id)),
+    sync_dismiss_conflict: (a) => void (conflicts = conflicts.filter((c) => c.id !== a.id)),
+    backup_export: () => wait(300),
+    backup_import: () => wait(300),
+    op_cancel: (a) => void cancelled.add(a.opId),
+
+    "plugin:event|listen": (a) => {
+      const id = nextCallback++;
+      listeners.set(id, { event: a.event, handler: a.handler });
+      return id;
+    },
+    "plugin:event|unlisten": (a) => void listeners.delete(a.eventId),
+    "plugin:window|show": () => undefined,
+    "plugin:window|set_focus": () => undefined,
+    "plugin:window|set_theme": () => undefined,
+    "plugin:window|destroy": () => undefined,
+    "plugin:app|version": () => "0.1.0",
+    "plugin:updater|check": () => wait(300).then(() => null),
+    "plugin:dialog|open": (a) => (a.options.directory ? "C:\\Users\\victor\\Sync" : "C:\\Users\\victor\\arquivo.csv"),
+    "plugin:dialog|save": (a) => `C:\\Users\\victor\\${a.options.defaultPath ?? "arquivo"}`,
+    "plugin:clipboard-manager|write_text": (a) => void (clipboard = a.text),
+    "plugin:clipboard-manager|read_text": () => clipboard,
+    "plugin:opener|open_url": () => undefined,
+  };
+  let clipboard = "";
+
+  const w = window as unknown as MockWindow;
+  w.__TAURI_INTERNALS__ = {
+    metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
+    transformCallback: (cb: (data: unknown) => void) => (callbacks.set(nextCallback, cb), nextCallback++),
+    unregisterCallback: (id: number) => callbacks.delete(id),
+    invoke: async (cmd: string, args: Args = {}) => {
+      calls.push({ cmd, args });
+      const run = commands[cmd];
+      if (!run) return fail("unsupported", `mock: ${cmd}`);
+      return run(args);
+    },
+  };
+  w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_: string, id: number) => listeners.delete(id) };
+  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), emit };
+}

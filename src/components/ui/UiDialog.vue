@@ -1,0 +1,62 @@
+<script setup lang="ts">
+import { X } from "@lucide/vue";
+import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
+import { useI18n } from "vue-i18n";
+
+const props = defineProps<{
+  title: string;
+  description?: string;
+  width?: number;
+  /** Impede fechar por Esc ou clique fora: a resposta é obrigatória. */
+  strict?: boolean;
+  tone?: "danger" | "prod";
+}>();
+const emit = defineEmits<{ close: [] }>();
+const { t } = useI18n();
+const guard = (e: Event) => {
+  if (props.strict) e.preventDefault();
+};
+/** Clicar fora não descarta um formulário preenchido: só Esc e os botões fecham. */
+const outside = (e: Event) => e.preventDefault();
+/** O foco vai ao primeiro campo ou à ação segura do rodapé, nunca ao "x". */
+function focusFirst(e: Event) {
+  const root = e.target as HTMLElement;
+  const target =
+    root.querySelector<HTMLElement>("[autofocus]") ??
+    root.querySelector<HTMLElement>("[data-body] :is(input, textarea, [role=combobox]):not([disabled])") ??
+    root.querySelector<HTMLElement>("footer .btn:not([disabled])");
+  if (!target) return;
+  e.preventDefault();
+  target.focus();
+}
+</script>
+<template>
+  <DialogRoot :open="true" @update:open="(o) => !o && emit('close')">
+    <DialogPortal>
+      <DialogOverlay class="fixed inset-0 z-40 bg-black/45" />
+      <DialogContent
+        class="fixed left-1/2 top-1/2 z-50 flex max-h-[88vh] w-[94vw] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-line bg-bg shadow-pop"
+        :style="{ maxWidth: `${width ?? 520}px` }"
+        @open-auto-focus="focusFirst"
+        @escape-key-down="guard"
+        @pointer-down-outside="outside"
+        @interact-outside="outside"
+      >
+        <div v-if="tone === 'prod'" class="prod-strip" />
+        <header class="flex items-start gap-3 px-5 pb-3 pt-4">
+          <div class="min-w-0 flex-1">
+            <DialogTitle class="text-base font-semibold" :class="tone === 'danger' && 'text-danger'">{{ title }}</DialogTitle>
+            <DialogDescription class="text-muted" :class="description ? 'mt-1' : 'sr-only'">{{ description || title }}</DialogDescription>
+          </div>
+          <DialogClose v-if="!strict" class="icon-btn -mr-2 -mt-1" :aria-label="t('common.close')" :title="t('common.close')">
+            <X :size="15" aria-hidden="true" />
+          </DialogClose>
+        </header>
+        <div data-body class="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-0.5"><slot /></div>
+        <footer v-if="$slots.footer" class="flex items-center justify-end gap-2 border-t border-line bg-panel px-5 py-3">
+          <slot name="footer" />
+        </footer>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
+</template>

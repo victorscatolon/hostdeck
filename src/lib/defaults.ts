@@ -1,0 +1,92 @@
+import type { AuthConfig } from "@/ipc/bindings/AuthConfig";
+import type { DbConnection } from "@/ipc/bindings/DbConnection";
+import type { DbDriver } from "@/ipc/bindings/DbDriver";
+import type { Forward } from "@/ipc/bindings/Forward";
+import type { Group } from "@/ipc/bindings/Group";
+import type { Host } from "@/ipc/bindings/Host";
+import type { Identity } from "@/ipc/bindings/Identity";
+import type { Preferences } from "@/ipc/bindings/Preferences";
+import type { Snippet } from "@/ipc/bindings/Snippet";
+
+export const newAuth = (): AuthConfig => ({
+  methods: ["agent", "privateKey", "password", "keyboardInteractive"],
+  passwordSecretId: null,
+  keySecretId: null,
+  keyPath: null,
+  passphraseSecretId: null,
+});
+export const newHost = (): Host => ({
+  id: "",
+  name: "",
+  address: "",
+  port: 22,
+  groupId: null,
+  tags: [],
+  color: null,
+  favorite: false,
+  environment: "none",
+  identityId: null,
+  username: "",
+  auth: newAuth(),
+  jumpHostIds: [],
+  keepaliveSecs: 30,
+  autoReconnect: true,
+  startupCommand: null,
+  notes: "",
+});
+export const newGroup = (): Group => ({ id: "", name: "", parentId: null, color: null, sort: 0 });
+export const newIdentity = (): Identity => ({ id: "", name: "", username: "", auth: newAuth() });
+export const DEFAULT_PORT: Record<DbDriver, number> = { mysql: 3306, postgres: 5432, sqlite: 0 };
+export const newDb = (): DbConnection => ({
+  id: "",
+  name: "",
+  driver: "postgres",
+  hostId: null,
+  address: "localhost",
+  port: 5432,
+  username: "",
+  passwordSecretId: null,
+  database: null,
+  filePath: null,
+  tls: "preferred",
+  caCertPath: null,
+  readOnly: false,
+  environment: "none",
+  color: null,
+  favorite: false,
+  tags: [],
+});
+export const newForward = (): Forward => ({
+  id: "",
+  name: "",
+  hostId: "",
+  kind: "local",
+  bindAddress: "127.0.0.1",
+  bindPort: 0,
+  targetAddress: "127.0.0.1",
+  targetPort: 80,
+  autoStart: false,
+});
+export const newSnippet = (): Snippet => ({ id: "", name: "", body: "", description: "", tags: [] });
+
+/** Valores usados antes de o cofre abrir; iguais aos do núcleo. */
+export const defaultPreferences = (): Preferences => ({
+  locale: "pt-BR",
+  theme: "system",
+  gpuAcceleration: true,
+  terminalFontFamily: "JetBrains Mono",
+  terminalFontSize: 13,
+  terminalTheme: "hostdeck",
+  terminalScrollback: 10_000,
+  transferParallelism: 3,
+  lockAfterMinutes: 15,
+  clearClipboardSeconds: 30,
+  syncIntervalMinutes: 5,
+  externalEditor: null,
+  queryPageSize: 500,
+});
+
+export const TAG_COLORS = ["slate", "blue", "cyan", "green", "olive", "pink", "indigo"] as const;
+/** Só nomes da paleta viram cor: valores desconhecidos (ou de versões futuras) são ignorados. */
+export const tagColor = (name: string | null) =>
+  name && (TAG_COLORS as readonly string[]).includes(name) ? `var(--tag-${name})` : null;

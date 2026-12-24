@@ -1,0 +1,81 @@
+/* Tokens de design. Uso e justificativas em docs/design.md; contraste conferido em tokens.test.ts. */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f8f8;
+  --panel: #ebf0f0;
+  --raised: #ffffff;
+  --hover: #dfe7e7;
+  --line: #d0dada;
+  --edge: #76878a;
+  --text: #152022;
+  --muted: #435356;
+  --faint: #55666a;
+  --accent: #0a6e61;
+  --accent-hover: #085a4f;
+  --on-accent: #ffffff;
+  --accent-soft: #cfe6e1;
+  --danger: #b0261f;
+  --danger-hover: #931d17;
+  --on-danger: #ffffff;
+  --danger-soft: #fae3e0;
+  --prod: #7d4a00;
+  --prod-mark: #d98a12;
+  --prod-ink: #2b1a00;
+  --prod-soft: #fbedd3;
+  --shadow: 0 6px 20px rgb(21 32 34 / 0.14);
+
+  --syn-keyword: #0a6e61;
+  --syn-string: #3f6212;
+  --syn-number: #1d5a94;
+  --syn-comment: #5c6c70;
+  --syn-type: #8a3b66;
+
+  --tag-slate: #64767a;
+  --tag-blue: #2f6fb3;
+  --tag-cyan: #0e7f99;
+  --tag-green: #3b7d3a;
+  --tag-olive: #6f7419;
+  --tag-pink: #b0457c;
+  --tag-indigo: #4c5fb5;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1516;
+  --panel: #141c1d;
+  --raised: #1a2425;
+  --hover: #233031;
+  --line: #29383a;
+  --edge: #647a7d;
+  --text: #e2eaea;
+  --muted: #a5b5b7;
+  --faint: #84989b;
+  --accent: #4dbdab;
+  --accent-hover: #69d0bf;
+  --on-accent: #04211c;
+  --accent-soft: #173a36;
+  --danger: #f08279;
+  --danger-hover: #f79d95;
+  --on-danger: #2c0604;
+  --danger-soft: #3a1b19;
+  --prod: #e9ab4c;
+  --prod-mark: #d98a12;
+  --prod-ink: #1f1300;
+  --prod-soft: #33270f;
+  --shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+
+  --syn-keyword: #62cbb9;
+  --syn-string: #a9c77a;
+  --syn-number: #86b8e6;
+  --syn-comment: #84989b;
+  --syn-type: #dd9dbd;
+
+  --tag-slate: #8ea2a6;
+  --tag-blue: #6fa8e0;
+  --tag-cyan: #55b9d1;
+  --tag-green: #7fbf7a;
+  --tag-olive: #b9bd5c;
+  --tag-pink: #df8ab4;
+  --tag-indigo: #93a2ec;
+}

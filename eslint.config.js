@@ -1,0 +1,60 @@
+import js from "@eslint/js";
+import vue from "eslint-plugin-vue";
+import globals from "globals";
+import ts from "typescript-eslint";
+
+export default ts.config(
+  { ignores: ["dist", "target", "node_modules", "src-tauri", "crates", "src/ipc/bindings"] },
+  js.configs.recommended,
+  ...ts.configs.strictTypeChecked.map((c) => ({ ...c, files: ["**/*.ts", "**/*.vue"] })),
+  ...vue.configs["flat/recommended"],
+  {
+    files: ["**/*.ts", "**/*.vue"],
+    languageOptions: {
+      globals: globals.browser,
+      parserOptions: {
+        parser: ts.parser,
+        project: "./tsconfig.json",
+        tsconfigRootDir: import.meta.dirname,
+        extraFileExtensions: [".vue"],
+      },
+    },
+    rules: {
+      "no-undef": "off",
+      "@typescript-eslint/no-non-null-assertion": "off",
+      "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
+      "@typescript-eslint/no-confusing-void-expression": "off",
+      "@typescript-eslint/no-unnecessary-condition": "off",
+      "@typescript-eslint/no-unnecessary-type-parameters": "off",
+      "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: false }],
+      "@typescript-eslint/no-dynamic-delete": "off",
+      "vue/multi-word-component-names": "off",
+      "vue/require-default-prop": "off",
+      // Formatação de template: sem formatador no projeto, só ruído.
+      "vue/max-attributes-per-line": "off",
+      "vue/singleline-html-element-content-newline": "off",
+      "vue/multiline-html-element-content-newline": "off",
+      "vue/html-self-closing": "off",
+      "vue/html-indent": "off",
+      "vue/html-closing-bracket-newline": "off",
+      "vue/first-attribute-linebreak": "off",
+      "vue/attributes-order": "off",
+    },
+  },
+  {
+    // O typescript-eslint não resolve o tipo de componentes `.vue` importados e os trata como erro.
+    // O `vue-tsc` estrito cobre `any` implícito nesses arquivos.
+    files: ["**/*.vue", "src/main.ts"],
+    rules: {
+      "@typescript-eslint/no-unsafe-argument": "off",
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-call": "off",
+      "@typescript-eslint/no-unsafe-member-access": "off",
+      "@typescript-eslint/no-unsafe-return": "off",
+      "@typescript-eslint/no-redundant-type-constituents": "off",
+    },
+  },
+  // `invoke<void>` é como o contrato declara comandos sem retorno.
+  { files: ["src/ipc/commands.ts"], rules: { "@typescript-eslint/no-invalid-void-type": "off" } },
+  { files: ["**/*.mjs", "**/*.js"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
+);

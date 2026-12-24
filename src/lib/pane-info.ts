@@ -1,0 +1,70 @@
+import { ArrowLeftRight, Database, FileText, Folder, KeyRound, LayoutGrid, Network, RefreshCw, ScrollText, Settings, SquareTerminal } from "@lucide/vue";
+import type { Component } from "vue";
+import { t } from "@/i18n";
+import type { Environment } from "@/ipc/bindings/Environment";
+import type { FileSide } from "@/ipc/bindings/FileSide";
+import { useEntities } from "@/stores/entities";
+import type { PaneSpec } from "./layout";
+import { baseName } from "./paths";
+
+export interface PaneInfo {
+  icon: Component;
+  title: string;
+  subtitle: string;
+  env: Environment;
+  hostId: string | null;
+}
+
+export const sideName = (side: FileSide) =>
+  side.type === "local" ? t("files.local") : (useEntities().hostById.get(side.hostId)?.name ?? t("host.missing"));
+
+const ICONS = { deck: LayoutGrid, tunnels: Network, snippets: ScrollText, identities: KeyRound, sync: RefreshCw, settings: Settings };
+
+export function paneInfo(pane: PaneSpec): PaneInfo {
+  const entities = useEntities();
+  const base = { subtitle: "", env: "none" as Environment, hostId: null };
+  switch (pane.kind) {
+    case "terminal": {
+      if (pane.source.type === "local") return { ...base, icon: SquareTerminal, title: t("terminal.local") };
+      const host = entities.hostById.get(pane.source.hostId);
+      return {
+        icon: SquareTerminal,
+        title: host?.name ?? t("host.missing"),
+        subtitle: host ? `${entities.userOf(host)}@${host.address}` : "",
+        env: entities.hostEnv(pane.source.hostId),
+        hostId: pane.source.hostId,
+      };
+    }
+    case "files": {
+      const sides = [pane.left.side, pane.right.side];
+      const remotes = sides.flatMap((s) => (s.type === "remote" ? [s.hostId] : []));
+      return {
+        icon: remotes.length === 2 ? ArrowLeftRight : Folder,
+        title: remotes.length ? remotes.map((id) => entities.hostById.get(id)?.name ?? t("host.missing")).join(" / ") : t("files.title"),
+        subtitle: "",
+        env: remotes.some((id) => entities.hostEnv(id) === "production") ? "production" : entities.hostEnv(remotes.at(-1) ?? null),
+        hostId: remotes.at(-1) ?? null,
+      };
+    }
+    case "editor": {
+      const { side, path } = pane.file;
+      const hostId = side.type === "remote" ? side.hostId : null;
+      return { icon: FileText, title: baseName(path), subtitle: `${sideName(side)}:${path}`, env: entities.hostEnv(hostId), hostId };
+    }
+    case "database": {
+      const db = entities.dbById.get(pane.connectionId);
+      const host = db?.hostId ? entities.hostById.get(db.hostId) : undefined;
+      return {
+        icon: Database,
+        title: db?.name ?? t("db.missing"),
+        subtitle: db ? dbAddress(db.driver === "sqlite" ? (db.filePath ?? "") : `${db.address}:${db.port}`, host?.name) : "",
+        env: entities.dbEnv(pane.connectionId),
+        hostId: db?.hostId ?? null,
+      };
+    }
+    default:
+      return { ...base, icon: ICONS[pane.kind], title: t(`nav.${pane.kind}`) };
+  }
+}
+
+export const dbAddress = (address: string, via?: string) => (via ? `${address} ${t("db.via", { host: via })}` : address);
