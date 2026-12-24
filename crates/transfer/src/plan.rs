@@ -297,6 +297,8 @@ impl Scan<'_> {
         drop(running);
         plan.dirs.sort_by_key(|d| d.depth);
         plan.files.sort_by(|a, b| a.label.cmp(&b.label));
+        plan.ignored.sort();
+        errors.sort_by(|a, b| a.0.cmp(&b.0));
         plan.dir_errors = Mutex::new(errors);
         Ok(plan)
     }
