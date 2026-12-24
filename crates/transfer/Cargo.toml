@@ -1,0 +1,34 @@
+[package]
+name = "hostdeck-transfer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["external-edit"]
+# Edição em programa externo; desligar em plataformas móveis.
+external-edit = ["dep:notify"]
+
+[dependencies]
+hostdeck-core.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+notify = { version = "9.0.1", optional = true }
+# `raw-string`: nomes remotos são bytes, nem sempre UTF-8.
+russh-sftp = { version = "4.0.0", features = ["raw-string"] }
+serde.workspace = true
+sha2 = "0.11.3"
+tempfile = "3.27.0"
+
+[dev-dependencies]
+russh = { version = "0.67.1", default-features = false, features = ["ring"] }
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.31", default-features = false, features = ["user"] }
