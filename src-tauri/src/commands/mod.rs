@@ -28,6 +28,12 @@ fn updates_enabled(app: App<'_>) -> bool {
     app.updates
 }
 
+/// Combination that brings the window to the front from any program. Empty turns it off.
+#[tauri::command]
+fn global_shortcut_set(handle: tauri::AppHandle, combo: String) -> Result<()> {
+    crate::global_shortcut::set(&handle, &combo)
+}
+
 /// On Windows the updater ends the process without `RunEvent::Exit`, so the core closes before it.
 /// The other systems replace the files and restart, which goes through the normal exit.
 #[tauri::command]
@@ -87,6 +93,9 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         entities::preferences_set,
         entities::keymap_get,
         entities::keymap_set,
+        entities::session_get,
+        entities::session_set,
+        global_shortcut_set,
         import::import_preview,
         import::import_run,
         ssh::ssh_config_preview,
@@ -101,6 +110,10 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         ssh::forward_start,
         ssh::forward_stop,
         terminal::terminal_open,
+        terminal::terminal_shells,
+        terminal::terminal_branch,
+        terminal::terminal_file,
+        terminal::terminal_complete,
         terminal::terminal_write,
         terminal::terminal_resize,
         terminal::terminal_ack,
@@ -110,6 +123,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         terminal::terminal_history_add,
         terminal::terminal_history,
         terminal::terminal_history_clear,
+        terminal::terminal_clipboard,
+        terminal::terminal_send_files,
         files::file_list,
         files::file_create_dir,
         files::file_create,

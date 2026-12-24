@@ -25,14 +25,16 @@ hostdeck-transfer.workspace = true
 hostdeck-db.workspace = true
 hostdeck-sync.workspace = true
 hostdeck-import.workspace = true
-arboard = { version = "3.7", default-features = false }
+arboard = { version = "3.7", default-features = false, features = ["image-data"] }
 async-trait.workspace = true
 futures.workspace = true
+png = "0.18"
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2.13", features = [] }
 tauri-plugin-clipboard-manager = "2.5"
 tauri-plugin-dialog = "2.9"
+tauri-plugin-global-shortcut = "2.3"
 tauri-plugin-opener = "2.7"
 tauri-plugin-process = "2.4"
 tauri-plugin-single-instance = "2.5"
@@ -42,3 +44,6 @@ tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
+
+[dev-dependencies]
+tempfile = "3"

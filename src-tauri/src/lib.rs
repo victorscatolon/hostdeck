@@ -4,6 +4,9 @@ mod commands;
 mod delegate;
 mod events;
 mod external;
+mod global_shortcut;
+mod local;
+mod pasted;
 mod resolve;
 mod state;
 
@@ -30,6 +33,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(global_shortcut::plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init());
     // Without a public key and address (only the release build has them) the plugin does not start.
