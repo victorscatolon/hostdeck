@@ -17,7 +17,7 @@ import type { Environment } from "@/ipc/bindings/Environment";
 import type { TlsMode } from "@/ipc/bindings/TlsMode";
 import { dbTest } from "@/ipc/commands";
 import { DEFAULT_PORT } from "@/lib/defaults";
-import { envOptions, hostOptions } from "@/lib/options";
+import { envOptions, groupOptions, hostOptions } from "@/lib/options";
 import { saveWithSecrets, secretDraft } from "@/lib/secrets";
 import { useSubmit } from "@/lib/use-form";
 import { useEntities } from "@/stores/entities";
@@ -38,6 +38,7 @@ const drivers = (["postgres", "mysql", "sqlite"] as const).map((v) => ({ value: 
 const tls = (["disabled", "preferred", "required", "verifyCa", "verifyFull"] as const).map((v) => ({ value: v, label: t(`db.tls.${v}`) }));
 const envs = envOptions();
 const hosts = hostOptions();
+const groups = groupOptions(() => "database");
 const tunnel = computed(() => [{ value: "", label: t("db.direct") }, ...hosts.value]);
 watch(() => form.driver, (now, before) => {
   if (form.port === DEFAULT_PORT[before] || !form.port) form.port = DEFAULT_PORT[now];
@@ -114,6 +115,7 @@ const save = () => {
             </div>
           </UiField>
         </template>
+        <UiField v-slot="{ id }" class="col-span-3" :label="t('host.group')"><UiSelect :id="id" :model-value="form.groupId ?? ''" :options="groups" @update:model-value="form.groupId = $event || null" /></UiField>
         <UiField v-slot="{ id }" :label="t('env.label')"><UiSelect :id="id" :model-value="form.environment" :options="envs" @update:model-value="form.environment = $event as Environment" /></UiField>
         <UiField class="col-span-2" :label="t('common.color')"><UiColor v-model="form.color" :label="t('common.color')" /></UiField>
         <UiField v-slot="{ id }" class="col-span-3" :label="t('common.tags')" optional><UiTags :id="id" v-model="form.tags" :suggestions="entities.allTags" /></UiField>

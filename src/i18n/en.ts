@@ -11,6 +11,7 @@ export default {
   },
   nav: { label: "Navigation", deck: "Deck", tunnels: "Tunnels", snippets: "Snippets", identities: "Identities", sync: "Sync", settings: "Preferences" },
   actions: {
+    terminalSnippets: "Snippets in the terminal", terminalHistory: "Command history in the terminal",
     palette: "Command palette", toggleSidebar: "Show or hide sidebar", focusSearch: "Search hosts and databases", openDeck: "Go to deck",
     newHost: "New host", localTerminal: "New local terminal", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down",
     nextTab: "Next tab", previousTab: "Previous tab", paneLeft: "Focus pane on the left", paneRight: "Focus pane on the right", paneUp: "Focus pane above",
@@ -58,6 +59,7 @@ export default {
     deleteTitle: "Delete {name}?", deleteAffected: "These items use the host and will stop connecting:",
   },
   group: {
+    scope: "For", newDb: "New database in this group", deleteBodyDb: "Its databases and subgroups move up one level. No database is deleted.",
     new: "New group", edit: "Edit group", parent: "Inside", none: "No group", newHost: "New host in this group", newSub: "New subgroup",
     deleteTitle: "Delete group {name}?", deleteBody: "Its hosts and subgroups move up one level. No host is deleted.",
   },
@@ -97,6 +99,10 @@ export default {
   },
   authPrompt: { title: "{name} asks for verification", body: "Answer to finish signing in.", send: "Send" },
   terminal: {
+    panel: "Snippets, history and themes", insertNamed: "Insert {name}", runNamed: "Run {name}", noSnippetsBody: "Keep a command you repeat and send it from here.",
+    themes: "Themes", themeCurrent: "In use", themeHint: "Applies to every terminal.",
+    history: "History", historyHere: "Here", historyAll: "All terminals", historySearch: "Search commands", historyEmpty: "No commands yet", historyEmptyBody: "Commands you send show up here. What isn't echoed, such as passwords, is never kept.", historyOff: "The history is off", historyOffBody: "Turn it on in the preferences to keep the commands you send.",
+    historyClear: "Clear history", historyClearTitle: "Clear the command history?", historyClearHere: "Commands sent on {name} will be erased.", historyClearAll: "Commands from every terminal will be erased.",
     local: "Local terminal", opening: "Connecting to {name}", reconnecting: "Connection lost. Reconnection attempt {n}", reconnect: "Open again", ended: "Session ended.", endedCode: "Session ended with code {code}.",
     paste: "Paste", pasteTitle: "Paste {n} line? | Paste {n} lines?", pasteBody: "The shell may run each line as soon as it is pasted.", pasteMore: "and {n} more",
     find: "Find", findPlaceholder: "Find in scrollback", caseSensitive: "Match case", regex: "Regular expression", previous: "Previous", next: "Next", clear: "Clear screen",
@@ -221,6 +227,7 @@ export default {
   },
   backup: { title: "Backup file", body: "A file encrypted with its own password, to store or take to another computer.", export: "Export backup", import: "Import backup", password: "Backup password", passwordHint: "The file can't be opened without it.", importHint: "The password set when exporting.", exported: "Backup exported", imported: "Backup imported" },
   settings: {
+    terminalHistory: "Keep a history of commands", terminalHistoryHint: "Stays encrypted on this computer and never syncs. Passwords and commands starting with a space aren't kept.",
     sections: "Sections", general: "General", terminal: "Terminal", files: "Files", databases: "Databases", security: "Security", shortcuts: "Shortcuts", about: "About", language: "Language", themeLabel: "Theme", theme: { system: "System", light: "Light", dark: "Dark" },
     terminalTheme: { hostdeck: "Follow the app", dark: "Dark", light: "Light", contrast: "High contrast" }, gpu: "GPU acceleration", gpuHint: "Draws the terminal with WebGL and falls back by itself if the graphics card fails.",
     font: "Font", fontHint: "JetBrains Mono ships with the app. Others must be installed.", fontSize: "Font size", scrollback: "Scrollback lines", parallel: "Simultaneous transfers", externalEditor: "External editor", externalEditorHint: "Leave empty to use the system's default program.",

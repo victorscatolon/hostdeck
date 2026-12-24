@@ -3,6 +3,7 @@ import { Command, Database, FileCode, LayoutGrid, Plus, ScrollText, Server } fro
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { computed, nextTick, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
+import type { DbDriver } from "@/ipc/bindings/DbDriver";
 import type { Environment } from "@/ipc/bindings/Environment";
 import { openDatabase, openFiles, openHost, openLocalTerminal } from "@/lib/actions";
 import { displayCombo, isMac } from "@/lib/combo";
@@ -15,6 +16,7 @@ import { useKeymap, type ActionId } from "@/stores/keymap";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 import { useVault } from "@/stores/vault";
+import BrandIcon from "./BrandIcon.vue";
 import EnvBadge from "./EnvBadge.vue";
 
 const ui = useUi();
@@ -26,6 +28,8 @@ const { t } = useI18n();
 
 interface Entry {
   id: string;
+  /** Logo shown instead of the icon. */
+  brand?: { os?: string | null; driver?: DbDriver };
   type: "host" | "database" | "snippet" | "query" | "workspace" | "action";
   icon: Component;
   title: string;
@@ -59,6 +63,7 @@ const entries = computed<Entry[]>(() => [
       id: `h:${h.id}`,
       type: "host",
       icon: Server,
+      brand: { os: h.os },
       title: h.name,
       detail: hostAddress(h, entities.userOf(h)),
       search: `${h.name} ${h.address} ${entities.userOf(h)} ${h.tags.join(" ")}`,
@@ -72,6 +77,7 @@ const entries = computed<Entry[]>(() => [
     id: `d:${d.id}`,
     type: "database",
     icon: Database,
+    brand: { driver: d.driver },
     title: d.name,
     detail: t(`db.driver.${d.driver}`),
     search: `${d.name} ${d.database ?? ""} ${d.driver} ${d.tags.join(" ")}`,
@@ -189,7 +195,8 @@ const selected = computed(() => results.value[index.value]);
             @pointermove="index = i"
             @click="pick(e)"
           >
-            <component :is="e.icon" :size="15" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
+            <BrandIcon v-if="e.brand" v-bind="e.brand" />
+            <component :is="e.icon" v-else :size="15" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
             <span class="max-w-[60%] shrink-0 truncate">{{ e.title }}</span>
             <EnvBadge v-if="e.env" :env="e.env" />
             <span class="min-w-0 flex-1 truncate font-mono text-xs text-muted">{{ e.detail }}</span>

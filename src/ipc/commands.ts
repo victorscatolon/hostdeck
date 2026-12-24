@@ -5,6 +5,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { ActiveForward } from "./bindings/ActiveForward";
 import type { AuthPrompt } from "./bindings/AuthPrompt";
+import type { CommandHistoryItem } from "./bindings/CommandHistoryItem";
 import type { CompletionTable } from "./bindings/CompletionTable";
 import type { ConnectionInfo } from "./bindings/ConnectionInfo";
 import type { CsvImport } from "./bindings/CsvImport";
@@ -154,6 +155,15 @@ export const terminalWrite = (id: string, data: string) => invoke<void>("termina
 export const terminalResize = (id: string, size: TerminalSize) => invoke<void>("terminal_resize", { id, size });
 export const terminalAck = (id: string, bytes: number) => invoke<void>("terminal_ack", { id, bytes });
 export const terminalClose = (id: string) => invoke<void>("terminal_close", { id });
+/** Terminals a history request refers to. */
+export type HistoryScope = { type: "all" } | { type: "local" } | { type: "host"; hostId: string };
+/** `null` is the local terminal. Ignored by the core when the history is turned off. */
+export const terminalHistoryAdd = (hostId: string | null, command: string) =>
+  invoke<void>("terminal_history_add", { hostId, command });
+/** Most recent first, without repeated commands. */
+export const terminalHistory = (scope: HistoryScope, search: string, limit: number) =>
+  invoke<CommandHistoryItem[]>("terminal_history", { scope, search, limit });
+export const terminalHistoryClear = (scope: HistoryScope) => invoke<void>("terminal_history_clear", { scope });
 export interface SnippetResult {
   hostId: string;
   exitCode: number | null;

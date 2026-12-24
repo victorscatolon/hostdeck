@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, CaseSensitive, ClipboardPaste, Copy, Eraser, Regex, Search, TextSelect, X } from "@lucide/vue";
+import { ArrowDown, ArrowUp, CaseSensitive, ClipboardPaste, Copy, Eraser, PanelRight, Regex, Search, TextSelect, X } from "@lucide/vue";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon, type ISearchOptions } from "@xterm/addon-search";
@@ -9,6 +9,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import TerminalPanel from "@/components/terminal/TerminalPanel.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import type { MenuItem } from "@/components/ui/types";
 import UiContextMenu from "@/components/ui/UiContextMenu.vue";
@@ -16,8 +17,10 @@ import UiError from "@/components/ui/UiError.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
 import type { AppError } from "@/ipc/bindings/AppError";
 import type { ConnectionState } from "@/ipc/bindings/ConnectionState";
+import { terminalHistoryAdd } from "@/ipc/commands";
 import { copyText, pasteText } from "@/lib/clipboard";
 import { displayCombo, isMac } from "@/lib/combo";
+import { CommandTracker } from "@/lib/command-tracker";
 import { toAppError } from "@/lib/errors";
 import type { PaneSpec } from "@/lib/layout";
 import { TerminalSession } from "@/lib/terminal-session";
@@ -25,7 +28,7 @@ import { terminalTheme } from "@/lib/terminal-themes";
 import { useEntities } from "@/stores/entities";
 import { useKeymap } from "@/stores/keymap";
 import { usePrefs } from "@/stores/prefs";
-import { useTabs } from "@/stores/tabs";
+import { useTabs, type TerminalPanelTab } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 
 const props = defineProps<{ leafId: string; pane: Extract<PaneSpec, { kind: "terminal" }>; visible: boolean; active: boolean }>();
@@ -118,6 +121,7 @@ function scheduleFit() {
 
 async function connect() {
   session?.close();
+  tracker.reset();
   phase.value = "opening";
   error.value = null;
   exitCode.value = null;
@@ -249,6 +253,36 @@ function closeFind() {
   term.focus();
 }
 
+const PANEL = "ui.terminalPanel";
+const panel = ref<TerminalPanelTab | null>(null);
+const lastPanel = (): TerminalPanelTab => {
+  const saved = localStorage.getItem(PANEL);
+  return saved === "history" || saved === "themes" ? saved : "snippets";
+};
+function openPanel(tab: TerminalPanelTab | null) {
+  panel.value = tab;
+  if (tab) localStorage.setItem(PANEL, tab);
+  else term.focus();
+}
+
+/** Changes on each command, to refresh an open history. */
+const historyStamp = ref(0);
+const hostId = computed(() => (props.pane.source.type === "ssh" ? props.pane.source.hostId : null));
+async function remember(command: string) {
+  if (!prefs.value.terminalHistory) return;
+  // The history is a convenience: failing to write it must not get in the way of the terminal.
+  await terminalHistoryAdd(hostId.value, command).catch(() => undefined);
+  historyStamp.value++;
+}
+const tracker = new CommandTracker(term, (command) => void remember(command));
+/** Types and sends a command chosen in the panel. */
+function runCommand(text: string) {
+  if (!text || phase.value !== "open") return;
+  term.paste(text);
+  term.input("\r");
+  term.focus();
+}
+
 const menu = computed((): MenuItem[] => [
   { label: t("common.copy"), icon: Copy, shortcut: displayCombo(isMac ? "Mod+C" : "Mod+Shift+C"), disabled: !hasSelection.value, run: () => void copySelection() },
   { label: t("terminal.paste"), icon: ClipboardPaste, shortcut: displayCombo(isMac ? "Mod+V" : "Mod+Shift+V"), run: () => void pasteClipboard() },
@@ -262,6 +296,7 @@ const off = tabs.register(props.leafId, {
   focus: () => term.focus(),
   find: () => void openFind(),
   insert: (text) => void paste(text),
+  panel: (tab) => openPanel(panel.value === tab ? null : tab),
   snapshot: () => props.pane,
 });
 
@@ -291,7 +326,10 @@ onMounted(async () => {
   box.value.addEventListener("paste", onPaste, { capture: true });
   search.onDidChangeResults((r) => (matches.value = { index: r.resultIndex, count: r.resultCount }));
   term.onSelectionChange(() => (hasSelection.value = term.hasSelection()));
-  term.onData((data) => session?.write(data));
+  term.onData((data) => {
+    tracker.input(data);
+    session?.write(data);
+  });
   term.onResize((size) => session?.resize(size));
   syncRenderer();
   refit();
@@ -309,6 +347,7 @@ onBeforeUnmount(() => {
   session?.close();
   session = undefined;
   releaseWebgl();
+  tracker.dispose();
   term.dispose();
 });
 </script>
@@ -316,25 +355,29 @@ onBeforeUnmount(() => {
   <div class="flex h-full flex-col" :data-renderer="renderer" :style="{ background: terminalTheme(prefs.value.terminalTheme, prefs.dark).background }">
     <Teleport defer :to="`#pane-tools-${leafId}`">
       <IconButton :icon="Search" :size="14" :label="t('terminal.find')" :combo="displayCombo(keymap.combos.find)" :on="finding" @click="finding ? closeFind() : openFind()" />
+      <IconButton :icon="PanelRight" :size="14" :label="t('terminal.panel')" :combo="displayCombo(keymap.combos.terminalSnippets)" :on="panel !== null" @click="openPanel(panel ? null : lastPanel())" />
     </Teleport>
     <div v-if="link.state === 'reconnecting'" role="status" class="flex items-center gap-2 border-b border-line bg-panel px-3 py-1.5"><UiSpinner />{{ t("terminal.reconnecting", { n: link.attempt }) }}</div>
-    <UiContextMenu :items="menu">
-      <div class="relative min-h-0 flex-1 py-1 pl-2.5">
-        <div ref="box" class="h-full" />
-        <form v-if="finding" class="absolute right-4 top-2 z-10 flex items-center gap-0.5 rounded-lg border border-line bg-raised p-1 shadow-pop" @submit.prevent="find()" @contextmenu.stop>
-          <input ref="findInput" v-model="query" type="text" class="field w-48" :placeholder="t('terminal.findPlaceholder')" :aria-label="t('terminal.find')" spellcheck="false" @keydown.esc.stop="closeFind" @keydown.shift.enter.prevent="find(true)" />
-          <span class="min-w-14 px-1.5 text-center text-xs tabular-nums text-muted" aria-live="polite">{{ query ? `${matches.index + 1}/${matches.count}` : "" }}</span>
-          <IconButton :icon="CaseSensitive" :label="t('terminal.caseSensitive')" :aria-pressed="caseSensitive" @click="caseSensitive = !caseSensitive" />
-          <IconButton :icon="Regex" :label="t('terminal.regex')" :aria-pressed="regex" @click="regex = !regex" />
-          <IconButton :icon="ArrowUp" :label="t('terminal.previous')" @click="find(true)" />
-          <IconButton :icon="ArrowDown" :label="t('terminal.next')" @click="find()" />
-          <IconButton :icon="X" :label="t('common.close')" @click="closeFind" />
-        </form>
-        <div v-if="phase === 'opening'" role="status" class="pointer-events-none absolute inset-x-0 bottom-3 grid place-items-center">
-          <span class="flex items-center gap-2 rounded-md border border-line bg-raised px-3 py-1.5"><UiSpinner />{{ t("terminal.opening", { name: host?.name ?? t("terminal.local") }) }}</span>
+    <div class="flex min-h-0 flex-1">
+      <UiContextMenu :items="menu">
+        <div class="relative min-h-0 min-w-0 flex-1 py-1 pl-2.5">
+          <div ref="box" class="h-full" />
+          <form v-if="finding" class="absolute right-4 top-2 z-10 flex items-center gap-0.5 rounded-lg border border-line bg-raised p-1 shadow-pop" @submit.prevent="find()" @contextmenu.stop>
+            <input ref="findInput" v-model="query" type="text" class="field w-48" :placeholder="t('terminal.findPlaceholder')" :aria-label="t('terminal.find')" spellcheck="false" @keydown.esc.stop="closeFind" @keydown.shift.enter.prevent="find(true)" />
+            <span class="min-w-14 px-1.5 text-center text-xs tabular-nums text-muted" aria-live="polite">{{ query ? `${matches.index + 1}/${matches.count}` : "" }}</span>
+            <IconButton :icon="CaseSensitive" :label="t('terminal.caseSensitive')" :aria-pressed="caseSensitive" @click="caseSensitive = !caseSensitive" />
+            <IconButton :icon="Regex" :label="t('terminal.regex')" :aria-pressed="regex" @click="regex = !regex" />
+            <IconButton :icon="ArrowUp" :label="t('terminal.previous')" @click="find(true)" />
+            <IconButton :icon="ArrowDown" :label="t('terminal.next')" @click="find()" />
+            <IconButton :icon="X" :label="t('common.close')" @click="closeFind" />
+          </form>
+          <div v-if="phase === 'opening'" role="status" class="pointer-events-none absolute inset-x-0 bottom-3 grid place-items-center">
+            <span class="flex items-center gap-2 rounded-md border border-line bg-raised px-3 py-1.5"><UiSpinner />{{ t("terminal.opening", { name: host?.name ?? t("terminal.local") }) }}</span>
+          </div>
         </div>
-      </div>
-    </UiContextMenu>
+      </UiContextMenu>
+      <TerminalPanel v-if="panel" :tab="panel" :host-id="hostId" :stamp="historyStamp" :disabled="phase !== 'open'" @update:tab="openPanel" @close="openPanel(null)" @insert="paste" @run="runCommand" />
+    </div>
     <div v-if="phase === 'failed' && error" class="border-t border-line bg-bg p-3">
       <UiError :error="error" inline @retry="reconnect">
         <button v-if="error.code === 'hostKeyChanged'" type="button" class="btn" @click="showKeyAlert">{{ t("hostKey.review") }}</button>

@@ -4,15 +4,17 @@ import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import type { Group } from "@/ipc/bindings/Group";
+import type { GroupScope } from "@/ipc/bindings/GroupScope";
 import type { Host } from "@/ipc/bindings/Host";
 import { databaseMenu, deleteGroup, hostMenu, openDatabase, openFiles, openHost, openTerminal } from "@/lib/actions";
 import { newDb, newGroup, newHost, tagColor } from "@/lib/defaults";
 import { hostAddress, isSsh } from "@/lib/host";
-import { buildForest, prune, type GroupNode } from "@/lib/tree";
+import { buildForest, prune, scopedGroups, type GroupNode } from "@/lib/tree";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
 import { useFilter } from "@/stores/filter";
 import { useUi } from "@/stores/ui";
+import BrandIcon from "./BrandIcon.vue";
 import EnvBadge from "./EnvBadge.vue";
 import StateDot from "./StateDot.vue";
 import IconButton from "./ui/IconButton.vue";
@@ -38,7 +40,7 @@ const collapsed = ref(new Set(readCollapsed()));
 const width = ref(Math.min(460, Math.max(190, Number(localStorage.getItem("ui.sidebarWidth")) || 244)));
 
 type Row = { key: string; depth: number; parent: string | null } & (
-  | { type: "section"; label: string; open: boolean; count: number }
+  | { type: "section"; scope: GroupScope; label: string; open: boolean; count: number }
   | { type: "group"; group: Group; open: boolean }
   | { type: "host"; host: Host }
   | { type: "db"; db: DbConnection }
@@ -47,27 +49,26 @@ type Row = { key: string; depth: number; parent: string | null } & (
 const isOpen = (key: string) => filter.active || !collapsed.value.has(key);
 const rows = computed<Row[]>(() => {
   const out: Row[] = [];
-  const forest = buildForest(entities.lists.group, filter.hosts);
-  const roots = filter.active ? prune(forest.roots) : forest.roots;
-  const walk = (nodes: GroupNode<Host>[], parent: string) => {
-    for (const n of nodes) {
-      const key = `g:${n.group.id}`;
-      const open = isOpen(key);
-      out.push({ type: "group", key, depth: n.depth + 1, parent, group: n.group, open });
-      if (!open) continue;
-      walk(n.children, key);
-      for (const host of n.items) out.push({ type: "host", key: `h:${host.id}`, depth: n.depth + 2, parent: key, host });
-    }
+  const section = <T extends { groupId: string | null }>(key: string, scope: GroupScope, label: string, items: T[], leaf: (item: T, depth: number, parent: string) => Row) => {
+    const open = isOpen(key);
+    out.push({ type: "section", scope, key, depth: 0, parent: null, label, open, count: items.length });
+    if (!open) return;
+    const forest = buildForest(scopedGroups(entities.lists.group, scope), items);
+    const walk = (nodes: GroupNode<T>[], parent: string) => {
+      for (const n of nodes) {
+        const at = `g:${n.group.id}`;
+        const expanded = isOpen(at);
+        out.push({ type: "group", key: at, depth: n.depth + 1, parent, group: n.group, open: expanded });
+        if (!expanded) continue;
+        walk(n.children, at);
+        for (const item of n.items) out.push(leaf(item, n.depth + 2, at));
+      }
+    };
+    walk(filter.active ? prune(forest.roots) : forest.roots, key);
+    for (const item of forest.loose) out.push(leaf(item, 1, key));
   };
-  const hostsOpen = isOpen("s:hosts");
-  out.push({ type: "section", key: "s:hosts", depth: 0, parent: null, label: t("sidebar.hosts"), open: hostsOpen, count: filter.hosts.length });
-  if (hostsOpen) {
-    walk(roots, "s:hosts");
-    for (const host of forest.loose) out.push({ type: "host", key: `h:${host.id}`, depth: 1, parent: "s:hosts", host });
-  }
-  const dbOpen = isOpen("s:db");
-  out.push({ type: "section", key: "s:db", depth: 0, parent: null, label: t("sidebar.databases"), open: dbOpen, count: filter.databases.length });
-  if (dbOpen) for (const db of filter.databases) out.push({ type: "db", key: `d:${db.id}`, depth: 1, parent: "s:db", db });
+  section("s:hosts", "host", t("sidebar.hosts"), filter.hosts, (host, depth, parent) => ({ type: "host", key: `h:${host.id}`, depth, parent, host }));
+  section("s:db", "database", t("sidebar.databases"), filter.databases, (db, depth, parent) => ({ type: "db", key: `d:${db.id}`, depth, parent, db }));
   return out;
 });
 
@@ -125,13 +126,22 @@ function menuFor(row: Row): MenuItem[] {
   if (row.type === "group") {
     const { group } = row;
     return [
-      { label: t("group.newHost"), icon: Server, run: () => ui.open("host", { value: { ...newHost(), groupId: group.id } }) },
-      { label: t("group.newSub"), icon: FolderPlus, run: () => ui.open("group", { value: { ...newGroup(), parentId: group.id } }) },
+      group.scope === "database"
+        ? { label: t("group.newDb"), icon: Database, run: () => ui.open("database", { value: { ...newDb(), groupId: group.id } }) }
+        : { label: t("group.newHost"), icon: Server, run: () => ui.open("host", { value: { ...newHost(), groupId: group.id } }) },
+      { label: t("group.newSub"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup(group.scope, group.id) }) },
       { separator: true },
       { label: t("common.edit"), run: () => ui.open("group", { value: group }) },
       { label: t("common.delete"), danger: true, run: () => void deleteGroup(group) },
     ];
   }
+  if (row.scope === "database")
+    return [
+      { label: t("db.new"), icon: Database, run: () => ui.open("database", { value: newDb() }) },
+      { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup("database") }) },
+      { separator: true },
+      { label: t("import.title", { name: t("import.dbeaver.name") }), icon: FileInput, run: () => ui.open("import", { source: "dbeaver" }) },
+    ];
   return addItems.value;
 }
 const addItems = computed<MenuItem[]>(() => [
@@ -195,6 +205,7 @@ function startResize(e: PointerEvent) {
           </template>
           <template v-else-if="row.type === 'host'">
             <StateDot :state="connections.stateOf(row.host.id)" />
+            <BrandIcon :os="row.host.os" />
             <span class="min-w-0 flex-1 truncate" :title="hostAddress(row.host, entities.userOf(row.host))">{{ row.host.name }}</span>
             <span class="hidden shrink-0 group-hover:flex group-focus-within:flex">
               <IconButton v-if="isSsh(row.host)" class="size-[22px]!" tabindex="-1" :icon="SquareTerminal" :size="13" :label="$t('host.terminal')" @click.stop="openTerminal(row.host.id)" />
@@ -203,8 +214,10 @@ function startResize(e: PointerEvent) {
             <EnvBadge :env="row.host.environment" />
           </template>
           <template v-else>
-            <Database :size="13" class="shrink-0" :style="{ color: tagColor(row.db.color) ?? 'var(--faint)' }" aria-hidden="true" />
-            <span class="min-w-0 flex-1 truncate">{{ row.db.name }}</span>
+            <BrandIcon :driver="row.db.driver" />
+            <span class="min-w-0 truncate">{{ row.db.name }}</span>
+            <span v-if="tagColor(row.db.color)" class="size-2 shrink-0 rounded-[2px]" :style="{ background: tagColor(row.db.color)! }" />
+            <span class="flex-1" />
             <EnvBadge :env="entities.dbEnv(row.db.id)" />
           </template>
         </div>

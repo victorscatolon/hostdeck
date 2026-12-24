@@ -11,3 +11,5 @@ no group. DBeaver's "dev" type is ignored, because it is the default of every ne
 **Consequences.** FTP and FTPS sessions become files-only hosts (ADR 0036), without the tunnel. WebDAV, S3 and other databases
 appear in the list, but cannot be chosen. Server keys are not imported: the first connection asks for verification. The Windows
 registry, where an installed WinSCP keeps its sessions, is not read; the `.ini` has to be exported.
+
+The folders of DBeaver are now groups: see [0062](0062-database-groups.md).

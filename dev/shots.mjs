@@ -55,6 +55,12 @@ const scenes = [
     await p.waitForTimeout(900);
     await p.keyboard.type("ls\r");
   }],
+  ...[["snippets", "Snippets"], ["history", "History"], ["themes", "Themes"]].map(([name, tab]) => [`terminal-${name}`, "dark", 1280, 800, "", async (p) => {
+    await terminal(p);
+    await p.keyboard.press("Control+Shift+S");
+    await p.getByRole("tab", { name: tab }).click();
+    if (name === "themes") await p.getByRole("radio", { name: "Kanagawa Wave" }).click();
+  }]),
   ["terminal-light", "light", 1280, 800, "", terminal],
   ["files-dark", "dark", 1440, 900, "transfers", files],
   ["files-light", "light", 1280, 800, "transfers", files],
