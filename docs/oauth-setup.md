@@ -18,8 +18,8 @@ The app reads this JSON from `oauth.json` in its data folder, when it starts:
 | Linux | `~/.local/share/app.hostdeck.desktop` |
 
 At build time, the same content in the `HOSTDECK_OAUTH_CLIENTS` environment variable is embedded in the app. If the file
-exists, it replaces the embedded content entirely. The release workflow does not set the variable, so its builds have none of
-the three services until someone adds it ([release.md](release.md#4-oauth-client-ids-optional)).
+exists, it replaces the embedded content entirely. The release workflow fills the variable from a repository secret
+([release.md](release.md#4-oauth-client-ids-optional)).
 
 ```json
 {

@@ -39,15 +39,25 @@ The names of the `APPLE_*` secrets are in `.github/workflows/release.yml`.
 
 ## 4. OAuth client IDs (optional)
 
-Google Drive, Dropbox and OneDrive only work in builds with client IDs. To include them, pass `HOSTDECK_OAUTH_CLIENTS` to the
-build step of `release.yml`, which does not do it today. See [oauth-setup.md](oauth-setup.md).
+Google Drive, Dropbox and OneDrive only work in builds with client IDs. `release.yml` embeds the ones in the
+`HOSTDECK_OAUTH_CLIENTS` repository secret, which has the same content as `oauth.json`
+([oauth-setup.md](oauth-setup.md)):
+
+```sh
+gh secret set HOSTDECK_OAUTH_CLIENTS < oauth.json
+```
+
+The secret only keeps the values out of the repository and the logs: anyone can extract them from the published app. A service
+that is missing from the secret does not work in the release, and without the secret none of the three does.
 
 ## 5. Third-party notices
 
-**Missing today, and needed before publishing the first installer.** The installers contain fonts (OFL-1.1), npm packages and
-Rust crates (mostly MIT, BSD, ISC, Apache-2.0 and MPL-2.0) whose licences require their notices to go with the binary.
-Generate a file with those texts, bundle it and make it reachable from the app. Check also what the AppImage bundles from the
-system, such as WebKitGTK.
+`pnpm tauri build` runs `pnpm notices`, which collects the licence texts of the crates, npm packages and fonts in the
+installers. The app shows them under Preferences → About. The build fails if a dependency has no text: get it from the
+project's repository, save it in `dev/notices/` and add it to `UPSTREAM` in `dev/notices.mjs`.
+
+The AppImage also carries system libraries, such as WebKitGTK, which are LGPL. The notices mention them, but the contents of
+a real AppImage were not checked yet: do it with the first draft release, looking for the licence files in `usr/share/doc`.
 
 ## Publishing
 
