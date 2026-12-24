@@ -7,14 +7,15 @@ services:
     mem_limit: 256m
   # As portas passivas são iguais dentro e fora: o cliente as abre no mesmo endereço do controle.
   # 42121: FTP e FTPS explícito; 42990: FTPS implícito.
+  # O limite conta o cache de disco: com pouco, um envio grande em disco lento derruba o servidor.
   vsftpd:
     build: { context: ./ftpd, target: vsftpd }
     ports: ["127.0.0.1:42121:42121", "127.0.0.1:42990:42990", "127.0.0.1:42130-42169:42130-42169"]
-    mem_limit: 64m
+    mem_limit: 512m
   proftpd:
     build: { context: ./ftpd, target: proftpd }
     ports: ["127.0.0.1:42221:42221", "127.0.0.1:42170-42189:42170-42189"]
-    mem_limit: 64m
+    mem_limit: 512m
   # Alcançável apenas a partir de `ssh`: exercita jump host.
   ssh-inner:
     build: ./sshd

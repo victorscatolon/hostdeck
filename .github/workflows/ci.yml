@@ -57,6 +57,11 @@ jobs:
       - name: Esperar o MySQL
         run: timeout 120 bash -c 'until docker compose -f docker/compose.yml exec -T mysql mysql -udeck -pdeck-test hostdeck -e "select 1"; do sleep 2; done'
       - run: cargo test --locked -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync --no-fail-fast -- --ignored
+      - name: Estado dos servidores de teste
+        if: failure()
+        run: |
+          docker ps -aq | xargs docker inspect --format '{{.Name}} {{.State.Status}} saída={{.State.ExitCode}} oom={{.State.OOMKilled}}'
+          sudo dmesg | grep -iE 'oom|killed process' | tail -20 || true
 
   audit:
     runs-on: ubuntu-24.04
