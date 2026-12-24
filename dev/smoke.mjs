@@ -64,6 +64,30 @@ const flows = {
     await closeTab(p, "web-01");
     await until(p, "terminal_close");
   },
+  async "terminal: the side panel records, inserts and runs commands"(p) {
+    await terminal(p);
+    await p.keyboard.type("ls\r");
+    await until(p, "terminal_history_add");
+    assert.equal((await args(p, "terminal_history_add"))[0].command, "ls");
+    await p.keyboard.press("Control+Shift+Y");
+    await p.getByRole("button", { name: "Run ls", exact: true }).click();
+    await until(p, "terminal_history_add", 2);
+    await p.getByRole("tab", { name: "Themes" }).click();
+    await p.getByRole("radio", { name: "Nord" }).click();
+    await until(p, "preferences_set");
+  },
+  async "databases: a group and a database inside it"(p) {
+    const dialog = p.getByRole("dialog");
+    await p.locator("aside").getByText("Databases", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "New group" }).click();
+    await dialog.locator("input").first().fill("Reports");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await until(p, "entity_save");
+    assert.equal((await args(p, "entity_save"))[0].value.scope, "database");
+    await p.locator("aside").getByText("Reports", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "New database in this group" }).click();
+    await dialog.waitFor();
+  },
   async "terminal: pasting several lines asks for confirmation"(p) {
     await terminal(p);
     await p.evaluate(() => {

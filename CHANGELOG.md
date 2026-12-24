@@ -10,15 +10,17 @@ No version has been published yet. This is what the first one will include.
 ### Added
 
 - **Hosts:** a deck where each server is saved once and opens terminal, files and databases. Groups, shared identities, saved
-  workspaces and custom keyboard shortcuts.
+  workspaces and custom keyboard shortcuts. Each host shows the logo of its operating system, detected on the first connection.
 - **Terminal:** SSH and local terminals in tabs and panes, drawn with WebGL when available. Authentication by agent, private
-  key, password or keyboard-interactive; jump hosts; snippets that run on several hosts.
+  key, password or keyboard-interactive; jump hosts; snippets that run on several hosts. A side
+  panel with snippets, the commands sent on each host and 31 colour themes.
 - **Tunnels:** local, remote and dynamic (SOCKS5).
 - **Files:** two panes over SFTP, FTP and FTPS; a transfer queue with pause, resume, retry and conflict handling; search and
   permissions; editing in the app or in an external program, with a warning when the file changed on the server; folder
   comparison and synchronisation.
 - **Databases:** MySQL/MariaDB, PostgreSQL and SQLite, directly or through an SSH tunnel. SQL editor with completion, history
   and saved queries; row editing in a transaction; EXPLAIN; export to CSV, JSON and SQL; CSV import; dump and restore.
+  Databases have their own groups and show the logo of their engine.
 - **Import:** hosts from `~/.ssh/config`, WinSCP sessions and DBeaver connections, with the passwords the source program does
   not protect with a master password.
 - **Sync:** optional and end-to-end encrypted, over a local folder, S3, WebDAV, SFTP, Google Drive, Dropbox or OneDrive.

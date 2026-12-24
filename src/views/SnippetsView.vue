@@ -6,11 +6,11 @@ import IconButton from "@/components/ui/IconButton.vue";
 import UiEmpty from "@/components/ui/UiEmpty.vue";
 import ViewPage from "@/components/ViewPage.vue";
 import type { Snippet } from "@/ipc/bindings/Snippet";
+import { snippetText } from "@/lib/actions";
 import { newSnippet } from "@/lib/defaults";
 import { score } from "@/lib/fuzzy";
 import { leaves } from "@/lib/layout";
 import { paneInfo } from "@/lib/pane-info";
-import { fillSnippet, snippetVars } from "@/lib/snippet";
 import { useEntities } from "@/stores/entities";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
@@ -24,14 +24,10 @@ const list = computed(() => entities.lists.snippet.filter((s) => !search.value.t
 const terminals = computed(() => tabs.tabs.flatMap((x) => leaves(x.root)).filter((l) => l.pane.kind === "terminal"));
 /** Pastes into the chosen terminal without running: the paste goes through the same multi-line warning. */
 async function insert(s: Snippet, leafId: string) {
-  const values: Record<string, string> = {};
-  for (const v of snippetVars(s.body)) {
-    const value = await ui.prompt({ title: s.name, label: v.name, value: v.initial, confirmLabel: t("common.continue") });
-    if (value === null) return;
-    values[v.name] = value;
-  }
+  const text = await snippetText(s);
+  if (text === null) return;
   tabs.focusLeaf(leafId);
-  tabs.hooks.get(leafId)?.insert?.(fillSnippet(s.body, values).replace(/\n+$/, ""));
+  tabs.hooks.get(leafId)?.insert?.(text);
 }
 const insertItems = (s: Snippet) => terminals.value.map((l) => ({ label: paneInfo(l.pane).title, icon: SquareTerminal, run: () => void insert(s, l.id) }));
 async function remove(s: Snippet) {

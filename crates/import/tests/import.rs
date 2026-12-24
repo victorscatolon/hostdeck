@@ -2,7 +2,9 @@
 #![allow(clippy::unwrap_used)]
 use aes::cipher::{BlockModeEncrypt, KeyIvInit, block_padding::Pkcs7};
 use hostdeck_core::import::{ImportPassword, ImportSource};
-use hostdeck_core::model::{AuthMethodKind, DbConnection, DbDriver, Group, Host, HostProtocol};
+use hostdeck_core::model::{
+    AuthMethodKind, DbConnection, DbDriver, Group, GroupScope, Host, HostProtocol,
+};
 use hostdeck_core::{ErrorCode, Secret};
 use hostdeck_store::Store;
 use hostdeck_vault::KdfParams;
@@ -197,7 +199,15 @@ async fn dbeaver() {
         password(&store, db("shop").password_secret_id.as_ref()).await,
         "pa"
     );
-    assert_eq!(db("shop").tags, ["Clients", "X"]);
+    let groups = store.list::<Group>().await.unwrap();
+    let group = |id: &Option<String>| groups.iter().find(|g| Some(&g.id) == id.as_ref()).unwrap();
+    let inner = group(&db("shop").group_id);
+    assert_eq!(
+        (inner.name.as_str(), inner.scope),
+        ("X", GroupScope::Database)
+    );
+    let outer = group(&inner.parent_id);
+    assert_eq!((outer.name.as_str(), &outer.parent_id), ("Clients", &None));
     assert!(db("shop").read_only);
     assert_eq!(db("file").driver, DbDriver::Sqlite);
     assert_eq!(db("file").file_path.as_deref(), Some("C:/data/x.db"));

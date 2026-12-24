@@ -80,7 +80,7 @@ describe("paths", () => {
 });
 
 describe("groups", () => {
-  const g = (id: string, parentId: string | null): Group => ({ id, name: id, parentId, color: null, sort: 0 });
+  const g = (id: string, parentId: string | null): Group => ({ id, name: id, scope: "host", parentId, color: null, sort: 0 });
   it("a cycle created by the sync hides nothing", () => {
     const forest = buildForest([g("a", "b"), g("b", "a"), g("c", "c"), g("d", "b")], [{ groupId: "a" }, { groupId: "gone" }]);
     expect(flatten(forest.roots).map((n) => n.group.id).sort()).toEqual(["a", "b", "c", "d"]);
