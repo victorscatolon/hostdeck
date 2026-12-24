@@ -9,6 +9,7 @@ import type { Host } from "@/ipc/bindings/Host";
 import type { Identity } from "@/ipc/bindings/Identity";
 import type { Preferences } from "@/ipc/bindings/Preferences";
 import type { Snippet } from "@/ipc/bindings/Snippet";
+import type { TerminalProfile } from "@/ipc/bindings/TerminalProfile";
 
 export const newAuth = (): AuthConfig => ({
   methods: ["agent", "privateKey", "password", "keyboardInteractive"],
@@ -79,6 +80,7 @@ export const newForward = (): Forward => ({
   targetPort: 80,
   autoStart: false,
 });
+export const newProfile = (): TerminalProfile => ({ id: "", name: "", shell: "", cwd: null, startupCommand: null, env: {} });
 export const newSnippet = (): Snippet => ({ id: "", name: "", body: "", description: "", tags: [], credentials: {} });
 export const newCredential = (groupId: string | null = null): Credential => ({
   id: "",
@@ -106,6 +108,14 @@ export const defaultPreferences = (): Preferences => ({
   terminalTheme: "hostdeck",
   terminalScrollback: 10_000,
   terminalHistory: true,
+  terminalProfiles: [],
+  terminalDefault: "",
+  terminalBlocks: true,
+  terminalInput: false,
+  terminalNotifySeconds: 30,
+  restoreSession: false,
+  verticalTabs: false,
+  globalShortcut: "",
   transferParallelism: 3,
   lockAfterMinutes: 15,
   clearClipboardSeconds: 30,

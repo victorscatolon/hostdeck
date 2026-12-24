@@ -10,6 +10,7 @@ import {
   removeLeaf,
   resizeSplit,
   splitLeaf,
+  withNewIds,
   type Direction,
   type LayoutNode,
   type Leaf,
@@ -28,7 +29,7 @@ export interface Tab {
 /** What the core writes in a terminal by itself, because it has secrets. */
 export type TerminalDelivery = { type: "secret"; secretId: string } | { type: "snippet"; call: SnippetCall; submit: boolean };
 /** What a live pane offers the shell: state to save and a closing guard. */
-export type TerminalPanelTab = "snippets" | "keys" | "history" | "themes";
+export type TerminalPanelTab = "snippets" | "keys" | "history" | "blocks" | "themes";
 export interface PaneHooks {
   snapshot?: () => PaneSpec;
   canClose?: () => boolean | Promise<boolean>;
@@ -41,7 +42,16 @@ export interface PaneHooks {
   deliver?: (item: TerminalDelivery) => void;
   /** Terminals only: opens the side panel on a tab, or closes it when it is already there. */
   panel?: (tab: TerminalPanelTab) => void;
+  /** Terminals only: what was typed in another terminal of the tab. */
+  type?: (data: string) => void;
+  /** Terminals only: `false` when there are no blocks to act on, and the keys belong to the program. */
+  block?: (action: BlockAction) => boolean;
+  /** Text editor only. */
+  goTo?: (line: number) => void;
 }
+export type BlockAction = "previous" | "next" | "copyOutput" | "bookmark";
+/** Closed tabs that can come back. */
+const MAX_CLOSED = 20;
 
 const tabOf = (pane: PaneSpec, id: string = newId()): Tab => {
   const l = leaf(pane);
@@ -56,6 +66,7 @@ export const useTabs = defineStore("tabs", () => {
   const active = computed(() => tabs.value.find((x) => x.id === activeId.value) ?? tabs.value[0]);
   const activeLeaf = computed<Leaf | undefined>(() => findLeaf(active.value.root, active.value.activeLeaf));
   const hooks = new Map<string, PaneHooks>();
+  const closed = shallowRef<{ root: LayoutNode; at: number }[]>([]);
 
   const register = (leafId: string, h: PaneHooks) => {
     hooks.set(leafId, h);
@@ -118,6 +129,21 @@ export const useTabs = defineStore("tabs", () => {
     return true;
   };
   const mayCloseAll = () => mayClose(tabs.value.flatMap((x) => leaves(x.root).map((l) => l.id)));
+  function remember(tab: Tab) {
+    const at = tabs.value.findIndex((x) => x.id === tab.id);
+    closed.value = [...closed.value.slice(1 - MAX_CLOSED), { root: fill(tab.root), at }];
+  }
+  /** Brings back the last closed tab, with new sessions in the same places. */
+  function reopen() {
+    const last = closed.value.at(-1);
+    if (!last) return;
+    closed.value = closed.value.slice(0, -1);
+    const root = withNewIds(last.root);
+    const tab = { id: newId(), root, activeLeaf: leaves(root)[0].id };
+    const at = Math.min(Math.max(1, last.at), tabs.value.length);
+    tabs.value = [...tabs.value.slice(0, at), tab, ...tabs.value.slice(at)];
+    activate(tab.id);
+  }
   function dropTab(id: string) {
     const at = tabs.value.findIndex((x) => x.id === id);
     if (at <= 0) return;
@@ -128,6 +154,7 @@ export const useTabs = defineStore("tabs", () => {
     const tab = tabs.value.find((x) => x.id === id);
     if (!tab || id === DECK_TAB) return false;
     if (!(await mayClose(leaves(tab.root).map((l) => l.id)))) return false;
+    remember(tab);
     dropTab(id);
     return true;
   }
@@ -136,7 +163,10 @@ export const useTabs = defineStore("tabs", () => {
     const tab = tabOfLeaf(leafId);
     if (!tab || tab.id === DECK_TAB) return;
     const root = removeLeaf(tab.root, leafId);
-    if (!root) return dropTab(tab.id);
+    if (!root) {
+      remember(tab);
+      return dropTab(tab.id);
+    }
     const activeLeafId = tab.activeLeaf === leafId ? leaves(root)[0].id : tab.activeLeaf;
     replace({ ...tab, root, activeLeaf: activeLeafId });
     requestAnimationFrame(() => hooks.get(activeLeafId)?.focus?.());
@@ -148,12 +178,14 @@ export const useTabs = defineStore("tabs", () => {
   }
   /** Closes whatever depended on a deleted entity. */
   function closeWhere(match: (pane: PaneSpec) => boolean) {
+    const kept = closed.value.filter((x) => !leaves(x.root).some((l) => match(l.pane)));
     for (const tab of [...tabs.value]) {
       for (const l of leaves(tab.root).filter((x) => match(x.pane))) {
         hooks.delete(l.id);
-        void closeLeaf(l.id);
+        void closeLeaf(l.id).then(() => (closed.value = kept));
       }
     }
+    closed.value = kept;
   }
 
   function setPane(leafId: string, pane: PaneSpec) {
@@ -185,11 +217,12 @@ export const useTabs = defineStore("tabs", () => {
     tabs.value = next;
   }
 
+  /** The tree with the live state of its panes. */
+  const fill = (node: LayoutNode): LayoutNode =>
+    node.type === "leaf"
+      ? { ...node, pane: hooks.get(node.id)?.snapshot?.() ?? node.pane }
+      : { ...node, children: node.children.map(fill) };
   function snapshot(): SavedLayout {
-    const fill = (node: LayoutNode): LayoutNode =>
-      node.type === "leaf"
-        ? { ...node, pane: hooks.get(node.id)?.snapshot?.() ?? node.pane }
-        : { ...node, children: node.children.map(fill) };
     const rest = tabs.value.filter((x) => x.id !== DECK_TAB);
     return {
       version: 1,
@@ -221,6 +254,8 @@ export const useTabs = defineStore("tabs", () => {
     mayCloseAll,
     closeTab,
     closeLeaf,
+    closed,
+    reopen,
     closeOthers,
     closeWhere,
     setPane,

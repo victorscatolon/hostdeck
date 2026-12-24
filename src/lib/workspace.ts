@@ -29,13 +29,14 @@ function parseRef(v: unknown): FileRef | null {
 function parseSource(v: unknown): TerminalSource | null {
   if (!isObj(v)) return null;
   const cwd = str(v.cwd) ? v.cwd : null;
-  if (v.type === "local") return { type: "local", cwd };
+  if (v.type === "local") return { type: "local", cwd, profile: str(v.profile) ? v.profile : null };
   return v.type === "ssh" && str(v.hostId) ? { type: "ssh", hostId: v.hostId, cwd } : null;
 }
 
 function parsePane(v: unknown): PaneSpec | null {
   if (!isObj(v)) return null;
   switch (v.kind) {
+    case "terminals":
     case "tunnels":
     case "snippets":
     case "credentials":

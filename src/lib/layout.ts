@@ -10,12 +10,12 @@ export interface QueryDraft {
   sql: string;
   savedQueryId: string | null;
 }
-export type SingletonKind = "deck" | "tunnels" | "snippets" | "credentials" | "identities" | "sync" | "settings";
+export type SingletonKind = "deck" | "terminals" | "tunnels" | "snippets" | "credentials" | "identities" | "sync" | "settings";
 export type PaneSpec =
   | { kind: SingletonKind }
   | { kind: "terminal"; source: TerminalSource }
   | { kind: "files"; left: FileRef; right: FileRef }
-  | { kind: "editor"; file: FileRef }
+  | { kind: "editor"; file: FileRef; line?: number }
   | { kind: "database"; connectionId: string; queries: QueryDraft[]; autoRun?: boolean };
 export type PaneKind = PaneSpec["kind"];
 
@@ -100,6 +100,9 @@ export function mapLeaf(node: LayoutNode, leafId: string, fn: (l: Leaf) => Leaf)
   if (node.type === "leaf") return node.id === leafId ? fn(node) : node;
   return { ...node, children: node.children.map((c) => mapLeaf(c, leafId, fn)) };
 }
+
+export const withNewIds = (node: LayoutNode): LayoutNode =>
+  node.type === "leaf" ? { ...node, id: newId() } : { ...node, id: newId(), children: node.children.map(withNewIds) };
 
 /** Moves the divider `index` by `delta` (fraction of the split), respecting the minimum. */
 export function resizeSplit(node: LayoutNode, splitId: string, index: number, delta: number): LayoutNode {

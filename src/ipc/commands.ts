@@ -3,6 +3,10 @@
  * name in snake_case and the same arguments. Errors arrive as `AppError`.
  */
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { JsonValue } from "@/ipc/bindings/serde_json/JsonValue";
+import type { OpenedTerminal } from "@/ipc/bindings/OpenedTerminal";
+import type { LocalShell } from "@/ipc/bindings/LocalShell";
+import type { Completion } from "@/ipc/bindings/Completion";
 import type { ActiveForward } from "./bindings/ActiveForward";
 import type { AuthPrompt } from "./bindings/AuthPrompt";
 import type { CommandHistoryItem } from "./bindings/CommandHistoryItem";
@@ -130,6 +134,11 @@ export const preferencesGet = () => invoke<Preferences>("preferences_get");
 export const preferencesSet = (value: Preferences) => invoke<void>("preferences_set", { value });
 export const keymapGet = () => invoke<Record<string, string>>("keymap_get");
 export const keymapSet = (value: Record<string, string>) => invoke<void>("keymap_set", { value });
+/** Tabs of the last run, in the format of `lib/workspace.ts`. Stays on this device. */
+export const sessionGet = () => invoke<JsonValue>("session_get");
+export const sessionSet = (value: JsonValue) => invoke<void>("session_set", { value });
+/** Combination that brings the window to the front from any program. Empty turns it off. */
+export const globalShortcutSet = (combo: string) => invoke<void>("global_shortcut_set", { combo });
 
 // SSH
 export const sshConfigPreview = (path: string | null) => invoke<SshConfigEntry[]>("ssh_config_preview", { path });
@@ -157,7 +166,7 @@ export const sshForgetHostKey = (address: string, port: number) =>
   invoke<void>("ssh_forget_host_key", { address, port });
 
 // Terminal
-export type TerminalSource = { type: "ssh"; hostId: string; cwd: string | null } | { type: "local"; cwd: string | null };
+export type TerminalSource = { type: "ssh"; hostId: string; cwd: string | null } | { type: "local"; cwd: string | null; /** Saved profile or shell; without one, the default. */ profile?: string | null };
 /**
  * Output as `ArrayBuffer`, control as `TerminalEvent`. The consumer must acknowledge the bytes
  * already drawn with `terminalAck`; otherwise the core stops reading (backpressure).
@@ -166,14 +175,23 @@ export const terminalOpen = (
   source: TerminalSource,
   size: TerminalSize,
   onMessage: (message: ArrayBuffer | TerminalEvent) => void,
-) => invoke<string>("terminal_open", { source, size, channel: channel(onMessage) });
+) => invoke<OpenedTerminal>("terminal_open", { source, size, channel: channel(onMessage) });
+/** Looks for the shells of this computer again. */
+export const terminalShells = () => invoke<LocalShell[]>("terminal_shells");
+/** Git branch of a folder. `null` outside a repository and on a host, like the two below. */
+export const terminalBranch = (id: string, cwd: string) => invoke<string | null>("terminal_branch", { id, cwd });
+/** Path on this computer of a file named in the output, if it exists. */
+export const terminalFile = (id: string, cwd: string | null, path: string) => invoke<string | null>("terminal_file", { id, cwd, path });
+export type CompletionSource = "command" | "path" | "folder" | "branch";
+export const terminalComplete = (id: string, cwd: string | null, word: string, wanted: CompletionSource) =>
+  invoke<Completion[]>("terminal_complete", { id, cwd, word, wanted });
 export const terminalWrite = (id: string, data: string) => invoke<void>("terminal_write", { id, data });
 /** Pastes a saved secret without going through the UI and without Enter. Several lines require bracketed paste. */
 export const terminalPasteSecret = (id: string, secretId: string, bracketed: boolean) =>
   invoke<void>("terminal_paste_secret", { id, secretId, bracketed });
 /** Fills the snippet in the core, quoting the credentials for the shell. `submit` also sends Enter. */
-export const terminalSendSnippet = (id: string, call: SnippetCall, bracketed: boolean, local: boolean, submit: boolean) =>
-  invoke<void>("terminal_send_snippet", { id, call, bracketed, local, submit });
+export const terminalSendSnippet = (id: string, call: SnippetCall, bracketed: boolean, submit: boolean) =>
+  invoke<void>("terminal_send_snippet", { id, call, bracketed, submit });
 export const terminalResize = (id: string, size: TerminalSize) => invoke<void>("terminal_resize", { id, size });
 export const terminalAck = (id: string, bytes: number) => invoke<void>("terminal_ack", { id, bytes });
 export const terminalClose = (id: string) => invoke<void>("terminal_close", { id });
@@ -186,6 +204,11 @@ export const terminalHistoryAdd = (hostId: string | null, command: string) =>
 export const terminalHistory = (scope: HistoryScope, search: string, limit: number) =>
   invoke<CommandHistoryItem[]>("terminal_history", { scope, search, limit });
 export const terminalHistoryClear = (scope: HistoryScope) => invoke<void>("terminal_history_clear", { scope });
+export type TerminalClip = { type: "empty" } | { type: "text"; text: string } | { type: "files"; paths: string[] };
+/** What to paste in a terminal. An image in the clipboard is saved and comes as the path of its file. */
+export const terminalClipboard = () => invoke<TerminalClip>("terminal_clipboard");
+/** Copies local files to a private folder of the host; answers with their paths there, in the same order. */
+export const terminalSendFiles = (hostId: string, paths: string[]) => invoke<string[]>("terminal_send_files", { hostId, paths });
 export interface SnippetResult {
   hostId: string;
   exitCode: number | null;

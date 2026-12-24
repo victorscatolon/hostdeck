@@ -1,20 +1,23 @@
 <script setup lang="ts">
-import { History, KeySquare, Palette, ScrollText, X } from "@lucide/vue";
+import { History, KeySquare, Palette, ScrollText, SquareStack, X } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
 import type { TerminalDelivery, TerminalPanelTab } from "@/stores/tabs";
+import type { Block, BlockTracker } from "@/lib/blocks";
+import BlockList from "./BlockList.vue";
 import CommandHistory from "./CommandHistory.vue";
 import KeyList from "./KeyList.vue";
 import SnippetList from "./SnippetList.vue";
 import ThemeList from "./ThemeList.vue";
 
-defineProps<{ tab: TerminalPanelTab; hostId: string | null; stamp: number; disabled: boolean }>();
-const emit = defineEmits<{ "update:tab": [tab: TerminalPanelTab]; close: []; insert: [text: string]; run: [text: string]; deliver: [item: TerminalDelivery] }>();
+defineProps<{ tab: TerminalPanelTab; hostId: string | null; stamp: number; disabled: boolean; tracker: BlockTracker; blocks: number }>();
+const emit = defineEmits<{ "update:tab": [tab: TerminalPanelTab]; close: []; insert: [text: string]; run: [text: string]; deliver: [item: TerminalDelivery]; scroll: [block: Block]; output: [block: Block] }>();
 const { t } = useI18n();
 const TABS = [
   { id: "snippets", icon: ScrollText, label: "nav.snippets" },
   { id: "keys", icon: KeySquare, label: "terminal.keys" },
   { id: "history", icon: History, label: "terminal.history" },
+  { id: "blocks", icon: SquareStack, label: "blocks.title" },
   { id: "themes", icon: Palette, label: "terminal.themes" },
 ] as const;
 function move(e: KeyboardEvent, at: number) {
@@ -52,6 +55,7 @@ function move(e: KeyboardEvent, at: number) {
       <SnippetList v-if="tab === 'snippets'" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" @deliver="emit('deliver', $event)" />
       <KeyList v-else-if="tab === 'keys'" :disabled="disabled" @deliver="emit('deliver', $event)" />
       <CommandHistory v-else-if="tab === 'history'" :host-id="hostId" :stamp="stamp" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" />
+      <BlockList v-else-if="tab === 'blocks'" :tracker="tracker" :stamp="blocks" @scroll="emit('scroll', $event)" @output="emit('output', $event)" />
       <ThemeList v-else />
     </div>
   </aside>

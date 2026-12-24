@@ -16,11 +16,12 @@ const props = defineProps<{ leaf: Leaf; visible: boolean; active: boolean; alone
 const tabs = useTabs();
 const keymap = useKeymap();
 const connections = useConnections();
-const info = computed(() => paneInfo(props.leaf.pane));
+const info = computed(() => paneInfo(props.leaf.pane, props.leaf.id));
 
 // The deck opens with the app; the rest is only downloaded when used.
 const VIEWS: Record<PaneKind, Component> = {
   deck: DeckView,
+  terminals: defineAsyncComponent(() => import("@/views/TerminalsView.vue")),
   terminal: defineAsyncComponent(() => import("@/views/TerminalPane.vue")),
   files: defineAsyncComponent(() => import("@/views/FilesPane.vue")),
   editor: defineAsyncComponent(() => import("@/views/EditorPane.vue")),
