@@ -55,9 +55,11 @@ applies, a tombstone.
   the losing version becomes a local, restorable conflict. The vector does not influence who wins.
 - Notes, folders, notebooks and attachments never create a conflict for `createdAt`, `updatedAt` or two concurrent trashings.
   An edit concurrent with a trashing applies, and the item stays in the trash.
-- Deleting a note permanently erases its text before the tombstone. If an edit its author had not seen keeps the note, the
-  device that made it still has the text and sends it again. If the deletion wins over a rename or a restore, that device keeps
-  the text as a conflict.
+- Deleting a note permanently erases its text, in the same change as the tombstone but with an earlier instant. If an edit
+  its author had not seen keeps the note, the device that made it still has the text and sends it again. If the deletion
+  wins over a rename or a restore, that device keeps the text as a conflict.
+- A deleted notebook in which another device edited or created notes keeps its fields under the tombstone, so it can be shown
+  and brought back.
 - `size` and `sha256` of an attachment are always written with its `contentId`, so concurrent replacements do not mix.
 - A wrong clock does not prevent convergence. A device running ahead wins concurrent edits until the others sync with it; from
   then on, their clocks start from that instant.
@@ -101,9 +103,12 @@ content goes apart, in pieces of 4 MiB, written once and never compacted
 - **Damage**: the content is skipped, everything else syncs and the `Corrupted` error shows up at the end. An upload that was
   interrupted is repaired by its device. A copy damaged later is only replaced when its stream is removed or the key is
   rotated, by whoever has the content.
-- **Garbage**: a content no live record uses (the trash counts as use) is deleted 30 days after its stream's owner noticed,
-  and also from that device. If its record comes back, any device that still has the content sends it again. Nothing is
-  deleted while some log is damaged. Contents in the stream of a device that never syncs again stay until it is removed.
+- **Abandoned uploads**: if a device stops using a content before confirming its last piece, it checks that piece and deletes
+  it if it is damaged, so that the others do not take it for a complete one.
+- **Garbage**: a content that no live record (the trash counts) and no open conflict uses is deleted 30 days after its
+  stream's owner noticed, and also from that device. If its record comes back, any device that still has the content sends
+  it again. Restoring a conflict whose content is nowhere fails and changes nothing. Nothing is deleted while some log is
+  damaged. Contents in the stream of a device that never syncs again stay until it is removed.
 
 ## Joining, migrating, removing and rotating the key
 

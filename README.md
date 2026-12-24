@@ -8,9 +8,11 @@ once and open terminal, files and databases from it. A database only reachable f
 - **Terminal:** tabs and panes, WebGL with fallback, local, remote and SOCKS5 tunnels, snippets on several hosts, jump hosts.
 - **Files:** two panes, a queue with pause and resume, editing that warns about changes on the server, folder comparison.
 - **Databases:** MySQL/MariaDB, PostgreSQL and SQLite, with transactional editing, export, import, EXPLAIN and dump/restore.
+- **Notes:** Markdown with links, backlinks, search, graph, canvas and bases, compatible with Obsidian vaults. Shell and SQL
+  blocks run on your hosts and databases.
 - **Security:** data encrypted with a master password (Argon2id, XChaCha20-Poly1305), a changed server key is blocked,
   typed confirmation for destructive database commands.
-- **Import:** `~/.ssh/config`, WinSCP sessions and DBeaver connections, with passwords and tunnels.
+- **Import:** `~/.ssh/config`, WinSCP sessions and DBeaver connections, with passwords and tunnels; Obsidian vaults.
 - **Optional sync**, end-to-end encrypted: local folder, S3, WebDAV, SFTP, Google Drive, Dropbox and OneDrive.
 
 The UI is available in English and Brazilian Portuguese. The images use sample data.
@@ -57,7 +59,8 @@ On Windows with Docker inside WSL, the SSH port may hang under heavy traffic: se
 | `crates/transfer` | SFTP, FTP/FTPS and the transfer queue |
 | `crates/db` | drivers, execution, introspection, editing |
 | `crates/sync` | providers and protocol |
-| `crates/import` | importing from WinSCP and DBeaver |
+| `crates/notes` | notes: index, links, search, graph, bases |
+| `crates/import` | importing from WinSCP, DBeaver and Obsidian |
 | `src-tauri` | commands, events and lifecycle; a thin layer |
 | `src` | Vue UI; `src/ipc/commands.ts` is the contract |
 | `dev` | IPC simulator and browser tests, outside the bundle |

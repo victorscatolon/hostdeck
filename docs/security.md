@@ -29,7 +29,8 @@ This describes what the code does today, including what it does not protect. To 
   not echoed is never recorded ([ADR 0061](decisions/0061-terminal-command-history.md)).
 
 - Notes are encrypted records. The content of the attachments is encrypted in chunks of 1 MiB, whose order and end are
-  authenticated. The local versions of a note are encrypted too and never leave the device.
+  authenticated. The local versions of a note are encrypted too and never leave the device. Any text replaced other than by
+  typing, such as by a restore or a backup, goes to them.
 - Deleting a note permanently erases its text and its versions; other devices do the same on syncing. The sync
   storage keeps the encrypted text until the device that sent it compacts its log. A text that lost to a
   concurrent edit stays, encrypted, in the list of conflicts until it is restored or dismissed.
@@ -115,7 +116,7 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
 - **Locking does not disconnect.** It wipes the data key and hides the interface. Open terminals, database sessions, tunnels
   and transfers go on, and their credentials may still be in memory for reconnecting.
 - **Memory wiping is partial.** What is typed or revealed also exists as JavaScript strings, which cannot be wiped, and
-  libraries may keep copies.
+  libraries may keep copies. Mermaid, for one, may keep the last diagram of a note until the app closes.
 - **An old password still opens an old copy.** The data key does not change with the password, so someone with an old copy of
   the database and the old password can read it, and newer copies too.
 - **The sync provider can try to guess the password.** The repository metadata contains a key encrypted with the master

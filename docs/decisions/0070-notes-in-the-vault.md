@@ -11,4 +11,4 @@ because the generic entity ones reload every record of the kind after each chang
 
 **Consequences.** Other programs cannot open the notes directly: import and export cover that. In a prototype with 10 thousand
 synthetic notes (44 MB, Ryzen 7 9800X3D, one thread), decrypting took about 0.16 s, indexing 0.64 to 0.77 s and a full scan 5 to
-18 ms. Reading from SQLite is not included, so the real start has to be measured. The index must be built in the background.
+18 ms. The finished index, reading from SQLite included, takes about 1.6 s, so it is built in the background.

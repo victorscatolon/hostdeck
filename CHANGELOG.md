@@ -21,6 +21,12 @@ No version has been published yet. This is what the first one will include.
 - **Databases:** MySQL/MariaDB, PostgreSQL and SQLite, directly or through an SSH tunnel. SQL editor with completion, history
   and saved queries; row editing in a transaction; EXPLAIN; export to CSV, JSON and SQL; CSV import; dump and restore.
   Databases have their own groups and show the logo of their engine.
+- **Notes:** notebooks of Markdown notes, stored encrypted with everything else. Editor with live preview, source and reading
+  views; `[[links]]`, backlinks, embeds, tags, properties, callouts, tasks, templates, daily notes, version history and a trash.
+  Search with the operators of Obsidian, graph, canvas (JSON Canvas) and bases. Formulas and Mermaid diagrams. Images and other
+  attachments up to 100 MB. Notes can be linked to hosts, and their shell and SQL blocks run on a host or a database.
+- **Notes import and export:** an Obsidian vault comes in with its attachments and settings, and a notebook goes out as a
+  folder of files.
 - **Import:** hosts from `~/.ssh/config`, WinSCP sessions and DBeaver connections, with the passwords the source program does
   not protect with a master password.
 - **Sync:** optional and end-to-end encrypted, over a local folder, S3, WebDAV, SFTP, Google Drive, Dropbox or OneDrive.
