@@ -13,7 +13,9 @@ import UiSwitch from "@/components/ui/UiSwitch.vue";
 import UiTags from "@/components/ui/UiTags.vue";
 import type { Environment } from "@/ipc/bindings/Environment";
 import type { Host } from "@/ipc/bindings/Host";
+import type { HostProtocol } from "@/ipc/bindings/HostProtocol";
 import { newAuth } from "@/lib/defaults";
+import { HOST_PORT, isSsh } from "@/lib/host";
 import { envOptions, groupOptions, hostOptions } from "@/lib/options";
 import { useSubmit } from "@/lib/use-form";
 import { useEntities } from "@/stores/entities";
@@ -27,11 +29,17 @@ const { busy, error, submit } = useSubmit();
 const form = reactive<Host>({ ...props.value, tags: [...props.value.tags], jumpHostIds: [...props.value.jumpHostIds] });
 const auth = ref(authDraft(props.value.auth));
 const touched = ref(false);
+const ssh = computed(() => isSsh(form));
+const protocols = computed(() => (["ssh", "ftps", "ftpsImplicit", "ftp"] as const).map((value) => ({ value, label: t(`host.protocolName.${value}`) })));
+function setProtocol(next: HostProtocol) {
+  if (!form.port || form.port === HOST_PORT[form.protocol]) form.port = HOST_PORT[next];
+  form.protocol = next;
+}
 const invalid = computed(() => ({
   name: !form.name.trim(),
   address: !form.address.trim() || /\s/.test(form.address.trim()),
   port: !Number.isInteger(form.port) || form.port < 1 || form.port > 65535,
-  username: !form.identityId && !form.username.trim(),
+  username: ssh.value && !form.identityId && !form.username.trim(),
 }));
 const valid = computed(() => !Object.values(invalid.value).some(Boolean));
 
@@ -41,10 +49,17 @@ const identities = computed(() => [{ value: "", label: t("host.ownAuth") }, ...e
 const jumps = hostOptions(() => [form.id, ...form.jumpHostIds]);
 const text = (v: string | null) => v ?? "";
 
-/** Colar "user@host:porta" preenche os três campos. */
+/** Colar "user@host:porta" preenche os três campos; "ftp://" troca o protocolo. */
 function splitAddress() {
-  const m = /^(?:ssh:\/\/)?(?:([^@\s]+)@)?(\[[^\]]+\]|[^:\s]+)(?::(\d+))?$/.exec(form.address.trim());
-  if (!m || (!m[1] && !m[3])) return;
+  const url = /^(ssh|sftp|ftps?):\/\//i.exec(form.address.trim());
+  const m = /^(?:([^@\s]+)@)?(\[[^\]]+\]|[^:/\s]+)(?::(\d+))?\/?$/.exec(form.address.trim().slice(url?.[0].length ?? 0));
+  if (!m || (!url && !m[1] && !m[3])) return;
+  if (url) {
+    const scheme = url[1].toLowerCase();
+    if (scheme === "ssh" || scheme === "sftp") setProtocol("ssh");
+    else if (scheme === "ftp") setProtocol("ftp");
+    else if (form.protocol !== "ftpsImplicit") setProtocol("ftps");
+  }
   form.address = m[2].replace(/^\[|\]$/g, "");
   if (m[1]) form.username = m[1];
   if (m[3]) form.port = Number(m[3]);
@@ -59,8 +74,10 @@ const save = () => {
   if (!valid.value) return;
   void submit(async () => {
     const base = { ...form, name: form.name.trim(), address: form.address.trim(), username: form.username.trim(), startupCommand: form.startupCommand?.trim() || null };
+    // O que não existe em FTP não fica guardado escondido.
+    if (!ssh.value) Object.assign(base, { jumpHostIds: [], startupCommand: null });
     // Com identidade, a autenticação própria deixa de valer e os segredos antigos são apagados.
-    const draft = form.identityId ? { ...auth.value, keySource: "none" as const, password: { ...auth.value.password, value: "", removed: true }, auth: newAuth() } : auth.value;
+    const draft = form.identityId ? { ...auth.value, keySource: "none" as const, password: { ...auth.value.password, value: "", removed: true }, auth: newAuth() } : ssh.value ? auth.value : { ...auth.value, keySource: "none" as const, auth: { ...auth.value.auth, methods: ["password" as const] } };
     await saveAuth(draft, (a) => entities.save("host", { ...base, auth: a }));
     emit("close");
   });
@@ -70,6 +87,7 @@ const save = () => {
   <UiDialog :title="t(value.id ? 'host.edit' : 'host.new')" :width="640" @close="$emit('close')">
     <form id="host-form" class="flex flex-col gap-5" novalidate @submit.prevent="save">
       <div class="grid grid-cols-[1fr_1fr_90px] gap-x-4 gap-y-3">
+        <UiField v-slot="{ id }" class="col-span-3" :label="t('host.protocol')" :hint="t(`host.protocolHint.${form.protocol}`)"><UiSelect :id="id" :model-value="form.protocol" :options="protocols" @update:model-value="setProtocol($event as HostProtocol)" /></UiField>
         <UiField v-slot="{ id, invalid: bad }" class="col-span-2" :label="t('host.address')" :error="touched && invalid.address ? t('form.addressInvalid') : null" :hint="t('host.addressHint')">
           <input :id="id" v-model="form.address" type="text" class="field font-mono" spellcheck="false" autocomplete="off" :aria-invalid="bad" @blur="splitAddress" />
         </UiField>
@@ -89,16 +107,17 @@ const save = () => {
         <h3 class="mb-3 font-semibold">{{ t("host.authSection") }}</h3>
         <div class="mb-3 grid grid-cols-2 gap-4">
           <UiField v-slot="{ id }" :label="t('host.identity')"><UiSelect :id="id" :model-value="text(form.identityId)" :options="identities" @update:model-value="form.identityId = $event || null" /></UiField>
-          <UiField v-if="!form.identityId" v-slot="{ id, invalid: bad }" :label="t('host.username')" :error="touched && invalid.username ? t('form.required') : null">
+          <UiField v-if="!form.identityId" v-slot="{ id, invalid: bad }" :label="t('host.username')" :hint="ssh ? undefined : t('host.anonymousHint')" :error="touched && invalid.username ? t('form.required') : null">
             <input :id="id" v-model="form.username" type="text" class="field font-mono" autocomplete="off" spellcheck="false" :aria-invalid="bad" />
           </UiField>
         </div>
-        <AuthEditor v-if="!form.identityId" v-model="auth" />
+        <AuthEditor v-if="!form.identityId" v-model="auth" :password-only="!ssh" />
       </section>
 
       <section class="border-t border-line pt-4">
         <h3 class="mb-3 font-semibold">{{ t("host.connectionSection") }}</h3>
         <div class="grid grid-cols-2 gap-x-4 gap-y-3">
+          <template v-if="ssh">
           <UiField v-slot="{ id }" class="col-span-2" :label="t('host.jumps')" :hint="t('host.jumpsHint')">
             <ol v-if="form.jumpHostIds.length" class="mb-1.5 divide-y divide-line rounded-md border border-line">
               <li v-for="(j, i) in form.jumpHostIds" :key="j" class="flex h-[30px] items-center gap-2 px-2.5">
@@ -113,6 +132,7 @@ const save = () => {
           <UiField v-slot="{ id, describedby }" :label="t('host.keepalive')" :hint="t('host.keepaliveHint')"><input :id="id" v-model.number="form.keepaliveSecs" type="number" min="0" max="3600" class="field font-mono" :aria-describedby="describedby" /></UiField>
           <UiField v-slot="{ id }" :label="t('host.startup')" optional><input :id="id" :value="text(form.startupCommand)" type="text" class="field font-mono" spellcheck="false" @input="form.startupCommand = ($event.target as HTMLInputElement).value" /></UiField>
           <UiSwitch v-model="form.autoReconnect" class="col-span-2" :label="t('host.autoReconnect')" :hint="t('host.autoReconnectHint')" />
+          </template>
           <UiField v-slot="{ id }" class="col-span-2" :label="t('host.notes')" optional><textarea :id="id" v-model="form.notes" rows="2" class="field" /></UiField>
         </div>
       </section>

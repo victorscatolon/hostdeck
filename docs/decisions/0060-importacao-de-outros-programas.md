@@ -8,6 +8,7 @@ senha mestra não é importada; no host, ela é pedida ao conectar. Saltos e tú
 porta e usuário. Pastas do WinSCP viram grupos; as do DBeaver viram tags, porque bancos não têm grupo. O tipo "dev" do
 DBeaver é ignorado, por ser o padrão de toda conexão nova.
 
-**Consequências.** Sessões FTP, WebDAV e S3 e outros bancos aparecem na lista, mas não podem ser escolhidos. Chaves de
+**Consequências.** Sessões FTP e FTPS viram hosts só de arquivos (ADR 0036), sem o túnel. WebDAV, S3 e outros
+bancos aparecem na lista, mas não podem ser escolhidos. Chaves de
 servidor não são importadas: a primeira conexão pede a conferência. O registro do Windows, onde o WinSCP instalado guarda as
 sessões, não é lido; é preciso exportar o `.ini`.

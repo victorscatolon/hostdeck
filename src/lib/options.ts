@@ -2,15 +2,17 @@ import { computed } from "vue";
 import { t } from "@/i18n";
 import type { Environment } from "@/ipc/bindings/Environment";
 import { useEntities } from "@/stores/entities";
+import { isSsh } from "./host";
 import { flatten, buildForest } from "./tree";
 
 const ENVS: Environment[] = ["none", "dev", "staging", "production"];
 export const envOptions = () => computed(() => ENVS.map((value) => ({ value, label: t(`env.${value}`) })));
+/** Só os hosts SSH: são eles que servem de salto, túnel e destino de comandos. */
 export function hostOptions(exclude: () => string[] = () => []) {
   const entities = useEntities();
   return computed(() =>
     entities.lists.host
-      .filter((h) => !exclude().includes(h.id))
+      .filter((h) => isSsh(h) && !exclude().includes(h.id))
       .map((h) => ({ value: h.id, label: `${h.name} (${h.address})` })),
   );
 }

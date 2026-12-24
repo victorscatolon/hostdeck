@@ -1,6 +1,8 @@
 //! As mesmas operações de arquivo sobre o disco local e sobre uma sessão SFTP.
+use crate::ftp::{Download, FtpClient, Upload};
 use crate::names::{self, Style, is_plain_name};
 use crate::sftp::{Handle, SftpClient, lock, spawned};
+use futures::future::BoxFuture;
 use futures::stream::{FuturesUnordered, StreamExt};
 use hostdeck_core::files::{FileEntry, FileKind};
 use hostdeck_core::{Error, ErrorCode, Result};
@@ -22,6 +24,7 @@ const MAX_ENTRIES: usize = 1_000_000;
 pub(crate) enum Endpoint {
     Local,
     Remote(Arc<SftpClient>),
+    Ftp(Arc<FtpClient>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -287,7 +290,7 @@ impl Endpoint {
     pub fn style(&self) -> Style {
         match self {
             Self::Local => Style::LOCAL,
-            Self::Remote(_) => Style::Posix,
+            Self::Remote(_) | Self::Ftp(_) => Style::Posix,
         }
     }
 
@@ -313,6 +316,7 @@ impl Endpoint {
                 Ok(a) => Ok(remote_meta(&a.attrs)),
                 Err(e) => Err(c.error(e, path)),
             },
+            Self::Ftp(c) => c.lstat(path).await,
         }
     }
 
@@ -330,6 +334,7 @@ impl Endpoint {
                 Ok(a) => Ok(remote_meta(&a.attrs)),
                 Err(e) => Err(c.error(e, path)),
             },
+            Self::Ftp(c) => c.stat(path).await,
         }
     }
 
@@ -348,7 +353,7 @@ impl Endpoint {
                 })
                 .await
             }
-            Self::Remote(_) => {
+            Self::Remote(_) | Self::Ftp(_) => {
                 let own = self.lstat(path).await?;
                 let target = match own.kind {
                     FileKind::Symlink => found(self.stat(path).await)?,
@@ -395,6 +400,7 @@ impl Endpoint {
                 let file = name.files.first().ok_or_else(|| Error::not_found(path))?;
                 Ok(names::decode(file.filename.as_bytes()))
             }
+            Self::Ftp(c) => Ok(c.absolute(path)),
         }
     }
 
@@ -408,11 +414,20 @@ impl Endpoint {
             })
             .await;
         }
+        if let Self::Ftp(client) = self {
+            return client.follow(path).await;
+        }
         self.realpath(path).await
     }
 
     pub async fn list(&self, dir: &str) -> Result<Vec<Listed>> {
         let client = match self {
+            Self::Ftp(client) => {
+                let items = client.list(dir).await?;
+                return self
+                    .resolve(items.into_iter().map(|i| i.listed).collect())
+                    .await;
+            }
             Self::Local => {
                 let dir = dir.to_owned();
                 return blocking(move || local_list(&dir)).await;
@@ -473,6 +488,22 @@ impl Endpoint {
             }
         }
         drop(handle);
+        self.resolve(out).await
+    }
+
+    /// Para excluir: tudo o que há na pasta, sem seguir links.
+    pub async fn list_everything(&self, dir: &str) -> Result<Vec<Listed>> {
+        match self {
+            Self::Ftp(client) => {
+                let items = client.list_everything(dir).await?;
+                Ok(items.into_iter().map(|i| i.listed).collect())
+            }
+            _ => self.list(dir).await,
+        }
+    }
+
+    /// Completa os symlinks com o tipo, o tamanho e a data do destino.
+    async fn resolve(&self, mut out: Vec<Listed>) -> Result<Vec<Listed>> {
         let links: Vec<usize> = (0..out.len())
             .filter(|&i| out[i].entry.kind == FileKind::Symlink)
             .collect();
@@ -500,6 +531,37 @@ impl Endpoint {
         Ok(out)
     }
 
+    /// Nas listagens de alguns servidores FTP a data vem sem os segundos, ou só com o dia.
+    /// Onde isso muda uma decisão, busca a exata.
+    pub async fn exact_times(&self, items: Vec<&mut FileEntry>) -> Result<()> {
+        let Self::Ftp(client) = self else {
+            return Ok(());
+        };
+        if client.exact_times() {
+            return Ok(());
+        }
+        let files = items.into_iter().filter(|e| e.kind != FileKind::Dir);
+        let mut all: FuturesUnordered<_> = files
+            .map(|entry| async move {
+                let time = client.modified(&entry.path).await?;
+                entry.modified = time.or(entry.modified);
+                Ok::<_, Error>(())
+            })
+            .collect();
+        while let Some(done) = all.next().await {
+            done?;
+        }
+        Ok(())
+    }
+
+    /// Um arquivo incompleto pode ser continuado?
+    pub fn can_resume(&self) -> bool {
+        match self {
+            Self::Ftp(client) => client.can_resume(),
+            _ => true,
+        }
+    }
+
     pub async fn mkdir(&self, path: &str) -> Result<()> {
         let result = match self {
             Self::Local => {
@@ -511,6 +573,7 @@ impl Endpoint {
                 let made = c.raw.mkdir(names::encode(path), attrs).await;
                 made.map(drop).map_err(|e| c.error(e, path))
             }
+            Self::Ftp(c) => return c.mkdir(path).await,
         };
         // O SFTP v3 não diz que o motivo foi já existir.
         match result {
@@ -571,6 +634,7 @@ impl Endpoint {
                 let removed = c.raw.remove(names::encode(path)).await;
                 removed.map(drop).map_err(|e| c.error(e, path))
             }
+            Self::Ftp(c) => c.remove_file(path).await,
         }
     }
 
@@ -585,6 +649,7 @@ impl Endpoint {
                 let removed = c.raw.rmdir(names::encode(path)).await;
                 removed.map(drop).map_err(|e| c.error(e, path))
             }
+            Self::Ftp(c) => c.remove_dir(path).await,
         }
     }
 
@@ -604,6 +669,7 @@ impl Endpoint {
                     other => other.map(drop),
                 }
             }
+            Self::Ftp(c) => c.rename_new(from, to).await,
         }
     }
 
@@ -617,6 +683,13 @@ impl Endpoint {
                     std::fs::rename(local_path(&from), local_path(&to)).map_err(at(&to))
                 })
                 .await;
+            }
+            // No Unix a troca é atômica. Servidor que recusa destino existente usa a cópia.
+            Self::Ftp(client) => {
+                return match client.rename(from, to).await {
+                    Err(e) if !is_connection(&e) => self.replace_with_backup(from, to).await,
+                    other => other,
+                };
             }
             Self::Remote(client) => client,
         };
@@ -670,6 +743,7 @@ impl Endpoint {
                 let set = c.raw.setstat(names::encode(path), sftp_attrs(attrs)).await;
                 set.map(drop).map_err(|e| c.error(e, path))
             }
+            Self::Ftp(c) => c.set_attrs(path, attrs).await,
         }
     }
 
@@ -687,6 +761,7 @@ impl Endpoint {
                 let handle = c.open_file(path, OpenFlags::READ, None).await?;
                 Ok(Reader::Remote(Arc::new(handle), path.to_owned()))
             }
+            Self::Ftp(c) => Ok(Reader::Ftp(Arc::new(Download::new(c.clone(), path)))),
         }
     }
 
@@ -713,6 +788,7 @@ impl Endpoint {
                 let handle = c.open_file(path, flags, private.then_some(0o600)).await;
                 handle.map(|h| Writer::Remote(Arc::new(h), path.to_owned()))
             }
+            Self::Ftp(c) => return Ok(Writer::Ftp(Upload::create(c, path, true).await?)),
         };
         match made {
             Err(e) if e.code == ErrorCode::Io && self.try_lstat(path).await?.is_some() => {
@@ -743,6 +819,8 @@ impl Endpoint {
                 let handle = c.open_file(path, flags, None).await?;
                 Ok(Writer::Remote(Arc::new(handle), path.to_owned()))
             }
+            Self::Ftp(c) if truncate => Ok(Writer::Ftp(Upload::create(c, path, false).await?)),
+            Self::Ftp(c) => Ok(Writer::Ftp(Upload::resume(c, path))),
         }
     }
 }
@@ -861,6 +939,7 @@ fn write_at(file: &File, buf: &[u8], offset: u64) -> io::Result<usize> {
 pub(crate) enum Reader {
     Local(Arc<File>, String),
     Remote(Arc<Handle>, String),
+    Ftp(Arc<Download>),
     Memory(Arc<Vec<u8>>),
 }
 
@@ -869,6 +948,15 @@ impl Reader {
         match self {
             Self::Local(..) | Self::Memory(_) => 256 * 1024,
             Self::Remote(h, _) => h.client().read_chunk,
+            Self::Ftp(d) => d.chunk(),
+        }
+    }
+
+    /// Pedidos simultâneos que valem a pena. O FTP só lê em sequência.
+    pub fn parallel(&self) -> usize {
+        match self {
+            Self::Ftp(_) => 1,
+            _ => usize::MAX,
         }
     }
 
@@ -882,6 +970,7 @@ impl Reader {
                 Ok(a) => Ok(remote_meta(&a.attrs)),
                 Err(e) => Err(h.client().error(e, path)),
             },
+            Self::Ftp(d) => d.meta().await,
             Self::Memory(data) => Ok(Meta {
                 kind: FileKind::File,
                 size: data.len() as u64,
@@ -936,6 +1025,7 @@ impl Reader {
                 }
                 Ok(buf)
             }
+            Self::Ftp(d) => d.read(offset, len).await,
             Self::Memory(data) => {
                 let start = usize::try_from(offset)
                     .unwrap_or(usize::MAX)
@@ -949,6 +1039,7 @@ impl Reader {
 pub(crate) enum Writer {
     Local(Arc<File>, String),
     Remote(Arc<Handle>, String),
+    Ftp(Upload),
 }
 
 impl Writer {
@@ -956,6 +1047,7 @@ impl Writer {
         match self {
             Self::Local(..) => usize::MAX,
             Self::Remote(h, _) => h.client().write_chunk,
+            Self::Ftp(u) => u.chunk(),
         }
     }
 
@@ -967,6 +1059,7 @@ impl Writer {
         data: Vec<u8>,
     ) -> impl Future<Output = Result<u64>> + Send + 'static {
         enum Started {
+            Ftp(BoxFuture<'static, Result<()>>),
             Local(tokio::task::JoinHandle<Result<()>>),
             Remote(
                 Result<russh_sftp::client::rawsession::PendingWrite, SftpError>,
@@ -996,9 +1089,11 @@ impl Writer {
                 h.clone(),
                 path.clone(),
             ),
+            Self::Ftp(upload) => Started::Ftp(Box::pin(upload.write(offset, data))),
         };
         async move {
             match started {
+                Started::Ftp(done) => done.await?,
                 Started::Local(task) => task
                     .await
                     .map_err(|e| Error::internal(format!("file task failed: {e}")))??,
@@ -1018,6 +1113,7 @@ impl Writer {
         match self {
             Self::Local(f, p) => Reader::Local(f.clone(), p.clone()).meta().await,
             Self::Remote(h, p) => Reader::Remote(h.clone(), p.clone()).meta().await,
+            Self::Ftp(u) => Ok(u.meta()),
         }
     }
 
@@ -1043,6 +1139,7 @@ impl Writer {
                 })
                 .await
             }
+            Self::Ftp(upload) => upload.finish(attrs).await,
             Self::Remote(handle, path) => {
                 let client = handle.client().clone();
                 let id = handle.id.clone();

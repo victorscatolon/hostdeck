@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used)]
 use aes::cipher::{BlockModeEncrypt, KeyIvInit, block_padding::Pkcs7};
 use hostdeck_core::import::{ImportPassword, ImportSource};
-use hostdeck_core::model::{AuthMethodKind, DbConnection, DbDriver, Group, Host};
+use hostdeck_core::model::{AuthMethodKind, DbConnection, DbDriver, Group, Host, HostProtocol};
 use hostdeck_core::{ErrorCode, Secret};
 use hostdeck_store::Store;
 use hostdeck_vault::KdfParams;
@@ -47,7 +47,12 @@ async fn winscp() {
             "[Sessions\\Clientes/Entrada]\r\nHostName=gw\r\nUserName=ana\r\nPassword={}\r\n",
             hide("anagwpulo")
         ),
-        "[Sessions\\ftp]\r\nHostName=f\r\nUserName=u\r\nFSProtocol=5\r\nPortNumber=21\r\n".into(),
+        format!(
+            "[Sessions\\ftp]\r\nHostName=f\r\nUserName=u\r\nFSProtocol=5\r\nFtps=3\r\n\
+             PortNumber=21\r\nPassword={}\r\n",
+            hide("ufaberto")
+        ),
+        "[Sessions\\s3]\r\nHostName=b\r\nUserName=u\r\nFSProtocol=7\r\n".into(),
         "[Sessions\\mestra]\r\nHostName=m\r\nUserName=u\r\nPassword=A35D00\r\n".into(),
     ]
     .concat();
@@ -64,20 +69,21 @@ async fn winscp() {
             .unwrap()
             .clone()
     };
-    assert_eq!(preview.entries.len(), 4);
-    assert_eq!(by("ftp").unsupported.as_deref(), Some("FTP"));
+    assert_eq!(preview.entries.len(), 5);
+    assert_eq!(by("s3").unsupported.as_deref(), Some("S3"));
+    assert_eq!(by("ftp").target, "ftps://u@f:21");
     assert_eq!(by("mestra").password, ImportPassword::Unreadable);
     assert_eq!(by("interno").via, ["ana@gw:22"]);
     assert_eq!(by("interno").password, ImportPassword::Saved);
     assert!(preview.entries.iter().all(|e| !e.exists));
 
-    let ids = ["interno", "Entrada", "mestra"].map(|n| by(n).id);
+    let ids = ["interno", "Entrada", "mestra", "ftp"].map(|n| by(n).id);
     let made = hostdeck_import::run(&store, source, Some(file.clone()), &ids)
         .await
         .unwrap();
     assert_eq!(
         (made.hosts, made.databases),
-        (3, 0),
+        (4, 0),
         "o salto não é duplicado"
     );
     let hosts: Vec<Host> = store.list().await.unwrap();
@@ -97,6 +103,12 @@ async fn winscp() {
         AuthMethodKind::Password,
         "pede ao conectar"
     );
+    assert_eq!(host("ftp").protocol, HostProtocol::Ftps);
+    assert_eq!(host("ftp").auth.methods, [AuthMethodKind::Password]);
+    assert_eq!(
+        password(&store, host("ftp").auth.password_secret_id.as_ref()).await,
+        "aberto"
+    );
     let groups: Vec<Group> = store.list().await.unwrap();
     assert_eq!(groups.len(), 1);
     assert_eq!(host("interno").group_id.as_ref(), Some(&groups[0].id));
@@ -106,8 +118,8 @@ async fn winscp() {
         .await
         .unwrap();
     let repeated = again.entries.iter().filter(|e| e.exists).count();
-    assert_eq!(repeated, 3);
-    let error = hostdeck_import::run(&store, source, Some(file), &[by("ftp").id]).await;
+    assert_eq!(repeated, 4);
+    let error = hostdeck_import::run(&store, source, Some(file), &[by("s3").id]).await;
     assert_eq!(error.unwrap_err().code, ErrorCode::Unsupported);
 }
 

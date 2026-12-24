@@ -80,7 +80,7 @@ const ipc = (cmd, args = {}) => page.evaluate(([c, a]) => globalThis.__TAURI_INT
 const save = (kind, value) => ipc("entity_save", { kind, value });
 const card = (name, button) => page.locator("article", { hasText: name }).first().getByRole("button", { name: button }).first().click();
 const auth = (methods, extra = {}) => ({ methods, passwordSecretId: null, keySecretId: null, keyPath: null, passphraseSecretId: null, ...extra });
-const host = (name, extra) => ({ id: "", name, address: "127.0.0.1", port: SSH_PORT, groupId: null, tags: [], color: null, favorite: false, environment: "none", identityId: null, username: "deck", auth: auth([]), jumpHostIds: [], keepaliveSecs: 30, autoReconnect: true, startupCommand: null, notes: "", ...extra });
+const host = (name, extra) => ({ id: "", name, protocol: "ssh", address: "127.0.0.1", port: SSH_PORT, groupId: null, tags: [], color: null, favorite: false, environment: "none", identityId: null, username: "deck", auth: auth([]), jumpHostIds: [], keepaliveSecs: 30, autoReconnect: true, startupCommand: null, notes: "", ...extra });
 const database = (name, extra) => ({ id: "", name, driver: "postgres", hostId: null, address: "127.0.0.1", port: 45432, username: "deck", passwordSecretId: null, database: "hostdeck", filePath: null, tls: "preferred", caCertPath: null, readOnly: false, environment: "none", color: null, favorite: false, tags: [], ...extra });
 const remote = (hostId, path) => ({ side: { type: "remote", hostId }, path });
 const local = (path) => ({ side: { type: "local" }, path });
@@ -205,6 +205,22 @@ const steps = {
     await page.getByRole("tab", { name: /Deck/ }).or(page.getByText("Deck", { exact: true })).first().click();
     await card("srv-chave", "Arquivos");
     await page.getByText(`enviado-${tag}.bin`).first().waitFor();
+  },
+  async "FTPS: confere o certificado, lista, grava e lê"() {
+    const ftp = await save("host", host("site-ftps", { protocol: "ftps", port: 42121, auth: auth(["password"], { passwordSecretId: ctx.pass }) }));
+    const target = remote(ftp.id, `/home/deck/ftps-${tag}.txt`);
+    const listing = ipc("file_list", { dir: remote(ftp.id, "") });
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText("X.509").waitFor();
+    await dialog.locator(".btn-primary").click();
+    assert.equal((await listing).path, "/home/deck");
+    assert.ok((await ipc("ssh_connections")).some((c) => c.hostId === ftp.id && c.state.state === "connected"));
+    await ipc("file_write_text", { target, content: "olá\n", expected: null });
+    assert.equal((await ipc("file_read_text", { target })).content, "olá\n");
+    await ipc("file_delete", { targets: [target] });
+    await assert.rejects(ipc("forward_start", { forward: { id: "", name: "x", hostId: ftp.id, kind: "local", bindAddress: "127.0.0.1", bindPort: 0, targetAddress: "127.0.0.1", targetPort: 80, autoStart: false } }), (e) => e.code === "unsupported");
+    await ipc("ssh_disconnect", { hostId: ftp.id });
+    await eventually("host FTP desconectado", async () => !(await ipc("ssh_connections")).some((c) => c.hostId === ftp.id && c.state.state === "connected"));
   },
   async "arquivos: edição detecta mudança no servidor"() {
     const target = remote(ctx.host.id, `/home/deck/t-${tag}.txt`);

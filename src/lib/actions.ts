@@ -25,6 +25,7 @@ import { useEntities } from "@/stores/entities";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 import { newDb, newHost } from "./defaults";
+import { isSsh } from "./host";
 import type { PaneSpec, SplitDir } from "./layout";
 
 const LOCAL_HOME: FileRef = { side: { type: "local" }, path: "" };
@@ -111,18 +112,26 @@ export async function deleteGroup(group: Group) {
   await entities.remove("group", group.id);
 }
 
+/** O que o clique principal em um host abre. */
+export const openHost = (host: Host) => (isSsh(host) ? openTerminal(host.id) : openFiles(host.id));
+
 const canSplit = () => useTabs().activeId !== "deck";
 
 export function hostMenu(host: Host): MenuItem[] {
   const ui = useUi();
   const dbs = useEntities().dbsByHost.get(host.id) ?? [];
   const connected = useConnections().stateOf(host.id) !== "disconnected";
+  const ssh = isSsh(host);
   return [
-    { label: t("host.terminal"), icon: SquareTerminal, run: () => openTerminal(host.id) },
-    { label: t("host.terminalBeside"), icon: Columns2, disabled: !canSplit(), run: () => openTerminal(host.id, null, "row") },
+    ...(ssh
+      ? [
+          { label: t("host.terminal"), icon: SquareTerminal, run: () => openTerminal(host.id) },
+          { label: t("host.terminalBeside"), icon: Columns2, disabled: !canSplit(), run: () => openTerminal(host.id, null, "row") },
+        ]
+      : []),
     { label: t("host.files"), icon: Folder, run: () => openFiles(host.id) },
     ...dbs.map((d) => ({ label: d.name, icon: Database, run: () => openDatabase(d.id) })),
-    { label: t("host.addDatabase"), icon: Plus, run: () => newDbForHost(host) },
+    ...(ssh ? [{ label: t("host.addDatabase"), icon: Plus, run: () => newDbForHost(host) }] : []),
     { separator: true },
     { label: t("common.edit"), icon: Pencil, run: () => ui.open("host", { value: host }) },
     {

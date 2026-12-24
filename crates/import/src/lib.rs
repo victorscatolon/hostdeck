@@ -6,7 +6,7 @@ mod winscp;
 use hostdeck_core::import::{
     ImportEntry, ImportPassword, ImportPreview, ImportSource, ImportSummary,
 };
-use hostdeck_core::model::DbConnection;
+use hostdeck_core::model::{DbConnection, HostProtocol};
 use hostdeck_core::{Error, Result, Secret};
 use hostdeck_store::Store;
 use std::path::{Path, PathBuf};
@@ -80,6 +80,7 @@ impl Login {
 
 #[derive(Debug)]
 struct HostDraft {
+    protocol: HostProtocol,
     login: Login,
     notes: String,
 }
@@ -116,7 +117,15 @@ struct Item {
 impl Item {
     fn entry(&self, known: &apply::Known) -> ImportEntry {
         let (target, unsupported, exists) = match &self.draft {
-            Draft::Host(h) => (h.login.label(), None, known.host(&h.login).is_some()),
+            Draft::Host(h) => {
+                let scheme = match h.protocol {
+                    HostProtocol::Ssh => "",
+                    HostProtocol::Ftp => "ftp://",
+                    HostProtocol::Ftps | HostProtocol::FtpsImplicit => "ftps://",
+                };
+                let target = format!("{scheme}{}", h.login.label());
+                (target, None, known.host(&h.login).is_some())
+            }
             Draft::Database(d) => (
                 database_label(&d.connection),
                 None,

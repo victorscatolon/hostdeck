@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import type { Environment } from "@/ipc/bindings/Environment";
 import type { FileSide } from "@/ipc/bindings/FileSide";
 import { useEntities } from "@/stores/entities";
+import { hostAddress } from "./host";
 import type { PaneSpec } from "./layout";
 import { baseName } from "./paths";
 
@@ -30,7 +31,7 @@ export function paneInfo(pane: PaneSpec): PaneInfo {
       return {
         icon: SquareTerminal,
         title: host?.name ?? t("host.missing"),
-        subtitle: host ? `${entities.userOf(host)}@${host.address}` : "",
+        subtitle: host ? hostAddress(host, entities.userOf(host)) : "",
         env: entities.hostEnv(pane.source.hostId),
         hostId: pane.source.hostId,
       };

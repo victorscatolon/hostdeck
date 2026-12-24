@@ -4,9 +4,10 @@ import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRo
 import { computed, nextTick, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 import type { Environment } from "@/ipc/bindings/Environment";
-import { openDatabase, openFiles, openLocalTerminal, openTerminal } from "@/lib/actions";
+import { openDatabase, openFiles, openHost, openLocalTerminal } from "@/lib/actions";
 import { displayCombo, isMac } from "@/lib/combo";
 import { newDb, newForward, newGroup, newHost, newIdentity, newSnippet } from "@/lib/defaults";
+import { hostAddress } from "@/lib/host";
 import { score } from "@/lib/fuzzy";
 import { openWorkspace, saveWorkspace } from "@/lib/workspaces";
 import { useEntities } from "@/stores/entities";
@@ -59,10 +60,10 @@ const entries = computed<Entry[]>(() => [
       type: "host",
       icon: Server,
       title: h.name,
-      detail: `${entities.userOf(h)}@${h.address}`,
+      detail: hostAddress(h, entities.userOf(h)),
       search: `${h.name} ${h.address} ${entities.userOf(h)} ${h.tags.join(" ")}`,
       env: h.environment,
-      run: () => openTerminal(h.id),
+      run: () => openHost(h),
       mod: () => openFiles(h.id),
       alt: db && (() => openDatabase(db.id)),
     };

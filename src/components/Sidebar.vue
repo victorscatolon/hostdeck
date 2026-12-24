@@ -5,8 +5,9 @@ import { useI18n } from "vue-i18n";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import type { Group } from "@/ipc/bindings/Group";
 import type { Host } from "@/ipc/bindings/Host";
-import { databaseMenu, deleteGroup, hostMenu, openDatabase, openFiles, openTerminal } from "@/lib/actions";
+import { databaseMenu, deleteGroup, hostMenu, openDatabase, openFiles, openHost, openTerminal } from "@/lib/actions";
 import { newDb, newGroup, newHost, tagColor } from "@/lib/defaults";
+import { hostAddress, isSsh } from "@/lib/host";
 import { buildForest, prune, type GroupNode } from "@/lib/tree";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
@@ -88,7 +89,7 @@ async function focusRow(key: string | undefined) {
   tree.value?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.focus();
 }
 function activate(row: Row) {
-  if (row.type === "host") openTerminal(row.host.id);
+  if (row.type === "host") openHost(row.host);
   else if (row.type === "db") openDatabase(row.db.id);
   else toggle(row.key);
 }
@@ -194,9 +195,9 @@ function startResize(e: PointerEvent) {
           </template>
           <template v-else-if="row.type === 'host'">
             <StateDot :state="connections.stateOf(row.host.id)" />
-            <span class="min-w-0 flex-1 truncate" :title="`${entities.userOf(row.host)}@${row.host.address}:${row.host.port}`">{{ row.host.name }}</span>
+            <span class="min-w-0 flex-1 truncate" :title="hostAddress(row.host, entities.userOf(row.host))">{{ row.host.name }}</span>
             <span class="hidden shrink-0 group-hover:flex group-focus-within:flex">
-              <IconButton class="size-[22px]!" tabindex="-1" :icon="SquareTerminal" :size="13" :label="$t('host.terminal')" @click.stop="openTerminal(row.host.id)" />
+              <IconButton v-if="isSsh(row.host)" class="size-[22px]!" tabindex="-1" :icon="SquareTerminal" :size="13" :label="$t('host.terminal')" @click.stop="openTerminal(row.host.id)" />
               <IconButton class="size-[22px]!" tabindex="-1" :icon="Folder" :size="13" :label="$t('host.files')" @click.stop="openFiles(row.host.id)" />
             </span>
             <EnvBadge :env="row.host.environment" />

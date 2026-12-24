@@ -27,6 +27,7 @@ export function entities(empty: boolean): Db {
       host("h-git", "gitea", "git.interno.exemplo.com.br", { groupId: "g-interno", tags: ["docker"], username: "git-admin" }),
       host("h-mon", "monitoramento", "10.30.0.5", { groupId: "g-interno", tags: ["docker", "grafana"], color: "cyan" }),
       host("h-bastion", "bastion", "bastion.exemplo.com.br", { tags: ["acesso"], favorite: true, username: "victor", auth: { ...newAuth(), passwordSecretId: "s-1" } }),
+      host("h-ftp", "site-hospedado", "ftp.hospedagem.exemplo.com.br", { protocol: "ftps", port: 21, username: "site", tags: ["hospedagem"] }),
       host("h-dev", "vm-local", "192.168.56.10", { environment: "dev", username: "dev" }),
     ],
     identity: [

@@ -2,9 +2,9 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use async_trait::async_trait;
 use hostdeck_core::files::*;
-use hostdeck_core::ssh::{BoxStream, RemoteProcess, SshChannels};
+use hostdeck_core::ssh::{BoxStream, RemoteProcess, SshChannels, SshDelegate};
 use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_transfer::{Files, RemoteProvider, TransferManager, TransferOptions};
+use hostdeck_transfer::{Files, FtpTarget, RemoteProvider, TransferManager, TransferOptions};
 use russh::ChannelMsg;
 use russh::client::{self, Handle};
 use sha2::{Digest, Sha256};
@@ -144,6 +144,14 @@ pub struct Provider {
     command: Option<&'static str>,
     current: tokio::sync::Mutex<Option<Arc<Ssh>>>,
     pub connections: AtomicUsize,
+    pub ftp: Option<Ftp>,
+}
+
+/// Host FTP: a conta, quem confere o certificado e o contêiner onde rodam os comandos do teste.
+pub struct Ftp {
+    pub target: FtpTarget,
+    pub delegate: Arc<dyn SshDelegate>,
+    pub container: &'static str,
 }
 
 impl Provider {
@@ -176,6 +184,69 @@ impl RemoteProvider for Provider {
         assert_eq!(host_id, "h");
         Ok(self.ssh().await?)
     }
+    async fn ftp(&self, _: &str) -> Result<Option<FtpTarget>> {
+        Ok(self.ftp.as_ref().map(|f| f.target.clone()))
+    }
+    fn ftp_delegate(&self) -> Result<Arc<dyn SshDelegate>> {
+        Ok(self.ftp.as_ref().unwrap().delegate.clone())
+    }
+    fn ftp_changed(&self, _: &str, connected: bool) {
+        self.connections.store(connected.into(), Ordering::Relaxed);
+    }
+}
+
+/// `bash` no contêiner, lendo os comandos da entrada. No Windows, o Docker fica no WSL.
+fn docker_bash(container: &str, user: &str) -> tokio::process::Child {
+    let mut docker = if cfg!(windows) {
+        let mut wsl = tokio::process::Command::new("wsl");
+        wsl.args(["-e", "docker"]);
+        wsl
+    } else {
+        tokio::process::Command::new("docker")
+    };
+    docker.args(["exec", "-i", "-u", user, container, "bash"]);
+    docker.stdin(std::process::Stdio::piped());
+    docker.stdout(std::process::Stdio::piped());
+    docker.stderr(std::process::Stdio::piped());
+    docker.spawn().unwrap()
+}
+
+/// Entrega o comando, espera terminar e devolve a saída.
+async fn docker_sh(mut bash: tokio::process::Child, command: &str) -> (bool, String) {
+    let mut stdin = bash.stdin.take().unwrap();
+    stdin.write_all(command.as_bytes()).await.unwrap();
+    drop(stdin);
+    let out = bash.wait_with_output().await.unwrap();
+    let text = [out.stdout, out.stderr].concat();
+    let text = String::from_utf8_lossy(&text).trim_end().to_owned();
+    (out.status.success(), text)
+}
+
+/// Derruba todas as conexões FTP do servidor, mas não quem as aceita. O processo já fica aberto,
+/// para que a queda aconteça na hora pedida.
+pub struct Killer(tokio::process::Child);
+
+impl Killer {
+    pub async fn fire(self) {
+        let script = r#"for d in /proc/[0-9]*; do
+            read -r name < $d/comm; case $name in vsftpd|proftpd) ;; *) continue;; esac
+            while read -r key value; do [ "$key" = PPid: ] && break; done < $d/status
+            read -r parent < /proc/$value/comm
+            [ "$parent" = "$name" ] && kill -9 ${d#/proc/}
+        done 2>/dev/null; true"#;
+        docker_sh(self.0, script).await;
+    }
+}
+
+/// Provedor FTP sem pasta de teste no servidor.
+pub fn provider(ftp: Ftp) -> Arc<Provider> {
+    Arc::new(Provider {
+        port: 0,
+        command: None,
+        current: Default::default(),
+        connections: AtomicUsize::new(0),
+        ftp: Some(ftp),
+    })
 }
 
 /// Pasta local e remota exclusivas do teste, removidas ao final.
@@ -198,6 +269,19 @@ impl Env {
         delay_ms: u64,
         options: TransferOptions,
     ) -> Self {
+        Self::build(command, delay_ms, options, None).await
+    }
+
+    pub async fn ftp(ftp: Ftp, options: TransferOptions) -> Self {
+        Self::build(None, 0, options, Some(ftp)).await
+    }
+
+    async fn build(
+        command: Option<&'static str>,
+        delay_ms: u64,
+        options: TransferOptions,
+        ftp: Option<Ftp>,
+    ) -> Self {
         let proxy = Proxy::start().await;
         proxy.delay_ms.store(delay_ms, Ordering::Relaxed);
         let provider = Arc::new(Provider {
@@ -205,6 +289,7 @@ impl Env {
             command,
             current: Default::default(),
             connections: AtomicUsize::new(0),
+            ftp,
         });
         let files = Files::new(provider.clone());
         let env = Self {
@@ -221,6 +306,11 @@ impl Env {
 
     /// Roda no servidor e devolve a saída.
     pub async fn sh(&self, command: &str) -> String {
+        if let Some(ftp) = &self.provider.ftp {
+            let (ok, out) = docker_sh(docker_bash(ftp.container, "deck"), command).await;
+            assert!(ok, "{command}: {out}");
+            return out;
+        }
         let ssh = self.provider.ssh().await.unwrap();
         let mut channel = ssh.handle.channel_open_session().await.unwrap();
         channel.exec(true, command).await.unwrap();
@@ -237,6 +327,19 @@ impl Env {
         let out = String::from_utf8_lossy(&out).trim_end().to_owned();
         assert_eq!(code, Some(0), "{command}: {out}");
         out
+    }
+
+    pub async fn killer(&self) -> Killer {
+        let container = self.provider.ftp.as_ref().unwrap().container;
+        let mut bash = docker_bash(container, "root");
+        bash.stdin
+            .as_mut()
+            .unwrap()
+            .write_all(b"echo\n")
+            .await
+            .unwrap();
+        bash.stdout.as_mut().unwrap().read_u8().await.unwrap();
+        Killer(bash)
     }
 
     /// Chamar no fim do teste; em caso de falha, a pasta remota fica para inspeção.

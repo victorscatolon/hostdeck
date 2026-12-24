@@ -2,7 +2,7 @@ use crate::clipboard::SecretClipboard;
 use crate::delegate::Delegate;
 use crate::resolve;
 use async_trait::async_trait;
-use hostdeck_core::ssh::SshChannels;
+use hostdeck_core::ssh::{ConnectionInfo, ConnectionState, SshChannels, SshDelegate};
 use hostdeck_core::{Error, ErrorCode, Result};
 use hostdeck_db::{DbSession, QueryHandle};
 use hostdeck_ssh::{LocalTunnel, SshConnection, SshManager, TerminalSession};
@@ -10,9 +10,10 @@ use hostdeck_store::Store;
 use hostdeck_sync::oauth::OAuthClients;
 use hostdeck_sync::{Providers, SshConnector, SyncEngine, SyncOptions, SyncScheduler};
 use hostdeck_transfer::{
-    ExternalEditEvent, ExternalEditor, Files, RemoteProvider, TransferManager, TransferOptions,
+    ExternalEditEvent, ExternalEditor, Files, FtpTarget, RemoteProvider, TransferManager,
+    TransferOptions,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -39,6 +40,8 @@ pub struct Connector {
     pub ssh: SshManager,
     pub delegate: Arc<Delegate>,
     opening: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// Hosts FTP com alguma conexão aberta.
+    ftp: Mutex<HashSet<String>>,
 }
 
 impl Connector {
@@ -61,6 +64,25 @@ impl Connector {
         let target = resolve::ssh_target(self, host_id).await?;
         self.ssh.connect(target, cancel).await
     }
+
+    /// Conexões SSH e FTP abertas.
+    pub fn connections(&self) -> Vec<ConnectionInfo> {
+        let mut all = self.ssh.connections();
+        all.extend(lock(&self.ftp).iter().map(|id| ftp_info(id, true)));
+        all
+    }
+}
+
+fn ftp_info(host_id: &str, connected: bool) -> ConnectionInfo {
+    ConnectionInfo {
+        host_id: host_id.to_owned(),
+        state: if connected {
+            ConnectionState::Connected
+        } else {
+            ConnectionState::Disconnected { reason: None }
+        },
+        latency_ms: None,
+    }
 }
 
 #[async_trait]
@@ -69,6 +91,26 @@ impl RemoteProvider for Connector {
         Ok(Arc::new(
             self.open(host_id, &CancellationToken::new()).await?,
         ))
+    }
+
+    async fn ftp(&self, host_id: &str) -> Result<Option<FtpTarget>> {
+        resolve::ftp_target(self, host_id).await
+    }
+
+    fn ftp_delegate(&self) -> Result<Arc<dyn SshDelegate>> {
+        Ok(self.delegate.clone())
+    }
+
+    fn ftp_changed(&self, host_id: &str, connected: bool) {
+        let mut open = lock(&self.ftp);
+        if connected {
+            open.insert(host_id.to_owned());
+        } else {
+            open.remove(host_id);
+        }
+        // Com a trava, os avisos saem na mesma ordem das mudanças.
+        self.delegate
+            .connection_changed(ftp_info(host_id, connected));
     }
 }
 
@@ -138,6 +180,7 @@ impl AppState {
             ssh,
             delegate,
             opening: Mutex::default(),
+            ftp: Mutex::default(),
         });
         let files = Files::new(connector.clone());
         let transfers = TransferManager::new(files.clone(), TransferOptions::default());

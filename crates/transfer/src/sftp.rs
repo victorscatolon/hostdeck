@@ -1,7 +1,9 @@
 //! Sessão SFTP crua e conjunto de sessões por host.
+use crate::endpoint::Endpoint;
+use crate::ftp::{FtpClient, FtpTarget};
 use crate::names;
 use async_trait::async_trait;
-use hostdeck_core::ssh::{BoxStream, SshChannels};
+use hostdeck_core::ssh::{BoxStream, SshChannels, SshDelegate};
 use hostdeck_core::{Error, ErrorCode, Result};
 use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::client::rawsession::Limits;
@@ -21,6 +23,17 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 #[async_trait]
 pub trait RemoteProvider: Send + Sync {
     async fn channels(&self, host_id: &str) -> Result<Arc<dyn SshChannels>>;
+
+    /// Dados de conexão, se o host for FTP. `None` para os que usam SSH.
+    async fn ftp(&self, _host_id: &str) -> Result<Option<FtpTarget>> {
+        Ok(None)
+    }
+    /// Quem aprova e guarda certificados de servidores FTPS.
+    fn ftp_delegate(&self) -> Result<Arc<dyn SshDelegate>> {
+        Err(Error::internal("no certificate store"))
+    }
+    /// Um host FTP passou a ter alguma conexão, ou perdeu a última.
+    fn ftp_changed(&self, _host_id: &str, _connected: bool) {}
 }
 
 /// Sem a extensão `limits`, 32 KiB é o que todo servidor aceita.
@@ -266,6 +279,8 @@ struct Sessions {
     /// Navegação: não disputa a fila de pedidos com as transferências.
     browse: Option<Arc<SftpClient>>,
     transfer: Vec<Arc<SftpClient>>,
+    /// Host FTP: um cliente só, que cuida das próprias conexões.
+    ftp: Option<Arc<FtpClient>>,
 }
 
 pub(crate) struct Pool {
@@ -274,7 +289,7 @@ pub(crate) struct Pool {
 }
 
 /// Uso de uma sessão por uma transferência; serve para distribuir a carga.
-pub(crate) struct Lease(pub Arc<SftpClient>);
+pub(crate) struct Lease(Arc<SftpClient>);
 
 impl Drop for Lease {
     fn drop(&mut self) {
@@ -299,21 +314,44 @@ impl Pool {
         SftpClient::open(self.provider.channels(host_id).await?).await
     }
 
-    pub async fn browse(&self, host_id: &str) -> Result<Arc<SftpClient>> {
+    /// Cliente do host, se ele for FTP.
+    async fn ftp(&self, host_id: &str, sessions: &mut Sessions) -> Result<Option<Endpoint>> {
+        if let Some(client) = sessions.ftp.as_ref().filter(|c| !c.is_dead()) {
+            return Ok(Some(Endpoint::Ftp(client.clone())));
+        }
+        sessions.ftp = None;
+        if sessions.browse.is_some() || !sessions.transfer.is_empty() {
+            return Ok(None);
+        }
+        let Some(target) = self.provider.ftp(host_id).await? else {
+            return Ok(None);
+        };
+        let client = FtpClient::open(target, self.provider.clone(), host_id).await?;
+        sessions.ftp = Some(client.clone());
+        Ok(Some(Endpoint::Ftp(client)))
+    }
+
+    pub async fn browse(&self, host_id: &str) -> Result<Endpoint> {
         let host = self.host(host_id);
         let mut sessions = host.lock().await;
+        if let Some(ftp) = self.ftp(host_id, &mut sessions).await? {
+            return Ok(ftp);
+        }
         if let Some(client) = sessions.browse.as_ref().filter(|c| !c.is_dead()) {
-            return Ok(client.clone());
+            return Ok(Endpoint::Remote(client.clone()));
         }
         sessions.browse = None;
         let client = self.open(host_id).await?;
         sessions.browse = Some(client.clone());
-        Ok(client)
+        Ok(Endpoint::Remote(client))
     }
 
-    pub async fn transfer(&self, host_id: &str) -> Result<Lease> {
+    pub async fn transfer(&self, host_id: &str) -> Result<(Endpoint, Option<Lease>)> {
         let host = self.host(host_id);
         let mut sessions = host.lock().await;
+        if let Some(ftp) = self.ftp(host_id, &mut sessions).await? {
+            return Ok((ftp, None));
+        }
         sessions.transfer.retain(|c| !c.is_dead());
         let idlest = sessions
             .transfer
@@ -339,22 +377,31 @@ impl Pool {
             idlest.ok_or_else(|| Error::internal("no SFTP session"))?
         };
         client.load.fetch_add(1, Ordering::Relaxed);
-        Ok(Lease(client))
+        Ok((Endpoint::Remote(client.clone()), Some(Lease(client))))
     }
 
     /// Fecha as sessões de transferência sem uso.
     pub async fn release_idle(&self) {
         let hosts: Vec<_> = lock(&self.hosts).values().cloned().collect();
         for host in hosts {
-            host.lock()
-                .await
+            let mut sessions = host.lock().await;
+            if let Some(ftp) = &sessions.ftp {
+                ftp.release_idle();
+            }
+            sessions
                 .transfer
                 .retain(|c| c.load.load(Ordering::Relaxed) > 0 && !c.is_dead());
         }
     }
 
     pub fn forget(&self, host_id: &str) {
-        lock(&self.hosts).remove(host_id);
+        let host = lock(&self.hosts).remove(host_id);
+        // Ocupado só durante a abertura; nesse caso, quem abre fica com a única referência.
+        if let Some(mut sessions) = host.as_ref().and_then(|h| h.try_lock().ok())
+            && let Some(ftp) = sessions.ftp.take()
+        {
+            ftp.close();
+        }
     }
 }
 

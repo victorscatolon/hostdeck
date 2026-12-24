@@ -2378,8 +2378,11 @@ dependencies = [
  "sha2",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "tokio-util",
  "tracing",
+ "webpki-roots",
+ "zeroize",
 ]
 
 [[package]]

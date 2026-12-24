@@ -82,11 +82,16 @@ impl Target<'_> {
                 ErrorCode::Unsupported,
                 format!("{kind} is not supported"),
             )),
-            Draft::Host(HostDraft { login, notes }) => {
+            Draft::Host(HostDraft {
+                protocol,
+                login,
+                notes,
+            }) => {
                 let jump_host_ids = self.jumps(item.jumps).await?;
                 let group_id = self.group(&item.folder).await?;
                 let host = Host {
                     name: item.name,
+                    protocol,
                     group_id,
                     jump_host_ids,
                     notes,
@@ -136,15 +141,17 @@ impl Target<'_> {
     async fn host(&mut self, base: Host, login: Login) -> Result<String> {
         use AuthMethodKind as K;
         let has_key = login.key_path.is_some() || login.key.is_some();
+        // Não há salto nem chave em FTP.
+        let ssh = base.protocol.is_ssh();
         let methods = [
             (has_key, K::PrivateKey),
             (login.agent, K::Agent),
             // Sem nada salvo, a senha é pedida a cada conexão, como nos programas de origem.
             (
-                login.password.is_some() || !(has_key || login.agent),
+                !ssh || login.password.is_some() || !(has_key || login.agent),
                 K::Password,
             ),
-            (true, K::KeyboardInteractive),
+            (ssh, K::KeyboardInteractive),
         ];
         let host = Host {
             address: login.address,

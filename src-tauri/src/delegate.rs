@@ -1,6 +1,6 @@
 use crate::state::lock;
 use async_trait::async_trait;
-use hostdeck_core::ssh::{AuthPrompt, HostKeyDecision, HostKeyInfo, SshDelegate};
+use hostdeck_core::ssh::{AuthPrompt, ConnectionInfo, HostKeyDecision, HostKeyInfo, SshDelegate};
 use hostdeck_core::{Error, Result, Secret, new_id};
 use hostdeck_store::Store;
 use serde::Serialize;
@@ -47,6 +47,12 @@ impl Delegate {
         self.app
             .emit(event, Request { request_id, body })
             .map_err(|e| Error::internal(format!("could not reach the interface: {e}")))
+    }
+
+    pub fn connection_changed(&self, info: ConnectionInfo) {
+        if let Err(e) = self.app.emit("ssh:connection", info) {
+            tracing::warn!("could not send a connection event: {e}");
+        }
     }
 
     pub fn answer_key(&self, id: &str, accept: bool) {

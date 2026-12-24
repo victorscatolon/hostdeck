@@ -39,6 +39,7 @@ pub async fn entity_save(app: App<'_>, kind: String, value: Value) -> Result<Val
 
 fn destination(h: &Host) -> impl PartialEq {
     (
+        h.protocol,
         h.address.clone(),
         h.port,
         h.username.clone(),

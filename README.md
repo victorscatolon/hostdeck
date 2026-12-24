@@ -1,6 +1,6 @@
 # Hostdeck
 
-Terminal SSH, arquivos por SFTP e cliente de banco de dados em um só app desktop, organizado por **host**: cadastre o
+Terminal SSH, arquivos por SFTP ou FTP e cliente de banco de dados em um só app desktop, organizado por **host**: cadastre o
 servidor uma vez e abra terminal, arquivos e bancos a partir dele. Um banco acessível só pelo servidor abre por túnel SSH.
 
 ![Deck de hosts](docs/screenshots/deck-escuro.png)
@@ -50,7 +50,7 @@ No Windows com Docker dentro do WSL, a porta do SSH pode travar com tráfego int
 | `crates/vault` | derivação de chave e criptografia |
 | `crates/store` | SQLite local cifrado por registro e merge por campo |
 | `crates/ssh` | conexões, terminal, túneis |
-| `crates/transfer` | SFTP e fila de transferências |
+| `crates/transfer` | SFTP, FTP/FTPS e fila de transferências |
 | `crates/db` | drivers, execução, introspecção, edição |
 | `crates/sync` | provedores e protocolo |
 | `crates/import` | importação do WinSCP e do DBeaver |

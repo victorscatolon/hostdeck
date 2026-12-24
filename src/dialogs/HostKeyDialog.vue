@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import UiDialog from "@/components/ui/UiDialog.vue";
 import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 import type { HostKeyInfo } from "@/ipc/bindings/HostKeyInfo";
 const props = defineProps<{ info: HostKeyInfo }>();
+/** Certificado de um servidor FTPS, sem autoridade reconhecida. */
+const certificate = computed(() => props.info.algorithm === "X.509");
 const command = computed(() => {
+  if (certificate.value) return `openssl x509 -noout -fingerprint -sha256 -in ${t("hostKey.certificate")}.pem`;
   const kind = /ed25519|ecdsa|rsa|dss/.exec(props.info.algorithm)?.[0] ?? "ed25519";
   return `ssh-keygen -lf /etc/ssh/ssh_host_${kind === "dss" ? "dsa" : kind}_key.pub`;
 });
+const { t } = useI18n();
 defineEmits<{ answer: [accept: boolean] }>();
 </script>
 <template>
-  <UiDialog :title="$t('hostKey.newTitle')" :description="$t('hostKey.newBody')" :width="580" @close="$emit('answer', false)">
+  <UiDialog :title="$t('hostKey.newTitle')" :description="$t(certificate ? 'hostKey.certBody' : 'hostKey.newBody')" :width="580" @close="$emit('answer', false)">
     <dl class="selectable grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
       <dt class="text-muted">{{ $t("hostKey.server") }}</dt><dd class="font-mono">{{ info.address }}:{{ info.port }}</dd>
       <dt class="text-muted">{{ $t("hostKey.algorithm") }}</dt><dd class="font-mono">{{ info.algorithm }}</dd>

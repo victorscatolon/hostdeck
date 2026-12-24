@@ -126,6 +126,7 @@ pub struct Group {
 pub struct Host {
     pub id: String,
     pub name: String,
+    pub protocol: HostProtocol,
     pub address: String,
     pub port: u16,
     pub group_id: Option<String>,
@@ -143,6 +144,34 @@ pub struct Host {
     pub auto_reconnect: bool,
     pub startup_command: Option<String>,
     pub notes: String,
+}
+
+/// Os hosts FTP só têm arquivos: sem terminal, túneis nem saltos.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum HostProtocol {
+    #[default]
+    Ssh,
+    /// Sem cifra.
+    Ftp,
+    /// Conecta como FTP e cifra antes do login (`AUTH TLS`).
+    Ftps,
+    /// Cifrado desde o início, em porta própria.
+    FtpsImplicit,
+}
+
+impl HostProtocol {
+    pub fn is_ssh(self) -> bool {
+        self == Self::Ssh
+    }
+    pub fn default_port(self) -> u16 {
+        match self {
+            Self::Ssh => 22,
+            Self::Ftp | Self::Ftps => 21,
+            Self::FtpsImplicit => 990,
+        }
+    }
 }
 
 /// Métodos tentados em ordem. Segredos são referenciados por id, nunca embutidos.

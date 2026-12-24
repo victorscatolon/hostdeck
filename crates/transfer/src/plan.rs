@@ -251,10 +251,19 @@ impl Scan<'_> {
                 }
             };
             let style = self.target.style();
-            let present: HashMap<String, _> = present
+            let mut items = items;
+            let mut present: HashMap<String, _> = present
                 .into_iter()
                 .map(|l| (self.target.key(&l.entry.name), l))
                 .collect();
+            if self.policy == OverwritePolicy::Resume && !present.is_empty() {
+                // A data decide o que já está pronto.
+                let common = items.iter_mut().map(|i| &mut i.entry);
+                let common = common.filter(|e| present.contains_key(&self.target.key(&e.name)));
+                self.source.exact_times(common.collect()).await?;
+                let there = present.values_mut().map(|l| &mut l.entry);
+                self.target.exact_times(there.collect()).await?;
+            }
             let mut used = HashSet::new();
             for item in items {
                 let label = match job.label.as_str() {
@@ -309,7 +318,7 @@ impl Scan<'_> {
 fn unique(target: &Endpoint, name: &str, used: &mut HashSet<String>) -> String {
     let name = match target {
         Endpoint::Local => local_name(name),
-        Endpoint::Remote(_) => name.to_owned(),
+        Endpoint::Remote(_) | Endpoint::Ftp(_) => name.to_owned(),
     };
     if used.insert(target.key(&name)) {
         return name;

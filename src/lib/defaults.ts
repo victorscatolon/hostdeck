@@ -18,6 +18,7 @@ export const newAuth = (): AuthConfig => ({
 export const newHost = (): Host => ({
   id: "",
   name: "",
+  protocol: "ssh",
   address: "",
   port: 22,
   groupId: null,

@@ -43,11 +43,11 @@ const flows = {
       if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/importar-${name}.png` });
     };
     await start("winscp");
-    assert.ok(await dialog.getByRole("checkbox", { name: "site-antigo" }).isDisabled(), "FTP não pode ser escolhido");
+    assert.ok(await dialog.getByRole("checkbox", { name: "backup-nuvem" }).isDisabled(), "S3 não pode ser escolhido");
     await dialog.getByRole("checkbox", { name: "Clientes / Loja / loja-interno" }).click();
-    await dialog.getByRole("button", { name: "Importar 1 item" }).click();
+    await dialog.getByRole("button", { name: "Importar 2 itens" }).click();
     const [host] = await until(p, "import_run");
-    assert.deepEqual([host.source, host.ids], ["winscp", ["w1"]], "o já cadastrado começa desmarcado");
+    assert.deepEqual([host.source, host.ids], ["winscp", ["w1", "w3"]], "o já cadastrado começa desmarcado");
     await p.getByText("importado-w1").first().waitFor();
     await dialog.waitFor({ state: "detached" });
     await start("dbeaver");
@@ -263,6 +263,36 @@ const flows = {
     await p.keyboard.press("Escape");
     const [answer] = await until(p, "ssh_answer_host_key");
     assert.equal(answer.accept, false);
+  },
+  async "FTP: só tem arquivos, e o cadastro mostra só o que vale"(p) {
+    const dialog = p.getByRole("dialog");
+    const card = p.getByRole("article", { name: "site-hospedado" });
+    await card.getByText("ftps://site@ftp.hospedagem.exemplo.com.br").waitFor();
+    assert.equal(await card.getByRole("button", { name: "Abrir terminal em site-hospedado" }).count(), 0);
+    await card.getByRole("button", { name: "Abrir arquivos de site-hospedado" }).click();
+    const listed = await until(p, "file_list", 2);
+    assert.ok(listed.some((a) => a.dir.side.hostId === "h-ftp"));
+    // Só o lado local oferece terminal.
+    assert.equal(await p.getByRole("button", { name: "Abrir terminal nesta pasta" }).count(), 1);
+    await closeTab(p, "site-hospedado");
+
+    await p.getByRole("button", { name: "Novo host" }).first().click();
+    await dialog.getByLabel("Endereço").fill("ftp://ana@ftp.exemplo.com");
+    await dialog.getByLabel("Endereço").press("Tab");
+    assert.equal(await dialog.getByLabel("Porta").inputValue(), "21");
+    await dialog.getByText("passam legíveis pela rede").waitFor();
+    if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/ftp-host.png` });
+    assert.equal(await dialog.getByText("Hosts de salto").count(), 0);
+    assert.equal(await dialog.getByText("Chave privada").count(), 0);
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    const saved = (await until(p, "entity_save")).at(-1).value;
+    assert.deepEqual([saved.protocol, saved.port, saved.username, saved.auth.methods], ["ftp", 21, "ana", ["password"]]);
+
+    await p.evaluate(() => globalThis.__mock.emit("ssh:host-key", { requestId: "k2", info: { address: "ftp", port: 21, algorithm: "X.509", fingerprint: "AA:BB", publicKey: "" } }));
+    await dialog.getByText("não é de uma autoridade reconhecida").waitFor();
+    if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/ftp-certificado.png` });
+    await dialog.getByRole("button", { name: "Confiar e conectar" }).click();
+    assert.equal((await until(p, "ssh_answer_host_key"))[0].accept, true);
   },
   async "paleta: abre o terminal pelo teclado"(p) {
     await p.keyboard.press("Control+K");

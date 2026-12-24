@@ -248,7 +248,8 @@ export function install() {
         ? { path: a.path ?? "C:\\Users\\victor\\AppData\\Roaming\\WinSCP.ini", entries: [
             entry({ id: "w1", name: "loja-web", folder: "Clientes / Loja", target: "deploy@203.0.113.10:22" }),
             entry({ id: "w2", name: "loja-interno", folder: "Clientes / Loja", target: "root@10.0.0.5:22", via: ["deploy@203.0.113.10:22"], ignored: ["Proxy"] }),
-            entry({ id: "w3", name: "site-antigo", target: "site@ftp.exemplo.com.br:21", unsupported: "FTP" }),
+            entry({ id: "w3", name: "site-antigo", target: "ftp://site@ftp.exemplo.com.br:21", password: "saved" }),
+            entry({ id: "w5", name: "backup-nuvem", target: "chave@s3.exemplo.com.br:443", unsupported: "S3" }),
             entry({ id: "w4", name: "web-01", target: "deploy@web-01:22", exists: true }),
           ] }
         : { path: a.path ?? "C:\\Users\\victor\\AppData\\Roaming\\DBeaverData", entries: [

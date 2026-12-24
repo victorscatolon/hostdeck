@@ -6,7 +6,7 @@ do Windows, ligado ao IP do WSL por um encaminhador TCP, não travou em nenhuma 
 rodados dentro do WSL.
 
 **Decisão.** Atribuir o congelamento ao `wslrelay`, e não ao código. `HOSTDECK_TEST_SSH=<endereço>:<porta>` troca o
-endereço usado pelos testes de `hostdeck-transfer`.
+endereço usado pelos testes de `hostdeck-transfer`; nos de FTP, `HOSTDECK_TEST_FTP=<endereço>`, com as mesmas portas.
 
 **Consequência.** `big_file_between_servers` deve rodar dentro do WSL ou com essa variável. Testes de outros crates
 com muito tráfego nos dois sentidos podem sofrer o mesmo.

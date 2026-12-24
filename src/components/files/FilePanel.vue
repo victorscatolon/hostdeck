@@ -20,6 +20,7 @@ import { toAppError } from "@/lib/errors";
 import { drag, registerPanel, startFileDrag, type DropItem } from "@/lib/file-drag";
 import { arrange, isDir, type FileSort } from "@/lib/file-list";
 import { formatBytes, formatDate, formatNumber } from "@/lib/format";
+import { isSsh } from "@/lib/host";
 import { crumbs, dirName, formatMode, isInside, joinPath, sideKey } from "@/lib/paths";
 import { useEntities } from "@/stores/entities";
 import { useTransfers } from "@/stores/transfers";
@@ -252,6 +253,8 @@ function stopSearch() {
 }
 
 const chmod = ref<FileEntry[] | null>(null);
+/** Host FTP não tem terminal. */
+const hasTerminal = computed(() => side.value.type === "local" || isSsh(entities.hostById.get(side.value.hostId)));
 const terminalHere = (dir: string) => (side.value.type === "remote" ? openTerminal(side.value.hostId, dir) : openLocalTerminal(dir));
 const menu = computed<MenuItem[]>(() => {
   const list = chosen.value;
@@ -262,14 +265,14 @@ const menu = computed<MenuItem[]>(() => {
       { label: t("files.newFile"), icon: FilePlus, run: () => void create("file") },
       { separator: true },
       { label: t("files.search"), icon: Search, run: () => void searchDeep() },
-      { label: t("files.terminalHere"), icon: SquareTerminal, run: () => terminalHere(path.value) },
+      ...(hasTerminal.value ? [{ label: t("files.terminalHere"), icon: SquareTerminal, run: () => terminalHere(path.value) }] : []),
       { label: t("files.refresh"), icon: RefreshCw, run: () => void refresh() },
     ];
   return [
     ...(one ? [{ label: t(isDir(one) ? "files.open" : "files.edit"), shortcut: "Enter", run: () => void activate(one) }] : []),
     ...(one && !isDir(one) && side.value.type === "remote" ? [{ label: t("files.editExternal"), run: () => void ipc.fileEditExternal(ref_(one.path)).catch(ui.fail) }] : []),
     ...(one && isSql(one) ? [{ label: t("runSql.menu"), run: () => void ui.open("pickDatabase", { file: ref_(one.path) }) }] : []),
-    ...(one && isDir(one) ? [{ label: t("files.terminalHere"), icon: undefined, run: () => terminalHere(one.path) }] : []),
+    ...(one && isDir(one) && hasTerminal.value ? [{ label: t("files.terminalHere"), icon: undefined, run: () => terminalHere(one.path) }] : []),
     { separator: true },
     { label: t("files.copyToOther"), shortcut: "F5", disabled: !props.other(), run: () => send(list) },
     ...(one ? [{ label: t("files.rename"), shortcut: "F2", run: () => void rename(one) }] : []),
@@ -398,7 +401,7 @@ defineExpose({ current: () => (error.value || !path.value ? null : ref_(path.val
       <IconButton :icon="Search" :size="14" :label="t('files.search')" @click="searchDeep" />
       <IconButton :icon="hidden ? Eye : EyeOff" :size="14" :label="t(hidden ? 'files.hideHidden' : 'files.showHidden')" :on="hidden" @click="toggleHidden" />
       <IconButton :icon="FolderPlus" :size="14" :label="t('files.newFolder')" combo="F7" @click="create('dir')" />
-      <IconButton :icon="SquareTerminal" :size="14" :label="t('files.terminalHere')" @click="terminalHere(path)" />
+      <IconButton v-if="hasTerminal" :icon="SquareTerminal" :size="14" :label="t('files.terminalHere')" @click="terminalHere(path)" />
     </div>
     <div class="flex h-[30px] shrink-0 items-center border-b border-line px-1.5">
       <IconButton :icon="ArrowUp" :size="14" :label="t('files.up')" combo="Backspace" :disabled="path === '/' || !path" @click="up" />

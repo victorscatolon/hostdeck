@@ -2,12 +2,13 @@
 use crate::state::{AppState, Connector};
 use hostdeck_core::db::DbTarget;
 use hostdeck_core::model::{
-    AuthConfig, AuthMethodKind, DbConnection, DbDriver, Environment, Host, Identity,
+    AuthConfig, AuthMethodKind, DbConnection, DbDriver, Environment, Host, HostProtocol, Identity,
 };
 use hostdeck_core::ssh::{AuthPrompt, AuthPromptField, SshAuth, SshTarget};
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use hostdeck_ssh::LocalTunnel;
 use hostdeck_store::Store;
+use hostdeck_transfer::{FtpTarget, FtpTls};
 use std::path::PathBuf;
 use tokio_util::sync::CancellationToken;
 
@@ -69,14 +70,52 @@ async fn jump_chain(store: &Store, host: &Host) -> Result<Vec<String>> {
     Ok(chain)
 }
 
-async fn single(c: &Connector, host: &Host) -> Result<SshTarget> {
-    let (username, auth) = match &host.identity_id {
+async fn login(c: &Connector, host: &Host) -> Result<(String, AuthConfig)> {
+    Ok(match &host.identity_id {
         Some(id) => {
             let identity: Identity = c.store.get(id).await?;
             (identity.username, identity.auth)
         }
         None => (host.username.clone(), host.auth.clone()),
+    })
+}
+
+/// `None` para um host SSH.
+pub async fn ftp_target(c: &Connector, host_id: &str) -> Result<Option<FtpTarget>> {
+    let host: Host = c.store.get(host_id).await?;
+    let tls = match host.protocol {
+        HostProtocol::Ssh => return Ok(None),
+        HostProtocol::Ftp => FtpTls::None,
+        HostProtocol::Ftps => FtpTls::Explicit,
+        HostProtocol::FtpsImplicit => FtpTls::Implicit,
     };
+    let (username, auth) = login(c, &host).await?;
+    let password = match secret(&c.store, auth.password_secret_id.as_deref()).await? {
+        Some(password) => password,
+        None if username.is_empty() => Secret::new(""),
+        None => ask_password(c, &host.name, &username).await?,
+    };
+    Ok(Some(FtpTarget {
+        address: host.address,
+        port: if host.port == 0 {
+            host.protocol.default_port()
+        } else {
+            host.port
+        },
+        username,
+        password,
+        tls,
+    }))
+}
+
+async fn single(c: &Connector, host: &Host) -> Result<SshTarget> {
+    if !host.protocol.is_ssh() {
+        return Err(Error::new(
+            ErrorCode::Unsupported,
+            format!("{} is an FTP host: it only has files", host.name),
+        ));
+    }
+    let (username, auth) = login(c, host).await?;
     let username = if username.is_empty() {
         local_user()
     } else {

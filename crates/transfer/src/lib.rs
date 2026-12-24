@@ -5,6 +5,7 @@ mod endpoint;
 #[cfg(feature = "external-edit")]
 mod external;
 mod files;
+mod ftp;
 mod names;
 mod plan;
 mod queue;
@@ -15,6 +16,7 @@ pub use compare::{FolderApplied, apply as folder_apply, compare as folder_compar
 #[cfg(feature = "external-edit")]
 pub use external::{ExternalEditEvent, ExternalEditStatus, ExternalEditor};
 pub use files::Files;
+pub use ftp::{FtpTarget, FtpTls};
 pub use names::local_name;
 pub use queue::{TransferManager, TransferOptions, TransferUpdates};
 pub use sftp::RemoteProvider;

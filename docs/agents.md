@@ -21,6 +21,8 @@ Leia `PLAN.md` (requisitos), `crates/core/src/*` (contratos) e `src/ipc/commands
 | Serviço | Porta | Acesso |
 |---|---|---|
 | OpenSSH | 42022 | `deck` / `deck-test`, ou a chave `docker/sshd/id_test`; host interno `ssh-inner:22` via jump |
+| vsftpd | 42121 (FTP e FTPS), 42990 (FTPS implícito) | `deck` / `deck-test`; só `LIST`; dados em 42130–42169 |
+| ProFTPD | 42221 (FTP e FTPS) | `deck` / `deck-test`; `MLSD` e `MFMT`; dados em 42170–42189 |
 | MySQL 8.4 | 43306 | `deck` / `deck-test` (root: `hostdeck-test`), banco `hostdeck`; `mysql:3306` por dentro do SSH |
 | PostgreSQL 17 | 45432 | `deck` / `deck-test`, banco `hostdeck`; `postgres:5432` por dentro do SSH |
 | MinIO | 49000 | `hostdeck` / `hostdeck-test` |

@@ -138,7 +138,7 @@ fn new_host(e: &SshConfigEntry, jump_host_ids: Vec<String>) -> Host {
 
 #[tauri::command]
 pub fn ssh_connections(app: App<'_>) -> Vec<ConnectionInfo> {
-    app.connector.ssh.connections()
+    app.connector.connections()
 }
 
 #[tauri::command]

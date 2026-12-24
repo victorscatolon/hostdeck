@@ -9,7 +9,7 @@ use hostdeck_core::files::{
     FileEntry, FileKind, FileRef, FolderAction, FolderChange, SyncDirection,
 };
 use hostdeck_core::{Error, ErrorCode, Result};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use tokio_util::sync::CancellationToken;
 
 /// Resultado de [`apply`].
@@ -56,7 +56,7 @@ fn join(rel: &str, name: &str) -> String {
 fn name_for(endpoint: &Endpoint, name: &str) -> String {
     match endpoint {
         Endpoint::Local => local_name(name),
-        Endpoint::Remote(_) => name.to_owned(),
+        Endpoint::Remote(_) | Endpoint::Ftp(_) => name.to_owned(),
     }
 }
 
@@ -124,7 +124,10 @@ impl Comparer<'_> {
                 running.push(async move {
                     let source = list(self.source, pair.source.as_deref());
                     let target = list(self.target, pair.target.as_deref());
-                    let both = futures::future::try_join(source, target).await?;
+                    let (mut source, mut target) =
+                        futures::future::try_join(source, target).await?;
+                    self.refine(&mut source, &mut target).await?;
+                    let both = (source, target);
                     Ok::<_, Error>((pair, both))
                 });
             }
@@ -137,6 +140,26 @@ impl Comparer<'_> {
         drop(running);
         changes.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
         Ok(changes)
+    }
+
+    /// Busca a data exata dos arquivos em que ela decide algo: os que existem nos dois lados e os
+    /// que podem ser excluídos.
+    async fn refine(&self, source: &mut [Listed], target: &mut [Listed]) -> Result<()> {
+        let keys = |items: &[Listed]| -> HashSet<String> {
+            items.iter().map(|i| self.key(&i.entry.name)).collect()
+        };
+        let (in_source, in_target) = (keys(source), keys(target));
+        let deletes = self.direction == SyncDirection::MirrorDelete;
+        let source = source.iter_mut().map(|i| &mut i.entry);
+        let source = source.filter(|e| in_target.contains(&self.key(&e.name)));
+        let target = target.iter_mut().map(|i| &mut i.entry);
+        let target = target.filter(|e| deletes || in_source.contains(&self.key(&e.name)));
+        futures::future::try_join(
+            self.source.exact_times(source.collect()),
+            self.target.exact_times(target.collect()),
+        )
+        .await?;
+        Ok(())
     }
 
     /// Nomes iguais nos dois lados, mesmo que um deles precise adaptar o nome ou ignore

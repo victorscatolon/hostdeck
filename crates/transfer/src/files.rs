@@ -59,7 +59,7 @@ impl Files {
     pub(crate) async fn endpoint(&self, side: &FileSide) -> Result<Endpoint> {
         Ok(match side {
             FileSide::Local => Endpoint::Local,
-            FileSide::Remote { host_id } => Endpoint::Remote(self.pool.browse(host_id).await?),
+            FileSide::Remote { host_id } => self.pool.browse(host_id).await?,
         })
     }
 
@@ -70,11 +70,8 @@ impl Files {
                 _lease: None,
             },
             FileSide::Remote { host_id } => {
-                let lease = self.pool.transfer(host_id).await?;
-                Leased {
-                    endpoint: Endpoint::Remote(lease.0.clone()),
-                    _lease: Some(lease),
-                }
+                let (endpoint, _lease) = self.pool.transfer(host_id).await?;
+                Leased { endpoint, _lease }
             }
         })
     }
@@ -105,7 +102,7 @@ impl Files {
         self.reading(&dir.side, |endpoint| async move {
             let path = match (&endpoint, dir.path.is_empty()) {
                 (Endpoint::Local, true) => local_home()?,
-                (Endpoint::Remote(_), true) => ".".to_owned(),
+                (Endpoint::Remote(_) | Endpoint::Ftp(_), true) => ".".to_owned(),
                 _ => dir.path.clone(),
             };
             let path = endpoint.realpath(&path).await?;
@@ -213,7 +210,7 @@ impl Files {
             let endpoint = self.endpoint(&dir.side).await?;
             let root = match (&endpoint, dir.path.is_empty()) {
                 (Endpoint::Local, true) => local_home()?,
-                (Endpoint::Remote(_), true) => ".".to_owned(),
+                (Endpoint::Remote(_) | Endpoint::Ftp(_), true) => ".".to_owned(),
                 _ => dir.path.clone(),
             };
             let root = endpoint.realpath(&root).await?;
@@ -314,7 +311,8 @@ pub(crate) async fn delete_tree(endpoint: &Endpoint, root: &str) -> Result<()> {
         let batch: Vec<String> = dirs[next..].iter().take(META_PARALLEL).cloned().collect();
         next += batch.len();
         let listed =
-            futures::future::try_join_all(batch.iter().map(|dir| endpoint.list(dir))).await?;
+            futures::future::try_join_all(batch.iter().map(|dir| endpoint.list_everything(dir)))
+                .await?;
         let mut files = Vec::new();
         for item in listed.into_iter().flatten() {
             if item.entry.kind == FileKind::Dir {

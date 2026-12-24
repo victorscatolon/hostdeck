@@ -4,6 +4,7 @@ import { computed } from "vue";
 import type { Host } from "@/ipc/bindings/Host";
 import { hostMenu, newDbForHost, openDatabase, openFiles, openTerminal, toggleFavorite } from "@/lib/actions";
 import { tagColor } from "@/lib/defaults";
+import { hostAddress, isSsh } from "@/lib/host";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
 import EnvBadge from "./EnvBadge.vue";
@@ -17,7 +18,8 @@ const connections = useConnections();
 const dbs = computed(() => entities.dbsByHost.get(props.host.id) ?? []);
 const state = computed(() => connections.stateOf(props.host.id));
 const latency = computed(() => (state.value === "connected" ? (connections.byHost.get(props.host.id)?.latencyMs ?? null) : null));
-const address = computed(() => `${entities.userOf(props.host)}@${props.host.address}${props.host.port === 22 ? "" : `:${props.host.port}`}`);
+const address = computed(() => hostAddress(props.host, entities.userOf(props.host)));
+const ssh = computed(() => isSsh(props.host));
 const color = computed(() => tagColor(props.host.color));
 // Um banco abre direto; vários perguntam qual; nenhum cadastra.
 const dbItems = computed(() => dbs.value.map((d) => ({ label: d.name, icon: Database, run: () => openDatabase(d.id) })));
@@ -42,13 +44,13 @@ const dbItems = computed(() => dbs.value.map((d) => ({ label: d.name, icon: Data
           <span v-if="latency !== null" class="tabular-nums text-muted">{{ latency }} ms{{ host.tags.length ? " · " : "" }}</span>{{ host.tags.join(", ") }}
         </p>
       </div>
-      <div class="grid grid-cols-3 divide-x divide-line border-t border-line">
-        <button type="button" class="act" :aria-label="$t('host.terminalOf', { name: host.name })" @click="openTerminal(host.id)"><SquareTerminal :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("deck.terminal") }}</button>
+      <div class="grid divide-x divide-line border-t border-line" :class="ssh ? 'grid-cols-3' : 'grid-cols-1'">
+        <button v-if="ssh" type="button" class="act" :aria-label="$t('host.terminalOf', { name: host.name })" @click="openTerminal(host.id)"><SquareTerminal :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("deck.terminal") }}</button>
         <button type="button" class="act" :aria-label="$t('host.filesOf', { name: host.name })" @click="openFiles(host.id)"><Folder :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("deck.files") }}</button>
         <UiMenu v-if="dbs.length > 1" :items="dbItems" align="end">
           <button type="button" class="act" :aria-label="$t('host.databaseOf', { name: host.name })"><Database :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("deck.database") }}</button>
         </UiMenu>
-        <button v-else type="button" class="act" :class="!dbs.length && 'text-faint!'" :aria-label="$t(dbs.length ? 'host.databaseOf' : 'host.addDatabaseTo', { name: host.name })" :title="dbs[0]?.name ?? $t('host.addDatabase')" @click="dbs[0] ? openDatabase(dbs[0].id) : newDbForHost(host)">
+        <button v-else-if="ssh || dbs.length" type="button" class="act" :class="!dbs.length && 'text-faint!'" :aria-label="$t(dbs.length ? 'host.databaseOf' : 'host.addDatabaseTo', { name: host.name })" :title="dbs[0]?.name ?? $t('host.addDatabase')" @click="dbs[0] ? openDatabase(dbs[0].id) : newDbForHost(host)">
           <Database :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t(dbs.length ? "deck.database" : "deck.addDatabase") }}
         </button>
       </div>

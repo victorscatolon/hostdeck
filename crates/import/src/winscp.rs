@@ -1,6 +1,7 @@
 //! `WinSCP.ini`: seções `[Sessions\Pasta/Nome]`, com nomes e valores escapados em `%XX`.
 use crate::{Draft, HostDraft, Item, Login, filled, read_file};
 use hostdeck_core::import::ImportPassword;
+use hostdeck_core::model::HostProtocol;
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -143,20 +144,28 @@ fn item(s: &Section<'_>) -> Option<Item> {
         .map(str::to_owned)
         .collect();
     let name = folder.pop()?;
+    let protocol = protocol(s);
     let mut jumps = Vec::new();
-    if s.number("Tunnel") == Some(1) {
-        jumps.push(s.login("Tunnel").0);
-    }
     let mut ignored = Vec::new();
+    if s.number("Tunnel") == Some(1) {
+        match protocol {
+            Ok(HostProtocol::Ssh) => jumps.push(s.login("Tunnel").0),
+            _ => ignored.push("Tunnel".to_owned()),
+        }
+    }
     if s.number("ProxyMethod").is_some_and(|m| m != 0) {
         ignored.push("Proxy".to_owned());
     }
-    let draft = match protocol(s) {
-        None => Draft::Host(HostDraft {
-            login,
+    let draft = match protocol {
+        Ok(protocol) => Draft::Host(HostDraft {
+            protocol,
+            login: Login {
+                key_path: login.key_path.filter(|_| protocol.is_ssh()),
+                ..login
+            },
             notes: s.text("Note"),
         }),
-        Some(kind) => Draft::Unsupported {
+        Err(kind) => Draft::Unsupported {
             kind,
             target: login.label(),
         },
@@ -172,17 +181,22 @@ fn item(s: &Section<'_>) -> Option<Item> {
     })
 }
 
-/// `None` para o que roda sobre SSH (SFTP e SCP).
-fn protocol(s: &Section<'_>) -> Option<String> {
+/// SFTP e SCP rodam sobre SSH. `Err` traz o nome do que não tem suporte.
+fn protocol(s: &Section<'_>) -> Result<HostProtocol, String> {
     let name = match s.number("FSProtocol").unwrap_or(1) {
-        0..=2 => return None,
-        5 if s.number("Ftps").is_some_and(|f| f != 0) => "FTPS",
-        5 => "FTP",
+        0..=2 => return Ok(HostProtocol::Ssh),
+        5 => {
+            return Ok(match s.number("Ftps").unwrap_or(0) {
+                0 => HostProtocol::Ftp,
+                1 => HostProtocol::FtpsImplicit,
+                _ => HostProtocol::Ftps,
+            });
+        }
         6 => "WebDAV",
         7 => "S3",
-        n => return Some(format!("#{n}")),
+        n => return Err(format!("#{n}")),
     };
-    Some(name.to_owned())
+    Err(name.to_owned())
 }
 
 /// `%XX` vira byte; com BOM no início o texto é UTF-8, sem ele cada byte é uma letra.
@@ -288,7 +302,7 @@ mod tests {
              [Sessions\\Clientes/Loja%20A/web]\nHostName=10.0.0.1\nUserName=bob\nPortNumber=2200\n\
              PublicKeyFile=C:%5Cchaves%5Cbob.ppk\nTunnel=1\nTunnelHostName=gw\nTunnelUserName=ana\n\
              TunnelPassword={}\nProxyMethod=2\nNote=oi\n\
-             [Sessions\\site]\nHostName=ftp.exemplo\nUserName=u\nFSProtocol=5\nPortNumber=21\n\
+             [Sessions\\site]\nHostName=ftp.exemplo\nUserName=u\nFSProtocol=5\nPortNumber=21\nTunnel=1\nTunnelHostName=gw\n\
              [Sessions\\Aba/0000]\nLink=site\nIsWorkspace=1\n\
              [SshHostKeys]\nssh-ed25519@22:gw=x\n",
             hide(&[0, 7], "anagwpw")
@@ -309,6 +323,20 @@ mod tests {
         assert_eq!(h.login.label(), "bob@10.0.0.1:2200");
         assert_eq!(h.login.key_path.as_deref(), Some(r"C:\chaves\bob.ppk"));
         assert_eq!(h.notes, "oi");
-        assert!(matches!(&items[1].draft, Draft::Unsupported { kind, .. } if kind == "FTP"));
+        let Draft::Host(h) = &items[1].draft else {
+            unreachable!()
+        };
+        assert_eq!(h.protocol, HostProtocol::Ftp);
+        assert_eq!(h.login.label(), "u@ftp.exemplo:21");
+        assert!(items[1].jumps.is_empty());
+        assert_eq!(items[1].ignored, ["Tunnel"]);
+        let kind = |values: &str| {
+            let text = format!("[Sessions\\x]\nHostName=h\n{values}");
+            protocol(&sections(&text)[0])
+        };
+        assert_eq!(kind(""), Ok(HostProtocol::Ssh));
+        assert_eq!(kind("FSProtocol=5\nFtps=1"), Ok(HostProtocol::FtpsImplicit));
+        assert_eq!(kind("FSProtocol=5\nFtps=3"), Ok(HostProtocol::Ftps));
+        assert_eq!(kind("FSProtocol=7"), Err("S3".into()));
     }
 }

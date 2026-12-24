@@ -46,6 +46,8 @@ import UiField from "./ui/UiField.vue";
 import UiSelect from "./ui/UiSelect.vue";
 import { useI18n } from "vue-i18n";
 
+/** `passwordOnly`: FTP não tem chave nem outros métodos. */
+defineProps<{ passwordOnly?: boolean }>();
 const draft = defineModel<AuthDraft>({ required: true });
 const { t } = useI18n();
 const ALL: AuthMethodKind[] = ["agent", "privateKey", "password", "keyboardInteractive"];
@@ -74,7 +76,8 @@ async function pickKey() {
 </script>
 <template>
   <div class="grid grid-cols-2 gap-x-4 gap-y-3">
-    <UiField v-slot="{ id }" class="col-span-2" :label="t('auth.password')" optional><SecretInput :id="id" v-model="draft.password" /></UiField>
+    <UiField v-slot="{ id }" class="col-span-2" :label="t('auth.password')" :hint="passwordOnly ? t('auth.passwordAsk') : undefined" optional><SecretInput :id="id" v-model="draft.password" /></UiField>
+    <template v-if="!passwordOnly">
     <UiField v-slot="{ id }" :label="t('auth.privateKey')"><UiSelect :id="id" v-model="draft.keySource" :options="sources" /></UiField>
     <UiField v-if="draft.keySource !== 'none'" v-slot="{ id }" :label="t('auth.passphrase')" optional><SecretInput :id="id" v-model="draft.passphrase" /></UiField>
     <UiField v-if="draft.keySource === 'file'" v-slot="{ id }" class="col-span-2" :label="t('auth.keyPath')" :hint="t('auth.keyPathHint')">
@@ -99,5 +102,6 @@ async function pickKey() {
         </li>
       </ol>
     </fieldset>
+    </template>
   </div>
 </template>

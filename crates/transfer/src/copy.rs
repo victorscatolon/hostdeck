@@ -245,7 +245,10 @@ impl CopyJob<'_> {
             _ => self.target.try_lstat(&temp).await?,
         };
         if let Some(found) = found {
-            let offset = resume_offset(found.size, source.size);
+            let offset = match self.target.can_resume() {
+                true => resume_offset(found.size, source.size),
+                false => 0,
+            };
             // Com hash, é preciso ver o conteúdo inteiro.
             if (same || self.resume) && found.kind == FileKind::File && offset > 0 && !self.hash {
                 let writer = self.target.open_write(&temp, false).await?;
@@ -295,7 +298,7 @@ impl CopyJob<'_> {
             });
         }
         let mut offset = 0;
-        if same && partial_exists && !self.hash {
+        if same && partial_exists && !self.hash && self.target.can_resume() {
             let size = self.target.stat(path).await?.size;
             offset = resume_offset(size, source.size);
         }
@@ -341,6 +344,7 @@ impl CopyJob<'_> {
         let mut writes: FuturesOrdered<Write> = FuturesOrdered::new();
         let mut hasher = self.hash.then(Sha256::new);
         let mut next = target.offset;
+        let parallel = self.reader.parallel();
         while next < size || !reads.is_empty() || !writes.is_empty() {
             let len = chunk.min(size.saturating_sub(next));
             let units = u32::try_from(len.div_ceil(UNIT)).unwrap_or(u32::MAX);
@@ -359,7 +363,7 @@ impl CopyJob<'_> {
                     let write = target.writer.write(offset, data);
                     writes.push_back(Box::pin(async move { Ok((write.await?, permit)) }));
                 }
-                permit = self.budget.clone().acquire_many_owned(units), if next < size => {
+                permit = self.budget.clone().acquire_many_owned(units), if next < size && reads.len() < parallel => {
                     let permit = permit.map_err(|_| Error::cancelled())?;
                     let (reader, offset) = (self.reader.clone(), next);
                     reads.push_back(Box::pin(async move {
@@ -518,7 +522,7 @@ pub(crate) async fn read_all(
         let reader = reader.clone();
         reader.read(i * chunk, chunk as usize)
     });
-    let mut parts = futures::stream::iter(parts).buffered(16);
+    let mut parts = futures::stream::iter(parts).buffered(reader.parallel().min(16));
     let mut data = Vec::new();
     while let Some(part) = parts.next().await {
         data.extend_from_slice(&part?);
