@@ -149,6 +149,35 @@ const flows = {
     await p.getByRole("button", { name: /format/i }).click();
     await p.waitForFunction(() => document.querySelectorAll(".cm-line").length > 5);
   },
+  async "database: Redis key read with the command of its type"(p) {
+    await p.locator("aside").getByText("cache", { exact: true }).dblclick();
+    for (const name of ["db3", /^keys/i]) {
+      await p.getByRole("treeitem", { name }).last().click();
+      await p.keyboard.press("ArrowRight");
+      await p.waitForTimeout(200);
+    }
+    await p.getByRole("treeitem", { name: /cart:1042/ }).last().dblclick();
+    const [executed] = await until(p, "db_execute");
+    assert.equal(executed.sql, 'SELECT 3\nHGETALL "cart:1042"');
+    await p.locator("canvas").first().waitFor();
+    assert.equal(await p.getByRole("button", { name: /format/i }).count(), 0, "Redis commands are not SQL");
+    // Only the line under the cursor.
+    await p.locator(".cm-content").last().click();
+    await p.keyboard.press("Control+End");
+    await p.keyboard.press("Control+Enter");
+    const all = await until(p, "db_execute", 2);
+    assert.equal(all[1].sql, 'HGETALL "cart:1042"');
+  },
+  async "database: the MongoDB address gives its password to the vault"(p) {
+    await p.locator("aside").getByText("catalog", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: /^edit/i }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByLabel("Address").fill("mongodb://ana:s3cret@mongo.example.com/shop");
+    await dialog.getByLabel("Address").blur();
+    await dialog.locator("button[type=submit]").click();
+    const saved = JSON.stringify(await until(p, "entity_save"));
+    assert.ok(saved.includes("mongodb://mongo.example.com/shop") && !saved.includes("s3cret@"), saved);
+  },
   async "database: DROP in production requires typing the name"(p) {
     await query(p, "DROP TABLE orders;");
     const dialog = p.getByRole("dialog");

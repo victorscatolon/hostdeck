@@ -457,6 +457,7 @@ impl Driver for Mysql {
         Ok(ExplainPlan {
             sql: format!("{prefix}{sql}"),
             executes: analyze,
+            ..ExplainPlan::default()
         })
     }
 }

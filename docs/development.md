@@ -65,8 +65,16 @@ All ports are on 127.0.0.1:
 | ProFTPD | 42221 (FTP and FTPS) | `deck` / `deck-test`; `MLSD` and `MFMT`; data on 42170–42189 |
 | MySQL 8.4 | 43306 | `deck` / `deck-test` (root: `hostdeck-test`), database `hostdeck`; `mysql:3306` from inside SSH |
 | PostgreSQL 17 | 45432 | `deck` / `deck-test`, database `hostdeck`; `postgres:5432` from inside SSH |
+| ClickHouse | 48123 (HTTP) | `deck` / `deck-test`, database `hostdeck` |
+| MongoDB 8 | 47017 | `deck` / `deck-test`, database `hostdeck` |
+| Redis 8 | 46379 | password `deck-test` |
+| SQL Server 2022 | 41433 | `sa` / `Deck-test-2026` |
+| Oracle 23ai Free | 41521 | `system` / `deck-test`, service `FREEPDB1` |
 | MinIO | 49000 | `hostdeck` / `hostdeck-test` |
 | WebDAV | 48080 | `deck` / `deck-test` |
+
+SQL Server and Oracle need about 4 GB of memory, so they only start with `--profile heavy`, or by name:
+`docker compose -f docker/compose.yml up -d sqlserver oracle`. Their tests fail without them.
 
 These credentials and the key only serve the local test containers.
 
@@ -137,7 +145,8 @@ open in Perfetto. CI does not run it. Never distribute that build.
 - Errors are `hostdeck_core::Error`, with an `ErrorCode` the interface can translate. No secrets in messages, logs or `Debug`:
   use `Secret` for anything sensitive.
 - Long operations accept a `CancellationToken`. Large data is streamed.
-- TLS is always `rustls` with `ring`: no OpenSSL, no `aws-lc`. SQLite is always the workspace's `sqlx`, so that there is a
+- TLS is always `rustls` with `ring`: no OpenSSL, no `aws-lc`. The only exception is
+  the Oracle client, which compiles `aws-lc`; see [ADR 0063](decisions/0063-more-database-engines.md). SQLite is always the workspace's `sqlx`, so that there is a
   single copy of `libsqlite3`.
 - A dependency used by several crates goes in `[workspace.dependencies]`; one used by a single crate goes in that crate. Enable
   only the features you need.

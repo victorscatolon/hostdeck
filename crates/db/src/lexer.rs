@@ -1,4 +1,4 @@
-//! Minimal lexer for the three dialects: only what is needed to split scripts and locate words
+//! Minimal lexer for the SQL dialects: only what is needed to split scripts and locate words
 //! outside strings and comments with the same rules as the server.
 use hostdeck_core::model::DbDriver;
 
@@ -6,7 +6,7 @@ use hostdeck_core::model::DbDriver;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Flavor {
     pub driver: DbDriver,
-    /// `\` escapes inside '...': MySQL without NO_BACKSLASH_ESCAPES or old Postgres.
+    /// `\` escapes inside '...': ClickHouse, MySQL without NO_BACKSLASH_ESCAPES or old Postgres.
     pub backslash: bool,
     /// MySQL with ANSI_QUOTES: "..." is an identifier.
     pub ansi_quotes: bool,
@@ -16,7 +16,7 @@ impl Flavor {
     pub fn new(driver: DbDriver) -> Self {
         Self {
             driver,
-            backslash: driver == DbDriver::Mysql,
+            backslash: matches!(driver, DbDriver::Mysql | DbDriver::Clickhouse),
             ansi_quotes: driver != DbDriver::Mysql,
         }
     }
@@ -62,6 +62,17 @@ impl Token {
             Kind::Dollar => {
                 let tag = raw[1..].find('$').map_or(raw.len(), |i| i + 2);
                 raw.get(tag..raw.len().saturating_sub(tag))
+                    .unwrap_or("")
+                    .to_owned()
+            }
+            // Oracle's q'[...]' has no escapes.
+            Kind::Str
+                if raw.contains("q'")
+                    && flavor.driver == DbDriver::Oracle
+                    && raw.find("q'") < Some(2) =>
+            {
+                raw.find('\'')
+                    .and_then(|open| raw.get(open + 2..raw.len().saturating_sub(2)))
                     .unwrap_or("")
                     .to_owned()
             }
@@ -153,7 +164,8 @@ impl<'a> Lexer<'a> {
                 i += 2;
             } else if b == q {
                 // `]` cannot be doubled in SQLite.
-                if q != b']' && self.at(i + 1) == q {
+                let doubles = q != b']' || self.flavor.driver == DbDriver::Sqlserver;
+                if doubles && self.at(i + 1) == q {
                     i += 2;
                 } else {
                     return (i + 1, true);
@@ -183,7 +195,7 @@ impl<'a> Lexer<'a> {
 
     /// Next code token; comments and spaces are skipped.
     pub fn next_token(&mut self) -> Option<Token> {
-        use DbDriver::{Mysql, Postgres, Sqlite};
+        use DbDriver::{Clickhouse, Mysql, Oracle, Postgres, Sqlite, Sqlserver};
         let driver = self.flavor.driver;
         loop {
             let i = self.pos;
@@ -207,7 +219,8 @@ impl<'a> Lexer<'a> {
             let line = (b == b'-'
                 && self.at(i + 1) == b'-'
                 && (driver != Mysql || i + 2 >= self.src.len() || self.at(i + 2) <= b' '))
-                || (b == b'#' && driver == Mysql);
+                || (b == b'#' && driver == Mysql)
+                || (b == b'#' && driver == Clickhouse && matches!(self.at(i + 1), b' ' | b'!'));
             if line {
                 // Postgres also ends the comment at CR.
                 let rest = &self.src.as_bytes()[i..];
@@ -242,7 +255,10 @@ impl<'a> Lexer<'a> {
                     if self.at(j) == b'*' && self.at(j + 1) == b'/' {
                         depth -= 1;
                         j += 2;
-                    } else if driver == Postgres && self.at(j) == b'/' && self.at(j + 1) == b'*' {
+                    } else if matches!(driver, Postgres | Sqlserver | Clickhouse)
+                        && self.at(j) == b'/'
+                        && self.at(j + 1) == b'*'
+                    {
                         depth += 1;
                         j += 2;
                     } else {
@@ -267,15 +283,15 @@ impl<'a> Lexer<'a> {
                     let (end, ok) = self.quoted(i, !ident && self.flavor.backslash);
                     self.token(if ident { Kind::QuotedIdent } else { Kind::Str }, end, !ok)
                 }
-                b'`' if driver != Postgres => {
+                b'`' if !matches!(driver, Postgres | Sqlserver | Oracle) => {
                     let (end, ok) = self.quoted(i, false);
                     self.token(Kind::QuotedIdent, end, !ok)
                 }
-                b'[' if driver == Sqlite => {
+                b'[' if matches!(driver, Sqlite | Sqlserver) => {
                     let (end, ok) = self.quoted(i, false);
                     self.token(Kind::QuotedIdent, end, !ok)
                 }
-                b'$' if driver == Postgres => {
+                b'$' if matches!(driver, Postgres | Clickhouse) => {
                     let mut j = i + 1;
                     while is_word_part(self.at(j)) && self.at(j) != b'$' {
                         j += 1;
@@ -290,9 +306,17 @@ impl<'a> Lexer<'a> {
                         self.token(Kind::Punct, j.max(i + 1), false)
                     }
                 }
-                _ if is_word_start(b) || (b == b'$' && driver == Mysql) => {
+                _ if is_word_start(b)
+                    || (b == b'$' && driver == Mysql)
+                    || (matches!(b, b'@' | b'#') && driver == Sqlserver) =>
+                {
+                    let extra = |c: u8| match driver {
+                        Sqlserver => matches!(c, b'@' | b'#'),
+                        Oracle => c == b'#',
+                        _ => false,
+                    };
                     let mut j = i + 1;
-                    while is_word_part(self.at(j))
+                    while (is_word_part(self.at(j)) || extra(self.at(j)))
                         && !self
                             .stop
                             .as_ref()
@@ -303,6 +327,24 @@ impl<'a> Lexer<'a> {
                     // Prefixes glued to the string: E'..', X'..', B'..', N'..', U&'..', U&"..".
                     let word = &self.src.as_bytes()[i..j];
                     let one = word.len() == 1;
+                    if driver == Oracle
+                        && self.at(j) == b'\''
+                        && (word.eq_ignore_ascii_case(b"q") || word.eq_ignore_ascii_case(b"nq"))
+                        && let Some(open) = self.src[j + 1..].chars().next()
+                    {
+                        let close = match open {
+                            '[' => ']',
+                            '{' => '}',
+                            '(' => ')',
+                            '<' => '>',
+                            c => c,
+                        };
+                        let from = j + 1 + open.len_utf8();
+                        return Some(match self.find(from, &format!("{close}'")) {
+                            Some(end) => self.token(Kind::Str, end + close.len_utf8() + 1, false),
+                            None => self.token(Kind::Str, self.src.len(), true),
+                        });
+                    }
                     if self.at(j) == b'\''
                         && one
                         && matches!(b.to_ascii_lowercase(), b'e' | b'x' | b'b' | b'n')
@@ -405,6 +447,16 @@ impl<'a> Splitter<'a> {
 
     /// Next statement, without the delimiter; `None` at the end of the script.
     pub fn next(&mut self, flavor: Flavor) -> Option<&'a str> {
+        match flavor.driver {
+            DbDriver::Sqlserver => return self.next_batch(flavor),
+            DbDriver::Oracle => return self.next_block(flavor),
+            DbDriver::Mongodb | DbDriver::Redis => {
+                let (range, end) = crate::command::next(self.src, self.pos, flavor.driver);
+                self.pos = end;
+                return range.and_then(|r| self.src.get(r));
+            }
+            _ => {}
+        }
         'statement: loop {
             let mut lexer = Lexer::new(self.src, flavor);
             lexer.pos = self.pos;
@@ -487,16 +539,160 @@ impl<'a> Splitter<'a> {
         }
     }
 
+    /// Whether the token is the only text of its line.
+    fn alone(&self, t: &Token) -> bool {
+        let line = |s: &str| s.trim().is_empty();
+        self.src[..t.start].rsplit('\n').next().is_none_or(line)
+            && self.src[t.end..].split('\n').next().is_none_or(line)
+    }
+
+    /// SQL Server: variables and routine bodies live as long as the batch, so a batch (up to `GO`)
+    /// that has them goes to the server whole; the others are split at `;`.
+    fn next_batch(&mut self, flavor: Flavor) -> Option<&'a str> {
+        loop {
+            let mut lexer = Lexer::new(self.src, flavor);
+            lexer.pos = self.pos;
+            let mut tokens = Vec::new();
+            let mut after = self.src.len();
+            while let Some(t) = lexer.next_token() {
+                if t.is_word(self.src, "GO") {
+                    let line = self.src[t.end..].split('\n').next().unwrap_or("");
+                    let first = self.src[..t.start].rsplit('\n').next();
+                    let count = line.split("--").next().unwrap_or("").trim();
+                    if first.is_none_or(|l| l.trim().is_empty())
+                        && count.bytes().all(|b| b.is_ascii_digit() || b == b';')
+                    {
+                        after = t.end + line.len();
+                        break;
+                    }
+                }
+                tokens.push(t);
+            }
+            let semicolon = |t: &Token| t.is_punct(self.src, ";");
+            let lead = tokens.iter().take_while(|t| semicolon(t)).count();
+            let tokens = &tokens[lead..];
+            let Some(first) = tokens.first() else {
+                self.pos = after;
+                if after >= self.src.len() {
+                    return None;
+                }
+                continue;
+            };
+            let end = if batch_only(self.src, tokens) {
+                None
+            } else {
+                tokens.iter().position(semicolon)
+            };
+            let body = match end {
+                Some(n) => {
+                    self.pos = tokens[n].end;
+                    &tokens[..n]
+                }
+                None => {
+                    self.pos = after;
+                    tokens
+                }
+            };
+            let last = body.last().map_or(first.end, |t| t.end);
+            return self.src.get(first.start..last);
+        }
+    }
+
+    /// Oracle: PL/SQL goes up to a line with only `/`; everything else, up to `;`.
+    fn next_block(&mut self, flavor: Flavor) -> Option<&'a str> {
+        let mut lexer = Lexer::new(self.src, flavor);
+        lexer.pos = self.pos;
+        let mut tokens: Vec<Token> = Vec::new();
+        let mut block = false;
+        while let Some(t) = lexer.next_token() {
+            let slash = t.is_punct(self.src, "/") && self.alone(&t);
+            if slash || (!block && t.is_punct(self.src, ";")) {
+                self.pos = t.end;
+                if tokens.is_empty() {
+                    continue;
+                }
+                break;
+            }
+            self.pos = self.src.len();
+            tokens.push(t);
+            block = block || plsql(self.src, &tokens);
+        }
+        if tokens.is_empty() {
+            self.pos = self.src.len();
+        }
+        let (first, last) = (tokens.first()?, tokens.last()?);
+        self.src.get(first.start..last.end)
+    }
+
     pub fn all(src: &'a str, flavor: Flavor) -> Vec<&'a str> {
         let mut splitter = Self::new(src);
         std::iter::from_fn(|| splitter.next(flavor)).collect()
     }
 }
 
+/// Words that tie a T-SQL batch together: variables, control flow and routine bodies.
+fn batch_only(src: &str, tokens: &[Token]) -> bool {
+    let word = |i: usize, w: &str| tokens.get(i).is_some_and(|t| t.is_word(src, w));
+    let any = |i: usize, ws: &[&str]| ws.iter().any(|w| word(i, w));
+    let routine = any(0, &["CREATE", "ALTER"])
+        && (1..5).any(|i| any(i, &["PROCEDURE", "PROC", "FUNCTION", "TRIGGER"]));
+    routine
+        || (0..tokens.len()).any(|i| {
+            any(i, &["DECLARE", "WHILE", "GOTO"])
+                || (word(i, "BEGIN") && !any(i + 1, &["TRAN", "TRANSACTION", "DISTRIBUTED"]))
+                // `DROP TABLE IF EXISTS` is not control flow.
+                || (word(i, "IF")
+                    && !(word(i + 1, "EXISTS")
+                        && !tokens.get(i + 2).is_some_and(|t| t.is_punct(src, "("))))
+        })
+}
+
+/// Whether these first tokens start a PL/SQL block or the body of a stored unit.
+fn plsql(src: &str, tokens: &[Token]) -> bool {
+    let word = |i: usize, w: &str| tokens.get(i).is_some_and(|t| t.is_word(src, w));
+    if word(0, "BEGIN") || word(0, "DECLARE") {
+        return true;
+    }
+    let mut i = 1;
+    while ["OR", "REPLACE", "EDITIONABLE", "NONEDITIONABLE"]
+        .iter()
+        .any(|w| word(i, w))
+    {
+        i += 1;
+    }
+    word(0, "CREATE")
+        && (["PROCEDURE", "FUNCTION", "PACKAGE", "TRIGGER"]
+            .iter()
+            .any(|w| word(i, w))
+            || (word(i, "TYPE") && word(i + 1, "BODY")))
+}
+
+/// Start and end of the statement at `offset`, or of the last one before it, in UTF-16 units: those
+/// of the editor.
+pub fn statement_at(driver: DbDriver, script: &str, offset: usize) -> Option<(usize, usize)> {
+    let units = |s: &str| s.encode_utf16().count();
+    let mut splitter = Splitter::new(script);
+    let mut best = None;
+    let (mut seen, mut at) = (0, 0);
+    while let Some(statement) = splitter.next(Flavor::new(driver)) {
+        let start = statement.as_ptr() as usize - script.as_ptr() as usize;
+        at += units(script.get(seen..start)?);
+        let end = at + units(statement);
+        if at <= offset || best.is_none() {
+            best = Some((at, end));
+        }
+        if end >= offset {
+            break;
+        }
+        (seen, at) = (start + statement.len(), end);
+    }
+    best
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use DbDriver::{Mysql, Postgres, Sqlite};
+    use DbDriver::{Clickhouse, Mysql, Oracle, Postgres, Redis, Sqlite, Sqlserver};
 
     fn split(d: DbDriver, s: &str) -> Vec<&str> {
         Splitter::all(s, Flavor::new(d))
@@ -504,7 +700,7 @@ mod tests {
 
     #[test]
     fn splits_plain_scripts() {
-        for d in [Mysql, Postgres, Sqlite] {
+        for d in [Mysql, Postgres, Sqlite, Sqlserver, Oracle, Clickhouse] {
             assert_eq!(
                 split(d, "select 1; select 2 ;\n;; select 3"),
                 ["select 1", "select 2", "select 3"]
@@ -665,12 +861,79 @@ mod tests {
     }
 
     #[test]
+    fn sql_server_batches() {
+        assert_eq!(
+            split(
+                Sqlserver,
+                "select 1; select [a;]]b]\nGO\nselect 3\ngo 2 -- x\n"
+            ),
+            ["select 1", "select [a;]]b]", "select 3"]
+        );
+        let batch = "declare @n int = 1; select @n;";
+        assert_eq!(
+            split(Sqlserver, &format!("{batch}\nGO\nselect #t from #t")),
+            [batch, "select #t from #t"]
+        );
+        let procedure = "create or alter procedure p as select 1; select 2";
+        assert_eq!(split(Sqlserver, procedure), [procedure]);
+        assert_eq!(
+            split(Sqlserver, "drop table if exists t; begin tran; commit").len(),
+            3
+        );
+        assert_eq!(split(Sqlserver, "if 1 = 1 select 1; select 2").len(), 1);
+        assert_eq!(split(Sqlserver, "select 1 as go; select 2").len(), 2);
+        assert_eq!(split(Sqlserver, ";;\nGO\nGO\n"), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn oracle_blocks() {
+        let block = "begin\n  p(1); q(2);\nend;";
+        assert_eq!(
+            split(
+                Oracle,
+                &format!("select 4 / 2 from dual;\n{block}\n/\nselect 1 from dual\n/\n")
+            ),
+            ["select 4 / 2 from dual", block, "select 1 from dual"]
+        );
+        let package = "create or replace package body p as x int; end;";
+        assert_eq!(split(Oracle, package), [package]);
+        assert_eq!(
+            split(Oracle, "create table t (a int); select 1 from t").len(),
+            2
+        );
+        assert_eq!(
+            split(Oracle, "select q'[it's; ok]' from dual; select 2 from dual").len(),
+            2
+        );
+        let f = Flavor::new(Oracle);
+        let s = "q'[it's]'";
+        assert_eq!(Lexer::all(s, f)[0].unquoted(s, f), "it's");
+    }
+
+    #[test]
+    fn clickhouse_strings() {
+        assert_eq!(
+            split(Clickhouse, r"select 'a\';b'; select `x;`; select $h$ ; $h$").len(),
+            3
+        );
+    }
+
+    #[test]
     fn never_panics_on_garbage() {
         let pieces = [
-            "'", "\"", "`", "\\", "é", "$", "$$", "/*", "*/", "--", ";", "/*!", "[", "e'", "u&'",
-            "\n", "x", "1e",
+            "'", "\"", "`", "\\", "é", "q'", "GO\n", "/\n", "{", ")", "$", "$$", "/*", "*/", "--",
+            ";", "/*!", "[", "e'", "u&'", "\n", "x", "1e",
         ];
-        for d in [Mysql, Postgres, Sqlite] {
+        for d in [
+            Mysql,
+            Postgres,
+            Sqlite,
+            Sqlserver,
+            Oracle,
+            Clickhouse,
+            DbDriver::Mongodb,
+            DbDriver::Redis,
+        ] {
             for a in pieces {
                 for b in pieces {
                     for c in pieces {
@@ -683,5 +946,40 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn statement_under_the_cursor() {
+        let at = |d, s: &str, n| {
+            statement_at(d, s, n).map(|(a, b)| {
+                let units: Vec<u16> = s.encode_utf16().collect();
+                String::from_utf16(&units[a..b]).unwrap()
+            })
+        };
+        let script = "select '\u{1F980}'; select 2;\n\nselect 3";
+        for (n, expected) in [
+            (0, "select '\u{1F980}'"),
+            (11, "select '\u{1F980}'"),
+            (13, "select 2"),
+            (23, "select 2"),
+            (24, "select 3"),
+            (99, "select 3"),
+        ] {
+            assert_eq!(at(Postgres, script, n).as_deref(), Some(expected), "{n}");
+        }
+        assert_eq!(at(Postgres, "-- nothing", 3), None);
+        assert_eq!(
+            at(Redis, "GET a\nGET b\nGET c", 8).as_deref(),
+            Some("GET b")
+        );
+        assert_eq!(
+            at(
+                Oracle,
+                "SELECT 1 FROM dual;\nBEGIN a; b; END;\n/\nSELECT 2 FROM dual",
+                29
+            )
+            .as_deref(),
+            Some("BEGIN a; b; END;")
+        );
     }
 }

@@ -27,6 +27,7 @@ import { defaultPreferences } from "@/lib/defaults";
 import { baseName, dirName } from "@/lib/paths";
 import { fillSnippet } from "@/lib/snippet";
 import { ABSENT_SECRETS, entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
+import { childrenOf, resultOf, statementAt, statementsOf, VERSIONS } from "./engines";
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/only-throw-error, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/restrict-plus-operands, @typescript-eslint/require-await, no-control-regex, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
 type Args = Record<string, any>;
@@ -164,6 +165,7 @@ export function install() {
   };
   const quote = (v: string | null) => (v === null ? "NULL" : `'${v.replaceAll("'", "''")}'`);
   const node = (path: string[], kind: DbNodeKind, hasChildren = true, detail: string | null = null): DbNode => ({ path, name: path.at(-1)!, kind, detail, hasChildren });
+  const driverOf = (a: Args) => sessions.get(a.sessionId)?.driver ?? "postgres";
   const children = (path: string[]): DbNode[] => {
     const at = path.at(-1);
     if (!path.length) return [node(["public"], "schema"), node(["audit"], "schema")];
@@ -300,7 +302,7 @@ export function install() {
         : { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\DBeaverData", plainText: false, entries: [
             entry({ id: "d1", name: "reports", folder: "Clients", target: "readonly@db.example.com:5432/reports" }),
             entry({ id: "d2", name: "legacy", target: "root@localhost:3306", via: ["bob@gw.example.com:22"], password: "unreadable" }),
-            entry({ id: "d3", name: "erp", target: "erp@10.0.0.9:1521", unsupported: "oracle_thin" }),
+            entry({ id: "d3", name: "erp", target: "erp@10.0.0.9:50000", unsupported: "db2" }),
           ] };
     },
     import_run: (a) => {
@@ -471,7 +473,7 @@ export function install() {
     transfer_resolve: (a) => (put({ ...transfers.get(a.id)!, state: a.policy === "skip" ? "skipped" : "queued" }), void startTicking()),
     transfer_clear_finished: () => [...transfers.values()].filter((t) => ["done", "skipped", "failed", "cancelled"].includes(t.state)).forEach((t) => transfers.delete(t.id)),
 
-    db_test: async () => (await wait(400), "PostgreSQL 17.2"),
+    db_test: async (a) => (await wait(400), VERSIONS[(a.connection as DbConnection).driver]),
     db_open: async (a) => {
       const c = db.dbConnection.find((d) => d.id === a.connectionId) ?? fail("notFound");
       if (c.hostId) await connect(c.hostId);
@@ -481,14 +483,16 @@ export function install() {
       return id;
     },
     db_close: (a) => void sessions.delete(a.sessionId),
-    db_children: async (a) => (await wait(60), children(a.path)),
+    db_children: async (a) => (await wait(60), childrenOf(driverOf(a), a.path) ?? children(a.path)),
+    db_statement_at: (a) => statementAt(a.driver, a.sql, a.offset),
     db_completion: () => ["customers", "coupons", "stock", "events", "order_items", "payments", "orders", "products"].map((name) => ({ schema: "public", name, columns: ORDERS.map((c) => c.name) })),
     db_ddl: () => "CREATE TABLE public.orders (\n  id bigint PRIMARY KEY,\n  customer varchar(120) NOT NULL,\n  status varchar(20) NOT NULL,\n  total numeric(12, 2) NOT NULL\n);",
     db_inspect: (a) => dangersOf(a.sql),
     db_execute: (a) => {
       const id = ids();
       const send = sender<QueryEvent>(a.channel);
-      const list = (a.sql as string).split(";").map((s) => s.trim()).filter(Boolean);
+      const driver = driverOf(a);
+      const list = statementsOf(driver, a.sql);
       setTimeout(() => {
         for (const [index, sql] of list.entries()) {
           send({ type: "statement", index, sql });
@@ -497,7 +501,12 @@ export function install() {
             send({ type: "failed", index, error: { code: "database", message: 'relation "broken" does not exist', detail: "SQLSTATE 42P01, position 15" } });
             return send({ type: "finished" });
           }
-          if (/^(select|with)\b/i.test(sql)) {
+          const own = resultOf(driver, sql);
+          if (own) {
+            send({ type: "columns", index, columns: own.columns, editable: null });
+            send({ type: "rows", index, rows: own.rows });
+            send({ type: "statementDone", index, rowsAffected: 0, rowsReturned: own.rows.length, elapsedMs: 4 });
+          } else if (/^(select|with)\b/i.test(sql)) {
             send({ type: "columns", index, columns: ORDERS, editable: /\borders\b/i.test(sql) ? { table: { schema: "public", name: "orders" }, keyColumns: ["id"] } : null });
             const q: Query = { send, sql, at: 0, total: totalFor(sql), size: params.has("all") ? 1e9 : a.pageSize, index };
             if (last) {

@@ -13,11 +13,12 @@ import type { DbNodeKind } from "@/ipc/bindings/DbNodeKind";
 import type { TableRef } from "@/ipc/bindings/TableRef";
 import { dbChildren } from "@/ipc/commands";
 import { copyText } from "@/lib/clipboard";
+import { ENGINES } from "@/lib/engines";
 import { toAppError } from "@/lib/errors";
 import { includes } from "@/lib/fuzzy";
 
 const props = defineProps<{ sessionId: string; driver: DbDriver; readOnly: boolean }>();
-const emit = defineEmits<{ openTable: [t: TableRef]; ddl: [t: TableRef]; export: [t: TableRef]; importCsv: [t: TableRef]; refresh: [] }>();
+const emit = defineEmits<{ openTable: [t: TableRef, type: string | null]; ddl: [t: TableRef]; export: [t: TableRef]; importCsv: [t: TableRef]; refresh: [] }>();
 const { t } = useI18n();
 
 interface Item {
@@ -32,6 +33,7 @@ interface Branch {
   error: AppError | null;
   children: Item[] | null;
 }
+const engine = computed(() => ENGINES[props.driver]);
 const branches = reactive(new Map<string, Branch>());
 const open = ref(new Set<string>([""]));
 const filter = ref("");
@@ -49,9 +51,9 @@ async function load(parent: Item | null) {
       node,
       depth: parent ? parent.depth + 1 : 0,
       parent,
-      // The path is opaque: the schema comes from the ancestor. In MySQL, the database plays that
-      // role.
-      schema: node.kind === "schema" || (node.kind === "database" && props.driver === "mysql") ? node.name : (parent?.schema ?? null),
+      // The path is opaque: the schema comes from the ancestor. Where there are no schemas, the
+      // database plays that role; a SQLite file is a single one.
+      schema: node.kind === "schema" || (node.kind === "database" && props.driver !== "sqlite") ? node.name : (parent?.schema ?? null),
     }));
     branches.set(key, { loading: false, error: null, children });
     // A single path does not deserve a click: it opens by itself.
@@ -104,8 +106,13 @@ const ICONS: Record<DbNodeKind, Component> = {
 };
 const FOLDERS = new Set<DbNodeKind>(["tableFolder", "viewFolder", "routineFolder", "columnFolder", "indexFolder", "keyFolder"]);
 /** Folder names belong to the UI, not to the database. */
-const labelOf = (n: DbNode) => (FOLDERS.has(n.kind) ? t(`tree.${n.kind}`) : n.name);
+const labelOf = (n: DbNode) => {
+  if (n.kind === "tableFolder" && props.driver === "mongodb") return t("tree.collectionFolder");
+  if (n.kind === "tableFolder" && props.driver === "redis") return t("tree.redisKeyFolder");
+  return FOLDERS.has(n.kind) ? t(`tree.${n.kind}`) : n.name;
+};
 const isTable = (i: Item) => i.node.kind === "table" || i.node.kind === "view";
+const openTable = (i: Item) => emit("openTable", refOf(i), i.node.detail);
 const refOf = (i: Item): TableRef => ({ schema: i.schema, name: i.node.name });
 function menuFor(i: Item): MenuItem[] {
   const base: MenuItem[] = [
@@ -114,11 +121,12 @@ function menuFor(i: Item): MenuItem[] {
   ];
   if (!isTable(i)) return base;
   return [
-    { label: t("tree.openData"), shortcut: "Enter", run: () => emit("openTable", refOf(i)) },
-    { label: t("tree.ddl"), run: () => emit("ddl", refOf(i)) },
+    { label: t("tree.openData"), shortcut: "Enter", run: () => openTable(i) },
+    ...(engine.value.ddl ? [{ label: t("tree.ddl"), run: () => emit("ddl", refOf(i)) }] : []),
     { separator: true },
-    { label: t("export.title"), run: () => emit("export", refOf(i)) },
-    ...(i.node.kind === "table" ? [{ label: t("csv.title"), disabled: props.readOnly, run: () => emit("importCsv", refOf(i)) }] : []),
+    // A Redis key may be in another database: it is exported from its result.
+    ...(props.driver === "redis" ? [] : [{ label: t("export.title"), run: () => emit("export", refOf(i)) }]),
+    ...(i.node.kind === "table" && engine.value.edit ? [{ label: t("csv.title"), disabled: props.readOnly, run: () => emit("importCsv", refOf(i)) }] : []),
     { separator: true },
     ...base,
   ];
@@ -138,7 +146,7 @@ function onKey(e: KeyboardEvent, i: Item) {
   else if (e.key === "End") void focusItem(items.value.at(-1));
   else if (e.key === "ArrowRight") void (i.node.hasChildren && !isOpen ? toggle(i, true) : focusItem(items.value[at + 1]));
   else if (e.key === "ArrowLeft") void (isOpen ? toggle(i, false) : focusItem(i.parent));
-  else if (e.key === "Enter") void (isTable(i) ? emit("openTable", refOf(i)) : toggle(i));
+  else if (e.key === "Enter") void (isTable(i) ? openTable(i) : toggle(i));
   else if (e.key === " ") void toggle(i);
   else return;
   e.preventDefault();
@@ -162,7 +170,7 @@ function onKey(e: KeyboardEvent, i: Item) {
             :style="{ paddingLeft: `${2 + l.item.depth * 12}px` }"
             @focus="focused = l.item.key"
             @click="!isTable(l.item) && toggle(l.item)"
-            @dblclick="isTable(l.item) && emit('openTable', refOf(l.item))"
+            @dblclick="isTable(l.item) && openTable(l.item)"
             @keydown="onKey($event, l.item)"
           >
             <span class="grid w-4 shrink-0 place-items-center" @click.stop="toggle(l.item)" @dblclick.stop>

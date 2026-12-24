@@ -13,11 +13,13 @@ import type { CompletionTable } from "@/ipc/bindings/CompletionTable";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import * as ipc from "@/ipc/commands";
 import { displayCombo } from "@/lib/combo";
+import { ENGINES } from "@/lib/engines";
 import { toAppError } from "@/lib/errors";
 import { formatDuration, formatNumber } from "@/lib/format";
 import { FILTER_OPS, type FilterOp, type FilterSpec } from "@/lib/grid/data";
 import { PendingEdits } from "@/lib/grid/edits";
 import { QueryRun } from "@/lib/query-run";
+import { defaultSchema } from "@/lib/sql";
 import { usePrefs } from "@/stores/prefs";
 import { useUi } from "@/stores/ui";
 import EditPreviewDialog from "./EditPreviewDialog.vue";
@@ -28,6 +30,7 @@ import SqlEditor from "./SqlEditor.vue";
 const props = defineProps<{ connection: DbConnection; tables: CompletionTable[]; initial: string; title: string; autoRun: boolean; shown: boolean }>();
 const emit = defineEmits<{ change: [sql: string]; save: [sql: string]; executed: [] }>();
 const { t } = useI18n();
+const engine = computed(() => ENGINES[props.connection.driver]);
 const ui = useUi();
 const prefs = usePrefs();
 
@@ -102,6 +105,8 @@ async function execute(sql: string) {
     current.queryId = await ipc.dbExecute(id, sql, prefs.value.queryPageSize, typed, (event) => {
       if (gone || run.value !== current) return;
       current.handle(event);
+      // Choosing the Redis database has no result to look at.
+      if (event.type === "statement" && props.connection.driver === "redis" && /^select\s+\d+$/i.test(current.state.results.at(-2)?.sql ?? "")) activeIndex.value = current.state.results.length - 1;
       if (event.type === "failed") activeIndex.value = current.state.results.findIndex((r) => r.index === event.index);
       if (event.type === "finished") emit("executed");
     });
@@ -117,7 +122,7 @@ async function execute(sql: string) {
     preparing.value = false;
   }
 }
-const runCurrent = () => execute(editor.value?.current() ?? "");
+const runCurrent = async () => execute((await editor.value?.current()) ?? "");
 const runAll = () => execute(editor.value?.text() ?? "");
 async function more() {
   const current = run.value;
@@ -135,7 +140,7 @@ const moreActive = () => run.value?.state.pausedAt === active.value?.index && mo
 const stop = () => run.value?.queryId && ipc.dbCancel(run.value.queryId).catch(ui.fail);
 
 async function explain(analyze: boolean) {
-  const sql = editor.value?.current() ?? "";
+  const sql = (await editor.value?.current()) ?? "";
   if (!sql.trim() || busy.value) return;
   if (analyze && !/^\s*select\b/i.test(sql) && !(await ui.confirm({ title: t("explain.analyzeTitle"), body: t("explain.analyzeBody"), confirmLabel: t("explain.analyze"), danger: true }))) return;
   if (!(await confirmDiscard())) return;
@@ -152,9 +157,11 @@ async function explain(analyze: boolean) {
 }
 async function format() {
   const { format: run_ } = await import("sql-formatter");
-  const language = { postgres: "postgresql", mysql: "mysql", sqlite: "sqlite" } as const;
+  const languages = { postgres: "postgresql", mysql: "mysql", sqlite: "sqlite", sqlserver: "transactsql", oracle: "plsql", clickhouse: "clickhouse", mongodb: null, redis: null } as const;
+  const language = languages[props.connection.driver];
+  if (!language) return;
   try {
-    editor.value?.replaceSelection((text) => run_(text, { language: language[props.connection.driver], keywordCase: "upper", tabWidth: 2 }));
+    editor.value?.replaceSelection((text) => run_(text, { language, keywordCase: "upper", tabWidth: 2 }));
   } catch {
     ui.info(t("query.formatFailed"), t("query.formatFailedBody"));
   }
@@ -220,7 +227,7 @@ const summary = computed(() => {
 });
 const moreItems = computed(() => [
   { label: t("explain.explain"), run: () => void explain(false) },
-  { label: t("explain.analyze"), run: () => void explain(true) },
+  ...(engine.value.analyze ? [{ label: t("explain.analyze"), run: () => void explain(true) }] : []),
 ]);
 
 function resize(e: PointerEvent) {
@@ -254,14 +261,14 @@ defineExpose({
       <button v-if="!busy" type="button" class="btn btn-primary h-[25px]!" :title="t('query.runHint')" @click="runCurrent"><Play :size="13" aria-hidden="true" />{{ t("query.run") }}</button>
       <button v-else type="button" class="btn h-[25px]!" :disabled="!run?.queryId" @click="stop"><CircleStop :size="13" class="text-danger" aria-hidden="true" />{{ t("query.stop") }}</button>
       <IconButton :icon="ChevronsRight" :label="t('query.runAll')" :combo="displayCombo('Mod+Shift+Enter')" :disabled="busy" @click="runAll" />
-      <UiMenu :items="moreItems"><button type="button" class="btn btn-quiet h-[25px]! px-2!" :disabled="busy">EXPLAIN<ChevronDown :size="12" aria-hidden="true" /></button></UiMenu>
+      <UiMenu v-if="engine.explain" :items="moreItems"><button type="button" class="btn btn-quiet h-[25px]! px-2!" :disabled="busy">EXPLAIN<ChevronDown :size="12" aria-hidden="true" /></button></UiMenu>
       <span class="flex-1" />
       <span v-if="connection.readOnly" class="flex items-center gap-1 pr-1 text-xs text-muted"><Lock :size="12" aria-hidden="true" />{{ t("db.readOnlyShort") }}</span>
-      <IconButton :icon="WandSparkles" :size="14" :label="t('query.format')" @click="format" />
+      <IconButton v-if="engine.sql" :icon="WandSparkles" :size="14" :label="t('query.format')" @click="format" />
       <IconButton :icon="Bookmark" :size="14" :label="t('query.save')" :combo="displayCombo('Mod+S')" @click="emit('save', editor?.text() ?? '')" />
     </div>
     <div class="min-h-0" :style="{ flex: `${ratio} 1 0` }">
-      <SqlEditor ref="editor" :driver="connection.driver" :tables="tables" :default-schema="connection.driver === 'postgres' ? 'public' : connection.database" :initial="initial" :label="title" @run="runCurrent" @run-all="runAll" @save="emit('save', editor?.text() ?? '')" @change="emit('change', $event)" />
+      <SqlEditor ref="editor" :driver="connection.driver" :tables="tables" :default-schema="defaultSchema(connection)" :initial="initial" :label="title" @run="runCurrent" @run-all="runAll" @save="emit('save', editor?.text() ?? '')" @change="emit('change', $event)" />
     </div>
     <div class="relative h-px shrink-0 bg-line"><div role="separator" aria-orientation="horizontal" tabindex="0" :aria-label="t('tabs.resize')" :aria-valuenow="Math.round(ratio * 100)" class="absolute inset-x-0 -top-[3px] z-10 h-[7px] cursor-row-resize hover:bg-accent/50 focus-visible:bg-accent/50" @pointerdown.prevent="resize" @keydown.up.prevent="ratio = Math.max(0.12, ratio - 0.04)" @keydown.down.prevent="ratio = Math.min(0.85, ratio + 0.04)" /></div>
     <div class="flex min-h-0 flex-col" :style="{ flex: `${1 - ratio} 1 0` }">
@@ -279,7 +286,7 @@ defineExpose({
           <button v-if="active.hasMore && !busy" type="button" class="btn btn-quiet h-[22px]! px-2! text-xs text-accent" @click="moreActive">{{ t("results.loadMore") }}</button>
           <span class="flex-1" />
           <template v-if="active.columns">
-            <span v-if="!active.editable" class="truncate text-xs text-faint" :title="t('results.notEditableHint')">{{ t("results.notEditable") }}</span>
+            <span v-if="!active.editable && engine.edit" class="truncate text-xs text-faint" :title="t('results.notEditableHint')">{{ t("results.notEditable") }}</span>
             <template v-if="pending">
               <button type="button" class="btn btn-quiet h-[22px]! px-2! text-xs" @click="discard"><Undo2 :size="12" aria-hidden="true" />{{ t("edits.discard") }}</button>
               <button type="button" class="btn btn-primary h-[22px]! px-2! text-xs" data-test="review" @click="reviewing = true">{{ t("edits.review", { n: pending }, pending) }}</button>
@@ -321,6 +328,6 @@ defineExpose({
       <UiEmpty v-else small :title="t('query.emptyTitle')" :body="t('query.emptyBody', { run: displayCombo('Mod+Enter') })" />
     </div>
     <EditPreviewDialog v-if="reviewing && sessionId && active?.editable" :session-id="sessionId" :connection="connection" :table="active.editable.table" :edits="rowEdits" @close="reviewing = false" @applied="applied" />
-    <ExportDialog v-if="exporting && sessionId" v-bind="exporting" :session-id="sessionId" @close="exporting = null" />
+    <ExportDialog v-if="exporting && sessionId" :driver="connection.driver" v-bind="exporting" :session-id="sessionId" @close="exporting = null" />
   </div>
 </template>

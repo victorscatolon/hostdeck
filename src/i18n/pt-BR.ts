@@ -181,8 +181,8 @@ export default {
   cm: { Find: "Localizar", Replace: "Substituir", next: "próxima", previous: "anterior", all: "todas", match_case: "maiúsculas", regexp: "regex", by_word: "palavra inteira", replace: "substituir", replace_all: "substituir todas", close: "fechar", Go_to_line: "Ir para a linha", go: "ir" },
   runSql: { menu: "Executar em um banco", title: "Executar {name}", body: "Escolha onde executar. Comandos perigosos ainda pedem confirmação.", open: "Só abrir", run: "Abrir e executar" },
   db: {
-    new: "Novo banco", edit: "Editar banco", driverLabel: "Tipo", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite" }, file: "Arquivo do banco", connectBy: "Conectar por", direct: "Conexão direta", tunnelHint: "O endereço abaixo é visto a partir do servidor. O túnel abre sozinho.",
-    database: "Banco inicial", tlsLabel: "TLS", tls: { disabled: "Desligado", preferred: "Preferir", required: "Exigir, sem validar o certificado", verifyCa: "Exigir e validar a autoridade", verifyFull: "Exigir e validar autoridade e nome" },
+    new: "Novo banco", edit: "Editar banco", driverLabel: "Tipo", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite", sqlserver: "SQL Server", oracle: "Oracle", clickhouse: "ClickHouse", mongodb: "MongoDB", redis: "Redis" }, file: "Arquivo do banco", connectBy: "Conectar por", direct: "Conexão direta", tunnelHint: "O endereço abaixo é visto a partir do servidor. O túnel abre sozinho.",
+    database: "Banco inicial", service: "Nome do serviço", number: "Número do banco", numberInvalid: "Use um número, como 0", mongoHint: "Também aceita endereços mongodb:// e mongodb+srv://.", tlsLabel: "TLS", tls: { disabled: "Desligado", preferred: "Preferir", required: "Exigir, sem validar o certificado", verifyCa: "Exigir e validar a autoridade", verifyFull: "Exigir e validar autoridade e nome" },
     caCert: "Certificado da autoridade", caCertHint: "Vazio usa as autoridades do sistema.", readOnly: "Somente leitura", readOnlyHint: "Bloqueia alterações no app e também na sessão do banco, quando houver suporte.", readOnlyShort: "Somente leitura",
     test: "Testar conexão", testOk: "Conexão feita.", open: "Abrir banco", openBeside: "Abrir ao lado", opening: "Abrindo {name}", openingVia: "Abrindo {name} por {host}", via: "por {host}",
     missing: "Banco excluído", missingBody: "Este cadastro não existe mais. Feche o painel.", none: "Nenhum banco cadastrado", noneBody: "Cadastre um banco no deck para executar o arquivo.", deleteTitle: "Excluir {name}?", deleteBody: "Só o cadastro é excluído. O banco no servidor não muda.",
@@ -190,7 +190,7 @@ export default {
   },
   tree: {
     label: "Estrutura do banco", filter: "Filtrar tabelas", empty: "vazio", openData: "Abrir dados", ddl: "Ver DDL", copyName: "Copiar nome",
-    tableFolder: "Tabelas", viewFolder: "Views", routineFolder: "Rotinas", columnFolder: "Colunas", indexFolder: "Índices", keyFolder: "Chaves",
+    tableFolder: "Tabelas", collectionFolder: "Coleções", redisKeyFolder: "Chaves", viewFolder: "Views", routineFolder: "Rotinas", columnFolder: "Colunas", indexFolder: "Índices", keyFolder: "Chaves",
   },
   query: {
     tabs: "Queries", new: "Nova query", untitled: "Query {n}", run: "Executar", runHint: "Executa a seleção ou a instrução sob o cursor", runAll: "Executar o script inteiro", stop: "Parar no servidor", running: "Executando", rerun: "Executar de novo",

@@ -1,7 +1,7 @@
 //! Streaming export: temporary file in the same folder, swapped only when finished.
 use crate::analyze::Parsed;
 use crate::csv::write_field;
-use crate::dialect::{Class, class_of, is_integer, is_number, literal, quote_ident};
+use crate::dialect::{Class, class_of, is_integer, is_number, literal, quote_ident, speaks_sql};
 use crate::driver::Item;
 use crate::error::Fail;
 use crate::lexer::{Flavor, Splitter};
@@ -128,7 +128,9 @@ fn json_value(column: &ResultColumn, value: Option<&str>) -> String {
     let wide = matches!(
         column.db_type.to_ascii_uppercase().as_str(),
         "BIGINT" | "BIGINT UNSIGNED" | "INT8"
-    );
+    ) || ["Int64", "Int128", "Int256"]
+        .iter()
+        .any(|t| column.db_type.contains(t));
     match column.kind {
         // SQLite's INTEGER has 64 bits: it only becomes text when it does not fit in a double.
         CellKind::Integer
@@ -214,6 +216,10 @@ impl Writer {
                 if self.flavor.driver == DbDriver::Mysql {
                     self.out.push_str("SET NAMES utf8mb4;\n");
                 }
+                if self.flavor.driver == DbDriver::Oracle {
+                    self.out.push_str(crate::driver::oracle::SESSION);
+                    self.out.push_str(";\n");
+                }
             }
         }
         self.columns = columns;
@@ -249,7 +255,12 @@ impl Writer {
                 self.out.push('}');
             }
             ExportFormat::Sql => {
-                if self.in_insert == INSERT_ROWS
+                let limit = if self.flavor.driver == DbDriver::Oracle {
+                    1
+                } else {
+                    INSERT_ROWS
+                };
+                if self.in_insert == limit
                     || self.out.len().saturating_sub(self.insert_start) > INSERT_BYTES
                 {
                     self.out.push_str(";\n");
@@ -311,6 +322,12 @@ pub(crate) async fn run(
         return Err(Error::invalid("export needs exactly one query"));
     };
     let parsed = Parsed::new(sql, flavor);
+    if format == ExportFormat::Sql && !speaks_sql(flavor.driver) {
+        return Err(Error::new(
+            ErrorCode::Unsupported,
+            "this database does not speak SQL; export to CSV or JSON",
+        ));
+    }
     // Exporting does not ask for confirmation; that is why it only accepts reads.
     if !parsed.may_return_rows() || parsed.check_read_only().is_err() {
         return Err(Error::invalid(

@@ -1,5 +1,6 @@
 //! Analysis of SQL before running it: dangers, read-only and what the statement does. A statement
 //! `sqlparser` does not understand falls back to a conservative token-based reading.
+use crate::dialect::speaks_sql;
 use crate::lexer::{Flavor, Kind, Lexer, Splitter, Token};
 use hostdeck_core::db::{Danger, DangerKind};
 use hostdeck_core::model::DbDriver;
@@ -8,7 +9,10 @@ use sqlparser::ast::{
     self, AlterTableOperation, BinaryOperator, Expr, FromTable, GroupByExpr, InTarget, MergeAction,
     ObjectName, SelectItem, SetExpr, Statement, TableFactor, UnaryOperator, Value, Visit, Visitor,
 };
-use sqlparser::dialect::{Dialect, MySqlDialect, PostgreSqlDialect, SQLiteDialect};
+use sqlparser::dialect::{
+    ClickHouseDialect, Dialect, GenericDialect, MsSqlDialect, MySqlDialect, OracleDialect,
+    PostgreSqlDialect, SQLiteDialect,
+};
 use sqlparser::parser::Parser;
 use std::ops::ControlFlow;
 
@@ -17,6 +21,10 @@ fn dialect(driver: DbDriver) -> &'static dyn Dialect {
         DbDriver::Mysql => &MySqlDialect {},
         DbDriver::Postgres => &PostgreSqlDialect {},
         DbDriver::Sqlite => &SQLiteDialect {},
+        DbDriver::Sqlserver => &MsSqlDialect {},
+        DbDriver::Oracle => &OracleDialect {},
+        DbDriver::Clickhouse => &ClickHouseDialect {},
+        DbDriver::Mongodb | DbDriver::Redis => &GenericDialect {},
     }
 }
 
@@ -161,6 +169,38 @@ const HARMLESS: &[&str] = &[
     "REASSIGN",
 ];
 
+/// Reserved words of T-SQL that change something. A batch needs no `;` between statements, so
+/// `SELECT 1 DELETE FROM t` is two of them, and only the words tell.
+const TSQL_WRITES: &[&str] = &[
+    "ALTER",
+    "BACKUP",
+    "BULK",
+    "CREATE",
+    "DBCC",
+    "DELETE",
+    "DENY",
+    "DROP",
+    "EXEC",
+    "EXECUTE",
+    "GRANT",
+    "INSERT",
+    "INTO",
+    "KILL",
+    "MERGE",
+    "OPENDATASOURCE",
+    "OPENQUERY",
+    "OPENROWSET",
+    "RECONFIGURE",
+    "RESTORE",
+    "REVERT",
+    "REVOKE",
+    "SHUTDOWN",
+    "TRUNCATE",
+    "UPDATE",
+    "UPDATETEXT",
+    "WRITETEXT",
+];
+
 /// Definitions store the body for later; nothing in it runs now.
 fn defines_routine(p: &Parsed) -> bool {
     p.first_is(&["CREATE"])
@@ -180,6 +220,14 @@ fn defines_routine(p: &Parsed) -> bool {
 
 impl<'a> Parsed<'a> {
     pub fn new(src: &'a str, flavor: Flavor) -> Self {
+        if !speaks_sql(flavor.driver) {
+            return Self {
+                src,
+                flavor,
+                tokens: Vec::new(),
+                ast: None,
+            };
+        }
         let tokens = Lexer::all(src, flavor);
         let ast = if tokens.iter().any(|t| t.broken) {
             None
@@ -263,14 +311,42 @@ impl<'a> Parsed<'a> {
 
     /// May return rows: used to fetch the header of an empty result.
     pub fn may_return_rows(&self) -> bool {
-        self.first_is(&[
-            "SELECT", "WITH", "VALUES", "TABLE", "SHOW", "DESCRIBE", "DESC", "EXPLAIN", "PRAGMA",
-            "FETCH",
-        ]) || self.has_word("RETURNING")
+        !speaks_sql(self.flavor.driver)
+            || self.first_is(&[
+                "SELECT", "WITH", "VALUES", "TABLE", "SHOW", "DESCRIBE", "DESC", "EXPLAIN",
+                "PRAGMA", "FETCH", "EXISTS",
+            ])
+            || self.has_word("RETURNING")
     }
 
     /// Effect on the open transaction: `Some(true)` opens, `Some(false)` ends.
     pub fn transaction_effect(&self) -> Option<bool> {
+        match self.flavor.driver {
+            // Outside `SET TRANSACTION` and `SAVEPOINT`, each statement is committed; DDL always is.
+            DbDriver::Oracle => {
+                let ddl = [
+                    "CREATE", "ALTER", "DROP", "TRUNCATE", "RENAME", "GRANT", "REVOKE", "COMMENT",
+                    "ANALYZE", "AUDIT", "PURGE", "COMMIT",
+                ];
+                return if self.sequence(&["SET", "TRANSACTION"]) || self.first_is(&["SAVEPOINT"]) {
+                    Some(true)
+                } else if self.first_is(&ddl)
+                    || (self.first_is(&["ROLLBACK"]) && !self.has_word("TO"))
+                {
+                    Some(false)
+                } else {
+                    None
+                };
+            }
+            // `BEGIN` alone opens a block.
+            DbDriver::Sqlserver
+                if self.first_is(&["BEGIN", "END"])
+                    && !(self.has_word("TRAN") || self.has_word("TRANSACTION")) =>
+            {
+                return None;
+            }
+            _ => {}
+        }
         if self.first_is(&["BEGIN"]) || (self.first_is(&["START"]) && self.has_word("TRANSACTION"))
         {
             return Some(true);
@@ -290,6 +366,15 @@ impl<'a> Parsed<'a> {
             || self.has_word("TEMP")
             || self.has_word("TEMPORARY")
             || self.has_word("set_config")
+            || match self.flavor.driver {
+                DbDriver::Sqlserver => self.src.contains('#'),
+                // The database chosen by `SELECT 3` and `use x`.
+                DbDriver::Redis | DbDriver::Mongodb => {
+                    let word = self.src.split_whitespace().next().unwrap_or("");
+                    word.eq_ignore_ascii_case("SELECT") || word == "use"
+                }
+                _ => false,
+            }
     }
 
     /// `COPY ... FROM STDIN` uses a subprotocol the driver does not speak on this path.
@@ -301,7 +386,20 @@ impl<'a> Parsed<'a> {
 
     pub fn dangers(&self) -> Vec<Danger> {
         let mut found = Vec::new();
-        if defines_routine(self) {
+        // The parser joins statements that T-SQL separates, and does not see inside PL/SQL.
+        let words_only = match self.flavor.driver {
+            DbDriver::Sqlserver => true,
+            DbDriver::Oracle => self.first_is(&["BEGIN", "DECLARE"]),
+            _ => false,
+        };
+        if !speaks_sql(self.flavor.driver) {
+            found = crate::command::dangers(self.src, self.flavor.driver);
+        } else if let Some(sql) = self.mutation() {
+            found = inspect(&sql, self.flavor)
+                .into_iter()
+                .map(|d| (d.kind, d.confirm))
+                .collect();
+        } else if defines_routine(self) {
             // `CREATE ... ; DROP ...` in the same text only passes if the parser sees one
             // statement.
             if self.tokens.iter().any(|t| t.broken) {
@@ -309,10 +407,10 @@ impl<'a> Parsed<'a> {
             }
         } else {
             match &self.ast {
-                Some(list) => list
+                Some(list) if !words_only => list
                     .iter()
                     .for_each(|s| statement_dangers(s, self, &mut found)),
-                None => self.scan(&mut found),
+                _ => self.scan(&mut found),
             }
             // A versioned comment may or may not run, depending on the server version.
             if self.tokens.iter().any(|t| t.kind == Kind::ExecOpen) {
@@ -342,6 +440,28 @@ impl<'a> Parsed<'a> {
             out.retain(|d| d.kind != DangerKind::Unparsed);
         }
         out
+    }
+
+    /// ClickHouse's `ALTER TABLE t DELETE WHERE ...` written as an ordinary DELETE or UPDATE.
+    fn mutation(&self) -> Option<String> {
+        if self.flavor.driver != DbDriver::Clickhouse || !self.first_is(&["ALTER"]) {
+            return None;
+        }
+        let toks: Vec<&Token> = self.code().collect();
+        let word = |i: usize, w: &str| toks.get(i).is_some_and(|t| t.is_word(self.src, w));
+        let verb = (3..toks.len()).find(|i| word(*i, "DELETE") || word(*i, "UPDATE"))?;
+        // The name, up to an optional ON CLUSTER.
+        let start = if word(2, "IF") { 4 } else { 2 };
+        let end = (start..verb).find(|i| word(*i, "ON")).unwrap_or(verb);
+        let name = self
+            .src
+            .get(toks.get(start)?.start..toks.get(end - 1)?.end)?;
+        let rest = self.src.get(toks[verb].end..)?;
+        Some(if word(verb, "DELETE") {
+            format!("DELETE FROM {name} {rest}")
+        } else {
+            format!("UPDATE {name} SET {rest}")
+        })
     }
 
     /// Token-based reading for what the parser does not understand.
@@ -394,8 +514,23 @@ impl<'a> Parsed<'a> {
         }
         let before = found.len();
         self.scan_words(found);
-        let known = self.first_is(HARMLESS) || any(0, &["DO"]);
-        if found.len() == before && !(known && !self.has_dml()) {
+        let known = self.ast.is_some()
+            || (self.first_is(HARMLESS) || any(0, &["DO", "PRINT"])) && !self.has_dml();
+        // Text run as SQL can do anything.
+        let dynamic = match self.flavor.driver {
+            DbDriver::Sqlserver => {
+                self.has_word("sp_executesql")
+                    || (0..toks.len()).any(|i| {
+                        any(i, &["EXEC", "EXECUTE"])
+                            && toks.get(i + 1).is_some_and(|t| t.is_punct(src, "("))
+                    })
+            }
+            DbDriver::Oracle => {
+                self.sequence(&["EXECUTE", "IMMEDIATE"]) || self.has_word("DBMS_SQL")
+            }
+            _ => false,
+        };
+        if found.len() == before && (!known || dynamic) {
             found.push(unparsed());
         }
     }
@@ -473,8 +608,27 @@ impl<'a> Parsed<'a> {
                 ])
                 && !call
             {
+                let tsql = self.flavor.driver == DbDriver::Sqlserver;
+                let next = |j: usize| {
+                    let starts = [
+                        "SELECT", "INSERT", "UPDATE", "DELETE", "MERGE", "EXEC", "DECLARE", "SET",
+                        "GO", "WITH", "IF", "DROP", "TRUNCATE", "CREATE", "ALTER", "PRINT",
+                        "COMMIT", "ROLLBACK", "END",
+                    ];
+                    // `UPDATE t SET` has one SET of its own, and `WITH (` is a hint.
+                    let own = |j: usize| {
+                        word(j, "SET")
+                            && !(i + 1..j).any(|k| depths[k] == depths[i] && word(k, "SET"))
+                            || word(j, "WITH")
+                                && toks.get(j + 1).is_some_and(|t| t.is_punct(src, "("))
+                    };
+                    tsql && depths[j] == depths[i]
+                        && starts.iter().any(|w| word(j, w))
+                        && !toks[j - 1].is_punct(src, ".")
+                        && !own(j)
+                };
                 let end = (i + 1..toks.len())
-                    .find(|j| depths[*j] < depths[i] || toks[*j].is_punct(src, ";"))
+                    .find(|j| depths[*j] < depths[i] || toks[*j].is_punct(src, ";") || next(*j))
                     .unwrap_or(toks.len());
                 let clause = (i + 1..end).find(|j| depths[*j] == depths[i] && word(*j, "WHERE"));
                 let trivial = clause.is_none_or(|w| {
@@ -504,9 +658,19 @@ impl<'a> Parsed<'a> {
                     } else {
                         DangerKind::DeleteWithoutWhere
                     };
+                    let mut at = i + 1;
+                    if word(at, "TOP") {
+                        // `DELETE TOP (10) PERCENT FROM t`.
+                        at = (at..toks.len())
+                            .find(|j| toks[*j].is_punct(src, ")"))
+                            .map_or(at + 2, |j| j + 1);
+                    }
                     found.push((
                         kind,
-                        name_after(i + 1, &["FROM", "ONLY", "LOW_PRIORITY", "QUICK", "IGNORE"]),
+                        name_after(
+                            at,
+                            &["FROM", "ONLY", "LOW_PRIORITY", "QUICK", "IGNORE", "PERCENT"],
+                        ),
                     ));
                 }
             } else if t.is_word(src, "TRUNCATE") && !call {
@@ -564,6 +728,9 @@ impl<'a> Parsed<'a> {
                 ),
             ))
         };
+        if !speaks_sql(self.flavor.driver) {
+            return crate::command::check_read_only(self.src, self.flavor.driver);
+        }
         if self.tokens.iter().any(|t| t.broken) {
             return deny("a statement with an unterminated string or comment");
         }
@@ -574,7 +741,11 @@ impl<'a> Parsed<'a> {
                 Parsed::new(&bare, self.flavor).check_read_only()?;
             }
         }
-        if self.ast.as_ref().is_some_and(|a| a.len() > 1) {
+        let batch = self.flavor.driver == DbDriver::Sqlserver;
+        if batch && TSQL_WRITES.iter().any(|w| self.has_word(w)) {
+            return deny("a statement that can write");
+        }
+        if !batch && self.ast.as_ref().is_some_and(|a| a.len() > 1) {
             return deny("more than one statement at once");
         }
         for name in [
@@ -614,6 +785,9 @@ impl<'a> Parsed<'a> {
                 }
                 Ok(())
             }
+            "DECLARE" | "PRINT" if batch => Ok(()),
+            "BEGIN" | "SET" if self.flavor.driver == DbDriver::Oracle => deny("this statement"),
+            "EXISTS" if self.flavor.driver == DbDriver::Clickhouse => Ok(()),
             "SHOW" | "HELP" | "USE" | "COMMIT" | "ROLLBACK" | "END" | "ABORT" | "SAVEPOINT"
             | "RELEASE" | "FETCH" | "MOVE" | "CLOSE" => Ok(()),
             "BEGIN" | "START" => {
@@ -718,7 +892,6 @@ impl<'a> Parsed<'a> {
             || s.distinct.is_some()
             || s.into.is_some()
             || s.having.is_some()
-            || s.top.is_some()
             || s.qualify.is_some()
             || !s.lateral_views.is_empty()
             || !s.connect_by.is_empty()
@@ -779,12 +952,12 @@ impl<'a> Parsed<'a> {
         (table.len() <= 2).then_some(SimpleSelect { table, items })
     }
 
-    /// Postgres folds unquoted identifiers to lowercase.
+    /// Postgres folds unquoted identifiers to lowercase, and Oracle to uppercase.
     fn fold(&self, i: &ast::Ident) -> String {
-        if self.flavor.driver == DbDriver::Postgres && i.quote_style.is_none() {
-            i.value.to_lowercase()
-        } else {
-            i.value.clone()
+        match self.flavor.driver {
+            DbDriver::Postgres if i.quote_style.is_none() => i.value.to_lowercase(),
+            DbDriver::Oracle if i.quote_style.is_none() => i.value.to_uppercase(),
+            _ => i.value.clone(),
         }
     }
 }
@@ -1961,5 +2134,72 @@ mod tests {
         assert!(p("SELECT 1").is_pure_query() && p("TABLE x").is_pure_query());
         assert!(!p("SELECT 1 INTO x").is_pure_query());
         assert!(p("COPY t FROM STDIN").is_copy_stream());
+    }
+
+    #[test]
+    fn other_sql_dialects() {
+        use DbDriver::{Clickhouse, Oracle, Sqlserver};
+        for d in [Sqlserver, Oracle, Clickhouse] {
+            check(d, "DROP TABLE users", &[(Drop, "users")]);
+            check(d, "TRUNCATE TABLE users", &[(Truncate, "users")]);
+            check(d, "DELETE FROM users WHERE id = 1", &[]);
+            check(d, "SELECT 'DROP TABLE x'", &[]);
+            check(d, "DELETE FROM users", &[(Del, "users")]);
+        }
+        for d in [Sqlserver, Oracle] {
+            check(d, "UPDATE app.users SET a = 1", &[(Upd, "users")]);
+            check(d, "UPDATE users SET a = 1 WHERE 1 = 1", &[(Upd, "users")]);
+        }
+        check(Sqlserver, "DELETE [us]]ers]", &[(Del, "us]ers")]);
+        check(Sqlserver, "SELECT 1\nGO\nDROP TABLE a", &[(Drop, "a")]);
+        check(Sqlserver, "IF 1 = 1 DELETE FROM users", &[(Del, "users")]);
+        check(Oracle, "BEGIN DELETE FROM users; END;", &[(Del, "users")]);
+        check(Oracle, "SELECT q'[; DROP TABLE x]' FROM dual", &[]);
+        check(Clickhouse, "ALTER TABLE t DELETE WHERE 1", &[(Del, "t")]);
+        check(
+            Clickhouse,
+            "ALTER TABLE app.t ON CLUSTER c DELETE WHERE id = 1",
+            &[],
+        );
+        check(Clickhouse, "ALTER TABLE t DROP COLUMN a", &[(Drop, "a")]);
+        check(
+            Clickhouse,
+            "ALTER TABLE t UPDATE a = 1 WHERE 1",
+            &[(Upd, "t")],
+        );
+    }
+
+    #[test]
+    fn read_only_in_other_dialects() {
+        use DbDriver::{Clickhouse, Oracle, Sqlserver};
+        let allowed = |d, sql: &str| Parsed::new(sql, Flavor::new(d)).check_read_only().is_ok();
+        for d in [Sqlserver, Oracle, Clickhouse] {
+            assert!(allowed(d, "SELECT * FROM t WHERE a = 'delete'"), "{d:?}");
+            assert!(
+                allowed(d, "WITH x AS (SELECT 1 AS a FROM t) SELECT * FROM x"),
+                "{d:?}"
+            );
+            for sql in [
+                "INSERT INTO t VALUES (1)",
+                "DROP TABLE t",
+                "GRANT SELECT ON t TO u",
+            ] {
+                assert!(!allowed(d, sql), "{d:?}: {sql}");
+            }
+        }
+        for sql in [
+            "SELECT * INTO b FROM a",
+            "EXEC p",
+            "WITH x AS (SELECT 1 AS a) DELETE FROM x",
+            "SELECT * FROM OPENROWSET('a', 'b', 'DELETE FROM c')",
+        ] {
+            assert!(!allowed(Sqlserver, sql), "{sql}");
+        }
+        for sql in ["BEGIN NULL; END;", "CALL p()", "SET TRANSACTION READ WRITE"] {
+            assert!(!allowed(Oracle, sql), "{sql}");
+        }
+        for sql in ["SYSTEM SHUTDOWN", "KILL QUERY WHERE 1"] {
+            assert!(!allowed(Clickhouse, sql), "{sql}");
+        }
     }
 }

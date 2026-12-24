@@ -13,6 +13,7 @@ use tauri::{Manager, RunEvent};
 
 pub fn run() {
     init_log();
+    hostdeck_db::install_crypto();
     let context = tauri::generate_context!();
     let updates = context.config().plugins.0.contains_key("updater");
     let mut builder = tauri::Builder::default()

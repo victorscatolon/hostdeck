@@ -114,6 +114,7 @@ async fn all(driver: DbDriver, t: DbTarget) {
             "INSERT INTO g WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 1000000) SELECT i, i * 1.5, printf('%.180c', 'x'), '2024-01-01' FROM n",
             "main".into(),
         ),
+        other => panic!("not measured: {other:?}"),
     };
     ok(&s, "CREATE TABLE g (id BIGINT PRIMARY KEY, d DECIMAL(20,2), t VARCHAR(200), q TIMESTAMP); CREATE TABLE h (id BIGINT PRIMARY KEY, d DECIMAL(20,2), t VARCHAR(200), q TIMESTAMP)").await;
     // Entirely on the server: measures the disk it is on.

@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { autocompletion } from "@codemirror/autocomplete";
-import { MySQL, PostgreSQL, SQLite, sql } from "@codemirror/lang-sql";
-import { ensureSyntaxTree } from "@codemirror/language";
 import { openSearchPanel } from "@codemirror/search";
 import { Compartment, EditorState, Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { CompletionTable } from "@/ipc/bindings/CompletionTable";
 import type { DbDriver } from "@/ipc/bindings/DbDriver";
+import { dbStatementAt } from "@/ipc/commands";
 import { baseExtensions } from "@/lib/codemirror";
-import { completionSchema } from "@/lib/sql";
+import { queryLanguage } from "@/lib/query-language";
 
 const props = defineProps<{ driver: DbDriver; tables: CompletionTable[]; defaultSchema: string | null; initial: string; label: string }>();
 const emit = defineEmits<{ run: []; runAll: []; save: []; change: [text: string] }>();
@@ -17,8 +16,7 @@ const box = ref<HTMLElement | null>(null);
 const language = new Compartment();
 let view: EditorView | undefined;
 
-const dialects = { mysql: MySQL, postgres: PostgreSQL, sqlite: SQLite };
-const lang = () => sql({ dialect: dialects[props.driver], schema: completionSchema(props.tables), defaultSchema: props.defaultSchema ?? undefined, upperCaseKeywords: true });
+const lang = () => queryLanguage(props.driver, props.tables, props.defaultSchema);
 
 onMounted(() => {
   const on = (key: string, run: () => void) => ({ key, preventDefault: true, run: () => (run(), true) });
@@ -41,19 +39,14 @@ watch(() => props.tables, () => view?.dispatch({ effects: language.reconfigure(l
 onBeforeUnmount(() => view?.destroy());
 
 /** Selection or, without one, the statement under the cursor (or the last one before it). */
-function current(): string {
+async function current(): Promise<string> {
   if (!view) return "";
   const { state } = view;
   const main = state.selection.main;
   if (!main.empty) return state.sliceDoc(main.from, main.to);
-  const tree = ensureSyntaxTree(state, state.doc.length, 300);
-  let best: { from: number; to: number } | null = null;
-  for (let n = tree?.topNode.firstChild ?? null; n; n = n.nextSibling) {
-    if (n.name !== "Statement") continue;
-    if (n.from <= main.head || !best) best = { from: n.from, to: n.to };
-    if (n.to >= main.head) break;
-  }
-  return best ? state.sliceDoc(best.from, best.to) : state.doc.toString();
+  // The core splits the script when running it: asking it avoids two readings of the same text.
+  const range = await dbStatementAt(props.driver, state.doc.toString(), main.head);
+  return range ? state.sliceDoc(range[0], range[1]) : state.doc.toString();
 }
 function replaceSelection(transform: (text: string) => string) {
   if (!view) return;

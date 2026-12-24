@@ -527,6 +527,7 @@ impl Driver for Postgres {
         Ok(ExplainPlan {
             sql: format!("EXPLAIN {options} {sql}"),
             executes: analyze,
+            ..ExplainPlan::default()
         })
     }
 

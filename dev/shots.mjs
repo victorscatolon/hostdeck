@@ -33,6 +33,19 @@ const database = async (p, sql = "SELECT * FROM public.orders;") => {
   await p.locator("canvas").first().waitFor();
 };
 
+const openDb = async (p, name) => {
+  await p.locator("aside").getByText(name, { exact: true }).dblclick();
+  await p.locator(".cm-content").first().waitFor();
+  await p.getByRole("treeitem").first().waitFor();
+};
+const openNode = async (p, ...names) => {
+  for (const name of names) {
+    await p.getByRole("treeitem", { name }).first().click();
+    await p.keyboard.press("ArrowRight");
+    await p.waitForTimeout(250);
+  }
+};
+
 /** [name, theme, width, height, query, steps] */
 const scenes = [
   ["vault-create", "light", 1280, 800, "state=missing"],
@@ -116,6 +129,21 @@ const scenes = [
       await p.keyboard.press("ArrowRight");
       await p.waitForTimeout(250);
     }
+  }],
+  ["database-redis", "dark", 1280, 800, "", async (p) => {
+    await openDb(p, "cache");
+    await openNode(p, "db0", /^keys/i);
+    await p.getByRole("treeitem", { name: /cart:1042/ }).dblclick();
+  }],
+  ["database-mongodb", "light", 1280, 800, "", async (p) => {
+    await openDb(p, "catalog");
+    await openNode(p, "shop", /collections/i);
+    await p.getByRole("treeitem", { name: /orders/ }).dblclick();
+  }],
+  ["database-mongodb-form", "dark", 1280, 900, "", async (p) => {
+    await p.locator("aside").getByText("catalog", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: /^edit/i }).click();
+    await p.getByRole("dialog").getByRole("combobox", { name: "Type" }).click();
   }],
   ["database-export", "dark", 1280, 800, "", async (p) => {
     await database(p);

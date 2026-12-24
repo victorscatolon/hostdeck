@@ -7,7 +7,8 @@ once and open terminal, files and databases from it. A database only reachable f
 
 - **Terminal:** tabs and panes, WebGL with fallback, local, remote and SOCKS5 tunnels, snippets on several hosts, jump hosts.
 - **Files:** two panes, a queue with pause and resume, editing that warns about changes on the server, folder comparison.
-- **Databases:** MySQL/MariaDB, PostgreSQL and SQLite, with transactional editing, export, import, EXPLAIN and dump/restore.
+- **Databases:** MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, ClickHouse, MongoDB and Redis. Transactional editing, import,
+  EXPLAIN and dump/restore where the database allows it.
 - **Security:** data encrypted with a master password (Argon2id, XChaCha20-Poly1305), a changed server key is blocked,
   typed confirmation for destructive database commands.
 - **Keys:** tokens, API keys and passwords by project, with search, one-time codes and a password generator.
