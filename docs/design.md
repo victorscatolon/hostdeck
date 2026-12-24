@@ -21,7 +21,11 @@ appears when it means something. The values are in `src/styles/tokens.css` and A
 | `danger` | `#b0261f` | `#f08279` | Error and destructive action |
 | `prod-mark` | `#d98a12` | `#d98a12` | Production |
 
-- Teal is the only accent colour. Red only for danger; amber only for production.
+- Each theme has a single accent colour: teal in light and dark. Red only for danger; amber only for production.
+- Claude, GitHub Dark, Dracula and Ayu Dark are listed in `src/lib/app-themes.ts`, with the terminal's colours, and have their
+  own block in `tokens.css`. They define every token and pass the same contrast test, so some colours are lighter than in the
+  original palette. Where the accent comes close to a colour with a meaning, that colour moves away: danger is pinker in Claude
+  and production is a stronger orange in Ayu Dark.
 - Production has three marks: a striped band at the top of the card, tab and pane, a `PROD` badge and a block in the status
   bar. The stripe makes it recognisable without telling colours apart.
 - The seven tag colours (`tag-*`) are the user's choice and never indicate state.
@@ -44,7 +48,8 @@ IBM Plex Sans in the UI and JetBrains Mono for code, addresses and paths. Both a
 - Radii: 3 px on badges, 5 px on controls, 8 px on dialogs. 4 px step.
 - Heights: 28 px on controls, 24 to 28 px on list rows, 34 px on tab and tool bars, 26 px on the status bar.
 - Separation by line and tone. The shadow (`--shadow`) only exists in menus and dialogs. No cards inside cards, no glass
-  effects or decorative gradients, and no emojis as icons (the icons are Lucide).
+  effects or decorative gradients, and no emojis as icons. The icons are Lucide; the only exception are
+  the logos of operating systems and databases, on a tile of the brand's colour (`BrandIcon.vue`).
 
 ## Behaviour
 

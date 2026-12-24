@@ -79,3 +79,165 @@
   --tag-pink: #df8ab4;
   --tag-indigo: #93a2ec;
 }
+
+/* Themes based on other palettes. Colours that failed AA were lightened; ids and names in src/lib/app-themes.ts. */
+[data-theme="claude"] {
+  color-scheme: dark;
+  --bg: #2f2f2d;
+  --panel: #20201e;
+  --raised: #363634;
+  --hover: #3f3f3b;
+  --line: #494946;
+  --edge: #8a867c;
+  --text: #e6e2da;
+  --muted: #c2bcb0;
+  --faint: #b0aa9e;
+  --accent: #e58e70;
+  --accent-hover: #eda48a;
+  --on-accent: #2b1109;
+  --accent-soft: #4d352b;
+  --danger: #f58c98;
+  --danger-hover: #f9a7b0;
+  --on-danger: #33060d;
+  --danger-soft: #4a2a2f;
+  --prod: #e9b04c;
+  --prod-mark: #d98a12;
+  --prod-ink: #1f1300;
+  --prod-soft: #41341b;
+  --shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+
+  --syn-keyword: #e58e70;
+  --syn-string: #a9c181;
+  --syn-number: #8fb8dc;
+  --syn-comment: #a59f93;
+  --syn-type: #d3a5cd;
+
+  --tag-slate: #a09c92;
+  --tag-blue: #7fb0de;
+  --tag-cyan: #6bbcc8;
+  --tag-green: #8dbd7c;
+  --tag-olive: #bfbb62;
+  --tag-pink: #dd90b4;
+  --tag-indigo: #a3a8ea;
+}
+
+[data-theme="github-dark"] {
+  color-scheme: dark;
+  --bg: #0d1117;
+  --panel: #161b22;
+  --raised: #1c2128;
+  --hover: #262c36;
+  --line: #30363d;
+  --edge: #6e7681;
+  --text: #e6edf3;
+  --muted: #b1bac4;
+  --faint: #8d96a0;
+  --accent: #58a6ff;
+  --accent-hover: #79c0ff;
+  --on-accent: #0d1117;
+  --accent-soft: #17304f;
+  --danger: #ff7b72;
+  --danger-hover: #ffa198;
+  --on-danger: #2d0605;
+  --danger-soft: #3c1618;
+  --prod: #e3b341;
+  --prod-mark: #d98a12;
+  --prod-ink: #1f1300;
+  --prod-soft: #33270d;
+  --shadow: 0 6px 20px rgb(1 4 9 / 0.6);
+
+  --syn-keyword: #ff7b72;
+  --syn-string: #a5d6ff;
+  --syn-number: #79c0ff;
+  --syn-comment: #8b949e;
+  --syn-type: #d2a8ff;
+
+  --tag-slate: #8b949e;
+  --tag-blue: #58a6ff;
+  --tag-cyan: #39c5cf;
+  --tag-green: #56d364;
+  --tag-olive: #bdb84a;
+  --tag-pink: #f778ba;
+  --tag-indigo: #a5a5ff;
+}
+
+[data-theme="dracula"] {
+  color-scheme: dark;
+  --bg: #282a36;
+  --panel: #21222c;
+  --raised: #343746;
+  --hover: #3d4052;
+  --line: #44475a;
+  --edge: #818dba;
+  --text: #f8f8f2;
+  --muted: #cdd0e3;
+  --faint: #a9b2d3;
+  --accent: #bd93f9;
+  --accent-hover: #d0b0fb;
+  --on-accent: #21222c;
+  --accent-soft: #453a63;
+  --danger: #ff8080;
+  --danger-hover: #ff9f9f;
+  --on-danger: #330505;
+  --danger-soft: #4c2a37;
+  --prod: #ffb86c;
+  --prod-mark: #e8952f;
+  --prod-ink: #1f1300;
+  --prod-soft: #453626;
+  --shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+
+  --syn-keyword: #ff79c6;
+  --syn-string: #f1fa8c;
+  --syn-number: #bd93f9;
+  --syn-comment: #98a4cd;
+  --syn-type: #8be9fd;
+
+  --tag-slate: #a0a8c8;
+  --tag-blue: #7fb2ff;
+  --tag-cyan: #8be9fd;
+  --tag-green: #50fa7b;
+  --tag-olive: #d3d96a;
+  --tag-pink: #ff79c6;
+  --tag-indigo: #a5a0ff;
+}
+
+/* The accent is yellow, so production moves to a stronger orange. */
+[data-theme="ayu-dark"] {
+  color-scheme: dark;
+  --bg: #0d1017;
+  --panel: #0b0e14;
+  --raised: #131721;
+  --hover: #1c2230;
+  --line: #252b38;
+  --edge: #6b7280;
+  --text: #cfcdc6;
+  --muted: #a9abaf;
+  --faint: #8a919e;
+  --accent: #e6b450;
+  --accent-hover: #ffcc66;
+  --on-accent: #0b0e14;
+  --accent-soft: #3a2f16;
+  --danger: #f07178;
+  --danger-hover: #f6959a;
+  --on-danger: #2a0507;
+  --danger-soft: #361920;
+  --prod: #ff8f40;
+  --prod-mark: #ff8f40;
+  --prod-ink: #1f1300;
+  --prod-soft: #3a2010;
+  --shadow: 0 6px 20px rgb(0 0 0 / 0.5);
+
+  --syn-keyword: #ff8f40;
+  --syn-string: #aad94c;
+  --syn-number: #d2a6ff;
+  --syn-comment: #848b98;
+  --syn-type: #59c2ff;
+
+  --tag-slate: #8a919e;
+  --tag-blue: #59c2ff;
+  --tag-cyan: #95e6cb;
+  --tag-green: #7fd962;
+  --tag-olive: #c0c25a;
+  --tag-pink: #f29bc1;
+  --tag-indigo: #a6a8ff;
+}

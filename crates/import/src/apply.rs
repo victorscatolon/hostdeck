@@ -2,7 +2,7 @@
 use crate::{Draft, HostDraft, Item, Login};
 use hostdeck_core::import::ImportSummary;
 use hostdeck_core::model::{
-    AuthConfig, AuthMethodKind, DbConnection, DbDriver, Group, Host, Identity,
+    AuthConfig, AuthMethodKind, DbConnection, DbDriver, Group, GroupScope, Host, Identity,
 };
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use hostdeck_store::Store;
@@ -89,7 +89,7 @@ impl Target<'_> {
                 notes,
             }) => {
                 let jump_host_ids = self.jumps(item.jumps).await?;
-                let group_id = self.group(&item.folder).await?;
+                let group_id = self.group(&item.folder, GroupScope::Host).await?;
                 let host = Host {
                     name: item.name,
                     protocol,
@@ -105,8 +105,8 @@ impl Target<'_> {
                 let mut connection = draft.connection;
                 // The list of jumps belongs to the tunnel's host, not to the database.
                 connection.host_id = self.jumps(item.jumps).await?.into_iter().next();
-                // Databases have no folder: it becomes a tag, so that it can still be filtered.
-                connection.tags = item.folder.into_iter().filter(|f| !f.is_empty()).collect();
+                let folder: Vec<_> = item.folder.into_iter().filter(|f| !f.is_empty()).collect();
+                connection.group_id = self.group(&folder, GroupScope::Database).await?;
                 if connection.driver != DbDriver::Sqlite {
                     connection.password_secret_id = self.secret(draft.password).await?;
                 }
@@ -185,20 +185,21 @@ impl Target<'_> {
     }
 
     /// Group for the path, creating the missing levels.
-    async fn group(&mut self, path: &[String]) -> Result<Option<String>> {
+    async fn group(&mut self, path: &[String], scope: GroupScope) -> Result<Option<String>> {
         let mut parent: Option<String> = None;
         for name in path {
             let found = self
                 .known
                 .groups
                 .iter()
-                .find(|g| g.name == *name && g.parent_id == parent);
+                .find(|g| g.name == *name && g.parent_id == parent && g.scope == scope);
             let id = match found {
                 Some(g) => g.id.clone(),
                 None => {
                     let group = Group {
                         name: name.clone(),
                         parent_id: parent,
+                        scope,
                         ..Group::default()
                     };
                     let saved = self.store.save(&group).await?;

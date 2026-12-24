@@ -25,6 +25,8 @@ This describes what the code does today, including what it does not protect. To 
 - The vault locks after 15 minutes without activity by default; time suspended counts. The value is configurable, and 0 turns
   it off.
 - Query history is encrypted, limited to the last 5,000 items and never synced.
+- Terminal command history follows the same rules and can be turned off. It reads what the shell shows, so a password that is
+  not echoed is never recorded ([ADR 0061](decisions/0061-terminal-command-history.md)).
 
 The database file, `hostdeck.db`, does not expose names, addresses or credentials. It does show record kinds and random ids,
 device ids, clock values and how many records there are.

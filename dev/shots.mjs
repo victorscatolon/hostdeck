@@ -46,6 +46,7 @@ const scenes = [
   ["vault-locked", "dark", 1280, 800, "state=locked"],
   ["deck-dark", "dark", 1440, 900, ""],
   ["deck-light", "light", 1440, 900, ""],
+  ...["claude", "github-dark", "dracula", "ayu-dark"].flatMap((v) => [[`theme-${v}-deck`, v, 1280, 800, ""], [`theme-${v}-terminal`, v, 1280, 800, "", terminal]]),
   ["deck-narrow", "dark", 860, 640, ""],
   ["deck-empty", "light", 1280, 800, "empty"],
   ["deck-pt", "light", 1280, 800, "locale=pt-BR"],
@@ -55,6 +56,12 @@ const scenes = [
     await p.waitForTimeout(900);
     await p.keyboard.type("ls\r");
   }],
+  ...[["snippets", "Snippets"], ["history", "History"], ["themes", "Themes"]].map(([name, tab]) => [`terminal-${name}`, "dark", 1280, 800, "", async (p) => {
+    await terminal(p);
+    await p.keyboard.press("Control+Shift+S");
+    await p.getByRole("tab", { name: tab }).click();
+    if (name === "themes") await p.getByRole("radio", { name: "Kanagawa Wave" }).click();
+  }]),
   ["terminal-light", "light", 1280, 800, "", terminal],
   ["files-dark", "dark", 1440, 900, "transfers", files],
   ["files-light", "light", 1280, 800, "transfers", files],
@@ -173,7 +180,7 @@ await Promise.all(
   Array.from({ length: 4 }, async () => {
     for (let s = queue.shift(); s; s = queue.shift()) {
       const [name, theme, width, height, query, steps] = s;
-      const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce", colorScheme: theme, locale: "en-US" });
+      const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce", colorScheme: theme === "light" ? "light" : "dark", locale: "en-US" });
       await context.addInitScript(() => Object.freeze(Object.prototype));
       const page = await context.newPage();
       const problems = [];

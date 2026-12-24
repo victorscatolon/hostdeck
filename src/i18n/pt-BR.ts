@@ -10,6 +10,7 @@ export default {
   },
   nav: { label: "Navegação", deck: "Deck", tunnels: "Túneis", snippets: "Snippets", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
   actions: {
+    terminalSnippets: "Snippets no terminal", terminalHistory: "Histórico de comandos no terminal",
     palette: "Paleta de comandos", toggleSidebar: "Mostrar ou ocultar a barra lateral", focusSearch: "Buscar hosts e bancos", openDeck: "Ir para o deck",
     newHost: "Novo host", localTerminal: "Novo terminal local", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo",
     nextTab: "Próxima aba", previousTab: "Aba anterior", paneLeft: "Focar painel à esquerda", paneRight: "Focar painel à direita", paneUp: "Focar painel acima",
@@ -57,6 +58,7 @@ export default {
     deleteTitle: "Excluir {name}?", deleteAffected: "Estes itens usam o host e deixarão de conectar:",
   },
   group: {
+    scope: "Para", newDb: "Novo banco neste grupo", deleteBodyDb: "Os bancos e subgrupos dele sobem um nível. Nenhum banco é excluído.",
     new: "Novo grupo", edit: "Editar grupo", parent: "Dentro de", none: "Nenhum grupo", newHost: "Novo host neste grupo", newSub: "Novo subgrupo",
     deleteTitle: "Excluir o grupo {name}?", deleteBody: "Os hosts e subgrupos sobem um nível. Nenhum host é excluído.",
   },
@@ -96,6 +98,10 @@ export default {
   },
   authPrompt: { title: "{name} pede uma verificação", body: "Responda para concluir a autenticação.", send: "Enviar" },
   terminal: {
+    panel: "Snippets, histórico e temas", insertNamed: "Inserir {name}", runNamed: "Executar {name}", noSnippetsBody: "Guarde um comando que você repete e envie por aqui.",
+    themes: "Temas", themeCurrent: "Em uso", themeHint: "Vale para todos os terminais.",
+    history: "Histórico", historyHere: "Aqui", historyAll: "Todos os terminais", historySearch: "Buscar comandos", historyEmpty: "Nenhum comando ainda", historyEmptyBody: "Os comandos enviados aparecem aqui. O que não é ecoado, como senhas, nunca é guardado.", historyOff: "O histórico está desligado", historyOffBody: "Ligue nas preferências para guardar os comandos enviados.",
+    historyClear: "Limpar histórico", historyClearTitle: "Limpar o histórico de comandos?", historyClearHere: "Os comandos enviados em {name} serão apagados.", historyClearAll: "Os comandos de todos os terminais serão apagados.",
     local: "Terminal local", opening: "Conectando a {name}", reconnecting: "Conexão perdida. Tentativa {n} de reconexão", reconnect: "Abrir de novo", ended: "Sessão encerrada.", endedCode: "Sessão encerrada com código {code}.",
     paste: "Colar", pasteTitle: "Colar {n} linha? | Colar {n} linhas?", pasteBody: "O shell pode executar cada linha assim que for colada.", pasteMore: "e mais {n}",
     find: "Localizar", findPlaceholder: "Localizar no histórico", caseSensitive: "Diferenciar maiúsculas", regex: "Expressão regular", previous: "Anterior", next: "Próxima", clear: "Limpar tela",
@@ -220,6 +226,7 @@ export default {
   },
   backup: { title: "Backup em arquivo", body: "Um arquivo cifrado com senha própria, para guardar ou levar a outro computador.", export: "Exportar backup", import: "Importar backup", password: "Senha do backup", passwordHint: "Sem ela o arquivo não pode ser aberto.", importHint: "A senha definida ao exportar.", exported: "Backup exportado", imported: "Backup importado" },
   settings: {
+    terminalHistory: "Guardar histórico de comandos", terminalHistoryHint: "Fica criptografado neste computador e nunca é sincronizado. Senhas e comandos que começam com espaço não são guardados.",
     sections: "Seções", general: "Geral", terminal: "Terminal", files: "Arquivos", databases: "Bancos", security: "Segurança", shortcuts: "Atalhos", about: "Sobre", language: "Idioma", themeLabel: "Tema", theme: { system: "Do sistema", light: "Claro", dark: "Escuro" },
     terminalTheme: { hostdeck: "Acompanhar o app", dark: "Escuro", light: "Claro", contrast: "Alto contraste" }, gpu: "Aceleração por GPU", gpuHint: "Desenha o terminal com WebGL e volta sozinho ao modo comum se a placa falhar.",
     font: "Fonte", fontHint: "JetBrains Mono vem com o app. Outras precisam estar instaladas.", fontSize: "Tamanho da fonte", scrollback: "Linhas de histórico", parallel: "Transferências simultâneas", externalEditor: "Editor externo", externalEditorHint: "Vazio usa o programa padrão do sistema.",

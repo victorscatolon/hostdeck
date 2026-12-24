@@ -1,6 +1,7 @@
 /** Core simulator to see the UI in the browser. Never goes into the production bundle. */
 import type { ActiveForward } from "@/ipc/bindings/ActiveForward";
 import type { AppError } from "@/ipc/bindings/AppError";
+import type { CommandHistoryItem } from "@/ipc/bindings/CommandHistoryItem";
 import type { ConnectionInfo } from "@/ipc/bindings/ConnectionInfo";
 import type { Danger } from "@/ipc/bindings/Danger";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
@@ -20,7 +21,7 @@ import type { SyncStatus } from "@/ipc/bindings/SyncStatus";
 import type { TransferInfo } from "@/ipc/bindings/TransferInfo";
 import type { TransferRequest } from "@/ipc/bindings/TransferRequest";
 import type { VaultStatus } from "@/ipc/bindings/VaultStatus";
-import type { EditableKind, TerminalSource } from "@/ipc/commands";
+import type { EditableKind, HistoryScope, TerminalSource } from "@/ipc/commands";
 import { defaultPreferences } from "@/lib/defaults";
 import { baseName, dirName } from "@/lib/paths";
 import { entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
@@ -115,6 +116,8 @@ export function install() {
   const startTicking = () => (ticking ??= setInterval(tick, 200));
 
   // Terminal
+  let sentCommands: CommandHistoryItem[] = ["docker compose ps", "tail -f storage/logs/app.log", "git pull --ff-only", "df -h", "journalctl -u nginx --since today"].map((command, i) => ({ id: `c-${i}`, hostId: i === 3 ? null : "h-web1", command, executedAt: now - i * 3_700_000 }));
+  const inScope = (c: CommandHistoryItem, scope: HistoryScope) => scope.type === "all" || c.hostId === (scope.type === "host" ? scope.hostId : null);
   const terminals = new Map<string, { send: (m: unknown) => void; line: string; prompt: string; sent: number; acked: number }>();
   const encoder = new TextEncoder();
   const say = (id: string, text: string) => {
@@ -305,6 +308,14 @@ export function install() {
       }
     },
     terminal_resize: () => undefined,
+    terminal_history_add: (a) => {
+      if (prefs.terminalHistory) sentCommands.unshift({ id: ids(), hostId: a.hostId, command: a.command, executedAt: Date.now() });
+    },
+    terminal_history: (a) => {
+      const seen = new Set<string>();
+      return sentCommands.filter((c) => inScope(c, a.scope) && c.command.toLowerCase().includes((a.search as string).toLowerCase()) && !seen.has(c.command) && seen.add(c.command)).slice(0, a.limit);
+    },
+    terminal_history_clear: (a) => void (sentCommands = sentCommands.filter((c) => !inScope(c, a.scope))),
     terminal_ack: (a) => void (terminals.get(a.id)!.acked += a.bytes),
     terminal_close: (a) => void terminals.delete(a.id),
     snippet_run: async (a) => {

@@ -25,6 +25,7 @@ export interface Tab {
   activeLeaf: string;
 }
 /** What a live pane offers the shell: state to save and a closing guard. */
+export type TerminalPanelTab = "snippets" | "history" | "themes";
 export interface PaneHooks {
   snapshot?: () => PaneSpec;
   canClose?: () => boolean | Promise<boolean>;
@@ -33,6 +34,8 @@ export interface PaneHooks {
   focus?: () => void;
   /** Terminals only: writes to the shell (insert snippet). */
   insert?: (text: string) => void;
+  /** Terminals only: opens the side panel on a tab, or closes it when it is already there. */
+  panel?: (tab: TerminalPanelTab) => void;
 }
 
 const tabOf = (pane: PaneSpec, id: string = newId()): Tab => {
