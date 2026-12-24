@@ -39,8 +39,16 @@ The names of the `APPLE_*` secrets are in `.github/workflows/release.yml`.
 
 ## 4. OAuth client IDs (optional)
 
-Google Drive, Dropbox and OneDrive only work in builds with client IDs. To include them, pass `HOSTDECK_OAUTH_CLIENTS` to the
-build step of `release.yml`, which does not do it today. See [oauth-setup.md](oauth-setup.md).
+Google Drive, Dropbox and OneDrive only work in builds with client IDs. `release.yml` embeds the ones in the
+`HOSTDECK_OAUTH_CLIENTS` repository secret, which has the same content as `oauth.json`
+([oauth-setup.md](oauth-setup.md)):
+
+```sh
+gh secret set HOSTDECK_OAUTH_CLIENTS < oauth.json
+```
+
+The secret only keeps the values out of the repository and the logs: anyone can extract them from the published app. A service
+that is missing from the secret does not work in the release, and without the secret none of the three does.
 
 ## 5. Third-party notices
 

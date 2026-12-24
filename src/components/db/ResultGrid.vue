@@ -314,7 +314,7 @@ watch([() => props.editVersion, () => props.hasMore], () => {
   clamp();
   layout();
 });
-watch(() => prefs.dark, async () => {
+watch(() => prefs.theme, async () => {
   await nextTick();
   readPalette();
   invalidate();

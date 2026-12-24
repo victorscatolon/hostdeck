@@ -12,6 +12,7 @@ import UiSwitch from "@/components/ui/UiSwitch.vue";
 import ViewPage from "@/components/ViewPage.vue";
 import type { Preferences } from "@/ipc/bindings/Preferences";
 import { vaultChangePassword } from "@/ipc/commands";
+import { APP_THEMES } from "@/lib/app-themes";
 import { comboFromEvent, displayCombo, isValidCombo } from "@/lib/combo";
 import { TERMINAL_THEMES, terminalTheme, themeName } from "@/lib/terminal-themes";
 import { useSubmit } from "@/lib/use-form";
@@ -28,9 +29,9 @@ const p = computed(() => prefs.value);
 const set = (patch: Partial<Preferences>) => prefs.update(patch).catch(ui.fail);
 
 const locales = [{ value: "pt-BR", label: "Português (Brasil)" }, { value: "en", label: "English" }];
-const themes = computed(() => ["system", "light", "dark"].map((v) => ({ value: v, label: t(`settings.theme.${v}`) })));
+const themes = computed(() => [...["system", "light", "dark"].map((v) => ({ value: v, label: t(`settings.theme.${v}`) })), ...APP_THEMES.map((v) => ({ value: v.id, label: v.name }))]);
 const termThemes = computed(() => TERMINAL_THEMES.map((v) => ({ value: v, label: themeName(v) })));
-const swatch = computed(() => terminalTheme(p.value.terminalTheme, prefs.dark));
+const swatch = computed(() => terminalTheme(p.value.terminalTheme, prefs.theme));
 type NumKey = { [K in keyof Preferences]: Preferences[K] extends number ? K : never }[keyof Preferences];
 const LIMITS: Record<NumKey, [number, number]> = { terminalFontSize: [8, 32], terminalScrollback: [0, 200000], transferParallelism: [1, 16], lockAfterMinutes: [0, 1440], clearClipboardSeconds: [0, 600], syncIntervalMinutes: [0, 1440], queryPageSize: [50, 10000] };
 /** Saves on leaving the field, already within the limits. */

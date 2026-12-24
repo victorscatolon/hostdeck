@@ -456,7 +456,7 @@ pub struct Workspace {
 #[ts(export)]
 pub struct Preferences {
     pub locale: String,
-    /// "system" | "light" | "dark"
+    /// "system" | "light" | "dark" | id of a theme in `src/lib/app-themes.ts`
     pub theme: String,
     pub gpu_acceleration: bool,
     pub terminal_font_family: String,
