@@ -2,10 +2,10 @@
 
 export type HostKeyInfo = { address: string, port: number, algorithm: string, 
 /**
- * Formato OpenSSH: "SHA256:...".
+ * OpenSSH format: "SHA256:...".
  */
 fingerprint: string, 
 /**
- * Chave pública no formato OpenSSH.
+ * Public key in OpenSSH format.
  */
 publicKey: string, };

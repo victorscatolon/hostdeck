@@ -43,12 +43,12 @@ async fn storage_reveals_nothing() {
     let (cloud, a, b) = pair().await;
     a.engine.set_include_secrets(true).await.unwrap();
     a.save_host("host-identifier", |h| {
-        h.name = "SERVIDOR".into();
+        h.name = "MY-SERVER".into();
         h.address = "203.0.113.9".into();
     })
     .await;
     a.store
-        .secret_set(Some("secret-identifier"), &pw("SENHA"))
+        .secret_set(Some("secret-identifier"), &pw("MY-SECRET"))
         .await
         .unwrap();
     a.sync().await.unwrap();
@@ -62,9 +62,9 @@ async fn storage_reveals_nothing() {
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
         );
         let mut needles = vec![
-            "SERVIDOR",
+            "MY-SERVER",
             "203.0.113.9",
-            "SENHA",
+            "MY-SECRET",
             "host-identifier",
             "secret-identifier",
             PASSWORD,
@@ -117,7 +117,7 @@ async fn only_concurrent_edits_become_conflicts() {
     assert!(a.store.conflicts().await.unwrap().is_empty());
     assert!(b.store.conflicts().await.unwrap().is_empty());
 
-    // Campos diferentes se somam; no mesmo campo há um perdedor, igual nos dois lados.
+    // Different fields add up; on the same field there is a loser, the same on both sides.
     b.clock.fetch_add(10, Ordering::SeqCst);
     a.save_host("h", |h| {
         h.name = "loser".into();
@@ -156,7 +156,7 @@ async fn device_offline_during_compactions_catches_up() {
     let cloud = Arc::new(Cloud::default());
     let small = |o: &mut hostdeck_sync::SyncOptions| {
         o.compact_after = 3;
-        // Obriga o snapshot a ter várias partes.
+        // Forces the snapshot to have several parts.
         o.batch_bytes = 800;
     };
     let a = Device::with(&cloud, "a", 1, NOW, small).await;
@@ -166,7 +166,7 @@ async fn device_offline_during_compactions_catches_up() {
     a.save_host("gone", |h| h.name = "gone".into()).await;
     a.sync().await.unwrap();
     b.sync().await.unwrap();
-    // `b` fica offline, com uma edição pendente, por várias compactações de `a`.
+    // `b` stays offline, with a pending edit, through several compactions by `a`.
     b.save_host("offline", |h| h.name = "offline".into()).await;
     a.store.delete::<Host>("gone").await.unwrap();
     for i in 0..20 {
@@ -203,7 +203,7 @@ async fn compaction_during_a_read_is_tolerated() {
             .await;
         a.sync().await.unwrap();
     }
-    // Entre a listagem e a leitura de `b`, `a` compacta e apaga o que foi listado.
+    // Between `b`'s listing and read, `a` compacts and deletes what was listed.
     let writer = a.clone();
     *b.link.before_get.lock().unwrap() = Some(Box::new(move || {
         Box::pin(async move {
@@ -234,7 +234,7 @@ async fn secrets_travel_only_after_opting_in() {
     b.sync().await.unwrap();
     assert_eq!(b.store.secret_get(&id).await.unwrap().expose(), "hunter2");
 
-    // Sem a opção em `b`, o segredo dele continua local.
+    // Without the option on `b`, its secret remains local.
     let mine = b.store.secret_set(None, &pw("mine")).await.unwrap();
     b.sync().await.unwrap();
     a.sync().await.unwrap();
@@ -253,7 +253,7 @@ async fn configure_and_join_report_what_to_do() {
     );
     assert!(!a.engine.is_configured().await.unwrap());
     a.create().await;
-    // Repetir a configuração do mesmo lugar só atualiza credenciais.
+    // Repeating the setup of the same place only updates the credentials.
     a.engine
         .configure(place("a"), false, &never())
         .await
@@ -286,8 +286,8 @@ async fn password_change_reaches_the_storage() {
         .into_keys()
         .filter(|n| n.starts_with("meta"))
         .count();
-    assert_eq!(metas, 1, "o envelope antigo precisa sumir");
-    // Quem já estava dentro não percebe; quem entra usa a senha nova.
+    assert_eq!(metas, 1, "the old envelope must be gone");
+    // Whoever was already in does not notice; whoever joins uses the new password.
     b.save_host("h", |h| h.name = "x".into()).await;
     b.sync().await.unwrap();
     let c = Device::new(&cloud, "c").await;
@@ -330,7 +330,7 @@ async fn key_rotation_locks_others_out_until_they_rejoin() {
 
 #[tokio::test]
 async fn interrupted_rotation_is_finished_later() {
-    // A cada tentativa a queda acontece em um ponto diferente.
+    // On each attempt the crash happens at a different point.
     for seed in 1..25 {
         let cloud = Arc::new(Cloud::default());
         let mut a = Device::with(&cloud, "a", seed, NOW, |_| {}).await;
@@ -346,7 +346,7 @@ async fn interrupted_rotation_is_finished_later() {
         a.sync().await.unwrap();
         let b = Device::new(&cloud, "b").await;
         b.join().await;
-        assert_eq!(b.host_names().await, ["x"], "semente {seed}");
+        assert_eq!(b.host_names().await, ["x"], "seed {seed}");
     }
 }
 
@@ -399,7 +399,7 @@ async fn interrupted_removal_is_finished_later() {
         a.sync().await.unwrap();
         let c = Device::new(&cloud, "c").await;
         c.join().await;
-        assert_eq!(c.host_names().await, ["by b"], "semente {seed}");
+        assert_eq!(c.host_names().await, ["by b"], "seed {seed}");
     }
 }
 
@@ -425,7 +425,7 @@ async fn migration_moves_everything_and_warns_the_others() {
     b.sync().await.unwrap();
     a.sync().await.unwrap();
     assert_eq!(a.host_names().await, ["only on storage", "pending"]);
-    // De volta ao lugar abandonado: vira um repositório novo.
+    // Back to the abandoned place: it becomes a new repository.
     a.engine
         .configure(place("a"), true, &never())
         .await
@@ -447,7 +447,7 @@ async fn newer_format_stops_without_touching_anything() {
         .rfind(|n| n.contains("-l-"))
         .unwrap();
     name.replace_range(name.len() - 12.., "000000000002");
-    // O próximo item do log de alguém foi escrito por uma versão que mudou o formato.
+    // The next item in someone's log was written by a version that changed the format.
     let stream = &name[..33];
     let last = cloud
         .objects("a")
@@ -507,7 +507,7 @@ async fn copied_database_gets_its_own_identity() {
     let (cloud, a, b) = pair().await;
     a.save_host("h", |h| h.name = "x".into()).await;
     a.sync().await.unwrap();
-    // Cópia do banco de `a` em outra máquina: mesmo dispositivo, mesmo prefixo.
+    // Copy of `a`'s database on another machine: same device, same prefix.
     let mut copy = Device::new(&cloud, "copy").await;
     a.store.close().await;
     copy.store.close().await;
@@ -558,7 +558,7 @@ async fn eventually(what: &str, mut check: impl AsyncFnMut() -> bool) {
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
-    panic!("não aconteceu: {what}");
+    panic!("did not happen: {what}");
 }
 
 #[tokio::test]
@@ -566,15 +566,16 @@ async fn scheduler_reacts_to_changes_unlocking_and_requests() {
     let (_cloud, a, b) = pair().await;
     let _a = a.engine.start(Duration::from_millis(60));
     let b_scheduler = b.engine.start(Duration::from_millis(60));
-    // Mudança local é enviada sozinha; `b` recebe quando pedido.
+    // A local change is sent on its own; `b` receives when asked.
     a.save_host("h", |h| h.name = "auto".into()).await;
-    eventually("envio automático", async || {
+    eventually("automatic send", async || {
         a.store.pending_ops().await.unwrap() == 0
     })
     .await;
     b.engine.request_sync();
-    eventually("recebimento", async || b.host_names().await == ["auto"]).await;
-    // O status sai no fim da rodada, depois de a outbox já ter esvaziado no banco.
+    eventually("receiving", async || b.host_names().await == ["auto"]).await;
+    // The status comes out at the end of the round, after the outbox has already emptied in the
+    // database.
     eventually("status final", async || {
         let status = a.engine.status().borrow().clone();
         status.last_sync.is_some()
@@ -584,7 +585,7 @@ async fn scheduler_reacts_to_changes_unlocking_and_requests() {
     .await;
     assert_eq!(a.engine.status().borrow().provider.as_deref(), Some("a"));
 
-    // Trancado não sincroniza nem acusa erro; ao destrancar, retoma.
+    // Locked, it neither syncs nor reports an error; on unlocking, it resumes.
     b.store.lock();
     b.engine.request_sync();
     a.save_host("h", |h| h.name = "second".into()).await;
@@ -593,15 +594,15 @@ async fn scheduler_reacts_to_changes_unlocking_and_requests() {
         b.engine.status().borrow().phase,
         SyncPhase::Failed { .. }
     ));
-    // Garante que há algo a receber: `b` só tenta uma vez ao destrancar.
-    eventually("segundo envio", async || {
+    // Ensures there is something to receive: `b` only tries once on unlocking.
+    eventually("second upload", async || {
         a.store.pending_ops().await.unwrap() == 0
     })
     .await;
     b.store.unlock(pw(PASSWORD)).await.unwrap();
-    eventually("retomada", async || b.host_names().await == ["second"]).await;
+    eventually("resumption", async || b.host_names().await == ["second"]).await;
 
-    // Descartar encerra.
+    // Dropping ends it.
     drop(b_scheduler);
     b.save_host("h", |h| h.name = "third".into()).await;
     tokio::time::sleep(Duration::from_millis(400)).await;
@@ -640,7 +641,7 @@ async fn backup_file_round_trip() {
     );
 }
 
-/// Comandos Tauri exigem futuros `Send`; aqui basta compilar.
+/// Tauri commands require `Send` futures; here it only has to compile.
 #[tokio::test]
 async fn operations_can_run_in_tauri_commands() {
     fn send<T: Send>(_: T) {}

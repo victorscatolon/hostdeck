@@ -4,6 +4,6 @@ import type { OverwritePolicy } from "./OverwritePolicy";
 
 export type TransferRequest = { source: FileRef, 
 /**
- * Caminho final completo, não a pasta.
+ * Full final path, not the folder.
  */
 target: FileRef, policy: OverwritePolicy, };

@@ -48,7 +48,7 @@ function resize(e: PointerEvent) {
   el.addEventListener("lostpointercapture", () => el.removeEventListener("pointermove", move), { once: true });
 }
 function onKey(e: KeyboardEvent) {
-  // Tab alterna os painéis quando o foco está em uma lista, como nos gerenciadores de dois painéis.
+  // Tab switches panes when the focus is in a list, as in two-pane managers.
   if (e.key !== "Tab" || e.ctrlKey || e.altKey || !(e.target as Element).matches('[role="listbox"]')) return;
   e.preventDefault();
   activeSide.value = activeSide.value === "left" ? "right" : "left";

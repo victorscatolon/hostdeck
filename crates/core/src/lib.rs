@@ -1,4 +1,4 @@
-//! Modelos, erros e contratos compartilhados pelo núcleo. Sem dependência de UI ou de plataforma.
+//! Models, errors and contracts shared by the core. No UI or platform dependency.
 pub mod db;
 pub mod error;
 pub mod files;
@@ -13,7 +13,7 @@ pub use error::{Error, ErrorCode, Result};
 pub use hlc::{Clock, Hlc};
 pub use secret::Secret;
 
-/// Identificador ordenável por tempo (UUID v7) em texto.
+/// Time-sortable identifier (UUID v7) as text.
 pub fn new_id() -> String {
     uuid::Uuid::now_v7().to_string()
 }

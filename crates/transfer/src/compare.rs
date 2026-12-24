@@ -1,4 +1,4 @@
-//! Comparação e sincronização de pastas.
+//! Folder comparison and synchronization.
 use crate::endpoint::{Endpoint, Listed, found};
 use crate::files::{Files, cancellable, style_of};
 use crate::names::{is_own_temp, local_name, windows_name};
@@ -12,13 +12,13 @@ use hostdeck_core::{Error, ErrorCode, Result};
 use std::collections::{BTreeMap, HashSet};
 use tokio_util::sync::CancellationToken;
 
-/// Resultado de [`apply`].
+/// Result of [`apply`].
 #[derive(Debug, Default)]
 pub struct FolderApplied {
-    /// Transferências criadas (no máximo uma por sentido).
+    /// Transfers created (at most one per direction).
     pub transfers: Vec<String>,
     pub deleted: u32,
-    /// Exclusões recusadas ou que falharam, com o caminho relativo.
+    /// Deletions that were refused or failed, with the relative path.
     pub kept: Vec<(String, Error)>,
 }
 
@@ -33,7 +33,7 @@ struct Pair {
 enum Kind {
     File,
     Dir,
-    /// Link para pasta, link quebrado ou arquivo especial: nunca é copiado nem excluído.
+    /// Link to a folder, broken link or special file: never copied or deleted.
     Ignored,
 }
 
@@ -66,8 +66,8 @@ struct Comparer<'a> {
     direction: SyncDirection,
 }
 
-/// Lista o que mudaria. Qualquer pasta ilegível interrompe a comparação: tratá-la como vazia
-/// levaria a excluir a cópia dela no destino. Nada é alterado.
+/// Lists what would change. Any unreadable folder aborts the comparison: treating it as empty would
+/// lead to deleting its copy at the destination. Nothing is modified.
 pub async fn compare(
     files: &Files,
     source: &FileRef,
@@ -81,7 +81,7 @@ pub async fn compare(
         let (from, to) = (&from.endpoint, &to.endpoint);
         if source.side == target.side {
             let style = style_of(&source.side);
-            // O mesmo lado: a regra de maiúsculas de um vale para o outro.
+            // The same side: the case rule of one applies to the other.
             let (a, b) = (from.key(&source.path), from.key(&target.path));
             if style.contains(&a, &b) || style.contains(&b, &a) {
                 return Err(Error::invalid("folders overlap"));
@@ -142,8 +142,8 @@ impl Comparer<'_> {
         Ok(changes)
     }
 
-    /// Busca a data exata dos arquivos em que ela decide algo: os que existem nos dois lados e os
-    /// que podem ser excluídos.
+    /// Fetches the exact date of the files where it decides something: those on both sides and
+    /// those that may be deleted.
     async fn refine(&self, source: &mut [Listed], target: &mut [Listed]) -> Result<()> {
         let keys = |items: &[Listed]| -> HashSet<String> {
             items.iter().map(|i| self.key(&i.entry.name)).collect()
@@ -162,8 +162,7 @@ impl Comparer<'_> {
         Ok(())
     }
 
-    /// Nomes iguais nos dois lados, mesmo que um deles precise adaptar o nome ou ignore
-    /// maiúsculas.
+    /// Equal names on both sides, even if one of them has to adapt the name or ignores case.
     fn key(&self, name: &str) -> String {
         let windows = |e: &Endpoint| matches!(e, Endpoint::Local) && cfg!(windows);
         let name = if windows(self.source) || windows(self.target) {
@@ -188,7 +187,7 @@ impl Comparer<'_> {
                 let slot = names.entry(self.key(&item.entry.name)).or_default();
                 let side = if is_source { &mut slot.0 } else { &mut slot.1 };
                 if side.is_some() {
-                    // "A" e "a" cairiam no mesmo arquivo do outro lado.
+                    // "A" and "a" would land on the same file on the other side.
                     let rel = if is_source {
                         &pair.source_rel
                     } else {
@@ -289,9 +288,9 @@ fn file_action(s: &FileEntry, t: &FileEntry, direction: SyncDirection) -> Option
     })
 }
 
-/// Aplica as mudanças escolhidas na prévia. As exclusões são feitas aqui, uma a uma e só se o item
-/// ainda for o da prévia; as cópias vão para a fila. Itens em `Conflict` são ignorados: para
-/// copiá-los, a interface troca a ação pela escolhida.
+/// Applies the changes chosen in the preview. Deletions happen here, one by one and only if the
+/// item is still the one in the preview; copies go to the queue. `Conflict` items are ignored: to
+/// copy them, the UI replaces the action with the chosen one.
 pub async fn apply(
     manager: &TransferManager,
     files: &Files,
@@ -303,7 +302,7 @@ pub async fn apply(
     let mut to_target = Vec::new();
     let mut to_source = Vec::new();
     let mut deletions = Vec::new();
-    // Valida tudo antes de alterar qualquer coisa: os caminhos voltam da interface.
+    // Validates everything before changing anything: the paths come back from the UI.
     for change in changes {
         match change.action {
             FolderAction::CopyToTarget => {
@@ -334,12 +333,12 @@ pub async fn apply(
     }
     let mut applied = FolderApplied::default();
     if !deletions.is_empty() {
-        // Das mais fundas às mais rasas: a pasta só sai depois de vazia.
+        // Deepest first: a folder can only go once it is empty.
         deletions.sort_by(|a, b| b.1.path.cmp(&a.1.path));
         cancellable(cancel, async {
             let from = files.endpoint(&source.side).await?;
             let to = files.endpoint(&target.side).await?;
-            // Origem ausente (disco desmontado, por exemplo) faria tudo parecer excluído.
+            // A missing source (an unmounted disk, for example) would make everything look deleted.
             if from.stat(&source.path).await?.kind != FileKind::Dir {
                 return Err(Error::invalid(format!("not a folder: {}", source.path)));
             }

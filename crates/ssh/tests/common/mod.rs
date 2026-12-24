@@ -65,7 +65,7 @@ impl SshDelegate for Delegate {
 pub fn target(port: u16, auth: Vec<SshAuth>) -> SshTarget {
     SshTarget {
         host_id: new_id(),
-        label: "teste".into(),
+        label: "test".into(),
         address: "127.0.0.1".into(),
         port,
         username: "deck".into(),
@@ -125,10 +125,10 @@ pub async fn run(c: &SshConnection, command: &str) -> String {
 pub async fn within<T>(secs: u64, what: &str, f: impl Future<Output = T>) -> T {
     tokio::time::timeout(Duration::from_secs(secs), f)
         .await
-        .unwrap_or_else(|_| panic!("prazo esgotado: {what}"))
+        .unwrap_or_else(|_| panic!("timed out: {what}"))
 }
 
-/// Proxy TCP próprio: derruba as conexões ou recusa novas, sem tocar no servidor.
+/// Our own TCP proxy: drops connections or refuses new ones, without touching the server.
 pub struct Proxy {
     pub port: u16,
     pub accepted: Arc<AtomicUsize>,
@@ -189,7 +189,7 @@ impl Proxy {
     }
 }
 
-/// Lê e confirma a saída até `needle` aparecer.
+/// Reads and acknowledges the output until `needle` appears.
 pub async fn read_until(s: &TerminalSession, rx: &mut TerminalReceiver, needle: &str) -> String {
     let mut all = Vec::new();
     within(30, needle, async {
@@ -197,7 +197,8 @@ pub async fn read_until(s: &TerminalSession, rx: &mut TerminalReceiver, needle: 
             if let TerminalOutput::Data(d) = out {
                 s.ack(d.len());
                 all.extend(d);
-                // O ConPTY pergunta a posição do cursor e espera a resposta, que o xterm.js daria.
+                // ConPTY asks for the cursor position and waits for the answer, which xterm.js
+                // would give.
                 if all.ends_with(b"\x1b[6n") {
                     s.write(b"\x1b[1;1R").await.unwrap();
                 }
@@ -208,7 +209,7 @@ pub async fn read_until(s: &TerminalSession, rx: &mut TerminalReceiver, needle: 
             }
         }
         panic!(
-            "saída terminou sem {needle:?}: {}",
+            "output ended without {needle:?}: {}",
             String::from_utf8_lossy(&all)
         );
     })

@@ -15,7 +15,7 @@ const emit = defineEmits<{ close: [] }>();
 const entities = useEntities();
 const { busy, error, submit } = useSubmit();
 const form = reactive<Group>({ ...props.value });
-// Impede ciclos: o próprio grupo e os que estão dentro dele não podem ser o pai.
+// Prevents cycles: the group itself and those inside it cannot be the parent.
 const parents = groupOptions(() => (form.id ? descendants(entities.lists.group, form.id) : new Set()));
 const save = () =>
   form.name.trim() &&

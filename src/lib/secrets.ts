@@ -1,6 +1,6 @@
 import { secretDelete, secretSet } from "@/ipc/commands";
 
-/** Segredo em edição. O valor digitado só vai ao núcleo ao salvar o formulário. */
+/** Secret being edited. The typed value only goes to the core when the form is saved. */
 export interface SecretDraft {
   id: string | null;
   value: string;
@@ -9,8 +9,8 @@ export interface SecretDraft {
 export const secretDraft = (id: string | null): SecretDraft => ({ id, value: "", removed: false });
 
 /**
- * Grava os segredos, depois a entidade. Se a entidade falhar, apaga os segredos recém-criados;
- * os removidos só são apagados depois de ninguém mais os referenciar.
+ * Writes the secrets, then the entity. If the entity fails, deletes the newly created secrets;
+ * the removed ones are only deleted once nobody references them any more.
  */
 export async function saveWithSecrets<T>(drafts: SecretDraft[], save: (ids: (string | null)[]) => Promise<T>): Promise<T> {
   const created: string[] = [];

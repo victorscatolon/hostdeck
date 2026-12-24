@@ -1,4 +1,4 @@
-/** Simulador do núcleo para ver a interface no navegador. Nunca entra no bundle de produção. */
+/** Core simulator to see the UI in the browser. Never goes into the production bundle. */
 import type { ActiveForward } from "@/ipc/bindings/ActiveForward";
 import type { AppError } from "@/ipc/bindings/AppError";
 import type { ConnectionInfo } from "@/ipc/bindings/ConnectionInfo";
@@ -23,7 +23,7 @@ import type { VaultStatus } from "@/ipc/bindings/VaultStatus";
 import type { EditableKind, TerminalSource } from "@/ipc/commands";
 import { defaultPreferences } from "@/lib/defaults";
 import { baseName, dirName } from "@/lib/paths";
-import { entities, LOCAL_HOME, now, PEDIDOS, pedido, REMOTE_HOME, TEXTS, tree } from "./data";
+import { entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/only-throw-error, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/restrict-plus-operands, @typescript-eslint/require-await, no-control-regex, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
 type Args = Record<string, any>;
@@ -49,7 +49,7 @@ export function install() {
   const emit = (event: string, payload: unknown) => {
     for (const [id, l] of listeners) if (l.event === event) callbacks.get(l.handler)?.({ event, id, payload });
   };
-  /** Reproduz o protocolo do `Channel`: mensagens numeradas. */
+  /** Reproduces the `Channel` protocol: numbered messages. */
   const sender = <T>(channel: { id: number }) => {
     let index = 0;
     return (message: T) => callbacks.get(channel.id)?.({ index: index++, message });
@@ -57,7 +57,7 @@ export function install() {
 
   const db = entities(params.has("empty"));
   const vault: VaultStatus = { state: (params.get("state") as VaultStatus["state"] | null) ?? "unlocked", keychainAvailable: true, keychainEnabled: true };
-  let prefs: Preferences = { ...defaultPreferences(), theme: params.get("theme") ?? "dark", locale: params.get("locale") ?? "pt-BR", gpuAcceleration: !params.has("nogpu") };
+  let prefs: Preferences = { ...defaultPreferences(), theme: params.get("theme") ?? "dark", locale: params.get("locale") ?? "en", gpuAcceleration: !params.has("nogpu") };
   let keymap: Record<string, string> = {};
   const connections = new Map<string, ConnectionInfo>();
   if (!params.has("empty")) for (const [id, latencyMs] of [["h-web1", 24], ["h-db1", 27], ["h-bastion", 18]] as const) connections.set(id, { hostId: id, state: { state: "connected" }, latencyMs });
@@ -75,7 +75,7 @@ export function install() {
   };
   const touchRef = async (r: FileRef) => r.side.type === "remote" && (await connect(r.side.hostId));
 
-  // Arquivos
+  // Files
   const local = tree(false);
   const remote = tree(true);
   const fs = (r: FileRef) => (r.side.type === "local" ? local : remote);
@@ -84,7 +84,7 @@ export function install() {
   const version = (content: string) => ({ size: content.length, modified: now, sha256: `${content.length}:${content.slice(0, 40)}` });
   const textOf = (r: FileRef) => (texts[baseName(r.path)] ??= `# ${baseName(r.path)}\n`);
 
-  // Transferências
+  // Transfers
   const transfers = new Map<string, TransferInfo>();
   let pushTransfers: ((items: TransferInfo[]) => void) | undefined;
   let ticking: ReturnType<typeof setInterval> | undefined;
@@ -135,19 +135,19 @@ export function install() {
     } else if (line) say(id, `${line.split(" ")[0]}: command not found\r\n`);
   };
 
-  // Bancos
+  // Databases
   interface Query { send: (e: QueryEvent) => void; sql: string; at: number; total: number; size: number; index: number }
   const queries = new Map<string, Query>();
   const sessions = new Map<string, DbConnection>();
   const history: QueryHistoryItem[] = [];
-  const totalFor = (sql: string) => (/\beventos\b/i.test(sql) ? 100_000 : /limit\s+(\d+)/i.exec(sql) ? Number(/limit\s+(\d+)/i.exec(sql)![1]) : 1_842);
+  const totalFor = (sql: string) => (/\bevents\b/i.test(sql) ? 100_000 : /limit\s+(\d+)/i.exec(sql) ? Number(/limit\s+(\d+)/i.exec(sql)![1]) : 1_842);
   const page = (id: string) => {
     const q = queries.get(id);
     if (!q) return;
     const end = Math.min(q.total, q.at + q.size);
     while (q.at < end) {
       const to = Math.min(end, q.at + 2000);
-      q.send({ type: "rows", index: q.index, rows: Array.from({ length: to - q.at }, (_, i) => pedido(q.at + i)) });
+      q.send({ type: "rows", index: q.index, rows: Array.from({ length: to - q.at }, (_, i) => order(q.at + i)) });
       q.at = to;
     }
     if (q.at < q.total) q.send({ type: "pageEnd", index: q.index });
@@ -161,14 +161,14 @@ export function install() {
   const node = (path: string[], kind: DbNodeKind, hasChildren = true, detail: string | null = null): DbNode => ({ path, name: path.at(-1)!, kind, detail, hasChildren });
   const children = (path: string[]): DbNode[] => {
     const at = path.at(-1);
-    if (!path.length) return [node(["public"], "schema"), node(["auditoria"], "schema")];
+    if (!path.length) return [node(["public"], "schema"), node(["audit"], "schema")];
     if (path.length === 1) return [node([...path, "tables"], "tableFolder"), node([...path, "views"], "viewFolder"), node([...path, "routines"], "routineFolder")];
-    if (at === "tables") return ["clientes", "cupons", "enderecos", "estoque", "eventos", "itens_pedido", "pagamentos", "pedidos", "produtos"].map((n) => node([...path, n], "table"));
-    if (at === "views") return [node([...path, "vendas_por_dia"], "view")];
-    if (at === "routines") return [node([...path, "recalcular_estoque"], "routine", false, "(produto_id int8)")];
-    if (at === "columns") return PEDIDOS.map((c) => node([...path, c.name], "column", false, c.dbType));
-    if (at === "indexes") return [node([...path, "pedidos_pkey"], "index", false, "id"), node([...path, "pedidos_status_idx"], "index", false, "status")];
-    if (at === "keys") return [node([...path, "pedidos_pkey"], "key", false, "PRIMARY KEY (id)")];
+    if (at === "tables") return ["customers", "coupons", "addresses", "stock", "events", "order_items", "payments", "orders", "products"].map((n) => node([...path, n], "table"));
+    if (at === "views") return [node([...path, "sales_per_day"], "view")];
+    if (at === "routines") return [node([...path, "recalculate_stock"], "routine", false, "(product_id int8)")];
+    if (at === "columns") return ORDERS.map((c) => node([...path, c.name], "column", false, c.dbType));
+    if (at === "indexes") return [node([...path, "orders_pkey"], "index", false, "id"), node([...path, "orders_status_idx"], "index", false, "status")];
+    if (at === "keys") return [node([...path, "orders_pkey"], "key", false, "PRIMARY KEY (id)")];
     return [node([...path, "columns"], "columnFolder"), node([...path, "indexes"], "indexFolder"), node([...path, "keys"], "keyFolder")];
   };
   const dangersOf = (sql: string): Danger[] =>
@@ -179,16 +179,16 @@ export function install() {
       return [];
     });
 
-  // Túneis e sync
+  // Tunnels and sync
   let forwards: ActiveForward[] = params.has("empty") ? [] : [
     { id: "f-1", hostId: "h-mon", name: "Grafana", kind: "local", bindAddress: "127.0.0.1", bindPort: 3000, target: "127.0.0.1:3000", connections: 2, bytesIn: 18_422_001, bytesOut: 402_113, error: null },
-    { id: "auto-1", hostId: "h-db1", name: "loja (primário)", kind: "local", bindAddress: "127.0.0.1", bindPort: 51_882, target: "localhost:5432", connections: 1, bytesIn: 882_104, bytesOut: 22_410, error: null },
+    { id: "auto-1", hostId: "h-db1", name: "shop (primary)", kind: "local", bindAddress: "127.0.0.1", bindPort: 51_882, target: "localhost:5432", connections: 1, bytesIn: 882_104, bytesOut: 22_410, error: null },
   ];
   let sync: SyncStatus = params.has("empty") ? { phase: { state: "off" }, provider: null, lastSync: null, pendingOps: 0, includeSecrets: false } : { phase: { state: "idle" }, provider: "Cloudflare R2, bucket hostdeck-sync", lastSync: now - 180_000, pendingOps: 0, includeSecrets: false };
   const setSync = (patch: Partial<SyncStatus>) => emit("sync:status", (sync = { ...sync, ...patch }));
   let conflicts = [
-    { id: "c-1", kind: "host", entityId: "h-hml", entityName: "loja-hml", field: "address", losingValue: "10.21.0.8", winningValue: "hml.loja.exemplo.com.br", losingDevice: "MacBook de Victor", detectedAt: now - 7_200_000 },
-    { id: "c-2", kind: "snippet", entityId: "sn-2", entityName: "Uso de disco", field: "body", losingValue: "df -hT {{caminho:/}}", winningValue: "df -h {{caminho:/}}", losingDevice: "MacBook de Victor", detectedAt: now - 9_000_000 },
+    { id: "c-1", kind: "host", entityId: "h-hml", entityName: "shop-staging", field: "address", losingValue: "10.21.0.8", winningValue: "staging.shop.example.com", losingDevice: "Alex's MacBook", detectedAt: now - 7_200_000 },
+    { id: "c-2", kind: "snippet", entityId: "sn-2", entityName: "Disk usage", field: "body", losingValue: "df -hT {{path:/}}", winningValue: "df -h {{path:/}}", losingDevice: "Alex's MacBook", detectedAt: now - 9_000_000 },
   ];
   const cancelled = new Set<string>();
   const job = async (a: Args, unit: string, total: number) => {
@@ -214,19 +214,19 @@ export function install() {
     vault_recover: () => ((vault.state = "unlocked"), "B3XN-8TQE-5HRK-2WVD-7MFA-4CJY-6PSZ-9UGL"),
     vault_unlock: async (a) => {
       await wait(200);
-      if (a.password === "errada") fail("wrongPassword");
+      if (a.password === "wrong") fail("wrongPassword");
       vault.state = "unlocked";
     },
     vault_unlock_keychain: () => void (vault.state = "unlocked"),
     vault_lock: () => void (vault.state = "locked"),
-    vault_change_password: (a) => a.current === "errada" && fail("wrongPassword"),
+    vault_change_password: (a) => a.current === "wrong" && fail("wrongPassword"),
     vault_set_keychain: (a) => void (vault.keychainEnabled = a.enabled),
     vault_touch: () => undefined,
     entity_list: (a) => structuredClone(db[a.kind as EditableKind]),
     entity_save: (a) => save(a.kind, a.value),
     entity_delete: (a) => void ((db as Args)[a.kind] = (db as Args)[a.kind].filter((x: { id: string }) => x.id !== a.id)),
     secret_set: (a) => a.id ?? `s-${ids()}`,
-    secret_reveal: () => "segredo-de-exemplo",
+    secret_reveal: () => "example-secret",
     secret_copy: () => undefined,
     secret_delete: () => undefined,
     preferences_get: () => ({ ...prefs }),
@@ -235,33 +235,33 @@ export function install() {
     keymap_set: (a) => void (keymap = a.value),
 
     ssh_config_preview: async () => (await wait(150), [
-      { alias: "bastion", hostName: "bastion.exemplo.com.br", port: 22, user: "victor", identityFile: "~/.ssh/id_ed25519", proxyJump: [], ignored: [] },
-      { alias: "fila-01", hostName: "10.20.0.31", port: 22, user: "deploy", identityFile: "~/.ssh/deploy", proxyJump: ["bastion"], ignored: ["ControlMaster", "ControlPath"] },
+      { alias: "bastion", hostName: "bastion.example.com", port: 22, user: "alex", identityFile: "~/.ssh/id_ed25519", proxyJump: [], ignored: [] },
+      { alias: "queue-01", hostName: "10.20.0.31", port: 22, user: "deploy", identityFile: "~/.ssh/deploy", proxyJump: ["bastion"], ignored: ["ControlMaster", "ControlPath"] },
       { alias: "cache-01", hostName: "10.20.0.41", port: 2200, user: "deploy", identityFile: null, proxyJump: ["bastion"], ignored: [] },
     ]),
-    ssh_config_import: (a) => a.aliases.map((alias: string) => save("host", { ...db.host[0], id: "", name: alias, address: `${alias}.exemplo.com.br`, groupId: null, identityId: null, environment: "none", favorite: false })),
+    ssh_config_import: (a) => a.aliases.map((alias: string) => save("host", { ...db.host[0], id: "", name: alias, address: `${alias}.example.com`, groupId: null, identityId: null, environment: "none", favorite: false })),
     import_preview: async (a) => {
       await wait(150);
       if (params.has("noimport") && !a.path) fail("notFound", "not found: data-sources.json");
       const entry = (e: Partial<ImportEntry> & Pick<ImportEntry, "id" | "name" | "target">): ImportEntry => ({ folder: null, via: [], password: "saved", unsupported: null, ignored: [], exists: false, ...e });
       return a.source === "winscp"
-        ? { path: a.path ?? "C:\\Users\\victor\\AppData\\Roaming\\WinSCP.ini", entries: [
-            entry({ id: "w1", name: "loja-web", folder: "Clientes / Loja", target: "deploy@203.0.113.10:22" }),
-            entry({ id: "w2", name: "loja-interno", folder: "Clientes / Loja", target: "root@10.0.0.5:22", via: ["deploy@203.0.113.10:22"], ignored: ["Proxy"] }),
-            entry({ id: "w3", name: "site-antigo", target: "ftp://site@ftp.exemplo.com.br:21", password: "saved" }),
-            entry({ id: "w5", name: "backup-nuvem", target: "chave@s3.exemplo.com.br:443", unsupported: "S3" }),
+        ? { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\WinSCP.ini", entries: [
+            entry({ id: "w1", name: "shop-web", folder: "Clients / Shop", target: "deploy@203.0.113.10:22" }),
+            entry({ id: "w2", name: "shop-internal", folder: "Clients / Shop", target: "root@10.0.0.5:22", via: ["deploy@203.0.113.10:22"], ignored: ["Proxy"] }),
+            entry({ id: "w3", name: "old-site", target: "ftp://site@ftp.example.com:21", password: "saved" }),
+            entry({ id: "w5", name: "cloud-backup", target: "key@s3.example.com:443", unsupported: "S3" }),
             entry({ id: "w4", name: "web-01", target: "deploy@web-01:22", exists: true }),
           ] }
-        : { path: a.path ?? "C:\\Users\\victor\\AppData\\Roaming\\DBeaverData", entries: [
-            entry({ id: "d1", name: "relatorios", folder: "Clientes", target: "leitura@db.exemplo.com.br:5432/relatorios" }),
-            entry({ id: "d2", name: "legado", target: "root@localhost:3306", via: ["bob@gw.exemplo.com.br:22"], password: "unreadable" }),
+        : { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\DBeaverData", entries: [
+            entry({ id: "d1", name: "reports", folder: "Clients", target: "readonly@db.example.com:5432/reports" }),
+            entry({ id: "d2", name: "legacy", target: "root@localhost:3306", via: ["bob@gw.example.com:22"], password: "unreadable" }),
             entry({ id: "d3", name: "erp", target: "erp@10.0.0.9:1521", unsupported: "oracle_thin" }),
           ] };
     },
     import_run: (a) => {
       for (const id of a.ids) {
-        if (a.source === "winscp") save("host", { ...db.host[0], id: "", name: `importado-${id}`, groupId: null, identityId: null, favorite: false });
-        else save("dbConnection", { ...db.dbConnection[0], id: "", name: `importado-${id}`, hostId: null, favorite: false });
+        if (a.source === "winscp") save("host", { ...db.host[0], id: "", name: `imported-${id}`, groupId: null, identityId: null, favorite: false });
+        else save("dbConnection", { ...db.dbConnection[0], id: "", name: `imported-${id}`, hostId: null, favorite: false });
       }
       return a.source === "winscp" ? { hosts: a.ids.length, databases: 0 } : { hosts: 0, databases: a.ids.length };
     },
@@ -280,7 +280,7 @@ export function install() {
       if (source.type === "ssh") await connect(source.hostId);
       const host = source.type === "ssh" ? db.host.find((h) => h.id === source.hostId) : undefined;
       const id = ids();
-      const prompt = host ? `${G}${host.username}@${host.name}${X}:${B}~/app${X}$ ` : `${B}PS C:\\Users\\victor>${X} `;
+      const prompt = host ? `${G}${host.username}@${host.name}${X}:${B}~/app${X}$ ` : `${B}PS C:\\Users\\alex>${X} `;
       terminals.set(id, { send: sender(a.channel), line: "", prompt, sent: 0, acked: 0 });
       say(id, host ? `Last login: Wed Nov 18 14:02:11 2026 from 10.8.0.4\r\n${prompt}` : prompt);
       return id;
@@ -385,7 +385,7 @@ export function install() {
         const W = (path: string, hostId = "h-web1"): FileRef => ({ side: { type: "remote", hostId }, path: `${REMOTE_HOME}/${path}` });
         for (const t of [
           make({ source: L("composer.json"), target: W("composer.json") }, { state: "done", doneBytes: 2104, totalBytes: 2104 }),
-          make({ source: L("storage"), target: W("storage") }, { state: "failed", error: { code: "permissionDenied", message: "/var/www/loja/storage: permission denied", detail: null } }),
+          make({ source: L("storage"), target: W("storage") }, { state: "failed", error: { code: "permissionDenied", message: "/var/www/shop/storage: permission denied", detail: null } }),
           make({ source: W("backup-2026-11-17.sql.gz"), target: L("backup-2026-11-17.sql.gz") }, { state: "paused", totalBytes: 418_220_114, doneBytes: 171_000_000 }),
           make({ source: L("deploy.sh"), target: W("deploy.sh") }, { state: "conflict", totalBytes: 1490 }),
           make({ source: L("public"), target: W("public", "h-web2") }, { state: "paused", totalBytes: 88_400_000, doneBytes: 51_200_000, totalFiles: 1240, doneFiles: 702 }),
@@ -417,8 +417,8 @@ export function install() {
     },
     db_close: (a) => void sessions.delete(a.sessionId),
     db_children: async (a) => (await wait(60), children(a.path)),
-    db_completion: () => ["clientes", "cupons", "estoque", "eventos", "itens_pedido", "pagamentos", "pedidos", "produtos"].map((name) => ({ schema: "public", name, columns: PEDIDOS.map((c) => c.name) })),
-    db_ddl: () => "CREATE TABLE public.pedidos (\n  id bigint PRIMARY KEY,\n  cliente varchar(120) NOT NULL,\n  status varchar(20) NOT NULL,\n  total numeric(12, 2) NOT NULL\n);",
+    db_completion: () => ["customers", "coupons", "stock", "events", "order_items", "payments", "orders", "products"].map((name) => ({ schema: "public", name, columns: ORDERS.map((c) => c.name) })),
+    db_ddl: () => "CREATE TABLE public.orders (\n  id bigint PRIMARY KEY,\n  customer varchar(120) NOT NULL,\n  status varchar(20) NOT NULL,\n  total numeric(12, 2) NOT NULL\n);",
     db_inspect: (a) => dangersOf(a.sql),
     db_execute: (a) => {
       const id = ids();
@@ -428,18 +428,18 @@ export function install() {
         for (const [index, sql] of list.entries()) {
           send({ type: "statement", index, sql });
           const last = index === list.length - 1;
-          if (/\berro\b/i.test(sql)) {
-            send({ type: "failed", index, error: { code: "database", message: 'relation "erro" does not exist', detail: "SQLSTATE 42P01, position 15" } });
+          if (/\bbroken\b/i.test(sql)) {
+            send({ type: "failed", index, error: { code: "database", message: 'relation "broken" does not exist', detail: "SQLSTATE 42P01, position 15" } });
             return send({ type: "finished" });
           }
           if (/^(select|with)\b/i.test(sql)) {
-            send({ type: "columns", index, columns: PEDIDOS, editable: /\bpedidos\b/i.test(sql) ? { table: { schema: "public", name: "pedidos" }, keyColumns: ["id"] } : null });
+            send({ type: "columns", index, columns: ORDERS, editable: /\borders\b/i.test(sql) ? { table: { schema: "public", name: "orders" }, keyColumns: ["id"] } : null });
             const q: Query = { send, sql, at: 0, total: totalFor(sql), size: params.has("all") ? 1e9 : a.pageSize, index };
             if (last) {
               queries.set(id, q);
               return page(id);
             }
-            send({ type: "rows", index, rows: Array.from({ length: 20 }, (_, i) => pedido(i)) });
+            send({ type: "rows", index, rows: Array.from({ length: 20 }, (_, i) => order(i)) });
             send({ type: "statementDone", index, rowsAffected: 0, rowsReturned: 20, elapsedMs: 12 });
           } else send({ type: "statementDone", index, rowsAffected: 3, rowsReturned: 0, elapsedMs: 9 });
         }
@@ -455,16 +455,16 @@ export function install() {
       q?.send({ type: "failed", index: q.index, error: { code: "cancelled", message: "", detail: null } });
       q?.send({ type: "finished" });
     },
-    db_explain: async () => (await wait(150), "Limit  (cost=0.43..18.21 rows=100 width=96)\n  ->  Index Scan Backward using pedidos_criado_em_idx on pedidos  (cost=0.43..32714.10 rows=184213 width=96)\n        Filter: ((status)::text = 'pago'::text)"),
+    db_explain: async () => (await wait(150), "Limit  (cost=0.43..18.21 rows=100 width=96)\n  ->  Index Scan Backward using orders_created_at_idx on orders  (cost=0.43..32714.10 rows=184213 width=96)\n        Filter: ((status)::text = 'paid'::text)"),
     db_preview_edits: (a) => (a.edits as RowEdit[]).map((e) => {
       const where = "key" in e ? e.key.map((k) => `"${k.column}" = ${quote(k.value)}`).join(" AND ") : "";
-      if (e.type === "delete") return `DELETE FROM "public"."pedidos" WHERE ${where};`;
-      if (e.type === "insert") return `INSERT INTO "public"."pedidos" (${e.values.map((v) => `"${v.column}"`).join(", ")}) VALUES (${e.values.map((v) => quote(v.value)).join(", ")});`;
-      return `UPDATE "public"."pedidos" SET ${e.changes.map((c) => `"${c.column}" = ${quote(c.value)}`).join(", ")} WHERE ${where};`;
+      if (e.type === "delete") return `DELETE FROM "public"."orders" WHERE ${where};`;
+      if (e.type === "insert") return `INSERT INTO "public"."orders" (${e.values.map((v) => `"${v.column}"`).join(", ")}) VALUES (${e.values.map((v) => quote(v.value)).join(", ")});`;
+      return `UPDATE "public"."orders" SET ${e.changes.map((c) => `"${c.column}" = ${quote(c.value)}`).join(", ")} WHERE ${where};`;
     }),
     db_apply_edits: async (a) => (await wait(200), a.edits.length),
     db_export: (a) => job(a, "rows", 1842),
-    db_csv_preview: () => ({ delimiter: ";", rows: [["cliente", "status", "total", "obs"], ["Ana Lima", "pago", "129.90", ""], ["Caio Reis", "enviado", "54.00", "frágil"], ["Lia Prado", "pago", "310.45", ""]] }),
+    db_csv_preview: () => ({ delimiter: ";", rows: [["customer", "status", "total", "obs"], ["Ana Lima", "paid", "129.90", ""], ["Caio Reis", "shipped", "54.00", "fragile"], ["Lia Prado", "paid", "310.45", ""]] }),
     db_csv_import: async (a) => (await job(a, "rows", 1200), 1200),
     db_history: (a) => history.filter((h) => (!a.connectionId || h.connectionId === a.connectionId) && h.sql.includes(a.search)).slice(0, a.limit),
     db_history_clear: () => void (history.length = 0),
@@ -484,12 +484,12 @@ export function install() {
     },
     sync_set_include_secrets: (a) => setSync({ includeSecrets: a.enabled }),
     sync_devices: () => [
-      { id: "dev-1", name: "Desktop de Victor", platform: "Windows 11", lastSeen: now, current: true },
-      { id: "dev-2", name: "MacBook de Victor", platform: "macOS 26", lastSeen: now - 7_200_000, current: false },
+      { id: "dev-1", name: "Alex's desktop", platform: "Windows 11", lastSeen: now, current: true },
+      { id: "dev-2", name: "Alex's MacBook", platform: "macOS 26", lastSeen: now - 7_200_000, current: false },
       { id: "dev-3", name: "thinkpad", platform: "Ubuntu 26.04", lastSeen: now - 21 * 86_400_000, current: false },
     ],
     sync_remove_device: () => undefined,
-    sync_rotate_key: (a) => a.password === "errada" && fail("wrongPassword"),
+    sync_rotate_key: (a) => a.password === "wrong" && fail("wrongPassword"),
     sync_conflicts: () => (params.has("empty") ? [] : conflicts),
     sync_restore_conflict: (a) => void (conflicts = conflicts.filter((c) => c.id !== a.id)),
     sync_dismiss_conflict: (a) => void (conflicts = conflicts.filter((c) => c.id !== a.id)),
@@ -509,8 +509,8 @@ export function install() {
     "plugin:window|destroy": () => undefined,
     "plugin:app|version": () => "0.1.0",
     "plugin:updater|check": () => wait(300).then(() => null),
-    "plugin:dialog|open": (a) => (a.options.directory ? "C:\\Users\\victor\\Sync" : "C:\\Users\\victor\\arquivo.csv"),
-    "plugin:dialog|save": (a) => `C:\\Users\\victor\\${a.options.defaultPath ?? "arquivo"}`,
+    "plugin:dialog|open": (a) => (a.options.directory ? "C:\\Users\\alex\\Sync" : "C:\\Users\\alex\\file.csv"),
+    "plugin:dialog|save": (a) => `C:\\Users\\alex\\${a.options.defaultPath ?? "file"}`,
     "plugin:clipboard-manager|write_text": (a) => void (clipboard = a.text),
     "plugin:clipboard-manager|read_text": () => clipboard,
     "plugin:opener|open_url": () => undefined,

@@ -1,9 +1,9 @@
-//! Identificadores, literais e classes de tipo de cada dialeto.
+//! Identifiers, literals and type classes of each dialect.
 use crate::lexer::Flavor;
 use hostdeck_core::model::DbDriver;
 use hostdeck_core::{Error, Result};
 
-/// O que importa de um tipo para montar um literal.
+/// What matters about a type to build a literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Class {
     Integer,
@@ -13,7 +13,7 @@ pub(crate) enum Class {
     Binary,
     Text,
     Json,
-    /// SQLite sem afinidade: cada célula tem o próprio tipo.
+    /// SQLite without affinity: each cell has its own type.
     Untyped,
 }
 
@@ -35,7 +35,7 @@ pub(crate) fn qualified(schema: Option<&str>, name: &str, driver: DbDriver) -> S
 
 pub(crate) fn quote_text(value: &str, flavor: Flavor) -> String {
     if flavor.driver == DbDriver::Sqlite && value.contains('\0') {
-        // O SQLite encerra o SQL no primeiro NUL.
+        // SQLite ends the SQL at the first NUL.
         return format!("CAST(X'{}' AS TEXT)", &hex(value.as_bytes())[2..]);
     }
     let quoted = value.replace('\'', "''");
@@ -44,7 +44,7 @@ pub(crate) fn quote_text(value: &str, flavor: Flavor) -> String {
     }
     match flavor.driver {
         DbDriver::Mysql if flavor.backslash => format!("'{}'", quoted.replace('\\', "\\\\")),
-        // E'...' vale com qualquer standard_conforming_strings.
+        // E'...' works with any standard_conforming_strings.
         DbDriver::Postgres => format!("E'{}'", quoted.replace('\\', "\\\\")),
         _ => format!("'{quoted}'"),
     }
@@ -61,7 +61,7 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
     out
 }
 
-/// Dígitos de um valor `0x...` bem formado.
+/// Digits of a well-formed `0x...` value.
 fn hex_digits(value: &str) -> Option<&str> {
     let d = value
         .strip_prefix("0x")
@@ -88,7 +88,7 @@ pub(crate) fn is_number(v: &str) -> bool {
         && exponent.is_none_or(is_integer)
 }
 
-/// Literal SQL de uma célula em texto. Recusa valores que o servidor converteria em silêncio.
+/// SQL literal of a cell given as text. Refuses values the server would silently convert.
 pub(crate) fn literal(
     value: Option<&str>,
     class: Class,
@@ -105,7 +105,7 @@ pub(crate) fn literal(
     };
     match flavor.driver {
         DbDriver::Postgres => {
-            // Literal sem tipo: o servidor lê com a precisão do tipo da coluna.
+            // Untyped literal: the server reads it with the precision of the column's type.
             if v.contains('\0') {
                 return bad("PostgreSQL text (contains a NUL character)");
             }
@@ -139,7 +139,7 @@ pub(crate) fn literal(
         DbDriver::Sqlite => {
             let numeric = |v: &str| {
                 if is_integer(v) {
-                    // Fora de i64 o SQLite guardaria um REAL aproximado.
+                    // Outside i64, SQLite would store an approximate REAL.
                     return v.parse::<i64>().ok().map(|_| v.to_owned());
                 }
                 is_number(v).then(|| v.to_owned())
@@ -155,7 +155,7 @@ pub(crate) fn literal(
                     if let Some(d) = hex_digits(v) {
                         return Ok(format!("X'{d}'"));
                     }
-                    // Só a forma canônica: "007" é texto.
+                    // Only the canonical form: "007" is text.
                     match v.parse::<i64>() {
                         Ok(n) if n.to_string() == v => Ok(v.to_owned()),
                         _ => Ok(quote_text(v, flavor)),
@@ -167,7 +167,7 @@ pub(crate) fn literal(
     }
 }
 
-/// Classe a partir do nome do tipo declarado.
+/// Class from the declared type name.
 pub(crate) fn class_of(type_name: &str, driver: DbDriver) -> Class {
     let t = type_name.to_ascii_uppercase();
     let base = t.split(['(', ' ']).next().unwrap_or("");
@@ -201,7 +201,7 @@ pub(crate) fn class_of(type_name: &str, driver: DbDriver) -> Class {
                 _ => Class::Text,
             }
         }
-        // Regras de afinidade: https://sqlite.org/datatype3.html#determination_of_column_affinity
+        // Affinity rules: https://sqlite.org/datatype3.html#determination_of_column_affinity
         DbDriver::Sqlite => {
             let has = |s: &str| t.contains(s);
             if has("INT") {
@@ -221,7 +221,7 @@ pub(crate) fn class_of(type_name: &str, driver: DbDriver) -> Class {
     }
 }
 
-/// Menor texto que volta ao mesmo valor, no estilo dos servidores.
+/// Shortest text that converts back to the same value, in the style of the servers.
 pub(crate) fn float_text(plain: String, scientific: String, magnitude: f64) -> String {
     if magnitude == 0.0 || (1e-5..1e15).contains(&magnitude) {
         plain

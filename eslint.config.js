@@ -30,7 +30,7 @@ export default ts.config(
       "@typescript-eslint/no-dynamic-delete": "off",
       "vue/multi-word-component-names": "off",
       "vue/require-default-prop": "off",
-      // Formatação de template: sem formatador no projeto, só ruído.
+      // Template formatting: with no formatter in the project, just noise.
       "vue/max-attributes-per-line": "off",
       "vue/singleline-html-element-content-newline": "off",
       "vue/multiline-html-element-content-newline": "off",
@@ -42,8 +42,8 @@ export default ts.config(
     },
   },
   {
-    // O typescript-eslint não resolve o tipo de componentes `.vue` importados e os trata como erro.
-    // O `vue-tsc` estrito cobre `any` implícito nesses arquivos.
+    // typescript-eslint does not resolve the type of imported `.vue` components and treats them as
+    // errors. The strict `vue-tsc` covers implicit `any` in those files.
     files: ["**/*.vue", "src/main.ts"],
     rules: {
       "@typescript-eslint/no-unsafe-argument": "off",
@@ -54,7 +54,7 @@ export default ts.config(
       "@typescript-eslint/no-redundant-type-constituents": "off",
     },
   },
-  // `invoke<void>` é como o contrato declara comandos sem retorno.
+  // `invoke<void>` is how the contract declares commands without a return value.
   { files: ["src/ipc/commands.ts"], rules: { "@typescript-eslint/no-invalid-void-type": "off" } },
   { files: ["**/*.mjs", "**/*.js"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
 );

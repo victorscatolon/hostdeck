@@ -1,4 +1,4 @@
-//! Leitura e gravação de texto para o editor do app.
+//! Reading and writing text for the app's editor.
 use crate::copy::{CopyJob, Counters, Partials, Progress, budget, read_all, sha256};
 use crate::endpoint::{Endpoint, Reader};
 use hostdeck_core::files::{FileVersion, TextFile};
@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use tokio_util::sync::CancellationToken;
 
-/// Maior arquivo que o editor de texto abre ou grava.
+/// Largest file the text editor opens or saves.
 pub const MAX_TEXT_BYTES: u64 = 10 * 1024 * 1024;
 
 pub(crate) async fn read(endpoint: &Endpoint, path: &str) -> Result<TextFile> {
@@ -51,7 +51,7 @@ pub(crate) async fn write(
     );
     let job = CopyJob {
         reader: Reader::Memory(Arc::new(data)),
-        // Cada gravação usa um temporário próprio.
+        // Each write uses its own temporary.
         source_key: &hostdeck_core::new_id(),
         target: endpoint,
         path,
@@ -83,7 +83,7 @@ pub(crate) async fn write(
     })
 }
 
-/// Apaga os parciais de uma cópia que não será retomada.
+/// Deletes the partials of a copy that will not be resumed.
 pub(crate) async fn discard(endpoint: &Endpoint, partials: &Partials) {
     let left: Vec<_> = crate::sftp::lock(partials).drain().collect();
     for (_, partial) in left {

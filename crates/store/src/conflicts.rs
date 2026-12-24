@@ -28,7 +28,7 @@ impl Drop for Saved {
     }
 }
 
-/// Determinístico: a mesma perda entregue de novo não reaparece depois de descartada.
+/// Deterministic: the same loss delivered again does not reappear after being dismissed.
 fn conflict_id(kind: &str, id: &str, lost: &Lost) -> String {
     let at = &lost.cell.at;
     let mut hash = Sha256::new();
@@ -68,7 +68,7 @@ impl Writer<'_> {
         }
         for item in lost {
             let id = conflict_id(kind, entity, &item);
-            // De uma sequência do mesmo autor só interessa a última versão perdida.
+            // From a sequence by the same author only the last lost version matters.
             let superseded = open.iter().any(|(_, s)| {
                 s.field == item.field
                     && s.at > item.cell.at
@@ -118,7 +118,7 @@ impl Writer<'_> {
         Ok(())
     }
 
-    /// Apaga o conteúdo e mantém o id, para não ser registrado outra vez.
+    /// Deletes the content and keeps the id, so that it is not recorded again.
     async fn close_conflict(&mut self, id: &str) -> Result<bool> {
         let changed = sqlx::query(
             "UPDATE conflicts SET dismissed = 1, data = x'' WHERE id = ? AND dismissed = 0",
@@ -142,8 +142,8 @@ fn display_name(record: Option<&Change>, id: &str) -> String {
 }
 
 impl Store {
-    /// Conflitos em aberto, do mais recente ao mais antigo. Vencedor `null` indica que o registro
-    /// foi excluído; valores de segredos nunca são devolvidos.
+    /// Open conflicts, from the most recent to the oldest. A `null` winner means the record was
+    /// deleted; values of secrets are never returned.
     pub async fn conflicts(&self) -> Result<Vec<SyncConflict>> {
         self.unlocked()?;
         let rows = sqlx::query(
@@ -158,7 +158,7 @@ impl Store {
             let kind: String = row.try_get(1).map_err(db)?;
             let entity_id: String = row.try_get(2).map_err(db)?;
             let data: Vec<u8> = row.try_get(3).map_err(db)?;
-            // Tipo de uma versão mais nova: fica guardado até o app saber exibi-lo.
+            // Type from a newer version: kept until the app knows how to display it.
             let Some(kind) = EntityKind::parse(&kind) else {
                 continue;
             };
@@ -189,7 +189,7 @@ impl Store {
         Ok(out)
     }
 
-    /// Regrava a versão perdedora como uma edição nova. Se o registro tinha sido excluído, volta.
+    /// Writes the losing version back as a new edit. If the record had been deleted, it returns.
     pub async fn restore_conflict(&self, id: &str) -> Result<()> {
         let mut w = self.writer().await?;
         let row = sqlx::query(

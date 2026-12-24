@@ -1,55 +1,55 @@
 # Design
 
-A metáfora é o deck: hosts em cartões, com as ações sempre no mesmo lugar. O painel é calmo e denso; a cor aparece
-quando significa algo. Os valores estão em `src/styles/tokens.css` e o contraste AA é conferido em
+The metaphor is the deck: hosts on cards, with the actions always in the same place. The panel is calm and dense; colour
+appears when it means something. The values are in `src/styles/tokens.css` and AA contrast is checked in
 `src/test/tokens.test.ts`.
 
-## Cor
+## Colour
 
-| Token | Claro | Escuro | Uso |
+| Token | Light | Dark | Use |
 |---|---|---|---|
-| `bg` | `#f5f8f8` | `#0f1516` | Área de trabalho |
-| `panel` | `#ebf0f0` | `#141c1d` | Barras lateral, de abas e de status, rodapés |
-| `raised` | `#ffffff` | `#1a2425` | Cartões, campos, menus |
-| `hover` | `#dfe7e7` | `#233031` | Ponteiro sobre item, seleção neutra |
-| `line` | `#d0dada` | `#29383a` | Divisórias decorativas |
-| `edge` | `#76878a` | `#647a7d` | Contorno de controles (3:1) |
-| `text` | `#152022` | `#e2eaea` | Texto principal |
-| `muted` | `#435356` | `#a5b5b7` | Texto secundário |
-| `faint` | `#55666a` | `#84989b` | Metadados, ainda em 4,5:1 |
-| `accent` | `#0a6e61` | `#4dbdab` | Ação principal, foco, seleção, conectado |
-| `danger` | `#b0261f` | `#f08279` | Erro e ação destrutiva |
-| `prod-mark` | `#d98a12` | `#d98a12` | Produção |
+| `bg` | `#f5f8f8` | `#0f1516` | Work area |
+| `panel` | `#ebf0f0` | `#141c1d` | Side, tab and status bars, footers |
+| `raised` | `#ffffff` | `#1a2425` | Cards, fields, menus |
+| `hover` | `#dfe7e7` | `#233031` | Pointer over an item, neutral selection |
+| `line` | `#d0dada` | `#29383a` | Decorative dividers |
+| `edge` | `#76878a` | `#647a7d` | Outline of controls (3:1) |
+| `text` | `#152022` | `#e2eaea` | Main text |
+| `muted` | `#435356` | `#a5b5b7` | Secondary text |
+| `faint` | `#55666a` | `#84989b` | Metadata, still at 4.5:1 |
+| `accent` | `#0a6e61` | `#4dbdab` | Main action, focus, selection, connected |
+| `danger` | `#b0261f` | `#f08279` | Error and destructive action |
+| `prod-mark` | `#d98a12` | `#d98a12` | Production |
 
-- Verde-azulado é a única cor de destaque. Vermelho só para perigo; âmbar só para produção.
-- Produção tem três marcas: faixa listrada no topo do cartão, da aba e do painel, selo `PROD` e bloco na barra de status.
-  A listra permite reconhecê-la sem distinguir cores.
-- As sete cores de tag (`tag-*`) são escolha do usuário e nunca indicam estado.
-- `syn-*` colore código, no editor e no SQL.
+- Teal is the only accent colour. Red only for danger; amber only for production.
+- Production has three marks: a striped band at the top of the card, tab and pane, a `PROD` badge and a block in the status
+  bar. The stripe makes it recognisable without telling colours apart.
+- The seven tag colours (`tag-*`) are the user's choice and never indicate state.
+- `syn-*` colours code, in the editor and in SQL.
 
-## Tipografia
+## Typography
 
-IBM Plex Sans na interface e JetBrains Mono em código, endereços e caminhos. As duas vão embutidas.
+IBM Plex Sans in the UI and JetBrains Mono for code, addresses and paths. Both are embedded.
 
-| Token | Tamanho/linha | Uso |
+| Token | Size/line | Use |
 |---|---|---|
-| `2xs` | 11/14 | Selos, permissões |
-| `xs` | 12/16 | Metadados, dicas |
-| `sm` | 13/18 | Padrão da interface |
-| `base` | 14/20 | Título de diálogo e de seção |
-| `lg`, `xl` | 17/24, 22/28 | Telas do cofre |
+| `2xs` | 11/14 | Badges, permissions |
+| `xs` | 12/16 | Metadata, hints |
+| `sm` | 13/18 | UI default |
+| `base` | 14/20 | Dialog and section titles |
+| `lg`, `xl` | 17/24, 22/28 | Vault screens |
 
-## Forma e espaço
+## Shape and space
 
-- Raios: 3 px em selos, 5 px em controles, 8 px em diálogos. Passo de 4 px.
-- Alturas: 28 px em controles, 24 a 26 px em linhas de lista, 34 px em barras.
-- Separação por linha e tom. A sombra (`--shadow`) só existe em menus e diálogos. Sem cartão dentro de cartão.
+- Radii: 3 px on badges, 5 px on controls, 8 px on dialogs. 4 px step.
+- Heights: 28 px on controls, 24 to 26 px on list rows, 34 px on bars.
+- Separation by line and tone. The shadow (`--shadow`) only exists in menus and dialogs. No cards inside cards.
 
-## Comportamento
+## Behaviour
 
-- Foco visível de 2 px em `accent` em todo controle. Diálogos focam o primeiro campo ou a ação segura.
-- Movimento curto e funcional; `prefers-reduced-motion` o remove.
-- Todo vazio, espera e erro é desenhado. O erro diz o que houve e o que fazer, por `ErrorCode`, com a mensagem técnica
-  à parte.
-- Ação irreversível pede confirmação. SQL destrutivo exige digitar o nome do objeto.
-- Texto novo entra em `src/i18n/pt-BR.ts` e `en.ts`; um teste confere a paridade.
+- Visible 2 px focus in `accent` on every control. Dialogs focus the first field or the safe action.
+- Short, functional motion; `prefers-reduced-motion` removes it.
+- Every empty, waiting and error state is designed. The error says what happened and what to do, by `ErrorCode`, with the
+  technical message apart.
+- An irreversible action asks for confirmation. Destructive SQL requires typing the object's name.
+- New text goes into `src/i18n/en.ts` and `pt-BR.ts`; a test checks parity. English is the default language.

@@ -2,26 +2,26 @@
 import type { ImportPassword } from "./ImportPassword";
 
 /**
- * O que a interface mostra antes de importar. Segredos nunca vêm aqui.
+ * What the UI shows before importing. Secrets never come here.
  */
 export type ImportEntry = { id: string, name: string, folder: string | null, 
 /**
- * Endereço resumido, como `usuario@host:22`, ou o arquivo do SQLite.
+ * Condensed address, such as `user@host:22`, or the SQLite file.
  */
 target: string, 
 /**
- * Servidores SSH no caminho, do mais próximo ao mais distante.
+ * SSH servers along the way, from the nearest to the farthest.
  */
 via: Array<string>, password: ImportPassword, 
 /**
- * Protocolo ou driver que o Hostdeck não atende; a entrada não pode ser importada.
+ * Protocol or driver Hostdeck does not support; the entry cannot be imported.
  */
 unsupported: string | null, 
 /**
- * Opções presentes na origem e sem equivalente aqui.
+ * Options present in the source with no equivalent here.
  */
 ignored: Array<string>, 
 /**
- * Já há um cadastro com o mesmo destino.
+ * There is already an entry with the same destination.
  */
 exists: boolean, };

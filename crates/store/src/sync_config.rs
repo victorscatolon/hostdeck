@@ -2,8 +2,8 @@ use hostdeck_core::sync::SyncProviderConfig;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::json;
 
-/// `SyncProviderConfig` não implementa `Serialize` de propósito (tem segredos). Este invólucro
-/// existe só para gravá-la dentro de um valor cifrado.
+/// `SyncProviderConfig` purposely does not implement `Serialize` (it has secrets). This wrapper
+/// exists only to store it inside an encrypted value.
 #[derive(Debug, Clone)]
 pub struct SavedSyncConfig(pub SyncProviderConfig);
 
@@ -86,7 +86,7 @@ mod tests {
         for config in all {
             let text = serde_json::to_string(&SavedSyncConfig(config.clone())).unwrap();
             let back: SavedSyncConfig = serde_json::from_str(&text).unwrap();
-            // `Debug` esconde o segredo, então compare também o JSON.
+            // `Debug` hides the secret, so compare the JSON as well.
             assert_eq!(format!("{:?}", back.0), format!("{config:?}"));
             assert_eq!(serde_json::to_string(&back).unwrap(), text);
         }

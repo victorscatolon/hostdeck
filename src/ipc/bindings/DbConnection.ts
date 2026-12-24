@@ -5,10 +5,10 @@ import type { TlsMode } from "./TlsMode";
 
 export type DbConnection = { id: string, name: string, driver: DbDriver, 
 /**
- * Host SSH do túnel. Com ele, `address` é resolvido a partir do servidor.
+ * SSH host of the tunnel. With it, `address` is resolved from the server.
  */
 hostId: string | null, address: string, port: number, username: string, passwordSecretId: string | null, database: string | null, 
 /**
- * Caminho local do arquivo SQLite.
+ * Local path of the SQLite file.
  */
 filePath: string | null, tls: TlsMode, caCertPath: string | null, readOnly: boolean, environment: Environment, color: string | null, favorite: boolean, tags: Array<string>, };

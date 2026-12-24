@@ -40,7 +40,7 @@ export const useEntities = defineStore("entities", () => {
     await Promise.all(KINDS.map((k) => reload(k)));
     loaded.value = true;
   }
-  /** Recarrega só os tipos editáveis entre os avisados pelo núcleo. */
+  /** Reloads only the editable types among those reported by the core. */
   const reloadKinds = (kinds: string[]) =>
     Promise.all(KINDS.filter((k) => kinds.includes(k)).map((k) => reload(k)));
 
@@ -70,7 +70,7 @@ export const useEntities = defineStore("entities", () => {
   const userOf = (host: Host) =>
     (host.identityId ? identityById.value.get(host.identityId)?.username : undefined) || host.username;
   const hostEnv = (id: string | null): Environment => (id && hostById.value.get(id)?.environment) || "none";
-  /** Um banco atrás de um host de produção também é produção. */
+  /** A database behind a production host is production too. */
   function dbEnv(id: string): Environment {
     const db = dbById.value.get(id);
     if (!db) return "none";

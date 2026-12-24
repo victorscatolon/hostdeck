@@ -1,5 +1,5 @@
-//! Análise do SQL antes de executar: perigos, somente leitura e o que a instrução faz.
-//! Uma instrução que o `sqlparser` não entende cai em uma leitura conservadora por tokens.
+//! Analysis of SQL before running it: dangers, read-only and what the statement does. A statement
+//! `sqlparser` does not understand falls back to a conservative token-based reading.
 use crate::lexer::{Flavor, Kind, Lexer, Splitter, Token};
 use hostdeck_core::db::{Danger, DangerKind};
 use hostdeck_core::model::DbDriver;
@@ -20,7 +20,7 @@ fn dialect(driver: DbDriver) -> &'static dyn Dialect {
     }
 }
 
-/// Instrução já lida, para as várias perguntas que o resto do crate faz sobre ela.
+/// Statement already read, for the various questions the rest of the crate asks about it.
 pub(crate) struct Parsed<'a> {
     pub src: &'a str,
     pub flavor: Flavor,
@@ -28,8 +28,8 @@ pub(crate) struct Parsed<'a> {
     ast: Option<Vec<Statement>>,
 }
 
-/// Reescreve sem comentários e com textos neutralizados, para que o `sqlparser` não possa
-/// divergir do servidor quanto a escapes, comentários aninhados e `/*! ... */`.
+/// Rewrites it without comments and with neutralised strings, so that `sqlparser` cannot diverge
+/// from the server on escapes, nested comments and `/*! ... */`.
 fn normalize(src: &str, tokens: &[Token], flavor: Flavor, keep_exec: bool) -> String {
     let mut out = String::with_capacity(src.len());
     let mut skipping = false;
@@ -49,7 +49,7 @@ fn normalize(src: &str, tokens: &[Token], flavor: Flavor, keep_exec: bool) -> St
             _ if skipping => continue,
             _ => {}
         }
-        // Operadores como `||` e `->>` precisam continuar colados.
+        // Operators such as `||` and `->>` must stay glued.
         if last_end != Some(t.start) && !out.is_empty() {
             out.push(' ');
         }
@@ -89,7 +89,8 @@ fn parse_sql(sql: &str, driver: DbDriver) -> Option<Vec<Statement>> {
         .filter(|s| !s.is_empty())
 }
 
-/// Palavras que, sozinhas no começo, não alteram dados mesmo quando o parser não as entende.
+/// Words that, alone at the start, do not change data even when the parser does not understand
+/// them.
 const HARMLESS: &[&str] = &[
     "SELECT",
     "WITH",
@@ -160,7 +161,7 @@ const HARMLESS: &[&str] = &[
     "REASSIGN",
 ];
 
-/// Definições guardam o corpo para depois; nada nele executa agora.
+/// Definitions store the body for later; nothing in it runs now.
 fn defines_routine(p: &Parsed) -> bool {
     p.first_is(&["CREATE"])
         && p.words().take(12).any(|w| {
@@ -210,7 +211,7 @@ impl<'a> Parsed<'a> {
         self.words().any(|w| w.eq_ignore_ascii_case(word))
     }
 
-    /// Primeira palavra, ignorando parênteses de `(SELECT ...)`.
+    /// First word, ignoring the parentheses of `(SELECT ...)`.
     pub fn first(&self) -> &'a str {
         self.code()
             .find(|t| t.kind != Kind::Punct)
@@ -222,7 +223,7 @@ impl<'a> Parsed<'a> {
         words.iter().any(|w| first.eq_ignore_ascii_case(w))
     }
 
-    /// Menção a uma variável em palavra, identificador ou texto.
+    /// Mention of a variable in a word, identifier or string.
     pub fn mentions(&self, name: &str) -> bool {
         self.code().any(|t| match t.kind {
             Kind::Word | Kind::QuotedIdent | Kind::Str | Kind::Dollar => t
@@ -246,7 +247,7 @@ impl<'a> Parsed<'a> {
         }
     }
 
-    /// SELECT/VALUES/TABLE puro: sem DML em CTE e sem INTO.
+    /// Pure SELECT/VALUES/TABLE: no DML in a CTE and no INTO.
     pub fn is_pure_query(&self) -> bool {
         match self.single() {
             Some(s @ Statement::Query(_)) => {
@@ -254,13 +255,13 @@ impl<'a> Parsed<'a> {
                 let _ = s.visit(&mut v);
                 !v.0
             }
-            // `TABLE x` sozinho não é aceito pelo parser.
+            // `TABLE x` alone is not accepted by the parser.
             None => self.first_is(&["TABLE"]) && !self.has_word("INTO") && !self.has_dml(),
             _ => false,
         }
     }
 
-    /// Pode devolver linhas: usado para buscar o cabeçalho de um resultado vazio.
+    /// May return rows: used to fetch the header of an empty result.
     pub fn may_return_rows(&self) -> bool {
         self.first_is(&[
             "SELECT", "WITH", "VALUES", "TABLE", "SHOW", "DESCRIBE", "DESC", "EXPLAIN", "PRAGMA",
@@ -268,7 +269,7 @@ impl<'a> Parsed<'a> {
         ]) || self.has_word("RETURNING")
     }
 
-    /// Efeito sobre a transação aberta: `Some(true)` abre, `Some(false)` encerra.
+    /// Effect on the open transaction: `Some(true)` opens, `Some(false)` ends.
     pub fn transaction_effect(&self) -> Option<bool> {
         if self.first_is(&["BEGIN"]) || (self.first_is(&["START"]) && self.has_word("TRANSACTION"))
         {
@@ -280,7 +281,7 @@ impl<'a> Parsed<'a> {
         ends.then(|| self.has_word("CHAIN") && !self.sequence(&["NO", "CHAIN"]))
     }
 
-    /// Cria estado que se perde com a conexão.
+    /// Creates state that is lost with the connection.
     pub fn changes_session(&self) -> bool {
         self.transaction_effect().is_some()
             || self.first_is(&[
@@ -291,7 +292,7 @@ impl<'a> Parsed<'a> {
             || self.has_word("set_config")
     }
 
-    /// `COPY ... FROM STDIN` usa um subprotocolo que o driver não fala nesta via.
+    /// `COPY ... FROM STDIN` uses a subprotocol the driver does not speak on this path.
     pub fn is_copy_stream(&self) -> bool {
         self.flavor.driver == DbDriver::Postgres
             && self.first_is(&["COPY"])
@@ -301,7 +302,8 @@ impl<'a> Parsed<'a> {
     pub fn dangers(&self) -> Vec<Danger> {
         let mut found = Vec::new();
         if defines_routine(self) {
-            // `CREATE ... ; DROP ...` no mesmo texto só passa se o parser vir uma instrução.
+            // `CREATE ... ; DROP ...` in the same text only passes if the parser sees one
+            // statement.
             if self.tokens.iter().any(|t| t.broken) {
                 found.push((DangerKind::Unparsed, self.first().to_uppercase()));
             }
@@ -312,7 +314,7 @@ impl<'a> Parsed<'a> {
                     .for_each(|s| statement_dangers(s, self, &mut found)),
                 None => self.scan(&mut found),
             }
-            // Comentário versionado pode ou não executar, conforme a versão do servidor.
+            // A versioned comment may or may not run, depending on the server version.
             if self.tokens.iter().any(|t| t.kind == Kind::ExecOpen) {
                 let bare = normalize(self.src, &self.tokens, self.flavor, false);
                 if !bare.trim().is_empty() {
@@ -335,14 +337,14 @@ impl<'a> Parsed<'a> {
                 });
             }
         }
-        // Já há algo concreto a confirmar: o aviso genérico só repetiria.
+        // There is already something concrete to confirm: the generic warning would only repeat it.
         if out.iter().any(|d| d.kind != DangerKind::Unparsed) {
             out.retain(|d| d.kind != DangerKind::Unparsed);
         }
         out
     }
 
-    /// Leitura por tokens para o que o parser não entende.
+    /// Token-based reading for what the parser does not understand.
     fn scan(&self, found: &mut Vec<(DangerKind, String)>) {
         let src = self.src;
         let toks: Vec<Token> = self.code().copied().collect();
@@ -352,7 +354,7 @@ impl<'a> Parsed<'a> {
         if toks.iter().any(|t| t.broken) {
             found.push(unparsed());
         }
-        // Corpo executado agora, dentro de um texto: DO $$...$$ e PREPARE s FROM '...'.
+        // Body executed now, inside a string: DO $$...$$ and PREPARE s FROM '...'.
         let runs_text = (self.first_is(&["DO"]) && self.flavor.driver == DbDriver::Postgres)
             || (self.first_is(&["PREPARE"]) && self.flavor.driver == DbDriver::Mysql)
             || (self.first_is(&["EXECUTE"]) && word(1, "IMMEDIATE"));
@@ -415,7 +417,7 @@ impl<'a> Parsed<'a> {
         let src = self.src;
         let toks: Vec<Token> = self.code().copied().collect();
         let word = |i: usize, w: &str| toks.get(i).is_some_and(|t| t.is_word(src, w));
-        // Nome após a palavra-chave, pulando ruído como FROM, ONLY e IF EXISTS.
+        // Name after the keyword, skipping noise such as FROM, ONLY and IF EXISTS.
         let name_after = |mut i: usize, noise: &[&str]| -> String {
             while noise.iter().any(|w| word(i, w)) {
                 i += 1;
@@ -459,7 +461,7 @@ impl<'a> Parsed<'a> {
             }
             let previous = |ws: &[&str]| i > 0 && ws.iter().any(|w| word(i - 1, w));
             let call = toks.get(i + 1).is_some_and(|n| n.is_punct(src, "("));
-            // `t.update` e `AS drop` são nomes.
+            // `t.update` and `AS drop` are names.
             if previous(&["AS"]) || (i > 0 && toks[i - 1].is_punct(src, ".")) {
                 continue;
             }
@@ -549,8 +551,9 @@ impl<'a> Parsed<'a> {
         }
     }
 
-    /// Recusa o que não é leitura. A sessão do banco impõe o mesmo; isto dá o erro claro e
-    /// fecha o que ela não cobre (desligar o modo, gravar arquivos, DDL com commit implícito).
+    /// Refuses what is not a read. The database session enforces the same; this gives the clear
+    /// error and closes what it does not cover (turning the mode off, writing files, DDL with
+    /// implicit commit).
     pub fn check_read_only(&self) -> Result<()> {
         let deny = |why: &str| {
             Err(Error::new(
@@ -565,7 +568,7 @@ impl<'a> Parsed<'a> {
             return deny("a statement with an unterminated string or comment");
         }
         if self.tokens.iter().any(|t| t.kind == Kind::ExecOpen) {
-            // Vale tanto com o conteúdo quanto sem ele.
+            // Holds both with and without the content.
             let bare = normalize(self.src, &self.tokens, self.flavor, false);
             if !bare.trim().is_empty() {
                 Parsed::new(&bare, self.flavor).check_read_only()?;
@@ -700,7 +703,7 @@ impl<'a> Parsed<'a> {
         }
     }
 
-    /// SELECT simples de uma única tabela, candidato a edição.
+    /// Simple SELECT from a single table, candidate for editing.
     pub fn simple_select(&self) -> Option<SimpleSelect> {
         let Some(Statement::Query(q)) = self.single() else {
             return None;
@@ -776,7 +779,7 @@ impl<'a> Parsed<'a> {
         (table.len() <= 2).then_some(SimpleSelect { table, items })
     }
 
-    /// O Postgres dobra identificadores sem aspas para minúsculas.
+    /// Postgres folds unquoted identifiers to lowercase.
     fn fold(&self, i: &ast::Ident) -> String {
         if self.flavor.driver == DbDriver::Postgres && i.quote_style.is_none() {
             i.value.to_lowercase()
@@ -795,7 +798,7 @@ pub(crate) enum Projected {
 
 #[derive(Debug, Clone)]
 pub(crate) struct SimpleSelect {
-    /// `[tabela]` ou `[esquema, tabela]`.
+    /// `[table]` or `[schema, table]`.
     pub table: Vec<String>,
     pub items: Vec<Projected>,
 }
@@ -915,7 +918,7 @@ fn statement_dangers(top: &Statement, p: &Parsed, found: &mut Vec<(DangerKind, S
                         }
                     }
                 }
-                // Demais DROPs (função, trigger, extensão...) têm uma variante cada.
+                // The other DROPs (function, trigger, extension...) each have their own variant.
                 other => {
                     let text = other.to_string();
                     let mut words = text.split_whitespace();
@@ -942,23 +945,23 @@ fn statement_dangers(top: &Statement, p: &Parsed, found: &mut Vec<(DangerKind, S
             ControlFlow::Continue(())
         }
     }
-    // EXPLAIN sem ANALYZE não executa nada.
+    // EXPLAIN without ANALYZE runs nothing.
     if matches!(top, Statement::Explain { .. }) && !p.has_word("ANALYZE") {
         return;
     }
     let _ = top.visit(&mut V { found, parsed: p });
 }
 
-/// Valor de uma expressão quando não depende de linhas.
+/// Value of an expression when it does not depend on rows.
 #[derive(Debug, Clone, PartialEq)]
 enum Const {
     Bool(bool),
     Num(f64),
     Str(String),
     Null,
-    /// Constante para todas as linhas, mas de valor desconhecido aqui (`now() > '2020-01-01'`).
+    /// Constant for all rows, but of a value unknown here (`now() > '2020-01-01'`).
     Opaque,
-    /// Depende da linha.
+    /// Depends on the row.
     Row,
 }
 
@@ -967,7 +970,7 @@ impl Const {
         match self {
             Self::Bool(b) => Some(*b),
             Self::Num(n) => Some(*n != 0.0),
-            // O MySQL converte o prefixo numérico; texto não numérico é falso.
+            // MySQL converts the numeric prefix; non-numeric text is false.
             Self::Str(s) => s.trim().parse::<f64>().map(|n| n != 0.0).ok(),
             Self::Null => Some(false),
             Self::Opaque => Some(true),
@@ -984,7 +987,7 @@ impl Const {
     }
 }
 
-/// `true` quando a condição vale para toda linha, ou é uma constante que não se pode descartar.
+/// `true` when the condition holds for every row, or is a constant that cannot be ruled out.
 fn always_true(e: &Expr) -> bool {
     eval(e).truth() == Some(true)
 }
@@ -995,7 +998,7 @@ fn depends_on_row(e: &Expr) -> bool {
         type Break = ();
         fn pre_visit_expr(&mut self, e: &Expr) -> ControlFlow<()> {
             let row = match e {
-                // `@var` é constante durante a instrução.
+                // `@var` is constant during the statement.
                 Expr::Identifier(i) => !i.value.starts_with('@'),
                 Expr::CompoundIdentifier(p) => !p.first().is_some_and(|i| i.value.starts_with('@')),
                 Expr::Subquery(_) | Expr::Exists { .. } | Expr::MatchAgainst { .. } => true,
@@ -1031,7 +1034,7 @@ fn same(a: &Expr, b: &Expr) -> bool {
         Expr::CompoundIdentifier(p) => p.last().map(|i| i.value.to_lowercase()),
         _ => None,
     };
-    // `t.id = id`, mas não `a.id = b.id`.
+    // `t.id = id`, but not `a.id = b.id`.
     let bare = matches!(a, Expr::Identifier(_)) || matches!(b, Expr::Identifier(_));
     a == b || (bare && tail(a).is_some() && tail(a) == tail(b))
 }
@@ -1148,7 +1151,7 @@ fn eval(e: &Expr) -> Const {
             ..
         } => {
             match eval(pattern) {
-                // `coluna LIKE '%'` só exclui nulos.
+                // `column LIKE '%'` only excludes nulls.
                 Const::Str(p) if !p.is_empty() && p.chars().all(|c| c == '%') => {
                     flip(Const::Bool(true), *negated)
                 }
@@ -1161,7 +1164,7 @@ fn eval(e: &Expr) -> Const {
             }
         }
         Expr::Exists { subquery, negated } => {
-            // EXISTS (SELECT 1): sem FROM nem WHERE, sempre há uma linha.
+            // EXISTS (SELECT 1): without FROM or WHERE there is always a row.
             let always = matches!(subquery.body.as_ref(), SetExpr::Select(s)
                 if s.from.is_empty() && s.selection.as_ref().is_none_or(always_true) && s.having.is_none())
                 && subquery.limit_clause.is_none();
@@ -1286,14 +1289,14 @@ fn complementary(a: &Expr, b: &Expr) -> bool {
     pair(a, b) || pair(b, a)
 }
 
-/// Instruções do script que exigem confirmação digitada, na ordem em que aparecem.
+/// Statements of the script that require typed confirmation, in the order they appear.
 pub(crate) fn inspect(script: &str, flavor: Flavor) -> Vec<Danger> {
     let mut out: Vec<Danger> = Vec::new();
     let mut splitter = Splitter::new(script);
     while let Some(sql) = splitter.next(flavor) {
         let parsed = Parsed::new(sql, flavor);
         out.extend(parsed.dangers());
-        // Muda o léxico do resto do script: o que vem depois pode não ser o que parece.
+        // Changes the lexing of the rest of the script: what follows may not be what it seems.
         let relexes = parsed.first_is(&["SET"])
             && ((parsed.mentions("sql_mode")
                 && (parsed.mentions("NO_BACKSLASH_ESCAPES") || parsed.mentions("ANSI")))
@@ -1309,7 +1312,7 @@ pub(crate) fn inspect(script: &str, flavor: Flavor) -> Vec<Danger> {
     out
 }
 
-/// Confere os textos digitados. `Unparsed` só exige confirmação em produção.
+/// Checks the typed texts. `Unparsed` only requires confirmation in production.
 pub(crate) fn check_confirmations(
     dangers: &[Danger],
     typed: &[String],
@@ -1438,7 +1441,7 @@ mod tests {
         check(Mysql, "/*! DELETE FROM users */", &[(Del, "users")]);
         check(Mysql, "/*!50000 DROP TABLE users */", &[(Drop, "users")]);
         check(Mysql, "/*M!100000 DROP TABLE users */", &[(Drop, "users")]);
-        // Um servidor mais antigo ignora o WHERE.
+        // An older server ignores the WHERE.
         check(
             Mysql,
             "DELETE FROM users /*!99999 WHERE id = 1 */",
@@ -1737,7 +1740,7 @@ mod tests {
                 &[(Unparsed, "DELETE")],
             );
             check(d, "DELETE FROM users FROB GRR ZZ", &[(Del, "users")]);
-            check(d, "SELECT 'aberto", &[(Unparsed, "SELECT")]);
+            check(d, "SELECT 'open", &[(Unparsed, "SELECT")]);
         }
         check(
             Mysql,
@@ -1745,7 +1748,7 @@ mod tests {
             &[(Unparsed, "SET")],
         );
         check(Mysql, "SET sql_mode='STRICT_ALL_TABLES'", &[]);
-        // Aninhamento absurdo não pode estourar a pilha nem passar em branco.
+        // Absurd nesting must neither overflow the stack nor pass unnoticed.
         let deep = format!(
             "DELETE FROM users WHERE {}1{}",
             "(".repeat(5000),

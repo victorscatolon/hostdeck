@@ -1,4 +1,4 @@
-//! Edição de arquivo remoto em programa externo, com envio ao salvar.
+//! Editing a remote file in an external program, uploading on save.
 use crate::copy::{Copied, CopyJob, Counters, Partials, Progress, budget};
 use crate::endpoint::{Endpoint, blocking, path_text};
 use crate::files::{Files, cancellable};
@@ -20,21 +20,21 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 const PREFIX: &str = "hostdeck-edit-";
 const LOCK_FILE: &str = ".lock";
-/// Marca alteração salva e ainda não enviada; a pasta com ela nunca é apagada.
+/// Marks a change that was saved but not uploaded; a folder containing it is never deleted.
 const UNSENT: &str = ".unsent";
-/// Silêncio esperado após a última escrita do editor.
+/// Silence expected after the editor's last write.
 const DEBOUNCE: Duration = Duration::from_millis(400);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ExternalEditStatus {
     Uploaded,
-    /// Mudou no servidor; nada foi enviado. Ver [`ExternalEditor::upload`].
+    /// Changed on the server; nothing was uploaded. See [`ExternalEditor::upload`].
     RemoteChanged,
     Failed,
 }
 
-/// Mesmo formato do evento `files:external-edit` da interface.
+/// Same format as the UI's `files:external-edit` event.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExternalEditEvent {
@@ -44,11 +44,11 @@ pub struct ExternalEditEvent {
 }
 
 struct Baseline {
-    /// Versão do servidor sobre a qual o usuário está editando.
+    /// Server version the user is editing on top of.
     remote: FileVersion,
-    /// Conteúdo local que já está no servidor.
+    /// Local content that is already on the server.
     sent: String,
-    /// Conteúdo cujo envio já foi avisado como recusado, para não repetir o aviso.
+    /// Content whose upload was already reported as refused, so the warning is not repeated.
     refused: Option<String>,
 }
 
@@ -57,7 +57,7 @@ struct Open {
     dir: PathBuf,
     path: PathBuf,
     baseline: tokio::sync::Mutex<Baseline>,
-    // Encerram o observador e a tarefa junto com a edição.
+    // Stop the watcher and the task together with the edit.
     _watcher: RecommendedWatcher,
     _stop: DropGuard,
 }
@@ -65,21 +65,21 @@ struct Open {
 struct Inner {
     files: Files,
     root: PathBuf,
-    // Aberto enquanto a sessão vive: distingue pasta em uso de sobra de uma queda.
+    // Open while the session lives: tells a folder in use from the leftovers of a crash.
     lock: Mutex<Option<File>>,
     open: tokio::sync::Mutex<HashMap<FileRef, Arc<Open>>>,
     events: mpsc::UnboundedSender<ExternalEditEvent>,
 }
 
-/// Arquivos remotos abertos em programas externos.
+/// Remote files open in external programs.
 #[derive(Clone)]
 pub struct ExternalEditor {
     inner: Arc<Inner>,
 }
 
 impl ExternalEditor {
-    /// Cria a pasta privada da sessão em `base` (ou na temporária do sistema) e apaga as sobras de
-    /// execuções que caíram, exceto as que têm alteração não enviada.
+    /// Creates the session's private folder in `base` (or in the system's temporary one) and
+    /// deletes the leftovers of crashed runs, except those with a change not yet uploaded.
     pub fn new(
         files: Files,
         base: Option<PathBuf>,
@@ -111,8 +111,8 @@ impl ExternalEditor {
         Ok((editor, receiver))
     }
 
-    /// Baixa o arquivo e passa a observá-lo. Devolve o caminho local, que quem chama abre no
-    /// editor. Um arquivo já aberto devolve o mesmo caminho, sem baixar de novo.
+    /// Downloads the file and starts watching it. Returns the local path, which the caller opens in
+    /// the editor. A file already open returns the same path, without downloading again.
     pub async fn open(&self, file: &FileRef, cancel: &CancellationToken) -> Result<PathBuf> {
         if file.side == FileSide::Local {
             return Err(Error::invalid(
@@ -128,7 +128,7 @@ impl ExternalEditor {
         if meta.kind != FileKind::File {
             return Err(Error::invalid(format!("not a file: {}", file.path)));
         }
-        // Uma pasta por arquivo mantém o nome original, que o editor usa para reconhecer o tipo.
+        // One folder per file keeps the original name, which the editor uses to recognise the type.
         let dir = self.inner.root.join(hostdeck_core::new_id());
         let path = dir.join(local_name(endpoint.style().file_name(&file.path)));
         let made = dir.clone();
@@ -168,7 +168,7 @@ impl ExternalEditor {
         let touched = Arc::new(Notify::new());
         let signal = touched.clone();
         let failed = |e: notify::Error| Error::new(ErrorCode::Io, format!("file watcher: {e}"));
-        // Observa a pasta, e não o arquivo: editores que salvam por rename trocam o arquivo.
+        // Watches the folder, not the file: editors that save by renaming replace the file.
         let mut watcher = notify::recommended_watcher(move |_: notify::Result<notify::Event>| {
             signal.notify_one();
         })
@@ -202,16 +202,16 @@ impl ExternalEditor {
         Ok(opened)
     }
 
-    /// Envia agora o que estiver salvo. `overwrite` grava por cima mesmo que o arquivo tenha
-    /// mudado no servidor: é a resposta do usuário a `RemoteChanged`.
+    /// Uploads now whatever is saved. `overwrite` writes even if the file changed on the server: it
+    /// is the user's answer to `RemoteChanged`.
     pub async fn upload(&self, file: &FileRef, overwrite: bool) -> Result<()> {
         let open = self.inner.open.lock().await.get(file).cloned();
         let open = open.ok_or_else(|| Error::not_found("external edit"))?;
         self.inner.send(&open, overwrite).await.map(drop)
     }
 
-    /// Encerra a edição: envia o que faltar e apaga a cópia local. Se o envio falhar, a cópia é
-    /// mantida e o erro devolvido.
+    /// Ends the edit: uploads what is pending and deletes the local copy. If the upload fails, the
+    /// copy is kept and the error returned.
     pub async fn close(&self, file: &FileRef) -> Result<()> {
         let open = self.inner.open.lock().await.get(file).cloned();
         let Some(open) = open else {
@@ -225,8 +225,8 @@ impl ExternalEditor {
         Ok(())
     }
 
-    /// Envia o que faltar e apaga os temporários. Devolve os arquivos locais mantidos porque a
-    /// alteração não pôde ser enviada.
+    /// Uploads what is pending and deletes the temporaries. Returns the local files kept because
+    /// their change could not be uploaded.
     pub async fn shutdown(&self) -> Vec<PathBuf> {
         let open: Vec<_> = self.inner.open.lock().await.drain().collect();
         let mut kept = Vec::new();
@@ -240,7 +240,7 @@ impl ExternalEditor {
             remove_dir(dir).await;
         }
         if kept.is_empty() {
-            // No Windows, um arquivo aberto impediria apagar a pasta.
+            // On Windows, an open file would prevent deleting the folder.
             drop(lock(&self.inner.lock).take());
             remove_dir(self.inner.root.clone()).await;
         }
@@ -248,7 +248,7 @@ impl ExternalEditor {
     }
 }
 
-/// Espera o editor terminar de gravar e envia.
+/// Waits for the editor to finish writing, then uploads.
 async fn watch(
     inner: Weak<Inner>,
     open: Weak<Open>,
@@ -267,17 +267,17 @@ async fn watch(
         let (Some(inner), Some(open)) = (inner.upgrade(), open.upgrade()) else {
             return;
         };
-        // O resultado já foi publicado como evento.
+        // The result has already been published as an event.
         let _ = inner.send(&open, false).await;
     }
 }
 
 impl Inner {
-    /// Envia se o conteúdo local mudou. Devolve se houve envio.
+    /// Uploads if the local content changed. Returns whether there was an upload.
     async fn send(&self, open: &Open, overwrite: bool) -> Result<bool> {
         let mut baseline = open.baseline.lock().await;
         let Some(local) = hash_file(&open.path).await? else {
-            // Apagado, ou no meio de um rename: outro evento virá.
+            // Deleted, or in the middle of a rename: another event will come.
             return Ok(false);
         };
         if local == baseline.sent && !overwrite {
@@ -371,8 +371,8 @@ async fn copy(
     result
 }
 
-/// Hash do arquivo local; `None` se não existir. No Windows o editor pode mantê-lo travado por um
-/// instante ao salvar.
+/// Hash of the local file; `None` if it does not exist. On Windows the editor may keep it locked
+/// for a moment while saving.
 async fn hash_file(path: &Path) -> Result<Option<String>> {
     use sha2::{Digest, Sha256};
     let mut attempt = 0;
@@ -419,7 +419,7 @@ async fn mark_unsent(dir: &Path, unsent: bool) {
 }
 
 async fn remove_dir(dir: PathBuf) {
-    // Um antivírus ou o próprio editor pode segurar o arquivo por instantes.
+    // An antivirus or the editor itself may hold the file for a moment.
     for wait in [0, 100, 500] {
         tokio::time::sleep(Duration::from_millis(wait)).await;
         let target = dir.clone();
@@ -443,7 +443,7 @@ fn remove_stale(base: &Path) {
             continue;
         }
         let root = item.path();
-        // Sem o arquivo de trava, a sessão pode estar nascendo agora em outra instância.
+        // Without the lock file, the session may be starting right now in another instance.
         let free = File::open(root.join(LOCK_FILE)).is_ok_and(|f| f.try_lock().is_ok());
         if !free {
             continue;
@@ -475,7 +475,7 @@ mod tests {
         let session = |name: &str| {
             let root = base.path().join(format!("{PREFIX}{name}"));
             std::fs::create_dir_all(root.join("x")).unwrap();
-            std::fs::write(root.join("x/a.txt"), "conteúdo").unwrap();
+            std::fs::write(root.join("x/a.txt"), "contént").unwrap();
             std::fs::write(root.join(LOCK_FILE), "").unwrap();
             root
         };
@@ -483,7 +483,7 @@ mod tests {
         std::fs::write(unsent.join("x").join(UNSENT), "").unwrap();
         let held = File::open(live.join(LOCK_FILE)).unwrap();
         held.try_lock().unwrap();
-        let other = base.path().join("outra");
+        let other = base.path().join("other");
         std::fs::create_dir(&other).unwrap();
         remove_stale(base.path());
         assert!(!stale.exists());

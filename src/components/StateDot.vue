@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ConnectionState } from "@/ipc/bindings/ConnectionState";
-/** Forma e preenchimento distinguem os estados, não só a cor. */
+/** Shape and fill tell the states apart, not just colour. */
 defineProps<{ state: ConnectionState["state"]; hideLabel?: boolean }>();
 </script>
 <template>

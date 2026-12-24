@@ -1,6 +1,6 @@
 /**
- * Árvore de painéis. Funções puras: a árvore só descreve a geometria, e os painéis são desenhados
- * em uma lista plana pelo id. Assim, dividir ou fechar nunca remonta um terminal vivo.
+ * Pane tree. Pure functions: the tree only describes the geometry, and the panes are drawn
+ * in a flat list by id. That way, splitting or closing never remounts a live terminal.
  */
 import type { FileRef } from "@/ipc/bindings/FileRef";
 import type { TerminalSource } from "@/ipc/commands";
@@ -29,7 +29,7 @@ export interface Split {
   type: "split";
   id: string;
   dir: SplitDir;
-  /** Frações que somam 1. */
+  /** Fractions that add up to 1. */
   sizes: number[];
   children: LayoutNode[];
 }
@@ -45,7 +45,7 @@ export interface Divider extends Rect {
   splitId: string;
   index: number;
   dir: SplitDir;
-  /** Tamanho do split no eixo, em fração da área total: converte pixels em proporção. */
+  /** Size of the split along the axis, as a fraction of the total area: converts pixels into proportion. */
   span: number;
 }
 
@@ -68,7 +68,7 @@ export function splitLeaf(node: LayoutNode, leafId: string, dir: SplitDir, added
   }
   const at = node.children.findIndex((c) => c.type === "leaf" && c.id === leafId);
   if (at >= 0 && node.dir === dir) {
-    // Mesma direção: entra como irmão, dividindo só o espaço do painel de origem.
+    // Same direction: goes in as a sibling, splitting only the space of the source pane.
     const half = node.sizes[at] / 2;
     const sizes = [...node.sizes];
     sizes.splice(at, 1, half, half);
@@ -79,7 +79,7 @@ export function splitLeaf(node: LayoutNode, leafId: string, dir: SplitDir, added
   return { ...node, children: node.children.map((c) => splitLeaf(c, leafId, dir, added)) };
 }
 
-/** Remove o painel e desfaz splits com um só filho. `null` quando não sobra nada. */
+/** Removes the pane and undoes splits with a single child. `null` when nothing is left. */
 export function removeLeaf(node: LayoutNode, leafId: string): LayoutNode | null {
   if (node.type === "leaf") return node.id === leafId ? null : node;
   const children: LayoutNode[] = [];
@@ -101,7 +101,7 @@ export function mapLeaf(node: LayoutNode, leafId: string, fn: (l: Leaf) => Leaf)
   return { ...node, children: node.children.map((c) => mapLeaf(c, leafId, fn)) };
 }
 
-/** Move a divisória `index` em `delta` (fração do split), respeitando o mínimo. */
+/** Moves the divider `index` by `delta` (fraction of the split), respecting the minimum. */
 export function resizeSplit(node: LayoutNode, splitId: string, index: number, delta: number): LayoutNode {
   if (node.type === "leaf") return node;
   if (node.id !== splitId) {
@@ -153,7 +153,7 @@ export function geometry(root: LayoutNode): { rects: Map<string, Rect>; dividers
 
 export type Direction = "left" | "right" | "up" | "down";
 
-/** Painel vizinho mais próximo na direção, para navegar por teclado. */
+/** Nearest neighbouring pane in the direction, for keyboard navigation. */
 export function neighbor(root: LayoutNode, from: string, direction: Direction): string | null {
   const { rects } = geometry(root);
   const a = rects.get(from);

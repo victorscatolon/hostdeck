@@ -8,7 +8,7 @@ use std::sync::Arc;
 use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
 
-/// Canal aberto que se fecha no servidor ao ser descartado, em qualquer etapa.
+/// Open channel that closes on the server when dropped, at any stage.
 pub(crate) struct OpenChannel {
     channel: Option<Channel<Msg>>,
     early: VecDeque<ChannelMsg>,
@@ -30,7 +30,7 @@ impl OpenChannel {
         self.channel.as_ref().ok_or_else(connection_lost)
     }
 
-    /// Espera a resposta de um pedido feito com `want_reply`.
+    /// Waits for the reply to a request made with `want_reply`.
     pub async fn expect_success(&mut self, what: &str) -> Result<()> {
         let channel = self.channel.as_mut().ok_or_else(connection_lost)?;
         loop {
@@ -107,7 +107,7 @@ impl ChannelReader {
     }
 }
 
-/// Fecha o canal ao ser descartado.
+/// Closes the channel when dropped.
 pub(crate) struct ChannelWriter {
     pub write: Arc<ChannelWriteHalf<Msg>>,
     pub runtime: Handle,

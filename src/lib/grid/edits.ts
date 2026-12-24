@@ -2,11 +2,11 @@ import type { CellValue } from "@/ipc/bindings/CellValue";
 import type { RowEdit } from "@/ipc/bindings/RowEdit";
 import type { Cell, Row } from "./data";
 
-/** Alterações pendentes de uma tabela. Nada vai ao banco até o usuário revisar o SQL e aplicar. */
+/** Pending changes of a table. Nothing goes to the database until the user reviews the SQL and applies. */
 export class PendingEdits {
   readonly updates = new Map<number, Map<number, Cell>>();
   readonly deletes = new Set<number>();
-  /** `undefined` = coluna não informada: vale o padrão do banco. */
+  /** `undefined` = column not given: the database default applies. */
   readonly inserts: (Cell | undefined)[][] = [];
 
   get size() {
@@ -32,7 +32,7 @@ export class PendingEdits {
     this.inserts.length = 0;
   }
 
-  /** A chave usa sempre os valores originais, mesmo quando a própria chave foi editada. */
+  /** The key always uses the original values, even when the key itself was edited. */
   toRowEdits(columns: string[], rows: Row[], keyColumns: string[]): RowEdit[] {
     const keyOf = (row: number): CellValue[] => keyColumns.map((column) => ({ column, value: rows[row][columns.indexOf(column)] }));
     const out: RowEdit[] = [...this.deletes].map((row) => ({ type: "delete", key: keyOf(row) }));

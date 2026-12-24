@@ -1,4 +1,4 @@
-//! FTP e FTPS contra o vsftpd (só `LIST`) e o ProFTPD (`MLSD`) reais.
+//! FTP and FTPS against the real vsftpd (`LIST` only) and ProFTPD (`MLSD`).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use async_trait::async_trait;
@@ -42,7 +42,7 @@ impl Server {
             ProTls => (42221, FtpTls::Explicit),
         };
         FtpTarget {
-            // Ver docs/decisions/0034.
+            // See docs/decisions/0034.
             address: std::env::var("HOSTDECK_TEST_FTP").unwrap_or_else(|_| "127.0.0.1".into()),
             port,
             username: "deck".into(),
@@ -50,8 +50,8 @@ impl Server {
             tls,
         }
     }
-    /// Um teste por modo de cada vez, porque as portas de dados são poucas. Os que derrubam as
-    /// conexões do servidor ficam com ele só para si.
+    /// One test per mode at a time, because there are few data ports. Those that drop the server's
+    /// connections have it to themselves.
     async fn turn(self, name: &str) -> Turn {
         static MODES: [ModeLock<()>; 5] = [const { ModeLock::const_new(()) }; 5];
         static SERVERS: [RwLock<()>; 2] = [const { RwLock::const_new(()) }; 2];
@@ -65,7 +65,7 @@ impl Server {
     }
 }
 
-/// Só guarda as travas até o fim do teste.
+/// Only holds the locks until the end of the test.
 #[allow(dead_code)]
 struct Turn(
     MutexGuard<'static, ()>,
@@ -73,7 +73,7 @@ struct Turn(
     Option<RwLockReadGuard<'static, ()>>,
 );
 
-/// Certificados conhecidos e quantas vezes se perguntou por um novo.
+/// Known certificates and how many times a new one was asked about.
 #[derive(Default)]
 struct Keys {
     known: Mutex<Vec<String>>,
@@ -134,7 +134,7 @@ macro_rules! each_server {
     )*};
     (@ $name:ident $test:ident $server:ident) => {
         #[tokio::test(flavor = "multi_thread")]
-        #[ignore = "requer docker/compose.yml"]
+        #[ignore = "requires docker/compose.yml"]
         async fn $test() {
             let _turn = $server.turn(stringify!($name)).await;
             super::$name($server).await;
@@ -158,10 +158,10 @@ fn code<T: std::fmt::Debug>(result: Result<T>) -> ErrorCode {
 
 async fn browse(server: Server) {
     const NAMES: [&str; 6] = [
-        "com espaço.txt",
+        "with space.txt",
         "ação 日本 🚀.txt",
-        "aspas \"duplas\" 'simples'",
-        " espaço antes",
+        "quotes \"double\" 'single'",
+        " space before",
         "a -> b",
         "-rf",
     ];
@@ -175,21 +175,21 @@ async fn browse(server: Server) {
     for name in NAMES {
         env.files.create_file(&env.r(name)).await.unwrap();
     }
-    env.files.create_dir(&env.r(".pasta")).await.unwrap();
-    let again = env.files.create_dir(&env.r(".pasta")).await;
+    env.files.create_dir(&env.r(".folder")).await.unwrap();
+    let again = env.files.create_dir(&env.r(".folder")).await;
     assert_eq!(code(again), ErrorCode::AlreadyExists);
     let again = env.files.create_file(&env.r("-rf")).await;
     assert_eq!(code(again), ErrorCode::AlreadyExists);
-    let orphan = env.files.create_dir(&env.r("falta/x")).await;
+    let orphan = env.files.create_dir(&env.r("missing/x")).await;
     assert_eq!(code(orphan), ErrorCode::NotFound);
-    let orphan = env.files.create_file(&env.r("falta/x")).await;
+    let orphan = env.files.create_file(&env.r("missing/x")).await;
     assert_eq!(code(orphan), ErrorCode::NotFound);
     assert_eq!(
-        code(env.files.list(&env.r("falta")).await),
+        code(env.files.list(&env.r("missing")).await),
         ErrorCode::NotFound
     );
     assert_eq!(
-        code(env.files.stat(&env.r("falta")).await),
+        code(env.files.stat(&env.r("missing")).await),
         ErrorCode::NotFound
     );
     let broken = env.files.create_file(&env.r("a\r\nDELE b")).await;
@@ -198,7 +198,7 @@ async fn browse(server: Server) {
     let listing = env.files.list(&env.r("")).await.unwrap();
     let names: Vec<_> = listing.entries.iter().map(|e| &e.name).collect();
     assert_eq!(names.len(), NAMES.len() + 1, "{names:?}");
-    assert_eq!(listing.entries[0].name, ".pasta");
+    assert_eq!(listing.entries[0].name, ".folder");
     for name in NAMES {
         let entry = listing.entries.iter().find(|e| e.name == name);
         let entry = entry.unwrap_or_else(|| panic!("{name}: {names:?}"));
@@ -209,7 +209,7 @@ async fn browse(server: Server) {
     let to = env.r("-rf").path;
     let taken = env.files.rename(&env.r(NAMES[0]), &to).await;
     assert_eq!(code(taken), ErrorCode::AlreadyExists);
-    let to = env.r("novo 'nome'").path;
+    let to = env.r("new 'name'").path;
     env.files.rename(&env.r(NAMES[0]), &to).await.unwrap();
     assert_eq!(
         code(env.files.stat(&env.r(NAMES[0])).await),
@@ -217,16 +217,16 @@ async fn browse(server: Server) {
     );
 
     env.sh(&format!(
-        "cd '{}' && touch \"$(printf 'caf\\351')\" && printf 12345 > cinco && \
-         mkdir fechada && touch fechada/x && chmod 000 fechada && mkdir so && touch so/x && \
-         chmod 555 so && touch -d '2020-03-04 05:06:07 UTC' cinco",
+        "cd '{}' && touch \"$(printf 'caf\\351')\" && printf 12345 > five && \
+         mkdir closed && touch closed/x && chmod 000 closed && mkdir ro && touch ro/x && \
+         chmod 555 ro && touch -d '2020-03-04 05:06:07 UTC' five",
         env.remote
     ))
     .await;
-    let entry = env.files.stat(&env.r("cinco")).await.unwrap();
+    let entry = env.files.stat(&env.r("five")).await.unwrap();
     assert_eq!((entry.size, entry.modified), (5, Some(1_583_298_367_000)));
     env.files
-        .chmod(&env.r("cinco"), 0o600, false, &NEVER())
+        .chmod(&env.r("five"), 0o600, false, &NEVER())
         .await
         .unwrap();
     let listing = env.files.list(&env.r("")).await.unwrap();
@@ -237,25 +237,25 @@ async fn browse(server: Server) {
             .find(|e| e.name.starts_with(n))
             .unwrap()
     };
-    assert_eq!(find("cinco").mode, Some(0o600));
+    assert_eq!(find("five").mode, Some(0o600));
     let raw = find("caf").name.clone();
     env.files.delete(&[env.r(&raw)], &NEVER()).await.unwrap();
-    let closed = env.files.list(&env.r("fechada")).await;
+    let closed = env.files.list(&env.r("closed")).await;
     assert_eq!(code(closed), ErrorCode::PermissionDenied);
     for denied in [
-        env.files.create_file(&env.r("so/y")).await,
-        env.files.create_dir(&env.r("so/y")).await,
-        env.files.delete(&[env.r("so/x")], &NEVER()).await,
+        env.files.create_file(&env.r("ro/y")).await,
+        env.files.create_dir(&env.r("ro/y")).await,
+        env.files.delete(&[env.r("ro/x")], &NEVER()).await,
     ] {
         assert_eq!(code(denied), ErrorCode::PermissionDenied);
     }
     env.sh(&format!(
-        "cd '{}' && test ! -e caf* && test -e so/x",
+        "cd '{}' && test ! -e caf* && test -e ro/x",
         env.remote
     ))
     .await;
 
-    // Sessão derrubada enquanto parada: a próxima leitura reconecta sozinha.
+    // Session dropped while idle: the next read reconnects on its own.
     env.killer().await.fire().await;
     env.files.list(&env.r("")).await.unwrap();
     env.finish().await;
@@ -264,102 +264,101 @@ async fn browse(server: Server) {
 async fn links(server: Server) {
     let env = env(server).await;
     env.sh(&format!(
-        "cd '{}' && mkdir -p fora a/b && echo x > fora/x && ln -s ../../fora a/b/link && \
-         ln -s ../fora/x a/arquivo && ln -s nada a/quebrado && ln -s . a/ciclo && \
+        "cd '{}' && mkdir -p outside a/b && echo x > outside/x && ln -s ../../outside a/b/link && \
+         ln -s ../outside/x a/file && ln -s nothing a/broken && ln -s . a/cycle && \
          for i in $(seq 200); do echo $i > a/b/f$i; done",
         env.remote
     ))
     .await;
     let listing = env.files.list(&env.r("a")).await.unwrap();
     let find = |n: &str| listing.entries.iter().find(|e| e.name == n).unwrap();
-    let mut expected = vec![("ciclo", true), ("arquivo", false)];
+    let mut expected = vec![("cycle", true), ("file", false)];
     if server.container().contains("vsftpd") {
-        // O ProFTPD não mostra links quebrados.
-        expected.push(("quebrado", false));
+        // ProFTPD does not show broken links.
+        expected.push(("broken", false));
     }
     for (name, dir) in expected {
         assert_eq!(find(name).kind, FileKind::Symlink, "{name}");
         assert_eq!(find(name).target_is_dir, dir, "{name}");
     }
-    assert_eq!(find("arquivo").size, 2);
-    let entry = env.files.stat(&env.r("a/ciclo")).await.unwrap();
+    assert_eq!(find("file").size, 2);
+    let entry = env.files.stat(&env.r("a/cycle")).await.unwrap();
     assert_eq!((entry.kind, entry.target_is_dir), (FileKind::Symlink, true));
 
-    // Gravar por cima do link atualiza o arquivo apontado.
-    env.put("novo", "conteúdo novo");
-    let id = env.start(
-        env.l("novo"),
-        env.r("a/arquivo"),
-        OverwritePolicy::Overwrite,
-    );
+    // Writing over the link updates the file it points to.
+    env.put("new", "new content");
+    let id = env.start(env.l("new"), env.r("a/file"), OverwritePolicy::Overwrite);
     let info = env.settled(&id).await;
     assert_eq!(info.state, TransferState::Done, "{info:?}");
-    let check = format!("cd '{}' && test -L a/arquivo && cat fora/x", env.remote);
-    assert_eq!(env.sh(&check).await, "conteúdo novo");
+    let check = format!("cd '{}' && test -L a/file && cat outside/x", env.remote);
+    assert_eq!(env.sh(&check).await, "new content");
 
-    // Excluir a pasta apaga os links, não o que eles apontam.
+    // Deleting the folder deletes the links, not what they point to.
     env.files.delete(&[env.r("a")], &NEVER()).await.unwrap();
-    assert_eq!(env.remote_names().await, ["fora"]);
-    env.sh(&format!("test -e '{}/fora/x'", env.remote)).await;
+    assert_eq!(env.remote_names().await, ["outside"]);
+    env.sh(&format!("test -e '{}/outside/x'", env.remote)).await;
     env.finish().await;
 }
 
 async fn text(server: Server) {
     let env = env(server).await;
     env.sh(&format!(
-        "cd '{}' && printf 'a\\nb\\n' > t && : > vazio && chmod 640 t",
+        "cd '{}' && printf 'a\\nb\\n' > t && : > zero && chmod 640 t",
         env.remote
     ))
     .await;
-    let file = env.files.read_text(&env.r("vazio")).await.unwrap();
+    let file = env.files.read_text(&env.r("zero")).await.unwrap();
     assert_eq!(file.content, "");
     let file = env.files.read_text(&env.r("t")).await.unwrap();
     assert_eq!(file.content, "a\nb\n");
     let saved = env
         .files
-        .write_text(&env.r("t"), "mudou é\n".into(), Some(&file.version))
+        .write_text(&env.r("t"), "modified é\n".into(), Some(&file.version))
         .await
         .unwrap();
     let show = format!("cd '{}' && cat t && stat -c %a t", env.remote);
-    assert_eq!(env.sh(&show).await, "mudou é\n640");
-    // Outra pessoa muda o arquivo: não pode ser sobrescrito em silêncio.
-    env.sh(&format!("cd '{}' && printf 'mudou e!\n' > t", env.remote))
-        .await;
+    assert_eq!(env.sh(&show).await, "modified é\n640");
+    // Someone else changes the file: it must not be silently overwritten.
+    env.sh(&format!(
+        "cd '{}' && printf 'modified e!\n' > t",
+        env.remote
+    ))
+    .await;
     let lost = env
         .files
-        .write_text(&env.r("t"), "perdido".into(), Some(&saved))
+        .write_text(&env.r("t"), "lost".into(), Some(&saved))
         .await;
     assert_eq!(code(lost), ErrorCode::RemoteChanged);
-    assert_eq!(env.remote_names().await, ["t", "vazio"]);
+    assert_eq!(env.remote_names().await, ["t", "zero"]);
     env.finish().await;
 }
 
 async fn transfers(server: Server) {
     let env = env(server).await;
     let data = random(60 * MB + 123, 1);
-    env.put("grande", &data);
-    env.put("vazio", "");
+    env.put("big", &data);
+    env.put("zero", "");
     let start = std::time::Instant::now();
-    env.copy(env.l("grande"), env.r("g")).await;
+    env.copy(env.l("big"), env.r("g")).await;
     let sent = mbps(data.len() as u64, start.elapsed());
     assert_eq!(env.remote_sha("g").await, sha(&data));
     let start = std::time::Instant::now();
-    env.copy(env.r("g"), env.l("volta")).await;
+    env.copy(env.r("g"), env.l("back")).await;
     let received = mbps(data.len() as u64, start.elapsed());
-    println!("{server:?}: envio {sent:.0} MiB/s, download {received:.0} MiB/s");
-    assert!(env.get("volta") == data);
-    env.copy(env.l("vazio"), env.r("vazio")).await;
-    env.copy(env.r("vazio"), env.l("vazio2")).await;
-    assert!(env.get("vazio2").is_empty());
+    println!("{server:?}: upload {sent:.0} MiB/s, download {received:.0} MiB/s");
+    assert!(env.get("back") == data);
+    env.copy(env.l("zero"), env.r("zero")).await;
+    env.copy(env.r("zero"), env.l("zero2")).await;
+    assert!(env.get("zero2").is_empty());
 
-    // A data de modificação viaja junto.
-    let local = std::fs::metadata(env.path("grande")).unwrap();
+    // The modification date travels along.
+    let local = std::fs::metadata(env.path("big")).unwrap();
     let local = local.modified().unwrap();
     let local = local.duration_since(std::time::UNIX_EPOCH).unwrap();
     let remote = env.files.stat(&env.r("g")).await.unwrap();
     assert_eq!(remote.modified.unwrap() / 1000, local.as_secs());
 
-    // Dentro do mesmo servidor, várias ao mesmo tempo.
+    // Within the same server, several at once.
     let ids: Vec<_> = (0..4)
         .map(|i| env.start(env.r("g"), env.r(&format!("c{i}")), OverwritePolicy::Ask))
         .collect();
@@ -368,10 +367,10 @@ async fn transfers(server: Server) {
         assert_eq!(info.state, TransferState::Done, "{info:?}");
         assert_eq!(env.remote_sha(&format!("c{i}")).await, sha(&data));
     }
-    let id = env.start(env.l("vazio"), env.r("c0"), OverwritePolicy::Ask);
+    let id = env.start(env.l("zero"), env.r("c0"), OverwritePolicy::Ask);
     assert_eq!(env.settled(&id).await.state, TransferState::Conflict);
     env.sh(&format!("chmod 555 '{}'", env.remote)).await;
-    let id = env.start(env.l("grande"), env.r("negado"), OverwritePolicy::Ask);
+    let id = env.start(env.l("big"), env.r("denied"), OverwritePolicy::Ask);
     let info = env.settled(&id).await;
     assert_eq!(info.error.unwrap().code, ErrorCode::PermissionDenied);
     env.finish().await;
@@ -382,17 +381,17 @@ async fn folders(server: Server) {
     for i in 0..300 {
         env.put(&format!("p/{}/{i}", i % 7), random(3000 + i, i as u64));
     }
-    std::fs::create_dir(env.path("p/só pasta")).unwrap();
+    std::fs::create_dir(env.path("p/just a folder")).unwrap();
     let start = std::time::Instant::now();
     env.copy(env.l("p"), env.r("p")).await;
-    println!("{server:?}: 300 arquivos enviados em {:?}", start.elapsed());
+    println!("{server:?}: 300 files uploaded in {:?}", start.elapsed());
     let start = std::time::Instant::now();
     env.copy(env.r("p"), env.l("q")).await;
-    println!("{server:?}: 300 arquivos baixados em {:?}", start.elapsed());
+    println!("{server:?}: 300 files downloaded in {:?}", start.elapsed());
     for i in 0..300 {
         assert!(env.get(&format!("q/{}/{i}", i % 7)) == random(3000 + i, i as u64));
     }
-    assert!(env.path("q/só pasta").is_dir());
+    assert!(env.path("q/just a folder").is_dir());
     let left = format!("find '{}' -name '.hostdeck*' | wc -l", env.remote);
     assert_eq!(env.sh(&left).await, "0");
     let mut found = 0;
@@ -410,8 +409,8 @@ async fn folders(server: Server) {
 async fn interrupted(server: Server) {
     let env = env(server).await;
     let data = random(160 * MB, 4);
-    env.put("novo", &data);
-    env.sh(&format!("printf original > '{}/alvo'", env.remote))
+    env.put("new", &data);
+    env.sh(&format!("printf original > '{}/target'", env.remote))
         .await;
     let half = 24 * MB as u64;
     let drop_at = async |id: &str, killer: Killer| {
@@ -436,34 +435,34 @@ async fn interrupted(server: Server) {
     };
 
     let killer = env.killer().await;
-    let id = env.start(env.l("novo"), env.r("alvo"), OverwritePolicy::Overwrite);
+    let id = env.start(env.l("new"), env.r("target"), OverwritePolicy::Overwrite);
     drop_at(&id, killer).await;
-    let kept = env.sh(&format!("cat '{}/alvo'", env.remote)).await;
+    let kept = env.sh(&format!("cat '{}/target'", env.remote)).await;
     assert_eq!(kept, "original");
     env.manager.retry(&id).unwrap();
     resumed(&id).await;
-    assert_eq!(env.remote_sha("alvo").await, sha(&data));
+    assert_eq!(env.remote_sha("target").await, sha(&data));
 
     let killer = env.killer().await;
-    let id = env.start(env.r("alvo"), env.l("volta"), OverwritePolicy::Ask);
+    let id = env.start(env.r("target"), env.l("back"), OverwritePolicy::Ask);
     drop_at(&id, killer).await;
-    assert!(!env.path("volta").exists());
-    let id = env.start(env.r("alvo"), env.l("volta"), OverwritePolicy::Resume);
+    assert!(!env.path("back").exists());
+    let id = env.start(env.r("target"), env.l("back"), OverwritePolicy::Resume);
     resumed(&id).await;
-    assert!(env.get("volta") == data);
+    assert!(env.get("back") == data);
 
-    // Cancelar não deixa restos nem toca no original.
-    let id = env.start(env.l("vazio"), env.r("x"), OverwritePolicy::Ask);
+    // Cancelling leaves nothing behind and does not touch the original.
+    let id = env.start(env.l("zero"), env.r("x"), OverwritePolicy::Ask);
     assert_eq!(env.settled(&id).await.state, TransferState::Failed);
-    env.sh(&format!("printf original > '{}/alvo'", env.remote))
+    env.sh(&format!("printf original > '{}/target'", env.remote))
         .await;
-    let id = env.start(env.l("novo"), env.r("alvo"), OverwritePolicy::Overwrite);
+    let id = env.start(env.l("new"), env.r("target"), OverwritePolicy::Overwrite);
     env.until(&id, |t| t.done_bytes > half).await;
     env.manager.cancel(&id).unwrap();
     env.settled(&id).await;
     tokio::time::sleep(Duration::from_secs(1)).await;
-    assert_eq!(env.remote_names().await, ["alvo"]);
-    let kept = env.sh(&format!("cat '{}/alvo'", env.remote)).await;
+    assert_eq!(env.remote_names().await, ["target"]);
+    let kept = env.sh(&format!("cat '{}/target'", env.remote)).await;
     assert_eq!(kept, "original");
     env.finish().await;
 }
@@ -471,7 +470,7 @@ async fn interrupted(server: Server) {
 async fn sync(server: Server) {
     use FolderAction::*;
     let env = env(server).await;
-    for (path, data) in [("o/igual", "1"), ("o/mudou", "novo"), ("o/sub/x", "3")] {
+    for (path, data) in [("o/same", "1"), ("o/modified", "new"), ("o/sub/x", "3")] {
         env.put(path, data);
     }
     env.copy(env.l("o"), env.r("d")).await;
@@ -481,11 +480,11 @@ async fn sync(server: Server) {
             .await
             .unwrap()
     };
-    // Sem a data exata, os segundos que faltam em `LIST` pareceriam uma diferença.
+    // Without the exact date, the seconds missing from `LIST` would look like a difference.
     assert!(compare(SyncDirection::Both).await.is_empty());
     env.sh(&format!(
-        "cd '{}/d' && printf velh > mudou && touch -d '2020-01-01' mudou && mkdir extra && \
-         echo a > extra/a && echo b > sobra && echo c > muda",
+        "cd '{}/d' && printf old > modified && touch -d '2020-01-01' modified && mkdir extra && \
+         echo a > extra/a && echo b > spare && echo c > late",
         env.remote
     ))
     .await;
@@ -497,12 +496,12 @@ async fn sync(server: Server) {
     let expected = [
         ("extra", DeleteInTarget),
         ("extra/a", DeleteInTarget),
-        ("muda", DeleteInTarget),
-        ("mudou", CopyToTarget),
-        ("sobra", DeleteInTarget),
+        ("late", DeleteInTarget),
+        ("modified", CopyToTarget),
+        ("spare", DeleteInTarget),
     ];
     assert_eq!(found, expected);
-    env.sh(&format!("echo outra coisa > '{}/d/muda'", env.remote))
+    env.sh(&format!("echo something else > '{}/d/late'", env.remote))
         .await;
     let applied = folder_apply(
         &env.manager,
@@ -515,7 +514,7 @@ async fn sync(server: Server) {
     .await
     .unwrap();
     assert_eq!(applied.deleted, 3, "{:?}", applied.kept);
-    assert_eq!(applied.kept[0].0, "muda");
+    assert_eq!(applied.kept[0].0, "late");
     let info = env.settled(&applied.transfers[0]).await;
     assert_eq!(info.state, TransferState::Done, "{info:?}");
     assert!(compare(SyncDirection::Mirror).await.is_empty());
@@ -550,7 +549,7 @@ async fn certificate(server: Server) {
         other.finish().await;
     }
     let mut target = server.target();
-    target.password = Secret::new("errada");
+    target.password = Secret::new("wrong");
     let wrong = env_with(server, target, Arc::default(), 0).await;
     let denied = wrong.files.list(&wrong.r("")).await;
     assert_eq!(code(denied), ErrorCode::AuthFailed);
@@ -558,7 +557,7 @@ async fn certificate(server: Server) {
     env.finish().await;
 }
 
-/// Encaminha no máximo `max` conexões de controle; às demais responde como um servidor lotado.
+/// Forwards at most `max` control connections; answers the others like a full server.
 async fn crowded(target: &FtpTarget, max: usize) -> u16 {
     let (address, port) = (target.address.clone(), target.port);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -582,9 +581,9 @@ async fn crowded(target: &FtpTarget, max: usize) -> u16 {
     own
 }
 
-/// Hospedagens costumam aceitar poucas conexões por endereço.
+/// Hosting providers often accept few connections per address.
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn works_with_few_connections() {
     let _turn = VsTls.turn("").await;
     for max in [1, 2] {
@@ -604,7 +603,7 @@ async fn works_with_few_connections() {
     }
 }
 
-/// Um servidor que não oferece TLS nunca recebe a senha de um host FTPS.
+/// A server that does not offer TLS never receives the password of an FTPS host.
 #[tokio::test]
 async fn never_falls_back_to_plain_text() {
     use tokio::io::AsyncReadExt;
@@ -642,7 +641,7 @@ async fn never_falls_back_to_plain_text() {
     assert_eq!(seen.await.unwrap(), b"AUTH TLS\r\n");
 }
 
-/// Servidor no estilo do IIS: sem `EPSV`, com lista no formato do DOS e datas no fuso dele.
+/// IIS-style server: no `EPSV`, with listings in DOS format and dates in its own time zone.
 async fn iis() -> u16 {
     use tokio::io::{AsyncBufReadExt, BufReader};
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -656,8 +655,8 @@ async fn iis() -> u16 {
                 out.write_all(b"220 IIS\r\n").await.unwrap();
                 while let Ok(Some(line)) = lines.next_line().await {
                     let reply = match line.as_str() {
-                        "USER deck" => "331 senha",
-                        "PASS deck-test" => "230-oi\r\n 230 ainda nao\r\n230 pronto",
+                        "USER deck" => "331 password",
+                        "PASS deck-test" => "230-hi\r\n 230 not yet\r\n230 ready",
                         "FEAT" => "211-Extended features supported:\r\n SIZE\r\n MDTM\r\n211 END",
                         "TYPE I" | "NOOP" => "200 ok",
                         "PWD" => "257 \"/\" is current directory.",
@@ -668,7 +667,7 @@ async fn iis() -> u16 {
                             let passive = TcpListener::bind("127.0.0.1:0").await.unwrap();
                             let p = passive.local_addr().unwrap().port();
                             data = Some(passive);
-                            // Endereço interno errado, como atrás de um NAT.
+                            // Wrong internal address, as behind a NAT.
                             let reply = format!(
                                 "227 Entering Passive Mode (10,9,8,7,{},{}).\r\n",
                                 p >> 8,
@@ -679,8 +678,8 @@ async fn iis() -> u16 {
                         }
                         "LIST" => {
                             let (mut to, _) = data.take().unwrap().accept().await.unwrap();
-                            out.write_all(b"125 abrindo\r\n").await.unwrap();
-                            let list = "01-02-24  03:04PM       <DIR>          uma pasta\r\n\
+                            out.write_all(b"125 opening\r\n").await.unwrap();
+                            let list = "01-02-24  03:04PM       <DIR>          one folder\r\n\
                                         01-02-24  03:04PM                    5 a b.txt\r\n";
                             to.write_all(list.as_bytes()).await.unwrap();
                             drop(to);
@@ -722,12 +721,12 @@ async fn minimal_server_with_dos_listing() {
         .iter()
         .map(|e| (e.name.as_str(), e.kind, e.size, e.modified.unwrap() / 1000))
         .collect();
-    // 15:04 no servidor, três horas atrás do UTC.
+    // 15:04 on the server, three hours behind UTC.
     let time = 1_704_218_640;
     assert_eq!(
         found,
         [
-            ("uma pasta", FileKind::Dir, 0, time),
+            ("one folder", FileKind::Dir, 0, time),
             ("a b.txt", FileKind::File, 5, time)
         ]
     );

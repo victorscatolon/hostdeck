@@ -39,7 +39,7 @@ export function crumbs(path: string): Crumb[] {
 export const sideKey = (side: FileSide) => (side.type === "local" ? "local" : `remote:${side.hostId}`);
 export const sameRef = (a: FileRef, b: FileRef) => sideKey(a.side) === sideKey(b.side) && a.path === b.path;
 
-/** Uma pasta não pode ser copiada para dentro de si mesma. */
+/** A folder cannot be copied into itself. */
 export function isInside(parent: string, child: string): boolean {
   const p = parent.replace(/[\\/]+$/, "");
   return child === p || child.startsWith(`${p}/`) || child.startsWith(`${p}\\`);

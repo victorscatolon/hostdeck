@@ -1,4 +1,5 @@
-//! Sessão de uma aba: uma conexão dedicada ao usuário e outra para introspecção e cancelamento.
+//! Session of a tab: one connection dedicated to the user and another for introspection and
+//! cancellation.
 use crate::analyze::{Parsed, Projected, SimpleSelect, check_confirmations, inspect};
 use crate::driver::{self, Conn, Driver, Interrupt, Item, ItemStream, TableInfo, driver_for};
 use crate::error::{DbResult, Fail};
@@ -23,12 +24,12 @@ use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
-/// Espera pelo servidor depois de pedir a interrupção.
+/// Wait for the server after requesting the interruption.
 const STOP_TIMEOUT: Duration = Duration::from_secs(30);
 const STOP_RETRY: Duration = Duration::from_millis(500);
-/// Conexão parada há mais tempo é testada antes do uso.
+/// A connection idle for longer than this is tested before use.
 const IDLE_CHECK: Duration = Duration::from_secs(30);
-/// Uma página parada segura locks e snapshot no servidor; no SQLite, bloqueia outros gravadores.
+/// An idle page holds locks and a snapshot on the server; in SQLite, it blocks other writers.
 const PAUSE_LIMIT: Duration = Duration::from_secs(600);
 const PAUSE_LIMIT_SQLITE: Duration = Duration::from_secs(60);
 const BATCH_ROWS: usize = 500;
@@ -38,37 +39,37 @@ const BATCH_DELAY: Duration = Duration::from_millis(50);
 #[derive(Debug, Clone, Default)]
 pub struct ExecuteRequest {
     pub sql: String,
-    /// Linhas por página; 0 desliga a paginação.
+    /// Rows per page; 0 turns pagination off.
     pub page_size: u32,
-    /// Textos digitados, na ordem de `DbSession::inspect`.
+    /// Typed texts, in the order of `DbSession::inspect`.
     pub confirmations: Vec<String>,
-    /// Conexão de produção: o que não se consegue analisar também exige confirmação.
+    /// Production connection: what cannot be analysed also requires confirmation.
     pub production: bool,
 }
 
-/// Sessão de banco de uma aba. Não supõe SQL: bancos de outra natureza podem implementá-la.
+/// Database session of a tab. Does not assume SQL: databases of another nature can implement it.
 #[async_trait]
 pub trait DbSession: Send + Sync {
     fn driver(&self) -> DbDriver;
-    /// Produto e versão do servidor.
+    /// Server product and version.
     fn server_version(&self) -> &str;
     async fn children(&self, path: &[String]) -> Result<Vec<DbNode>>;
     async fn completion(&self) -> Result<Vec<CompletionTable>>;
     async fn ddl(&self, table: &TableRef) -> Result<String>;
-    /// Instruções que exigem confirmação digitada, na ordem em que `execute` as confere.
+    /// Statements that require typed confirmation, in the order `execute` checks them.
     fn inspect(&self, sql: &str, production: bool) -> Vec<Danger>;
-    /// Começa a executar e devolve logo; o resultado chega por `events`, terminando em `Finished`.
-    /// Descartar o receptor cancela a execução.
+    /// Starts running and returns immediately; the result arrives through `events`, ending with
+    /// `Finished`. Dropping the receiver cancels the execution.
     async fn execute(
         &self,
         request: ExecuteRequest,
         events: mpsc::Sender<QueryEvent>,
     ) -> Result<Arc<QueryHandle>>;
     async fn explain(&self, sql: &str, analyze: bool, cancel: CancellationToken) -> Result<String>;
-    /// O mesmo SQL que `apply_edits` executa.
+    /// The same SQL that `apply_edits` runs.
     async fn preview_edits(&self, table: &TableRef, edits: &[RowEdit]) -> Result<Vec<String>>;
     async fn apply_edits(&self, table: &TableRef, edits: &[RowEdit]) -> Result<u64>;
-    /// Devolve as linhas gravadas.
+    /// Returns the rows written.
     async fn export(
         &self,
         sql: &str,
@@ -77,23 +78,23 @@ pub trait DbSession: Send + Sync {
         progress: mpsc::Sender<JobProgress>,
         cancel: CancellationToken,
     ) -> Result<u64>;
-    /// Devolve as linhas inseridas.
+    /// Returns the rows inserted.
     async fn import_csv(
         &self,
         options: &CsvImport,
         progress: mpsc::Sender<JobProgress>,
         cancel: CancellationToken,
     ) -> Result<u64>;
-    /// Cancela o que estiver em andamento e fecha as conexões.
+    /// Cancels whatever is in progress and closes the connections.
     async fn close(&self);
 }
 
-/// Abre a sessão, já autenticada.
+/// Opens the session, already authenticated.
 pub async fn open(target: DbTarget) -> Result<Arc<dyn DbSession>> {
     Ok(Arc::new(SqlSession::open(target).await?))
 }
 
-/// Conecta, lê a versão do servidor e desconecta.
+/// Connects, reads the server version and disconnects.
 pub async fn test_connection(target: DbTarget) -> Result<String> {
     let driver = driver_for(target);
     let mut conn = connect(driver.as_ref()).await?.conn;
@@ -102,12 +103,12 @@ pub async fn test_connection(target: DbTarget) -> Result<String> {
     Ok(version)
 }
 
-/// Execução em andamento.
+/// Execution in progress.
 #[derive(Debug)]
 pub struct QueryHandle {
     id: String,
     cancel: CancellationToken,
-    /// Encerra um resultado parado sem tratá-lo como erro.
+    /// Ends an idle result without treating it as an error.
     release: CancellationToken,
     done: CancellationToken,
     paused: AtomicBool,
@@ -123,7 +124,7 @@ impl QueryHandle {
         self.done.is_cancelled()
     }
 
-    /// Libera a próxima página depois de um `PageEnd`.
+    /// Releases the next page after a `PageEnd`.
     pub fn fetch_more(&self) -> Result<()> {
         if self.is_finished() {
             return Err(Error::new(
@@ -141,7 +142,7 @@ impl QueryHandle {
         Ok(())
     }
 
-    /// Interrompe no servidor e espera a execução terminar.
+    /// Interrupts on the server and waits for the execution to end.
     pub async fn cancel(&self) {
         self.cancel.cancel();
         self.done.cancelled().await;
@@ -151,9 +152,9 @@ impl QueryHandle {
 pub(crate) struct Main {
     pub conn: Option<Box<dyn Conn>>,
     pub interrupt: Interrupt,
-    /// Transação aberta pelo usuário (só o Postgres depende disto).
+    /// Transaction opened by the user (only Postgres depends on this).
     pub in_transaction: bool,
-    /// Há estado que se perde com a conexão.
+    /// There is state that is lost with the connection.
     dirty: bool,
     last_used: Instant,
 }
@@ -169,7 +170,7 @@ impl Main {
         }
     }
 
-    /// Descarta a conexão; a próxima operação abre outra.
+    /// Discards the connection; the next operation opens another.
     pub fn discard(&mut self) {
         self.conn = None;
         self.in_transaction = false;
@@ -206,7 +207,7 @@ pub(crate) struct Inner {
     main: Arc<AsyncMutex<Main>>,
     meta: AsyncMutex<Option<(Box<dyn Conn>, Instant)>>,
     active: Mutex<Option<Arc<QueryHandle>>>,
-    /// Tabelas dos resultados editáveis já mostrados.
+    /// Tables of the editable results already shown.
     tables: Mutex<HashMap<TableKey, Arc<TableInfo>>>,
     pub closed: CancellationToken,
 }
@@ -230,7 +231,7 @@ async fn connect(driver: &dyn Driver) -> DbResult<driver::Opened> {
         })?
         .map_err(|mut f| {
             if f.lost {
-                // Ainda não havia conexão a perder.
+                // There was no connection to lose yet.
                 f.error.message = f.error.message.replacen(
                     "the connection to the database was lost",
                     "could not connect",
@@ -241,7 +242,7 @@ async fn connect(driver: &dyn Driver) -> DbResult<driver::Opened> {
         })
 }
 
-/// Resultado de esperar o próximo item.
+/// Outcome of waiting for the next item.
 pub(crate) enum Next {
     Item(Item),
     End,
@@ -249,7 +250,7 @@ pub(crate) enum Next {
     Cancelled,
 }
 
-/// Próximo item, dando preferência ao cancelamento quando é preciso esperar.
+/// Next item, giving priority to cancellation when it has to wait.
 pub(crate) async fn next_item(stream: &mut ItemStream<'_>, cancel: &CancellationToken) -> Next {
     let item = match stream.next().now_or_never() {
         Some(i) => i,
@@ -303,7 +304,7 @@ impl Inner {
         )
     }
 
-    /// Reserva a conexão do usuário, encerrando um resultado que só esperava outra página.
+    /// Reserves the user's connection, ending a result that was only waiting for another page.
     pub async fn acquire(&self) -> Result<OwnedMutexGuard<Main>> {
         if self.closed.is_cancelled() {
             return Err(Error::new(ErrorCode::Conflict, "the session is closed"));
@@ -341,7 +342,7 @@ impl Inner {
                 let dirty = main.dirty;
                 main.discard();
                 if dirty {
-                    // Continuar em silêncio executaria fora da transação ou do esquema esperado.
+                    // Continuing silently would run outside the expected transaction or schema.
                     return Err(Fail::lost(
                         "it was idle for too long. The open transaction, temporary tables and session settings are gone",
                     )
@@ -358,7 +359,7 @@ impl Inner {
         Ok(())
     }
 
-    /// Pede ao servidor que interrompa a conexão do usuário.
+    /// Asks the server to interrupt the user's connection.
     async fn interrupt(&self, how: &Interrupt) -> bool {
         let sql = match how {
             Interrupt::Flag(f) => {
@@ -387,7 +388,7 @@ impl Inner {
         timeout(STOP_TIMEOUT, attempt).await.unwrap_or(false)
     }
 
-    /// Interrompe e esvazia o fluxo. `false` se a conexão não puder ser reaproveitada.
+    /// Interrupts and drains the stream. `false` if the connection cannot be reused.
     pub async fn stop(&self, how: &Interrupt, stream: &mut ItemStream<'_>) -> Stopped {
         let deadline = Instant::now() + STOP_TIMEOUT;
         let mut s = Stopped {
@@ -413,7 +414,7 @@ impl Inner {
             if timeout(STOP_RETRY, drain).await.is_ok() {
                 return s;
             }
-            // Um pedido que chega antes de a instrução começar é ignorado pelo servidor.
+            // A request that arrives before the statement starts is ignored by the server.
         }
         Stopped {
             usable: false,
@@ -421,7 +422,7 @@ impl Inner {
         }
     }
 
-    /// Depois de uma interrupção que chegou tarde, o sinal pode atingir o comando seguinte.
+    /// After an interruption that arrived late, the signal may hit the following command.
     pub async fn settle(&self, main: &mut Main, stopped: Stopped) {
         if !stopped.usable {
             main.discard();
@@ -429,14 +430,14 @@ impl Inner {
             && let Ok(conn) = main.conn()
         {
             let probe = timeout(Duration::from_secs(5), driver::exec(conn, "SELECT 1")).await;
-            // O próprio sinal atrasado pode falhar a sonda; só a perda da conexão importa.
+            // The late signal itself may fail the probe; only losing the connection matters.
             if !matches!(probe, Ok(Ok(_)) | Ok(Err(Fail { lost: false, .. }))) {
                 main.discard();
             }
         }
     }
 
-    /// Executa até o fim, entregando as linhas a `on_item`; cancelável no servidor.
+    /// Runs to the end, delivering the rows to `on_item`; cancellable on the server.
     pub async fn run_to_end(
         &self,
         main: &mut Main,
@@ -464,7 +465,7 @@ impl Inner {
         main.note(failure.map_or(Ok(()), Err))
     }
 
-    /// Executa na conexão de introspecção, refazendo-a uma vez se ela tiver caído.
+    /// Runs on the introspection connection, rebuilding it once if it has dropped.
     async fn introspect<T: Send>(
         &self,
         op: impl for<'a> Fn(&'a dyn Driver, &'a mut dyn Conn) -> BoxFuture<'a, DbResult<T>>
@@ -509,7 +510,8 @@ impl Inner {
         }
     }
 
-    /// Tabela a editar: a do catálogo ou, se ele não a vê, a do último resultado mostrado.
+    /// Table to edit: the one in the catalog or, if the catalog does not see it, the one of the
+    /// last result shown.
     pub async fn table(&self, table: &TableRef) -> Result<Arc<TableInfo>> {
         let key = (table.schema.clone(), table.name.clone());
         let parts: Vec<String> = table.schema.iter().chain([&table.name]).cloned().collect();
@@ -522,7 +524,7 @@ impl Inner {
         if let Ok(Some(t)) = info {
             return Ok(Arc::new(t));
         }
-        // Tabelas temporárias e as de uma transação aberta só existem para a conexão do usuário.
+        // Temporary tables and those of an open transaction only exist for the user's connection.
         if let Some(t) = self
             .tables
             .lock()
@@ -535,14 +537,14 @@ impl Inner {
         Err(Error::not_found(format!("table {}", table.name)))
     }
 
-    /// Reafirma o modo somente leitura, caso algo na sessão o tenha desligado.
+    /// Reasserts read-only mode, in case something in the session turned it off.
     pub async fn guard(&self, main: &mut Main) -> DbResult<()> {
         if !self.read_only {
             return Ok(());
         }
         for sql in self.driver.read_only_guard(main.in_transaction) {
             match main.exec(sql).await {
-                // Transação abortada: nada além de ROLLBACK roda nela.
+                // Aborted transaction: nothing but ROLLBACK runs in it.
                 Err(f) if f.sqlstate() == "25P02" => {}
                 other => {
                     other?;
@@ -570,17 +572,17 @@ pub(crate) struct Stopped {
     pub interrupted: bool,
 }
 
-/// Por que a leitura de um resultado parou.
+/// Why reading a result stopped.
 enum Flow {
     End,
-    /// Resultado encerrado com o que já foi entregue.
+    /// Result ended with what was already delivered.
     Released,
     Expired,
     Cancelled,
     Fail(Fail),
 }
 
-/// Entrega as linhas de uma instrução em lotes e páginas.
+/// Delivers a statement's rows in batches and pages.
 struct Emitter<'a> {
     inner: &'a Inner,
     events: &'a mpsc::Sender<QueryEvent>,
@@ -588,7 +590,7 @@ struct Emitter<'a> {
     index: u32,
     sql: &'a str,
     page_size: u64,
-    /// Só a última instrução do script espera pela próxima página.
+    /// Only the last statement of the script waits for the next page.
     can_pause: bool,
     select: Option<(SimpleSelect, Arc<TableInfo>)>,
     batch: Vec<Row>,
@@ -627,7 +629,7 @@ impl Emitter<'_> {
     async fn columns(&mut self, mut columns: Vec<ResultColumn>) -> std::result::Result<(), Flow> {
         if columns.iter().any(|c| c.db_type.starts_with("oid:")) {
             let unresolved = columns.clone();
-            // Falhar aqui só deixa o tipo sem nome.
+            // Failing here only leaves the type without a name.
             if let Ok(named) = self
                 .inner
                 .introspect(move |d, c| {
@@ -665,7 +667,7 @@ impl Emitter<'_> {
     }
 
     async fn row(&mut self, row: Row) -> std::result::Result<(), Flow> {
-        // A página só termina quando existe uma linha a mais.
+        // The page only ends when there is one more row.
         if self.page_size > 0 && self.in_page == self.page_size {
             self.pause().await?;
             self.in_page = 0;
@@ -714,7 +716,7 @@ impl Emitter<'_> {
         match item {
             Item::First(columns, row) => {
                 if self.set_open {
-                    // Outro conjunto da mesma instrução (CALL): vira um resultado próprio.
+                    // Another set from the same statement (CALL): becomes a result of its own.
                     self.finish().await?;
                     self.index += 1;
                     self.returned = 0;
@@ -795,7 +797,7 @@ impl Emitter<'_> {
     }
 }
 
-/// Edição só quando cada coluna do resultado que tem nome de coluna da tabela é ela mesma.
+/// Editable only when each result column named after a table column really is that column.
 fn editable(
     select: &SimpleSelect,
     info: &TableInfo,
@@ -815,7 +817,7 @@ fn editable(
         .filter(|i| **i == Projected::Column)
         .count();
     let stars = select.items.len() - computed - direct;
-    // Largura de cada `*`; colunas invisíveis fazem o total variar.
+    // Width of each `*`; invisible columns make the total vary.
     let width = match stars {
         0 => 0,
         n => (columns.len().checked_sub(computed + direct)?) / n,
@@ -856,7 +858,7 @@ struct Runner<'a> {
 }
 
 impl Runner<'_> {
-    /// Executa o script; em falha, devolve o índice da instrução e o erro.
+    /// Runs the script; on failure, returns the statement's index and the error.
     async fn script(&self, main: &mut Main) -> std::result::Result<(), (u32, Error)> {
         let start_flavor = self.inner.flavor();
         let mut splitter = Splitter::new(&self.request.sql);
@@ -870,7 +872,7 @@ impl Runner<'_> {
                 return Err((index, Error::cancelled()));
             }
             let parsed = Parsed::new(sql, flavor);
-            // O léxico mudou no meio do script: a conferência inicial não vale mais.
+            // The lexing changed in the middle of the script: the initial check no longer holds.
             if flavor != start_flavor {
                 let dangers = parsed.dangers();
                 check_confirmations(&dangers, &[], self.request.production)
@@ -929,7 +931,7 @@ impl Runner<'_> {
             match main.note(r) {
                 Ok(info) => select = info.map(|i| (s, Arc::new(i))),
                 Err(f) if f.lost => return Err(fail(f)),
-                // Sem catálogo não há edição, mas a consulta segue.
+                // Without a catalog there is no editing, but the query goes on.
                 Err(_) => {}
             }
         }
@@ -953,7 +955,7 @@ impl Runner<'_> {
             started: Instant::now(),
             waited: Duration::ZERO,
         };
-        // Dentro de uma transação, encerrar um SELECT parado com pg_cancel_backend a abortaria.
+        // Inside a transaction, ending an idle SELECT with pg_cancel_backend would abort it.
         let cursor = self.inner.driver.kind() == DbDriver::Postgres
             && main.in_transaction
             && pure
@@ -982,7 +984,7 @@ impl Runner<'_> {
                         _ => {}
                     }
                 }
-                // O Postgres conta como afetadas as linhas de um SELECT.
+                // Postgres counts the rows of a SELECT as affected.
                 if out.header && !parsed.has_word("RETURNING") {
                     out.affected = 0;
                 }
@@ -1000,7 +1002,7 @@ impl Runner<'_> {
                 Ok(out.index)
             }
             Flow::Fail(f) => {
-                // Um COMMIT recusado também encerra a transação.
+                // A refused COMMIT also ends the transaction.
                 if ended == Some(false) {
                     main.in_transaction = false;
                 }
@@ -1073,7 +1075,7 @@ impl Runner<'_> {
                 &format!("FETCH FORWARD {} FROM {CURSOR}", out.page_size),
                 false,
             );
-            // Cada FETCH abre um conjunto novo no protocolo, mas é o mesmo resultado.
+            // Each FETCH opens a new set in the protocol, but it is the same result.
             let mut inner = stream
                 .by_ref()
                 .map(|i| match i {
@@ -1092,7 +1094,7 @@ impl Runner<'_> {
                     let stopped = if running {
                         Some(self.inner.stop(&how, &mut stream).await)
                     } else {
-                        // Resta no máximo uma página, já enviada pelo servidor.
+                        // At most one page is left, already sent by the server.
                         while stream.next().await.is_some() {}
                         None
                     };
@@ -1105,14 +1107,14 @@ impl Runner<'_> {
             }
         };
         if !matches!(flow, Flow::Fail(_)) && main.conn.is_some() {
-            // Se a transação foi abortada, o cursor já se foi.
+            // If the transaction was aborted, the cursor is already gone.
             let _ = main.exec(&format!("CLOSE {CURSOR}")).await;
         }
         flow
     }
 }
 
-/// Desconta da posição do erro o prefixo que o usuário não escreveu.
+/// Subtracts from the error position the prefix the user did not write.
 fn shift_position(message: &mut String, by: usize) {
     const MARK: &str = "(at character ";
     if let Some(i) = message.rfind(MARK)
@@ -1199,7 +1201,7 @@ impl DbSession for SqlSession {
         *inner.active.lock().unwrap_or_else(PoisonError::into_inner) = Some(query.clone());
         let handle = query.clone();
         tokio::spawn(async move {
-            // Mesmo em um pânico, ninguém fica esperando por esta execução.
+            // Even on a panic, nobody is left waiting for this execution.
             let done = query.done.clone().drop_guard();
             let runner = Runner {
                 inner: &inner,
@@ -1271,7 +1273,7 @@ impl DbSession for SqlSession {
                 conn.close().await;
             }
         };
-        // Um servidor que não responde não pode prender o fechamento da aba.
+        // A server that does not answer must not hold up closing the tab.
         let _ = timeout(Duration::from_secs(5), pin!(shut)).await;
     }
 }

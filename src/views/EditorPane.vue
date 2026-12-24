@@ -30,11 +30,11 @@ const loading = ref(true);
 const saving = ref(false);
 const dirty = ref(false);
 const error = ref<AppError | null>(null);
-/** O arquivo mudou no servidor desde que foi aberto. */
+/** The file changed on the server since it was opened. */
 const stale = ref(false);
 const version = ref<FileVersion | null>(null);
 const cursor = ref({ line: 1, col: 1 });
-/** Fim de linha original, mantido ao salvar: o CodeMirror normaliza para LF. */
+/** Original line ending, kept on save: CodeMirror normalises to LF. */
 const eol = ref("\n");
 const status = computed(() => (saving.value ? t("editor.saving") : dirty.value ? t("editor.modified") : t("editor.saved")));
 let view: EditorView | undefined;

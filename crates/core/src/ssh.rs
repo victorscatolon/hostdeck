@@ -4,10 +4,10 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncWrite};
 use ts_rs::TS;
 
-/// Destino já resolvido, com os segredos em mãos. Só circula dentro do núcleo.
+/// Destination already resolved, with the secrets in hand. Only circulates inside the core.
 #[derive(Debug, Clone)]
 pub struct SshTarget {
-    /// Id do host salvo; é a chave de reuso da conexão.
+    /// Id of the saved host; it is the key for connection reuse.
     pub host_id: String,
     pub label: String,
     pub address: String,
@@ -37,9 +37,9 @@ pub struct HostKeyInfo {
     pub address: String,
     pub port: u16,
     pub algorithm: String,
-    /// Formato OpenSSH: "SHA256:...".
+    /// OpenSSH format: "SHA256:...".
     pub fingerprint: String,
-    /// Chave pública no formato OpenSSH.
+    /// Public key in OpenSSH format.
     pub public_key: String,
 }
 
@@ -69,13 +69,13 @@ pub struct AuthPromptField {
     pub echo: bool,
 }
 
-/// Decisões que dependem de fora do núcleo (usuário e chaves já aceitas).
+/// Decisions that depend on something outside the core (the user and the keys already accepted).
 #[async_trait]
 pub trait SshDelegate: Send + Sync {
-    /// Chaves aceitas (formato OpenSSH) para o endereço; vazio se nunca visto.
+    /// Accepted keys (OpenSSH format) for the address; empty if never seen.
     async fn known_keys(&self, address: &str, port: u16) -> Result<Vec<String>>;
-    /// Chamado só quando não há chave conhecida. Chave divergente é bloqueada pelo crate `ssh`
-    /// com `HostKeyChanged`, sem consultar o usuário.
+    /// Called only when there is no known key. A mismatching key is blocked by the `ssh` crate with
+    /// `HostKeyChanged`, without asking the user.
     async fn confirm_new_key(&self, info: HostKeyInfo) -> Result<HostKeyDecision>;
     async fn remember_key(&self, info: HostKeyInfo) -> Result<()>;
     async fn answer_prompts(&self, prompt: AuthPrompt) -> Result<Vec<Secret>>;
@@ -85,16 +85,16 @@ pub trait AsyncStream: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> AsyncStream for T {}
 pub type BoxStream = Box<dyn AsyncStream>;
 
-/// Comando remoto em execução; descartar encerra o canal.
+/// Remote command being run; dropping it closes the channel.
 pub struct RemoteProcess {
     pub stdin: Box<dyn AsyncWrite + Unpin + Send>,
     pub stdout: Box<dyn AsyncRead + Unpin + Send>,
     pub stderr: Box<dyn AsyncRead + Unpin + Send>,
-    /// `None` quando o canal cai sem informar o código.
+    /// `None` when the channel drops without reporting the code.
     pub exit: tokio::sync::oneshot::Receiver<Option<u32>>,
 }
 
-/// O que os demais crates precisam de uma conexão SSH. Implementado por `hostdeck-ssh`.
+/// What the other crates need from an SSH connection. Implemented by `hostdeck-ssh`.
 #[async_trait]
 pub trait SshChannels: Send + Sync {
     async fn open_subsystem(&self, name: &str) -> Result<BoxStream>;
@@ -125,7 +125,7 @@ pub struct ConnectionInfo {
     pub latency_ms: Option<u32>,
 }
 
-/// Eventos de controle; a saída em si vai como bytes crus no mesmo canal.
+/// Control events; the output itself goes as raw bytes on the same channel.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", tag = "type")]
 #[ts(export)]
@@ -150,7 +150,7 @@ pub struct ActiveForward {
     pub name: String,
     pub kind: crate::model::ForwardKind,
     pub bind_address: String,
-    /// Porta efetiva, já resolvida quando a configurada era 0.
+    /// Effective port, already resolved when the configured one was 0.
     pub bind_port: u16,
     pub target: Option<String>,
     pub connections: u32,
@@ -168,8 +168,8 @@ pub struct SshConfigEntry {
     pub port: u16,
     pub user: Option<String>,
     pub identity_file: Option<String>,
-    /// Aliases ou user@host:port, na ordem.
+    /// Aliases or user@host:port, in order.
     pub proxy_jump: Vec<String>,
-    /// Diretivas lidas mas não aplicadas, para avisar o usuário.
+    /// Directives read but not applied, to warn the user.
     pub ignored: Vec<String>,
 }

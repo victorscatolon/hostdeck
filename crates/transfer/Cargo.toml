@@ -10,7 +10,7 @@ workspace = true
 
 [features]
 default = ["external-edit"]
-# Edição em programa externo; desligar em plataformas móveis.
+# Editing in an external program; turn off on mobile platforms.
 external-edit = ["dep:notify"]
 
 [dependencies]
@@ -21,7 +21,7 @@ tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 notify = { version = "9.0.1", optional = true }
-# `raw-string`: nomes remotos são bytes, nem sempre UTF-8.
+# `raw-string`: remote names are bytes, not always UTF-8.
 russh-sftp = { version = "4.0.0", features = ["raw-string"] }
 serde.workspace = true
 sha2 = "0.11.3"

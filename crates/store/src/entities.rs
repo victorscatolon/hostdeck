@@ -23,8 +23,8 @@ fn to_fields<T: Serialize>(value: &T) -> Result<Fields> {
     }
 }
 
-/// Compara com o que esta versão entende do registro gravado: um campo novo com valor padrão, ou
-/// um que ela não sabe ler, não conta como edição.
+/// Compares with what this version understands of the stored record: a new field with the default
+/// value, or one it cannot read, does not count as an edit.
 fn diff<T: Serialize + DeserializeOwned>(raw: &Fields, new: Fields) -> Result<Fields> {
     let known = to_fields(&decode_lenient::<T>(raw)?)?;
     Ok(new
@@ -42,7 +42,7 @@ fn decode_entity<T: DeserializeOwned>(id: &str, mut fields: Fields) -> Result<T>
     decode_lenient(&fields)
 }
 
-/// Despacha um `EntityKind` editável para o tipo correspondente.
+/// Dispatches an editable `EntityKind` to the corresponding type.
 macro_rules! editable {
     ($kind:expr, $t:ident => $body:expr) => {
         match $kind {
@@ -107,7 +107,7 @@ impl Store {
             .and_then(Change::view))
     }
 
-    /// `NotFound` se não existir ou tiver sido excluído.
+    /// `NotFound` if it does not exist or was deleted.
     pub async fn get<T: Entity>(&self, id: &str) -> Result<T> {
         let fields = self
             .read_fields(T::KIND, id)
@@ -116,7 +116,7 @@ impl Store {
         decode_entity(id, fields)
     }
 
-    /// Todos os registros do tipo, na ordem de criação local.
+    /// All records of the type, in local creation order.
     pub async fn list<T: Entity>(&self) -> Result<Vec<T>> {
         let vault = self.unlocked()?;
         let rows = sqlx::query("SELECT kind, id, data FROM records WHERE kind = ? ORDER BY rowid")
@@ -134,8 +134,8 @@ impl Store {
         Ok(out)
     }
 
-    /// Cria (id vazio recebe um novo) ou atualiza, gravando só os campos alterados. Devolve o
-    /// registro como ficou.
+    /// Creates (an empty id gets a new one) or updates, writing only the changed fields. Returns
+    /// the record as it ended up.
     pub async fn save<T: Entity>(&self, entity: &T) -> Result<T> {
         let mut fields = to_fields(entity)?;
         fields.remove("id");
@@ -157,7 +157,7 @@ impl Store {
         self.delete_kind(T::KIND, id).await
     }
 
-    /// Versões em JSON para os comandos IPC, só dos tipos editáveis pela interface.
+    /// JSON versions for the IPC commands, only for the types the UI can edit.
     pub async fn get_json(&self, kind: EntityKind, id: &str) -> Result<Value> {
         editable!(kind, T => Ok(serde_json::to_value(self.get::<T>(id).await?)?))
     }
@@ -194,8 +194,8 @@ impl Store {
         decode_lenient(&raw.unwrap_or_default())
     }
 
-    /// Grava só o que difere do valor efetivo. Assim um dispositivo novo não impõe os padrões de
-    /// fábrica aos demais.
+    /// Writes only what differs from the effective value. That way a new device does not impose the
+    /// factory defaults on the others.
     pub async fn set_preferences(&self, value: &Preferences) -> Result<()> {
         let new = to_fields(value)?;
         let mut w = self.writer().await?;
@@ -215,14 +215,14 @@ impl Store {
             .collect())
     }
 
-    /// Cada ação é um campo: atalhos diferentes editados em dois dispositivos se somam.
+    /// Each action is a field: different shortcuts edited on two devices add up.
     pub async fn set_keymap(&self, value: &Keymap) -> Result<()> {
         let new = to_fields(value)?;
         let mut w = self.writer().await?;
         w.edit(EntityKind::Setting.as_str(), KEYMAP, |raw| {
             let empty = Fields::new();
             let raw = raw.unwrap_or(&empty);
-            // Campo não pode ser removido do registro; `null` marca o atalho retirado.
+            // A field cannot be removed from the record; `null` marks a removed shortcut.
             let removed = raw
                 .iter()
                 .filter(|(k, v)| v.is_string() && !new.contains_key(*k))
@@ -238,7 +238,7 @@ impl Store {
         w.commit().await
     }
 
-    /// Grava um segredo e devolve o id a referenciar na entidade. `None` cria.
+    /// Writes a secret and returns the id to reference in the entity. `None` creates one.
     pub async fn secret_set(&self, id: Option<&str>, value: &Secret) -> Result<String> {
         let id = id
             .filter(|id| !id.is_empty())
@@ -265,7 +265,7 @@ impl Store {
             .await?
             .filter(Change::is_alive)
             .ok_or_else(missing)?;
-        // Lido direto da célula, que se apaga ao sair de escopo.
+        // Read straight from the cell, which wipes itself when it goes out of scope.
         record
             .fields
             .get("value")

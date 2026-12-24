@@ -12,7 +12,7 @@ const AAD_KEYCHAIN: &[u8] = b"hostdeck/header/v1/keychain";
 const AAD_SHARE_LOCAL: &[u8] = b"hostdeck/header/v1/share-local";
 const AAD_SHARE: &[u8] = b"hostdeck/share/v1";
 
-/// Chave cifrada por senha: guarda tudo o que é preciso para abrir, menos a senha.
+/// Key encrypted with a password: holds everything needed to open it, except the password.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PasswordSlot {
@@ -22,7 +22,7 @@ pub struct PasswordSlot {
 }
 
 impl PasswordSlot {
-    /// Slot avulso (backup, por exemplo) para uma chave nova. Bloqueante.
+    /// Standalone slot (backup, for example) for a new key. Blocking.
     pub fn create(password: &Secret, kdf: KdfParams) -> Result<(Self, SymmetricKey)> {
         let key = SymmetricKey::random()?;
         let (salt, kek) = new_kek(password, kdf)?;
@@ -34,7 +34,7 @@ impl PasswordSlot {
         Ok((slot, key))
     }
 
-    /// Bloqueante. Senha errada devolve `WrongPassword`.
+    /// Blocking. A wrong password returns `WrongPassword`.
     pub fn open(&self, password: &Secret) -> Result<SymmetricKey> {
         self.kdf
             .derive(password, self.salt.as_bytes())?
@@ -43,12 +43,13 @@ impl PasswordSlot {
     }
 }
 
-/// Parte pública do cofre. Pode ficar em claro no banco: sem senha, kit ou chaveiro não abre nada.
+/// Public part of the vault. It can sit in plaintext in the database: without the password, kit or
+/// keychain it opens nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VaultHeader {
     version: u32,
-    /// Também é o nome da entrada no chaveiro do sistema.
+    /// Also the name of the entry in the system keychain.
     id: String,
     kdf: KdfParams,
     salt: String,
@@ -56,8 +57,8 @@ pub struct VaultHeader {
     recovery: SealedKey,
     #[serde(default)]
     keychain: Option<SealedKey>,
-    /// Chave auxiliar cifrada pela mesma senha, publicável no storage de sync sem expor a
-    /// chave de dados. Renovada a cada troca de senha.
+    /// Auxiliary key encrypted with the same password, publishable in the sync storage without
+    /// exposing the data key. Renewed on every password change.
     share: SealedKey,
     share_local: SealedKey,
 }
@@ -68,7 +69,7 @@ impl VaultHeader {
         struct Probe {
             version: u32,
         }
-        // A versão é lida antes do resto, que pode ter mudado de formato.
+        // The version is read before the rest, which may have changed format.
         let probe: Probe = serde_json::from_slice(bytes)?;
         if probe.version > HEADER_VERSION {
             return Err(Error::new(
@@ -91,7 +92,7 @@ impl VaultHeader {
         self.keychain.is_some()
     }
 
-    /// Envelope publicável da senha atual; abre com [`PasswordSlot::open`].
+    /// Publishable envelope of the current password; opens with [`PasswordSlot::open`].
     pub fn share_slot(&self) -> PasswordSlot {
         PasswordSlot {
             kdf: self.kdf,
@@ -100,7 +101,7 @@ impl VaultHeader {
         }
     }
 
-    /// Bloqueante.
+    /// Blocking.
     pub fn unlock(self, password: &Secret) -> Result<Vault> {
         let key = self
             .kdf
@@ -110,7 +111,8 @@ impl VaultHeader {
         Ok(Vault { header: self, key })
     }
 
-    /// Abre com o kit, define a nova senha e troca o kit: o usado deixa de valer. Bloqueante.
+    /// Opens with the kit, sets the new password and replaces the kit: the used one is no longer
+    /// valid. Blocking.
     pub fn recover(self, kit: &Secret, new_password: &Secret) -> Result<(Vault, Secret)> {
         let key = recovery::decode(kit)?
             .unwrap(AAD_RECOVERY, &self.recovery)
@@ -127,7 +129,7 @@ impl VaultHeader {
         Ok((vault, recovery::encode(&recovery_key)))
     }
 
-    /// Abre com a chave guardada no chaveiro do sistema.
+    /// Opens with the key kept in the system keychain.
     pub fn unlock_with_device_key(self, device_key: &SymmetricKey) -> Result<Vault> {
         let sealed = self
             .keychain
@@ -138,7 +140,7 @@ impl VaultHeader {
     }
 }
 
-/// Cofre aberto. Descartar apaga a chave da memória.
+/// Open vault. Dropping it wipes the key from memory.
 #[derive(Debug, Clone)]
 pub struct Vault {
     header: VaultHeader,
@@ -146,7 +148,7 @@ pub struct Vault {
 }
 
 impl Vault {
-    /// Devolve também o kit de recuperação, que não é guardado em lugar algum. Bloqueante.
+    /// Also returns the recovery kit, which is not stored anywhere. Blocking.
     pub fn create(password: &Secret, kdf: KdfParams) -> Result<(Self, Secret)> {
         check_new_password(password)?;
         let key = SymmetricKey::random()?;
@@ -171,7 +173,7 @@ impl Vault {
         &self.header
     }
 
-    /// Só o cabeçalho muda; quem chama precisa gravá-lo. O kit continua valendo. Bloqueante.
+    /// Only the header changes; the caller must write it. The kit remains valid. Blocking.
     pub fn change_password(&mut self, current: &Secret, new: &Secret) -> Result<()> {
         self.header.clone().unlock(current)?;
         self.set_password(new)
@@ -188,12 +190,12 @@ impl Vault {
         Ok(())
     }
 
-    /// Chave protegida pelo [`VaultHeader::share_slot`].
+    /// Key protected by [`VaultHeader::share_slot`].
     pub fn share_key(&self) -> Result<SymmetricKey> {
         self.key.unwrap(AAD_SHARE_LOCAL, &self.header.share_local)
     }
 
-    /// Gera a chave a guardar no chaveiro; invalida a anterior.
+    /// Generates the key to keep in the keychain; invalidates the previous one.
     pub fn enable_device_key(&mut self) -> Result<SymmetricKey> {
         let device_key = SymmetricKey::random()?;
         self.header.keychain = Some(device_key.wrap(AAD_KEYCHAIN, &self.key)?);

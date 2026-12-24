@@ -3,7 +3,7 @@ use ts_rs::TS;
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
-/// Código estável: a interface traduz e sugere a ação a partir dele.
+/// Stable code: the UI translates it and suggests the action based on it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -34,7 +34,7 @@ pub enum ErrorCode {
     Internal,
 }
 
-/// `message` é diagnóstico (sem segredos); `detail` traz contexto como o SQLSTATE.
+/// `message` is diagnostic (no secrets); `detail` carries context such as the SQLSTATE.
 #[derive(Debug, Clone, Serialize, Deserialize, thiserror::Error, TS)]
 #[error("{message}")]
 #[ts(export, rename = "AppError")]
@@ -94,7 +94,7 @@ impl From<std::io::Error> for Error {
 
 impl From<serde_json::Error> for Error {
     fn from(e: serde_json::Error) -> Self {
-        // A mensagem do serde pode citar o valor lido; só a posição é segura.
+        // The serde message may quote the value read; only the position is safe.
         Self::new(
             ErrorCode::Corrupted,
             format!("invalid JSON at {}:{}", e.line(), e.column()),

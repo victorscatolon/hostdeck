@@ -1,4 +1,4 @@
-//! `WinSCP.ini`: seções `[Sessions\Pasta/Nome]`, com nomes e valores escapados em `%XX`.
+//! `WinSCP.ini`: sections `[Sessions\Folder/Name]`, with names and values escaped as `%XX`.
 use crate::{Draft, HostDraft, Item, Login, filled, read_file};
 use hostdeck_core::import::ImportPassword;
 use hostdeck_core::model::HostProtocol;
@@ -11,7 +11,8 @@ const BOM: &[u8] = b"\xEF\xBB\xBF";
 const PREFIX: &str = r"Sessions\";
 
 pub fn load(path: Option<PathBuf>) -> Result<(PathBuf, Vec<Item>)> {
-    // No Windows o padrão é o registro; o arquivo só existe no modo portátil ou exportado.
+    // On Windows the default is the registry; the file only exists in portable mode or when
+    // exported.
     let path = path
         .or_else(|| std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join("WinSCP.ini")))
         .ok_or_else(|| Error::not_found("WinSCP.ini"))?;
@@ -27,7 +28,8 @@ pub fn load(path: Option<PathBuf>) -> Result<(PathBuf, Vec<Item>)> {
     Ok((path, sections.iter().filter_map(item).collect()))
 }
 
-/// Texto do Windows: UTF-8 (com ou sem BOM), UTF-16 com BOM ou, na falta, um byte por letra.
+/// Windows text: UTF-8 (with or without BOM), UTF-16 with BOM or, failing that, one byte per
+/// letter.
 fn decode(bytes: &[u8]) -> String {
     if let Some(rest) = bytes.strip_prefix(b"\xFF\xFE") {
         let units = rest
@@ -68,12 +70,12 @@ impl Section<'_> {
             .unwrap_or(22)
     }
 
-    /// Acesso descrito por `<prefixo>HostName`, `<prefixo>UserName` e companhia.
+    /// Access described by `<prefix>HostName`, `<prefix>UserName` and company.
     fn login(&self, prefix: &str) -> (Login, ImportPassword) {
         let key = |name: &str| format!("{prefix}{name}");
         let (address, username) = (self.text(&key("HostName")), self.text(&key("UserName")));
         let (password, state) = self.password(&key("Password"), &format!("{username}{address}"));
-        // Configurações antigas guardam `usuario@host` no endereço.
+        // Old configurations keep `user@host` in the address.
         let (address, username) = match address.rsplit_once('@') {
             Some((user, host)) if username.is_empty() => (host.to_owned(), user.to_owned()),
             _ => (address, username),
@@ -133,7 +135,7 @@ fn sections(text: &str) -> Vec<Section<'_>> {
 
 fn item(s: &Section<'_>) -> Option<Item> {
     let (login, password) = s.login("");
-    // Modelo de novas sessões, ou aba de um workspace que só aponta para outra sessão.
+    // Template for new sessions, or a workspace tab that only points to another session.
     if login.address.is_empty() || s.number("IsWorkspace") == Some(1) {
         return None;
     }
@@ -181,7 +183,7 @@ fn item(s: &Section<'_>) -> Option<Item> {
     })
 }
 
-/// SFTP e SCP rodam sobre SSH. `Err` traz o nome do que não tem suporte.
+/// SFTP and SCP run over SSH. `Err` carries the name of what is not supported.
 fn protocol(s: &Section<'_>) -> Result<HostProtocol, String> {
     let name = match s.number("FSProtocol").unwrap_or(1) {
         0..=2 => return Ok(HostProtocol::Ssh),
@@ -199,7 +201,8 @@ fn protocol(s: &Section<'_>) -> Result<HostProtocol, String> {
     Err(name.to_owned())
 }
 
-/// `%XX` vira byte; com BOM no início o texto é UTF-8, sem ele cada byte é uma letra.
+/// `%XX` becomes a byte; with a BOM at the start the text is UTF-8, without one each byte is a
+/// letter.
 fn unescape(s: &str) -> String {
     let mut out = Vec::with_capacity(s.len());
     let mut rest = s.as_bytes();
@@ -220,8 +223,8 @@ fn hex(c: u8) -> Option<u8> {
         .and_then(|d| u8::try_from(d).ok())
 }
 
-/// Desfaz o embaralhamento do WinSCP, que não usa segredo algum. `None` quando a senha está cifrada
-/// com a senha mestra ou não pertence a este usuário e servidor.
+/// Undoes WinSCP's scrambling, which uses no secret at all. `None` when the password is encrypted
+/// with the master password or does not belong to this user and server.
 fn reveal(hidden: &str, key: &str) -> Option<Secret> {
     const FLAG: u8 = 0xFF;
     let mut bytes = hidden
@@ -262,7 +265,7 @@ mod tests {
     use super::*;
 
     fn hide(version: &[u8], text: &str) -> String {
-        // Três bytes de enchimento antes do texto, como o WinSCP faz com um número aleatório.
+        // Three padding bytes before the text, as WinSCP does with a random number.
         let head = [&[0xFF], version, &[3, 9, 9, 9]].concat();
         head.iter()
             .chain(text.as_bytes())
@@ -272,22 +275,25 @@ mod tests {
 
     #[test]
     fn passwords() {
-        let len = u8::try_from("bobhostsenhã".len()).unwrap();
-        let hidden = hide(&[0, len], "bobhostsenhã");
-        assert_eq!(reveal(&hidden, "bobhost").unwrap().expose(), "senhã");
+        let len = u8::try_from("bobhostpässword".len()).unwrap();
+        let hidden = hide(&[0, len], "bobhostpässword");
+        assert_eq!(reveal(&hidden, "bobhost").unwrap().expose(), "pässword");
         assert!(reveal(&hidden, "anahost").is_none());
         assert!(reveal(&hidden[..hidden.len() - 2], "bobhost").is_none());
         let long = "x".repeat(300);
         let hidden = hide(&[2, 1, 44], &long);
         assert_eq!(reveal(&hidden, "").unwrap().expose(), long);
-        assert!(reveal(&hide(&[1], "cifrada"), "").is_none(), "senha mestra");
+        assert!(
+            reveal(&hide(&[1], "encrypted"), "").is_none(),
+            "master password"
+        );
         assert!(reveal("zz", "").is_none());
     }
 
     #[test]
     fn escapes() {
-        assert_eq!(unescape("Minha%20pasta"), "Minha pasta");
-        assert_eq!(unescape("%EF%BB%BFprodu%C3%A7%C3%A3o"), "produção");
+        assert_eq!(unescape("My%20folder"), "My folder");
+        assert_eq!(unescape("%EF%BB%BFcaf%C3%A9"), "café");
         assert_eq!(unescape("a%E7%E3o"), "ação");
         assert_eq!(unescape("100%"), "100%");
         assert_eq!(unescape("%zz%4"), "%zz%4");
@@ -299,11 +305,11 @@ mod tests {
         let text = format!(
             "[Configuration\\Security]\nUseMasterPassword=0\n\
              [Sessions\\Default%20Settings]\nPortNumber=22\n\
-             [Sessions\\Clientes/Loja%20A/web]\nHostName=10.0.0.1\nUserName=bob\nPortNumber=2200\n\
-             PublicKeyFile=C:%5Cchaves%5Cbob.ppk\nTunnel=1\nTunnelHostName=gw\nTunnelUserName=ana\n\
-             TunnelPassword={}\nProxyMethod=2\nNote=oi\n\
-             [Sessions\\site]\nHostName=ftp.exemplo\nUserName=u\nFSProtocol=5\nPortNumber=21\nTunnel=1\nTunnelHostName=gw\n\
-             [Sessions\\Aba/0000]\nLink=site\nIsWorkspace=1\n\
+             [Sessions\\Clients/Shop%20A/web]\nHostName=10.0.0.1\nUserName=bob\nPortNumber=2200\n\
+             PublicKeyFile=C:%5Ckeys%5Cbob.ppk\nTunnel=1\nTunnelHostName=gw\nTunnelUserName=ana\n\
+             TunnelPassword={}\nProxyMethod=2\nNote=hi\n\
+             [Sessions\\site]\nHostName=ftp.example\nUserName=u\nFSProtocol=5\nPortNumber=21\nTunnel=1\nTunnelHostName=gw\n\
+             [Sessions\\Tab/0000]\nLink=site\nIsWorkspace=1\n\
              [SshHostKeys]\nssh-ed25519@22:gw=x\n",
             hide(&[0, 7], "anagwpw")
         );
@@ -312,7 +318,7 @@ mod tests {
         let web = &items[0];
         assert_eq!(
             (web.name.as_str(), web.folder.join("|")),
-            ("web", "Clientes|Loja A".into())
+            ("web", "Clients|Shop A".into())
         );
         assert_eq!(web.ignored, ["Proxy"]);
         assert_eq!(web.jumps[0].label(), "ana@gw:22");
@@ -321,13 +327,13 @@ mod tests {
             unreachable!()
         };
         assert_eq!(h.login.label(), "bob@10.0.0.1:2200");
-        assert_eq!(h.login.key_path.as_deref(), Some(r"C:\chaves\bob.ppk"));
-        assert_eq!(h.notes, "oi");
+        assert_eq!(h.login.key_path.as_deref(), Some(r"C:\keys\bob.ppk"));
+        assert_eq!(h.notes, "hi");
         let Draft::Host(h) = &items[1].draft else {
             unreachable!()
         };
         assert_eq!(h.protocol, HostProtocol::Ftp);
-        assert_eq!(h.login.label(), "u@ftp.exemplo:21");
+        assert_eq!(h.login.label(), "u@ftp.example:21");
         assert!(items[1].jumps.is_empty());
         assert_eq!(items[1].ignored, ["Tunnel"]);
         let kind = |values: &str| {

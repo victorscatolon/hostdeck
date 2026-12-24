@@ -66,7 +66,7 @@ pub async fn terminal_open(
     Ok(id)
 }
 
-/// Bytes crus e eventos JSON no mesmo canal, na ordem em que aconteceram.
+/// Raw bytes and JSON events on the same channel, in the order they happened.
 async fn pump(
     app: AppHandle,
     id: String,
@@ -99,7 +99,7 @@ pub fn terminal_resize(app: App<'_>, id: String, size: TerminalSize) -> Result<(
     Ok(())
 }
 
-/// Chega também depois do fim da sessão, com o que faltava desenhar.
+/// Also arrives after the end of the session, with what was left to draw.
 #[tauri::command]
 pub fn terminal_ack(app: App<'_>, id: String, bytes: usize) {
     if let Ok(session) = app.terminal(&id) {

@@ -5,7 +5,7 @@ use tokio::io::AsyncWriteExt;
 
 use super::{SyncProvider, already_exists};
 
-/// Pasta local, inclusive uma mantida por iCloud Drive, Syncthing e similares.
+/// Local folder, including one kept by iCloud Drive, Syncthing and the like.
 pub struct Folder {
     root: PathBuf,
 }
@@ -28,7 +28,8 @@ impl SyncProvider for Folder {
         if tokio::fs::try_exists(&path).await? {
             return Err(already_exists());
         }
-        // Quem lista nunca vê um arquivo pela metade; sobra de queda é reescrita na nova tentativa.
+        // Whoever lists never sees a half-written file; leftovers from a crash are rewritten on the
+        // retry.
         let temp = self.root.join(format!(".{name}.tmp"));
         let mut file = tokio::fs::File::create(&temp).await?;
         file.write_all(&data).await?;
@@ -45,7 +46,7 @@ impl SyncProvider for Folder {
     async fn list(&self, prefix: &str) -> Result<Vec<String>> {
         let mut dir = match tokio::fs::read_dir(&self.root).await {
             Ok(dir) => dir,
-            // Disco desmontado não pode ser confundido com um repositório vazio.
+            // An unmounted disk must not be mistaken for an empty repository.
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 return Err(Error::new(
                     ErrorCode::NotFound,

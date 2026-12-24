@@ -60,7 +60,7 @@ const clean = (): DbConnection => ({
   username: form.username.trim(),
   database: form.database?.trim() || null,
   caCertPath: form.caCertPath?.trim() || null,
-  // SQLite é um arquivo local: túnel e TLS não se aplicam.
+  // SQLite is a local file: tunnel and TLS do not apply.
   ...(sqlite.value ? { hostId: null, tls: "disabled" as const } : { filePath: null }),
 });
 async function pick(field: "filePath" | "caCertPath") {

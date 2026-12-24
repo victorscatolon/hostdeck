@@ -1,4 +1,4 @@
-//! Importação de CSV em uma transação, por lotes de INSERT.
+//! CSV import in one transaction, in batches of INSERT.
 use crate::csv::{Reader, Record, delimiter_byte};
 use crate::dialect::{Class, literal, qualified, quote_ident};
 use crate::driver::{Item, rows};
@@ -21,7 +21,7 @@ struct Batch {
     bytes_read: u64,
 }
 
-/// Lê o arquivo em uma thread própria; o canal curto limita a memória.
+/// Reads the file on its own thread; the short channel bounds the memory.
 fn read_file(options: &CsvImport, limit: usize) -> Result<(mpsc::Receiver<Result<Batch>>, u64)> {
     let delimiter = delimiter_byte(&options.delimiter)?;
     let file = std::fs::File::open(&options.path)?;
@@ -130,7 +130,7 @@ pub(crate) async fn run(
             .zip(&targets)
             .filter_map(|(f, t)| t.as_ref().map(|t| (f, t)))
             .map(|(f, (n, class))| {
-                // Entre aspas é sempre texto, como no COPY do Postgres.
+                // Quoted is always text, as in Postgres' COPY.
                 let null = !f.quoted && options.null_text.as_deref() == Some(f.text.as_str());
                 literal((!null).then_some(f.text.as_str()), *class, n, flavor)
             });
@@ -168,7 +168,8 @@ pub(crate) async fn run(
                 .iter()
                 .map(&tuple)
                 .collect::<Result<Vec<_>>>()?;
-            // No Postgres um erro aborta a transação; o ponto permite achar a linha culpada.
+            // In Postgres an error aborts the transaction; the savepoint makes it possible to find
+            // the offending row.
             let point = flavor.driver == DbDriver::Postgres;
             if point {
                 main.exec(&format!("SAVEPOINT {POINT}")).await?;
@@ -190,7 +191,7 @@ pub(crate) async fn run(
                         .await
                         .map_err(|f| at(format_args!("line {}", record.line), f))?;
                 }
-                // Isoladas todas passaram: a falha era do lote.
+                // Individually all of them passed: the failure belonged to the batch.
                 return Err(f);
             }
             if point {

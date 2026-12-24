@@ -4,8 +4,8 @@ use hostdeck_core::{Error, Result, Secret};
 use serde_json::Value;
 use std::time::Duration;
 
-/// Segredos, chaves de servidor e configuração do sync têm comandos próprios; por aqui
-/// vazariam para a interface.
+/// Secrets, server keys and the sync configuration have their own commands; through here they would
+/// leak to the UI.
 fn editable(kind: &str) -> Result<EntityKind> {
     use EntityKind as K;
     match EntityKind::parse(kind) {
@@ -29,7 +29,7 @@ pub async fn entity_save(app: App<'_>, kind: String, value: Value) -> Result<Val
     let saved = app.store.save_json(kind, value).await?;
     if let Some(before) = before {
         let after: Host = serde_json::from_value(saved.clone())?;
-        // A conexão aberta é do endereço antigo; reutilizá-la mostraria o servidor errado.
+        // The open connection belongs to the old address; reusing it would show the wrong server.
         if destination(&before) != destination(&after) {
             disconnect(&app, &after.id).await;
         }

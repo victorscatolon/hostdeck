@@ -32,7 +32,8 @@ pub async fn db_open(app: App<'_>, connection_id: String) -> Result<String> {
     let session = match hostdeck_db::open(target).await {
         Ok(session) => session,
         Err(e) => {
-            // A falha do banco costuma ser consequência da do túnel, que explica melhor.
+            // The database failure is usually a consequence of the tunnel's, which explains it
+            // better.
             let cause = tunnel.as_ref().and_then(|t| t.last_error());
             return Err(match cause {
                 Some(cause) => e.with_detail(cause),
@@ -148,7 +149,7 @@ async fn pump(
             QueryEvent::Failed { error, .. } => item.error = Some(error.message.clone()),
             _ => {}
         }
-        // Descartar o receptor cancela a execução no servidor.
+        // Dropping the receiver cancels the execution on the server.
         if channel.send(event).is_err() {
             break;
         }
@@ -287,7 +288,7 @@ pub async fn db_history_clear(app: App<'_>, connection_id: Option<String>) -> Re
     app.store.history_clear(connection_id.as_deref()).await
 }
 
-/// Com host, as ferramentas rodam no servidor e veem o banco pelo endereço de lá.
+/// With a host, the tools run on the server and see the database at its address from there.
 async fn tools(
     app: &App<'_>,
     db: &DbConnection,

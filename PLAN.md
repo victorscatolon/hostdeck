@@ -1,220 +1,220 @@
-# Hostdeck: prompt de construção
+# Hostdeck: build prompt
 
-Você é um engenheiro sênior de Rust, Tauri e frontend. Construa o **Hostdeck**, um app desktop que reúne em uma única ferramenta leve:
+You are a senior Rust, Tauri and frontend engineer. Build **Hostdeck**, a desktop app that brings together in a single lightweight tool:
 
-1. **Terminal SSH** (como o Termius)
-2. **Gerenciador de arquivos SFTP** (como o WinSCP)
-3. **Cliente de banco de dados** (como o DBeaver)
+1. **SSH terminal** (like Termius)
+2. **SFTP file manager** (like WinSCP)
+3. **Database client** (like DBeaver)
 
-A ideia central é o **host**. O usuário cadastra o servidor uma vez e, a partir dele, abre terminal, arquivos e bancos sem repetir credenciais. Um banco acessível só pelo servidor abre por túnel SSH automático.
+The central idea is the **host**. The user saves the server once and, from it, opens terminal, files and databases without repeating credentials. A database only reachable from the server opens through an automatic SSH tunnel.
 
-Use os apps citados apenas como referência de funcionalidade. Não copie código, ícones nem identidade visual.
+Use the apps mentioned only as a functional reference. Do not copy code, icons or visual identity.
 
-## 1. Como trabalhar
+## 1. How to work
 
-- Trabalhe **uma fase por vez**, na ordem da seção 10. Ao fim de cada fase, rode os testes, mostre o que funciona e pare para minha aprovação.
-- Antes de codar, apresente um plano curto com a estrutura de pastas e as dependências. Confira na documentação oficial a versão estável atual e a manutenção de cada uma.
-- Se uma biblioteca sugerida aqui estiver abandonada ou não atender, proponha outra e explique o motivo.
-- Nada de mock, botão sem função ou `TODO` escondido em uma fase entregue. O que ficar de fora deve ser dito claramente.
-- Registre decisões importantes em `docs/decisions/`.
+- Work **one phase at a time**, in the order of section 10. At the end of each phase, run the tests, show what works and stop for my approval.
+- Before coding, present a short plan with the folder structure and the dependencies. Check in the official documentation the current stable version and the maintenance status of each one.
+- If a library suggested here is abandoned or does not fit, propose another and explain why.
+- No mocks, buttons without a function or hidden `TODO`s in a delivered phase. Whatever is left out must be said clearly.
+- Record important decisions in `docs/decisions/`.
 
 ## 2. Stack
 
-| Camada | Escolha |
+| Layer | Choice |
 |---|---|
-| Shell do app | Tauri 2 |
-| Núcleo | Rust + Tokio |
-| Frontend | Vue 3 (`<script setup>`), TypeScript estrito, Vite, Pinia |
-| Estilo | Tailwind CSS + componentes headless (Reka UI) |
-| Terminal | xterm.js com addon WebGL |
-| Editor SQL e de arquivos | CodeMirror 6 |
+| App shell | Tauri 2 |
+| Core | Rust + Tokio |
+| Frontend | Vue 3 (`<script setup>`), strict TypeScript, Vite, Pinia |
+| Styling | Tailwind CSS + headless components (Reka UI) |
+| Terminal | xterm.js with the WebGL addon |
+| SQL and file editor | CodeMirror 6 |
 | SSH / SFTP | `russh` + `russh-sftp` |
-| Bancos | `sqlx` (MySQL/MariaDB, PostgreSQL, SQLite) |
-| Dados locais | SQLite |
-| Storage para sync | Apache OpenDAL |
-| Chaveiro do sistema | `keyring` |
+| Databases | `sqlx` (MySQL/MariaDB, PostgreSQL, SQLite) |
+| Local data | SQLite |
+| Storage for sync | Apache OpenDAL |
+| System keychain | `keyring` |
 
-Plataformas: Windows, macOS e Linux. Não use Electron nem bibliotecas pesadas de UI.
+Platforms: Windows, macOS and Linux. Do not use Electron or heavy UI libraries.
 
-## 3. Arquitetura
+## 3. Architecture
 
-Workspace Cargo com crates separados e testáveis sem a interface:
+A Cargo workspace with separate crates, testable without the UI:
 
 ```
 hostdeck/
   crates/
-    core/      # modelos, erros, eventos
-    vault/     # criptografia e segredos
-    store/     # SQLite local e migrations
-    ssh/       # conexões, PTY, túneis
-    transfer/  # SFTP e fila de transferências
-    db/        # drivers, introspecção, queries
-    sync/      # provedores e resolução de conflitos
-  src-tauri/   # comandos e permissões; camada fina
-  src/         # frontend Vue
+    core/      # models, errors, events
+    vault/     # encryption and secrets
+    store/     # local SQLite and migrations
+    ssh/       # connections, PTY, tunnels
+    transfer/  # SFTP and transfer queue
+    db/        # drivers, introspection, queries
+    sync/      # providers and conflict resolution
+  src-tauri/   # commands and permissions; a thin layer
+  src/         # Vue frontend
 ```
 
-Regras:
-- Toda conexão, criptografia e lógica de negócio fica no Rust. O frontend só apresenta e envia intenções.
-- Segredos salvos nunca são devolvidos ao frontend, exceto quando o usuário pede explicitamente para revelar um deles.
-- Dados de alto volume (saída do terminal, linhas de query, progresso) usam **Tauri Channels**, em lotes e de preferência binários, com backpressure. Não use eventos globais para isso.
-- Terminal, SFTP e túneis de um mesmo host reutilizam a conexão SSH quando possível.
-- Drivers de banco implementam uma trait comum, para permitir novos bancos depois.
-- Toda operação longa pode ser cancelada.
-- Gere os tipos TypeScript a partir do Rust (`specta` ou `ts-rs`).
+Rules:
+- Every connection, encryption and business rule lives in Rust. The frontend only presents and sends intentions.
+- Saved secrets are never returned to the frontend, except when the user explicitly asks to reveal one of them.
+- High-volume data (terminal output, query rows, progress) uses **Tauri Channels**, in batches and preferably binary, with backpressure. Do not use global events for that.
+- Terminal, SFTP and tunnels of the same host reuse the SSH connection when possible.
+- Database drivers implement a common trait, to allow new databases later.
+- Every long operation can be cancelled.
+- Generate the TypeScript types from Rust (`specta` or `ts-rs`).
 
-## 4. Funcionalidades
+## 4. Features
 
 ### 4.1 Hosts
-- Grupos aninhados, tags, cor, favoritos, busca e ambiente (dev, homologação, produção).
-- Autenticação por senha, chave privada com passphrase, SSH agent e keyboard-interactive (2FA).
-- Jump host / ProxyJump, keepalive e reconexão automática.
-- Importação de `~/.ssh/config`.
-- Identidades reutilizáveis entre hosts.
-- Verificação da chave do servidor: confirmar na primeira conexão e **bloquear com alerta claro se ela mudar**.
+- Nested groups, tags, colour, favourites, search and environment (dev, staging, production).
+- Authentication by password, private key with passphrase, SSH agent and keyboard-interactive (2FA).
+- Jump host / ProxyJump, keepalive and automatic reconnection.
+- Import of `~/.ssh/config`.
+- Identities reusable between hosts.
+- Server key verification: confirm on the first connection and **block with a clear alert if it changes**.
 
 ### 4.2 Terminal
-- Abas e painéis divididos, busca no histórico, links clicáveis, temas e fontes configuráveis.
-- Snippets com variáveis, executáveis em um ou vários hosts após confirmação da lista de destinos.
-- Port forwarding local, remoto e dinâmico (SOCKS5), com painel de túneis ativos.
-- Terminal local.
-- Aviso ao colar conteúdo com várias linhas.
+- Tabs and split panes, scrollback search, clickable links, configurable themes and fonts.
+- Snippets with variables, runnable on one or several hosts after confirming the list of targets.
+- Local, remote and dynamic (SOCKS5) port forwarding, with a panel of active tunnels.
+- Local terminal.
+- Warning when pasting multi-line content.
 
-### 4.3 Arquivos
-- Dois painéis (local/remoto e remoto/remoto), com arrastar e soltar, inclusive a partir do sistema operacional.
-- Fila de transferências com paralelismo configurável, pausa, retomada, nova tentativa, velocidade e tempo restante.
-- Upload em arquivo temporário seguido de rename, quando o servidor permitir, para não deixar arquivo corrompido.
-- Editar arquivo remoto no app ou em editor externo com envio ao salvar, avisando se ele mudou no servidor.
-- Permissões, renomear, criar, excluir, busca e arquivos ocultos.
-- Comparar e sincronizar pastas, sempre com prévia das mudanças.
-- Botão "abrir terminal nesta pasta".
+### 4.3 Files
+- Two panes (local/remote and remote/remote), with drag and drop, including from the operating system.
+- Transfer queue with configurable parallelism, pause, resume, retry, speed and remaining time.
+- Upload to a temporary file followed by a rename, when the server allows it, so as not to leave a corrupted file.
+- Edit a remote file in the app or in an external editor with upload on save, warning if it changed on the server.
+- Permissions, rename, create, delete, search and hidden files.
+- Compare and synchronize folders, always with a preview of the changes.
+- An "open terminal in this folder" button.
 
-### 4.4 Bancos
-- MySQL/MariaDB, PostgreSQL e SQLite no MVP. SQL Server, Redis, MongoDB e ClickHouse ficam para depois.
-- Conexão direta ou por túnel SSH de um host cadastrado, com suporte a TLS.
-- Árvore de schemas, tabelas, views, colunas, índices, chaves e procedures, com carregamento sob demanda.
-- Editor SQL com várias abas, autocomplete baseado no schema, formatação, histórico e queries salvas.
-- Executar seleção ou script, cancelar a query **no servidor** e ver tempo e linhas afetadas.
-- Grade virtualizada com ordenação, filtro, cópia e edição de células. Edições ficam pendentes, com prévia do SQL antes de aplicar em transação.
-- Edição só quando houver chave primária ou única. Sem ela, a grade fica somente leitura.
-- Exportar CSV, JSON e SQL por streaming; importar CSV.
-- Visualizar `EXPLAIN`.
-- Preservar a precisão de `BIGINT` e `DECIMAL`: nunca convertê-los para `number` do JavaScript.
+### 4.4 Databases
+- MySQL/MariaDB, PostgreSQL and SQLite in the MVP. SQL Server, Redis, MongoDB and ClickHouse come later.
+- Direct connection or through an SSH tunnel of a saved host, with TLS support.
+- Tree of schemas, tables, views, columns, indexes, keys and procedures, loaded on demand.
+- SQL editor with several tabs, schema-based autocomplete, formatting, history and saved queries.
+- Run a selection or a script, cancel the query **on the server** and see time and affected rows.
+- Virtualised grid with sorting, filtering, copying and cell editing. Edits stay pending, with an SQL preview before applying them in a transaction.
+- Editing only when there is a primary or unique key. Without one, the grid is read-only.
+- Export CSV, JSON and SQL by streaming; import CSV.
+- View `EXPLAIN`.
+- Preserve the precision of `BIGINT` and `DECIMAL`: never convert them to JavaScript's `number`.
 
-### 4.5 Integração entre os três
-- Paleta de comandos (`Ctrl/Cmd+K`) para buscar hosts, bancos, snippets e ações.
-- Workspaces que salvam e restauram abas e painéis.
-- Clicar em um `.sql` remoto e executá-lo em um banco escolhido.
-- Dump e restore de banco entre host e máquina local, com progresso.
+### 4.5 Integration between the three
+- Command palette (`Ctrl/Cmd+K`) to search hosts, databases, snippets and actions.
+- Workspaces that save and restore tabs and panes.
+- Click a remote `.sql` and run it on a chosen database.
+- Database dump and restore between host and local machine, with progress.
 
-### 4.6 Proteção de produção
-- Conexões de produção têm indicação visual permanente.
-- `UPDATE`/`DELETE` sem `WHERE`, `DROP` e `TRUNCATE` exigem confirmação digitada.
-- Modo somente leitura por conexão, aplicado também na sessão do banco quando houver suporte.
+### 4.6 Production protection
+- Production connections have a permanent visual indication.
+- `UPDATE`/`DELETE` without `WHERE`, `DROP` and `TRUNCATE` require typed confirmation.
+- Read-only mode per connection, also applied to the database session when supported.
 
-## 5. Sincronização
+## 5. Synchronization
 
-O app é **local-first**: funciona por completo offline e sem conta. Sync é opcional, e o usuário escolhe onde guardar os dados.
+The app is **local-first**: it works completely offline and without an account. Sync is optional, and the user chooses where to keep the data.
 
-### Provedores
-- S3 e compatíveis (AWS, Cloudflare R2, Backblaze B2, MinIO), com endpoint customizado
-- Google Drive, Dropbox e OneDrive (OAuth com PKCE no navegador do sistema)
+### Providers
+- S3 and compatibles (AWS, Cloudflare R2, Backblaze B2, MinIO), with a custom endpoint
+- Google Drive, Dropbox and OneDrive (OAuth with PKCE in the system browser)
 - WebDAV / Nextcloud
-- SFTP, inclusive em um host já cadastrado
-- Pasta local, para iCloud Drive, Syncthing e similares
-- Exportação e importação manual de arquivo criptografado
+- SFTP, including on a host already saved
+- Local folder, for iCloud Drive, Syncthing and the like
+- Manual export and import of an encrypted file
 
-Uma trait `SyncProvider` abstrai todos. Para OAuth, deixe os client IDs em configuração e me diga como registrá-los.
+A `SyncProvider` trait abstracts all of them. For OAuth, leave the client IDs in configuration and tell me how to register them.
 
-### Protocolo
-- **Criptografia ponta a ponta obrigatória.** O provedor nunca vê nomes de hosts, IPs ou credenciais.
-- Não envie o arquivo SQLite. Sincronize registros criptografados.
-- Cada dispositivo grava **somente no próprio prefixo**, em um log append-only de objetos imutáveis. Assim, não é preciso lock no storage.
-- Ordene com relógio lógico híbrido (HLC). O merge é por campo, vence a última escrita, e exclusões usam tombstones.
-- Guarde a versão perdedora em conflitos relevantes e permita restaurá-la.
-- Crie snapshots periódicos e compacte sem quebrar dispositivos que ficaram muito tempo offline.
-- Versione o formato. Um cliente antigo não pode corromper dados novos.
-- Sincronize ao abrir, após mudanças (com debounce), em intervalo configurável e manualmente.
-- Permita trocar de provedor migrando os dados e listar ou remover dispositivos. Explique na interface que remover um dispositivo não apaga o que ele já baixou, e ofereça rotação da chave.
+### Protocol
+- **Mandatory end-to-end encryption.** The provider never sees host names, IPs or credentials.
+- Do not send the SQLite file. Synchronize encrypted records.
+- Each device writes **only to its own prefix**, in an append-only log of immutable objects. That way, no lock is needed on the storage.
+- Order with a hybrid logical clock (HLC). The merge is per field, the last write wins, and deletions use tombstones.
+- Keep the losing version in relevant conflicts and allow restoring it.
+- Create periodic snapshots and compact without breaking devices that were offline for a long time.
+- Version the format. An old client must not corrupt new data.
+- Synchronize on opening, after changes (with debounce), at a configurable interval and manually.
+- Allow switching providers by migrating the data, and listing or removing devices. Explain in the UI that removing a device does not delete what it already downloaded, and offer key rotation.
 
-### O que sincroniza
-Hosts, grupos, identidades, conexões de banco, snippets, queries salvas, temas, atalhos e preferências. Senhas e chaves privadas têm uma opção separada, **desligada por padrão**. Histórico de terminal, resultados de queries e caches nunca sincronizam.
+### What syncs
+Hosts, groups, identities, database connections, snippets, saved queries, themes, shortcuts and preferences. Passwords and private keys have a separate option, **off by default**. Terminal history, query results and caches never sync.
 
-## 6. Segurança
+## 6. Security
 
-- Senha mestra com Argon2id, que protege uma chave de dados aleatória. Trocar a senha recriptografa só essa chave.
-- Dados cifrados com XChaCha20-Poly1305, nonce único por registro e identificador do registro como dado autenticado.
-- Desbloqueio pelo chaveiro do sistema opcional e bloqueio por inatividade.
-- Kit de recuperação gerado na criação. Avise que, sem senha e sem kit, os dados não podem ser recuperados.
-- Limpe segredos da memória (`zeroize`) e nunca os grave em logs, erros ou relatórios.
-- CSP restritiva, permissões mínimas do Tauri e nenhum conteúdo remoto na WebView.
-- Limpeza opcional da área de transferência após copiar senha.
-- Sem telemetria por padrão.
-- Use bibliotecas criptográficas consolidadas. Não invente algoritmos.
+- Master password with Argon2id, protecting a random data key. Changing the password re-encrypts only that key.
+- Data encrypted with XChaCha20-Poly1305, a unique nonce per record and the record identifier as authenticated data.
+- Optional unlocking through the system keychain, and locking on inactivity.
+- Recovery kit generated on creation. Warn that, without the password and without the kit, the data cannot be recovered.
+- Wipe secrets from memory (`zeroize`) and never write them to logs, errors or reports.
+- Restrictive CSP, minimal Tauri permissions and no remote content in the WebView.
+- Optional clearing of the clipboard after copying a password.
+- No telemetry by default.
+- Use established cryptographic libraries. Do not invent algorithms.
 
-## 7. Desempenho e GPU
+## 7. Performance and GPU
 
-A GPU serve para **desenhar a interface**. SSH, SFTP e queries dependem de rede, disco e CPU, e ficam no Rust assíncrono.
+The GPU is for **drawing the UI**. SSH, SFTP and queries depend on network, disk and CPU, and stay in async Rust.
 
-- Terminal renderizado por WebGL, com fallback automático se o contexto falhar ou for perdido.
-- Grade de resultados em Canvas virtualizado, desenhando só as células visíveis. Mantenha seleção, teclado e acessibilidade.
-- Animações apenas com `transform` e `opacity`. Evite blur em áreas grandes.
-- Opção "Aceleração por GPU": automática ou desligada.
-- Limite contextos WebGL: libere os de abas ocultas.
-- Teste no WebView2, WKWebView e WebKitGTK. O Linux merece atenção especial ao WebGL.
+- Terminal rendered with WebGL, with automatic fallback if the context fails or is lost.
+- Result grid on a virtualised canvas, drawing only the visible cells. Keep selection, keyboard and accessibility.
+- Animations only with `transform` and `opacity`. Avoid blur on large areas.
+- "GPU acceleration" option: automatic or off.
+- Limit WebGL contexts: release those of hidden tabs.
+- Test on WebView2, WKWebView and WebKitGTK. Linux deserves special attention regarding WebGL.
 
-Metas, medidas em build de release com o hardware informado:
+Targets, measured on a release build with the hardware stated:
 
-| Métrica | Meta |
+| Metric | Target |
 |---|---|
-| Abertura até a interface utilizável | menos de 1 s |
-| Memória ociosa, somando os processos da WebView | menos de 200 MB |
-| Instalador (sem embutir a WebView) | menos de 20 MB |
-| Rolagem da grade com 100 mil linhas | 60 fps |
-| CPU ociosa | perto de 0% |
+| Startup until the UI is usable | less than 1 s |
+| Idle memory, adding up the WebView processes | less than 200 MB |
+| Installer (without embedding the WebView) | less than 20 MB |
+| Grid scrolling with 100 thousand rows | 60 fps |
+| Idle CPU | close to 0% |
 
-Pagine ou faça streaming dos resultados; nunca carregue uma tabela inteira na memória. Crie benchmarks e informe os números reais, mesmo quando a meta não for atingida.
+Paginate or stream the results; never load a whole table into memory. Create benchmarks and report the real numbers, even when the target is not met.
 
 ## 8. Interface
 
-Um painel de controle preciso e calmo, denso sem ser poluído, para quem passa o dia nele.
+A precise and calm control panel, dense without being cluttered, for whoever spends the day in it.
 
-- **Layout:** barra lateral recolhível com os hosts, área central com abas e painéis divisíveis, e barra de status com conexão, latência, túneis, transferências e sync.
-- **Conceito visual:** "deck" de hosts. Cada host é um cartão compacto com estado, ambiente e três ações diretas: terminal, arquivos e banco.
-- **Cores:** temas claro e escuro, neutros levemente tingidos e uma única cor de destaque. Vermelho e âmbar ficam reservados para perigo e produção.
-- **Tipografia:** uma sans legível para a interface e uma mono para terminal, SQL e dados. Fontes embutidas no app.
-- **Evite:** gradientes roxos, glassmorphism, sombras pesadas, cards dentro de cards e emojis como ícones.
-- Uso completo por teclado, atalhos configuráveis, foco visível, contraste WCAG AA e respeito a `prefers-reduced-motion`.
-- Estados vazios, de carregamento e de erro desenhados. Erros dizem o que houve e o que fazer.
-- Idiomas: português do Brasil e inglês, com i18n desde o início.
+- **Layout:** collapsible sidebar with the hosts, central area with tabs and splittable panes, and a status bar with connection, latency, tunnels, transfers and sync.
+- **Visual concept:** a "deck" of hosts. Each host is a compact card with state, environment and three direct actions: terminal, files and database.
+- **Colours:** light and dark themes, slightly tinted neutrals and a single accent colour. Red and amber are reserved for danger and production.
+- **Typography:** a legible sans for the UI and a mono for terminal, SQL and data. Fonts embedded in the app.
+- **Avoid:** purple gradients, glassmorphism, heavy shadows, cards inside cards and emojis as icons.
+- Full keyboard use, configurable shortcuts, visible focus, WCAG AA contrast and respect for `prefers-reduced-motion`.
+- Designed empty, loading and error states. Errors say what happened and what to do.
+- Languages: Brazilian Portuguese and English, with i18n from the start.
 
-Antes das telas finais, apresente os tokens de design e a tela principal para eu aprovar.
+Before the final screens, present the design tokens and the main screen for me to approve.
 
-## 9. Qualidade
+## 9. Quality
 
-- Testes unitários para vault, merge do sync e detecção de SQL perigoso.
-- Testes de integração com Docker: OpenSSH, MySQL, PostgreSQL e MinIO.
-- Teste de sync com três dispositivos simulados, edições concorrentes, relógios errados e quedas no meio do envio, verificando que todos convergem.
-- `clippy` sem avisos, `cargo audit`, ESLint e checagem de tipos no CI.
-- Sem `unwrap()` em caminhos de produção.
-- Scripts de build para os três sistemas, atualização automática assinada e instruções de assinatura de código.
-- README com instalação, desenvolvimento e arquitetura.
+- Unit tests for the vault, the sync merge and the detection of dangerous SQL.
+- Integration tests with Docker: OpenSSH, MySQL, PostgreSQL and MinIO.
+- Sync test with three simulated devices, concurrent edits, wrong clocks and crashes in the middle of sending, checking that all converge.
+- `clippy` without warnings, `cargo audit`, ESLint and type checking in CI.
+- No `unwrap()` in production paths.
+- Build scripts for the three systems, signed automatic updates and code signing instructions.
+- README with installation, development and architecture.
 
-## 10. Fases
+## 10. Phases
 
-1. **Fundação:** workspace, tokens de design, tela principal, SQLite, vault e CI.
-2. **SSH:** hosts, autenticação, known hosts, terminal com WebGL, abas e painéis.
-3. **Arquivos:** SFTP, dois painéis, fila de transferências e edição remota.
-4. **Bancos:** MySQL, PostgreSQL, SQLite, túnel, editor, grade e exportação.
-5. **Sync:** protocolo, pasta local e S3 primeiro; depois WebDAV, SFTP e provedores OAuth.
-6. **Integração:** paleta de comandos, workspaces, snippets, dump/restore e proteção de produção.
-7. **Lançamento:** desempenho, acessibilidade, instaladores e atualização automática.
-8. **Depois do lançamento:** Android e iOS com interface própria, começando por hosts, terminal e sync; novos bancos.
+1. **Foundation:** workspace, design tokens, main screen, SQLite, vault and CI.
+2. **SSH:** hosts, authentication, known hosts, terminal with WebGL, tabs and panes.
+3. **Files:** SFTP, two panes, transfer queue and remote editing.
+4. **Databases:** MySQL, PostgreSQL, SQLite, tunnel, editor, grid and export.
+5. **Sync:** protocol, local folder and S3 first; then WebDAV, SFTP and OAuth providers.
+6. **Integration:** command palette, workspaces, snippets, dump/restore and production protection.
+7. **Launch:** performance, accessibility, installers and automatic updates.
+8. **After launch:** Android and iOS with their own UI, starting with hosts, terminal and sync; new databases.
 
-Mantenha os crates do núcleo compatíveis com mobile desde a fase 1.
+Keep the core crates compatible with mobile from phase 1.
 
-Uma fase está pronta quando suas funções rodam de ponta a ponta contra serviços reais em Docker, os testes passam e não há erro conhecido omitido.
+A phase is ready when its functions run end to end against real services in Docker, the tests pass and no known error is omitted.
 
-## Comece agora
+## Start now
 
-Faça o desenvolvimento completo do projeto com agentes em paralelo para te ajudar, voce vai agir como techlead, testando, validando, juntanto o codigo e garantindo a qualidade. não parem até finalizar.
+Do the complete development of the project with parallel agents to help you. You will act as tech lead, testing, validating, putting the code together and guaranteeing quality. Do not stop until it is finished.

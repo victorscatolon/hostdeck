@@ -1,5 +1,5 @@
-//! Conexões do DBeaver: `<workspace>/<projeto>/.dbeaver/data-sources*.json`, com as credenciais em
-//! `credentials-config*.json`, ao lado.
+//! DBeaver connections: `<workspace>/<project>/.dbeaver/data-sources*.json`, with the credentials
+//! in `credentials-config*.json`, alongside.
 use crate::{DbDraft, Draft, Item, Login, database_label, filled, read_file};
 use aes::cipher::{BlockModeDecrypt, KeyIvInit, block_padding::Pkcs7};
 use hostdeck_core::import::ImportPassword;
@@ -10,12 +10,13 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use zeroize::Zeroizing;
 
-/// Chave fixa do DBeaver, publicada no código dele. Só muda quando o projeto tem senha mestra.
+/// DBeaver's fixed key, published in its code. It only changes when the project has a master
+/// password.
 const KEY: [u8; 16] = [
     0xba, 0xbb, 0x4a, 0x9f, 0x77, 0x4a, 0xb8, 0x53, 0xc9, 0x6c, 0x2d, 0x65, 0x3d, 0xfe, 0x54, 0x4a,
 ];
 
-/// Conexão → seção (`#connection`, `network/ssh_tunnel`) → propriedade.
+/// Connection → section (`#connection`, `network/ssh_tunnel`) → property.
 type Credentials = HashMap<String, HashMap<String, HashMap<String, Option<Secret>>>>;
 
 pub fn load(path: Option<PathBuf>) -> Result<(PathBuf, Vec<Item>)> {
@@ -53,7 +54,7 @@ fn data_dir() -> Option<PathBuf> {
     Some(base.join("DBeaverData"))
 }
 
-/// Arquivos de conexões de todos os projetos dos workspaces conhecidos.
+/// Connection files of all projects in the known workspaces.
 fn installed(base: &Path) -> Vec<PathBuf> {
     let listed = std::fs::read_to_string(base.join(".workspaces")).unwrap_or_default();
     let mut workspaces: BTreeSet<PathBuf> = listed
@@ -91,7 +92,7 @@ fn read(file: &Path) -> Result<Vec<Item>> {
         )
         .with_detail(file.display().to_string())
     };
-    // Arquivos antigos podem trazer senhas em texto puro.
+    // Old files may carry plaintext passwords.
     let bytes = Zeroizing::new(read_file(file)?);
     let root: Value = serde_json::from_slice(&bytes).map_err(|_| wrong())?;
     let connections = root["connections"].as_object().ok_or_else(wrong)?;
@@ -106,7 +107,7 @@ fn read(file: &Path) -> Result<Vec<Item>> {
         .collect())
 }
 
-/// `None` quando existem, mas estão cifradas com a senha mestra do projeto.
+/// `None` when they exist but are encrypted with the project's master password.
 fn credentials(data_sources: &Path) -> Result<Option<Credentials>> {
     let name = data_sources.file_name().and_then(|n| n.to_str());
     let suffix = name
@@ -131,11 +132,11 @@ fn decrypt(bytes: &[u8]) -> Option<Credentials> {
 
 struct Source<'a> {
     profiles: &'a Value,
-    /// `None` quando ilegíveis.
+    /// `None` when unreadable.
     credentials: Option<&'a Credentials>,
 }
 
-/// Túnel, proxy ou TLS ligado à conexão, com o lugar das credenciais dele.
+/// Tunnel, proxy or TLS enabled on the connection, with the place of its credentials.
 struct Handler<'a> {
     name: &'a str,
     config: &'a Value,
@@ -149,7 +150,7 @@ impl Source<'_> {
         filled(value.clone())
     }
 
-    /// Versões antigas gravavam usuário e senha no próprio JSON, e o DBeaver ainda os aceita.
+    /// Old versions stored user and password in the JSON itself, and DBeaver still accepts them.
     fn credential(&self, owner: &str, section: &str, config: &Value, key: &str) -> Option<Secret> {
         filled(config[key].as_str().map(Secret::new)).or_else(|| self.secret(owner, section, key))
     }
@@ -165,7 +166,8 @@ impl Source<'_> {
             match h.name {
                 "ssh_tunnel" => {
                     jumps = self.tunnel(h, &mut ignored);
-                    // Endereço do banco visto do servidor SSH, quando difere do principal.
+                    // Database address as seen from the SSH server, when it differs from the main
+                    // one.
                     if let Some(host) = text(&p["remoteHost"]) {
                         connection.address = host;
                     }
@@ -212,7 +214,7 @@ impl Source<'_> {
             },
         };
         Item {
-            // O mesmo id pode aparecer em dois projetos.
+            // The same id may appear in two projects.
             id: format!("{}#{id}", file.display()),
             name,
             folder: text(&value["folder"])
@@ -225,7 +227,7 @@ impl Source<'_> {
         }
     }
 
-    /// Os do perfil de rede compartilhado, quando a conexão usa um, e os próprios dela.
+    /// Those of the shared network profile, when the connection uses one, and its own.
     fn handlers<'v>(&'v self, id: &str, config: &'v Value) -> Vec<Handler<'v>> {
         let own = config["handlers"].as_object().into_iter().flatten();
         let mut out: Vec<Handler<'v>> = own
@@ -252,7 +254,7 @@ impl Source<'_> {
         out
     }
 
-    /// Saltos e, por último, o host do túnel.
+    /// Jumps and, last, the tunnel's host.
     fn tunnel(&self, h: &Handler<'_>, ignored: &mut Vec<String>) -> Vec<Login> {
         const MAX_JUMPS: usize = 5;
         let p = &h.config["properties"];
@@ -309,7 +311,7 @@ fn driver(value: &Value) -> Option<DbDriver> {
     }
 }
 
-/// Tudo o que não depende de credenciais nem de rede.
+/// Everything that depends neither on credentials nor on the network.
 fn connection(value: &Value) -> DbConnection {
     let config = &value["configuration"];
     let kind = driver(value).unwrap_or_default();
@@ -318,7 +320,7 @@ fn connection(value: &Value) -> DbConnection {
         name: text(&value["name"]).unwrap_or_default(),
         driver: kind,
         read_only: value["read-only"] == true,
-        // "dev" é o tipo que o DBeaver dá a toda conexão nova, então não diz nada.
+        // "dev" is the type DBeaver gives to every new connection, so it says nothing.
         environment: match config["type"].as_str() {
             Some("prod") => Environment::Production,
             Some("test") => Environment::Staging,
@@ -333,7 +335,7 @@ fn connection(value: &Value) -> DbConnection {
         return out;
     }
     let from_url = parse_url(&url);
-    // Conexão descrita só pela URL: os outros campos podem ser restos de uma edição anterior.
+    // Connection described only by its URL: the other fields may be leftovers of an earlier edit.
     let by_url = config["configurationType"] == "URL" || text(&config["host"]).is_none();
     let (address, port_number, database) = match from_url {
         Some(parts) if by_url => parts,
@@ -353,7 +355,7 @@ fn connection(value: &Value) -> DbConnection {
     out
 }
 
-/// `jdbc:<driver>://host[:porta][/banco][?opções]`
+/// `jdbc:<driver>://host[:port][/database][?options]`
 fn parse_url(url: &str) -> Option<(String, Option<u16>, Option<String>)> {
     let rest = url.strip_prefix("jdbc:")?.split_once("://")?.1;
     let rest = rest.split(['?', ';']).next()?;
@@ -376,7 +378,7 @@ fn parse_url(url: &str) -> Option<(String, Option<u16>, Option<String>)> {
 
 fn tls(handler: &str, p: &Value) -> TlsMode {
     if handler == "mysql_ssl" {
-        // O driver do MySQL confere a autoridade, mas não o nome do servidor.
+        // The MySQL driver checks the authority, but not the server name.
         return match (truthy(&p["ssl.verify.server"]), truthy(&p["ssl.require"])) {
             (true, _) => TlsMode::VerifyCa,
             (false, true) => TlsMode::Required,
@@ -388,12 +390,12 @@ fn tls(handler: &str, p: &Value) -> TlsMode {
         "allow" | "prefer" => TlsMode::Preferred,
         "require" => TlsMode::Required,
         "verify-ca" => TlsMode::VerifyCa,
-        // Sem modo escolhido, o driver do PostgreSQL faz a verificação completa.
+        // With no mode chosen, the PostgreSQL driver does full verification.
         _ => TlsMode::VerifyFull,
     }
 }
 
-/// O DBeaver grava números e booleanos ora como tais, ora como texto.
+/// DBeaver stores numbers and booleans sometimes as such, sometimes as text.
 fn port(v: &Value) -> Option<u16> {
     let n = match v {
         Value::String(s) => s.trim().parse().ok(),
@@ -423,8 +425,8 @@ mod tests {
     fn urls() {
         let parse = |u| parse_url(u).unwrap();
         assert_eq!(
-            parse("jdbc:mysql://db.exemplo:3307/loja?useSSL=false"),
-            ("db.exemplo".into(), Some(3307), Some("loja".into()))
+            parse("jdbc:mysql://db.example:3307/shop?useSSL=false"),
+            ("db.example".into(), Some(3307), Some("shop".into()))
         );
         assert_eq!(
             parse("jdbc:postgresql://[::1]:5433/"),
@@ -436,19 +438,19 @@ mod tests {
 
     #[test]
     fn network_profile_and_jumps() {
-        let profiles = json!({ "rede": { "handlers": {
+        let profiles = json!({ "office": { "handlers": {
             "ssh_tunnel": { "enabled": true, "properties": {
                 "host": "gw", "port": "2200", "authType": "PUBLIC_KEY", "keyPath": "/k",
-                "remoteHost": "interno", "remotePort": 3310,
-                "jumpServer0.enabled": "true", "jumpServer0.host": "salto",
+                "remoteHost": "internal", "remotePort": 3310,
+                "jumpServer0.enabled": "true", "jumpServer0.host": "jump",
                 "jumpServer0.name": "ana", "jumpServer1.enabled": false
             } },
             "socks_proxy": { "enabled": true },
             "http_proxy": { "enabled": false }
         } } });
-        let credentials: Credentials = serde_json::from_value(json!({ "profile:rede": {
-            "network/ssh_tunnel/profile/rede": {
-                "user": "bob", "password": "frase", "jumpServer0.password": "pulo"
+        let credentials: Credentials = serde_json::from_value(json!({ "profile:office": {
+            "network/ssh_tunnel/profile/office": {
+                "user": "bob", "password": "phrase", "jumpServer0.password": "jump"
             }
         } }))
         .unwrap();
@@ -456,14 +458,17 @@ mod tests {
             profiles: &profiles,
             credentials: Some(&credentials),
         };
-        let value = json!({ "provider": "mysql", "driver": "mysql8", "name": "loja", "configuration": {
-            "host": "x", "port": "3306", "type": "prod", "config-profile": "rede"
+        let value = json!({ "provider": "mysql", "driver": "mysql8", "name": "shop", "configuration": {
+            "host": "x", "port": "3306", "type": "prod", "config-profile": "office"
         } });
         let item = source.item(Path::new("f"), "id", &value);
-        assert_eq!(item.jumps[0].label(), "ana@salto:22");
-        assert_eq!(item.jumps[0].password.as_ref().unwrap().expose(), "pulo");
+        assert_eq!(item.jumps[0].label(), "ana@jump:22");
+        assert_eq!(item.jumps[0].password.as_ref().unwrap().expose(), "jump");
         assert_eq!(item.jumps[1].label(), "bob@gw:2200");
-        assert_eq!(item.jumps[1].passphrase.as_ref().unwrap().expose(), "frase");
+        assert_eq!(
+            item.jumps[1].passphrase.as_ref().unwrap().expose(),
+            "phrase"
+        );
         assert!(item.jumps[1].password.is_none());
         assert_eq!(item.ignored, ["socks_proxy"]);
         let Draft::Database(d) = &item.draft else {
@@ -471,7 +476,7 @@ mod tests {
         };
         assert_eq!(
             (d.connection.address.as_str(), d.connection.port),
-            ("interno", 3310)
+            ("internal", 3310)
         );
         assert_eq!(d.connection.environment, Environment::Production);
     }

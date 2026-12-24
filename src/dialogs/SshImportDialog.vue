@@ -24,7 +24,7 @@ const load = () =>
   submit(async () => {
     entries.value = null;
     entries.value = await sshConfigPreview(path.value);
-    // Os já cadastrados começam desmarcados, para não duplicar.
+    // Those already registered start unticked, to avoid duplicates.
     chosen.value = new Set(entries.value.filter((e) => !exists(e)).map((e) => e.alias));
   });
 onMounted(load);

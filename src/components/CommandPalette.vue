@@ -34,7 +34,7 @@ interface Entry {
   env?: Environment;
   shortcut?: string;
   run: () => unknown;
-  /** Mod+Enter e Alt+Enter: arquivos e banco do host. */
+  /** Mod+Enter and Alt+Enter: files and database of the host. */
   mod?: () => unknown;
   alt?: () => unknown;
 }
@@ -145,7 +145,7 @@ function pick(e: Entry | undefined, how: "run" | "mod" | "alt" = "run") {
   const fn = e?.[how] ?? e?.run;
   if (!fn) return;
   ui.paletteOpen = false;
-  // Depois de o diálogo devolver o foco, para o destino não o perder.
+  // After the dialog gives the focus back, so that the destination does not lose it.
   setTimeout(() => void fn(), 0);
 }
 function onKey(e: KeyboardEvent) {

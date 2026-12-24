@@ -56,14 +56,15 @@ pub(crate) async fn start(session: &Arc<Session>, command: &str) -> Result<Remot
     })
 }
 
-/// Fila curta: quando o consumidor não lê, a janela do canal deixa de ser devolvida e o servidor para.
+/// Short queue: when the consumer does not read, the channel window stops being returned and the
+/// server stops.
 fn pipe() -> (mpsc::Sender<Chunk>, Box<dyn AsyncRead + Unpin + Send>) {
     let (tx, mut rx) = mpsc::channel::<Chunk>(2);
     let stream = futures::stream::poll_fn(move |cx| rx.poll_recv(cx));
     (tx, Box::new(StreamReader::new(stream)))
 }
 
-/// Fechar a escrita, explicitamente ou por descarte, manda EOF ao processo.
+/// Closing the write side, explicitly or by dropping, sends EOF to the process.
 struct Stdin {
     inner: Guarded<Join<Empty, Pin<Box<dyn AsyncWrite + Send>>>>,
     write: Arc<ChannelWriteHalf<Msg>>,
@@ -127,14 +128,15 @@ async fn pump(
             msg = reader.next() => msg,
             () = abandoned(&outputs, &mut exit) => {
                 if !finished {
-                    // Fechar o canal sozinho não encerra um processo que não escreve nem lê.
+                    // Closing the channel alone does not end a process that neither writes nor
+                    // reads.
                     let _ = writer.write.signal(Sig::TERM).await;
                 }
                 return;
             }
         };
         match msg {
-            // Com o leitor descartado a saída é jogada fora, para o processo não travar.
+            // With the reader dropped the output is thrown away, so that the process does not hang.
             Some(ChannelMsg::Data { data }) => send(&outputs[0], data).await,
             Some(ChannelMsg::ExtendedData { data, ext: 1 }) => send(&outputs[1], data).await,
             Some(ChannelMsg::ExitStatus { exit_status }) => {
@@ -169,9 +171,9 @@ async fn send(tx: &Option<mpsc::Sender<Chunk>>, data: Bytes) {
 
 #[derive(Debug, Clone)]
 pub struct ExecOptions {
-    /// Enviado ao processo antes de fechar a entrada.
+    /// Sent to the process before closing the input.
     pub stdin: Vec<u8>,
-    /// Limite somado de stdout e stderr. Ao atingi-lo o processo é encerrado.
+    /// Combined limit of stdout and stderr. On reaching it the process is ended.
     pub max_output: usize,
     pub timeout: Duration,
 }
@@ -190,12 +192,12 @@ impl Default for ExecOptions {
 pub struct ExecOutput {
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
-    /// `None` se o processo foi encerrado por sinal, pelo limite de saída ou por queda da conexão.
+    /// `None` if the process was ended by a signal, by the output limit or by a connection drop.
     pub exit_code: Option<u32>,
     pub truncated: bool,
 }
 
-/// Executa e recolhe a saída, com limite de tamanho e de tempo.
+/// Runs and collects the output, with a size and time limit.
 pub async fn exec_collect(
     channels: &dyn SshChannels,
     command: &str,
@@ -210,9 +212,9 @@ pub async fn exec_collect(
             exit,
         } = channels.exec(command).await?;
         let input = options.stdin;
-        // Concorrente com a leitura: um processo que ecoa a entrada travaria os dois lados.
+        // Concurrent with the reading: a process that echoes its input would block both sides.
         let feed = async move {
-            // O processo pode sair sem ler tudo; isso não é erro da execução.
+            // The process may exit without reading everything; that is not an execution error.
             let _ = stdin.write_all(&input).await;
             let _ = stdin.shutdown().await;
             drop(stdin);

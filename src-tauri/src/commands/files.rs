@@ -130,7 +130,7 @@ pub async fn folder_apply(
     })
 }
 
-/// Uma assinatura por vez: a nova encerra a anterior (recarga da interface).
+/// One subscription at a time: the new one ends the previous one (UI reload).
 #[tauri::command]
 pub async fn transfer_subscribe(app: App<'_>, channel: Channel<Vec<TransferInfo>>) -> Result<()> {
     let mut updates = app.transfers.subscribe();
@@ -151,7 +151,8 @@ pub async fn transfer_subscribe(app: App<'_>, channel: Channel<Vec<TransferInfo>
     Ok(())
 }
 
-// As funções da fila iniciam tarefas do Tokio: precisam rodar no runtime, por isso são `async`.
+// The queue's functions start Tokio tasks: they must run in the runtime, which is why they are
+// `async`.
 #[tauri::command]
 pub async fn transfer_enqueue(app: App<'_>, requests: Vec<TransferRequest>) -> Result<Vec<String>> {
     Ok(app.transfers.enqueue(requests))

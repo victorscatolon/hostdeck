@@ -1,4 +1,4 @@
-//! Gravação dos itens escolhidos.
+//! Writing the chosen items.
 use crate::{Draft, HostDraft, Item, Login};
 use hostdeck_core::import::ImportSummary;
 use hostdeck_core::model::{
@@ -7,7 +7,7 @@ use hostdeck_core::model::{
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use hostdeck_store::Store;
 
-/// O que já existe no cofre, para reaproveitar e para avisar de repetidos.
+/// What already exists in the vault, to reuse and to warn about duplicates.
 pub struct Known {
     groups: Vec<Group>,
     hosts: Vec<Host>,
@@ -25,7 +25,7 @@ impl Known {
         })
     }
 
-    /// Host com o mesmo endereço, porta e usuário.
+    /// Host with the same address, port and user.
     pub fn host(&self, login: &Login) -> Option<&Host> {
         self.hosts.iter().find(|h| {
             h.address.eq_ignore_ascii_case(&login.address)
@@ -48,7 +48,8 @@ impl Known {
                 && d.port == new.port
                 && d.username == new.username
                 && d.database == new.database
-                // "localhost" por túneis diferentes são bancos diferentes; o host decide.
+                // "localhost" through different tunnels means different databases; the host
+                // decides.
                 && d.host_id.as_deref()
                     == item.jumps.last().map(|j| self.host(j).map_or("", |h| &h.id))
         })
@@ -61,7 +62,7 @@ pub async fn run(store: &Store, mut items: Vec<Item>) -> Result<ImportSummary> {
         known: Known::load(store).await?,
         made: ImportSummary::default(),
     };
-    // Um salto que também foi escolhido entra antes, com o nome e a pasta dele.
+    // A jump that was also chosen goes in first, with its own name and folder.
     items.sort_by_key(|i| !i.jumps.is_empty());
     for item in items {
         to.add(item).await?;
@@ -102,9 +103,9 @@ impl Target<'_> {
             }
             Draft::Database(draft) => {
                 let mut connection = draft.connection;
-                // A lista de saltos fica no host do túnel, não no banco.
+                // The list of jumps belongs to the tunnel's host, not to the database.
                 connection.host_id = self.jumps(item.jumps).await?.into_iter().next();
-                // Bancos não têm pasta: ela vira tag, para continuar filtrável.
+                // Databases have no folder: it becomes a tag, so that it can still be filtered.
                 connection.tags = item.folder.into_iter().filter(|f| !f.is_empty()).collect();
                 if connection.driver != DbDriver::Sqlite {
                     connection.password_secret_id = self.secret(draft.password).await?;
@@ -117,8 +118,8 @@ impl Target<'_> {
         }
     }
 
-    /// Cria os hosts do caminho que faltam. Devolve o id do último, que já aponta para os demais,
-    /// ou nada quando a ligação é direta.
+    /// Creates the missing hosts along the way. Returns the id of the last one, which already
+    /// points to the others, or nothing when the connection is direct.
     async fn jumps(&mut self, path: Vec<Login>) -> Result<Vec<String>> {
         let mut last = Vec::new();
         for login in path {
@@ -141,12 +142,13 @@ impl Target<'_> {
     async fn host(&mut self, base: Host, login: Login) -> Result<String> {
         use AuthMethodKind as K;
         let has_key = login.key_path.is_some() || login.key.is_some();
-        // Não há salto nem chave em FTP.
+        // There are no jumps or keys in FTP.
         let ssh = base.protocol.is_ssh();
         let methods = [
             (has_key, K::PrivateKey),
             (login.agent, K::Agent),
-            // Sem nada salvo, a senha é pedida a cada conexão, como nos programas de origem.
+            // With nothing saved, the password is asked on every connection, as in the source
+            // programs.
             (
                 !ssh || login.password.is_some() || !(has_key || login.agent),
                 K::Password,
@@ -182,7 +184,7 @@ impl Target<'_> {
         }
     }
 
-    /// Grupo do caminho, criando os níveis que faltam.
+    /// Group for the path, creating the missing levels.
     async fn group(&mut self, path: &[String]) -> Result<Option<String>> {
         let mut parent: Option<String> = None;
         for name in path {

@@ -1,4 +1,4 @@
-//! Arquivos locais e remotos: navegação, edição, fila de transferências e sincronização de pastas.
+//! Local and remote files: browsing, editing, transfer queue and folder synchronization.
 mod compare;
 mod copy;
 mod endpoint;
@@ -22,7 +22,7 @@ pub use queue::{TransferManager, TransferOptions, TransferUpdates};
 pub use sftp::RemoteProvider;
 pub use text::MAX_TEXT_BYTES;
 
-/// Os comandos do Tauri rodam em várias threads: a API assíncrona precisa ser `Send`. Só compila.
+/// Tauri commands run on several threads: the async API must be `Send`. Compile-only.
 #[cfg(test)]
 #[allow(dead_code)]
 fn api_is_send(

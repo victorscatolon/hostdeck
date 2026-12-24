@@ -5,10 +5,10 @@ import type { HostProtocol } from "./HostProtocol";
 
 export type Host = { id: string, name: string, protocol: HostProtocol, address: string, port: number, groupId: string | null, tags: Array<string>, color: string | null, favorite: boolean, environment: Environment, 
 /**
- * Identidade reutilizável; quando ausente vale `username` + `auth` do host.
+ * Reusable identity; when absent, the host's `username` + `auth` apply.
  */
 identityId: string | null, username: string, auth: AuthConfig, 
 /**
- * Saltos em ordem, do mais próximo ao mais distante (ids de hosts).
+ * Jumps in order, from the nearest to the farthest (host ids).
  */
 jumpHostIds: Array<string>, keepaliveSecs: number, autoReconnect: boolean, startupCommand: string | null, notes: string, };

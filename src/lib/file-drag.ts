@@ -1,6 +1,6 @@
 /**
- * Arrastar arquivos entre painéis e a partir do sistema. Com `onDragDropEvent` ativo, a WebView2
- * bloqueia o arrastar nativo do HTML5, então entre painéis usamos eventos de ponteiro.
+ * Dragging files between panes and from the system. With `onDragDropEvent` active, WebView2
+ * blocks HTML5 native dragging, so between panes we use pointer events.
  */
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { reactive } from "vue";
@@ -13,7 +13,7 @@ export interface DropItem {
   name: string;
 }
 export interface DropPanel {
-  /** Pasta aberta; `null` enquanto carrega ou com erro. */
+  /** Open folder; `null` while loading or with an error. */
   dir: () => FileRef | null;
   drop: (items: DropItem[], target: FileRef) => void;
 }
@@ -21,14 +21,14 @@ export interface DropPanel {
 const panels = new Map<string, DropPanel>();
 let unlisten: Promise<() => void> | null = null;
 
-/** Estado visual do arraste em curso. */
+/** Visual state of the drag in progress. */
 export const drag = reactive({
   active: false,
   label: "",
   x: 0,
   y: 0,
   overPanel: null as string | null,
-  /** Subpasta sob o ponteiro, se houver. */
+  /** Subfolder under the pointer, if any. */
   overDir: null as string | null,
 });
 
@@ -65,7 +65,7 @@ function reset() {
 function listenSystem(): Promise<() => void> {
   return getCurrentWebview().onDragDropEvent(({ payload }) => {
     if (payload.type === "leave") return reset();
-    // A posição vem em pixels físicos; a razão muda ao trocar de monitor ou de zoom.
+    // The position comes in physical pixels; the ratio changes with the monitor or the zoom.
     const { x, y } = payload.position.toLogical(devicePixelRatio);
     if (payload.type === "drop") {
       finish(x, y, payload.paths.map((path) => ({ ref: { side: { type: "local" }, path }, name: baseName(path) })));
@@ -73,7 +73,7 @@ function listenSystem(): Promise<() => void> {
   });
 }
 
-/** Começa quando o ponteiro anda alguns pixels, para não atrapalhar cliques. */
+/** Starts when the pointer moves a few pixels, so as not to get in the way of clicks. */
 export function startFileDrag(e: PointerEvent, from: FileRef, entries: () => FileEntry[], label: (n: number) => string) {
   if (e.button !== 0) return;
   const { clientX: x0, clientY: y0 } = e;

@@ -1,4 +1,4 @@
-//! Transação de escrita: tudo que altera registros passa por aqui.
+//! Write transaction: everything that changes records goes through here.
 use hostdeck_core::model::EntityKind;
 use hostdeck_core::{Error, ErrorCode, Hlc, Result};
 use hostdeck_vault::Vault;
@@ -17,8 +17,8 @@ pub(crate) struct Writer<'a> {
     pub(crate) tx: Transaction<'static, Sqlite>,
     pub(crate) vault: Arc<Vault>,
     pub(crate) seen: Seen,
-    /// Há um repositório de sync em uso. Sem ele a outbox só cresceria: ao conectar, o estado
-    /// inteiro é enfileirado.
+    /// There is a sync repository in use. Without one the outbox would only grow: on connecting,
+    /// the whole state is enqueued.
     pub(crate) attached: bool,
     pub(crate) include_secrets: bool,
     events: Vec<StoreEvent>,
@@ -123,7 +123,7 @@ impl Writer<'_> {
         let data = self
             .vault
             .seal(&record.kind, &record.id, &encode(record)?)?;
-        // UPSERT em vez de REPLACE: preserva o rowid, que dá a ordem de criação.
+        // UPSERT instead of REPLACE: preserves the rowid, which gives the creation order.
         sqlx::query(
             "INSERT INTO records (kind, id, data) VALUES (?, ?, ?)
              ON CONFLICT (kind, id) DO UPDATE SET data = excluded.data",
@@ -159,8 +159,8 @@ impl Writer<'_> {
         Ok((at, Arc::new(self.seen.clone())))
     }
 
-    /// Edição local. `decide` recebe os campos visíveis (ou `None` se o registro não existe) e
-    /// devolve só os que mudam. Devolve se algo mudou.
+    /// Local edit. `decide` receives the visible fields (or `None` if the record does not exist)
+    /// and returns only those that change. Returns whether anything changed.
     pub(crate) async fn edit(
         &mut self,
         kind: &str,
@@ -209,7 +209,7 @@ impl Writer<'_> {
         Ok(())
     }
 
-    /// Tipos desconhecidos só podem ter chegado pelo sync, então seguem nele.
+    /// Unknown types can only have arrived through the sync, so they stay in it.
     pub(crate) fn syncs(&self, kind: &str) -> bool {
         EntityKind::parse(kind).is_none_or(|k| k.syncs(self.include_secrets))
     }
@@ -228,9 +228,10 @@ impl Writer<'_> {
         Ok(())
     }
 
-    /// Incorpora uma alteração vinda de outro dispositivo.
+    /// Incorporates a change coming from another device.
     pub(crate) async fn merge_remote(&mut self, change: Change) -> Result<()> {
-        // Nunca viriam de um cliente correto; aceitar permitiria forjar chaves de servidor.
+        // They would never come from a correct client; accepting them would allow forging server
+        // keys.
         if EntityKind::parse(&change.kind).is_some_and(|k| !k.syncs(true)) {
             return Err(Error::new(
                 ErrorCode::Corrupted,

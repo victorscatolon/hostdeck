@@ -1,4 +1,4 @@
-//! Transforma cadastros em destinos prontos para conectar, com os segredos em mãos.
+//! Turns records into destinations ready to connect, with the secrets in hand.
 use crate::state::{AppState, Connector};
 use hostdeck_core::db::DbTarget;
 use hostdeck_core::model::{
@@ -48,7 +48,7 @@ pub async fn ssh_target(c: &Connector, host_id: &str) -> Result<SshTarget> {
     Ok(target)
 }
 
-/// Saltos na ordem de conexão. O primeiro pode ter os próprios saltos, que vêm antes dele.
+/// Jumps in connection order. The first one may have its own jumps, which come before it.
 async fn jump_chain(store: &Store, host: &Host) -> Result<Vec<String>> {
     let mut chain = host.jump_host_ids.clone();
     while let Some(first) = chain.first().cloned() {
@@ -80,7 +80,7 @@ async fn login(c: &Connector, host: &Host) -> Result<(String, AuthConfig)> {
     })
 }
 
-/// `None` para um host SSH.
+/// `None` for an SSH host.
 pub async fn ftp_target(c: &Connector, host_id: &str) -> Result<Option<FtpTarget>> {
     let host: Host = c.store.get(host_id).await?;
     let tls = match host.protocol {
@@ -163,7 +163,7 @@ async fn methods(
             }
             K::Password => match secret(&c.store, auth.password_secret_id.as_deref()).await? {
                 Some(password) => out.push(SshAuth::Password(password)),
-                // Senha escolhida mas não salva: pergunta a cada conexão.
+                // Password chosen but not saved: ask on every connection.
                 None if explicit => {
                     out.push(SshAuth::Password(ask_password(c, label, user).await?))
                 }
@@ -212,7 +212,8 @@ async fn secret(store: &Store, id: Option<&str>) -> Result<Option<Secret>> {
     }
 }
 
-/// Destino do banco. Com host, abre o túnel, que precisa viver tanto quanto a sessão.
+/// Destination of the database. With a host, opens the tunnel, which must live as long as the
+/// session.
 pub async fn db_target(
     app: &AppState,
     db: &DbConnection,
@@ -237,14 +238,14 @@ pub async fn db_target(
     Ok((target, tunnel))
 }
 
-/// Host SSH do banco; SQLite é sempre um arquivo local.
+/// SSH host of the database; SQLite is always a local file.
 pub fn db_host(db: &DbConnection) -> Option<&str> {
     db.host_id
         .as_deref()
         .filter(|_| db.driver != DbDriver::Sqlite)
 }
 
-/// Destino como o servidor o vê, sem túnel.
+/// Destination as the server sees it, without a tunnel.
 pub async fn direct_db_target(store: &Store, db: &DbConnection) -> Result<DbTarget> {
     let password = secret(store, db.password_secret_id.as_deref()).await?;
     Ok(plain_db_target(db, password))
@@ -276,7 +277,7 @@ fn plain_db_target(db: &DbConnection, password: Option<Secret>) -> DbTarget {
     }
 }
 
-/// Um banco é de produção se ele ou o servidor em que está for.
+/// A database is production if it or the server it is on is.
 pub async fn is_production(store: &Store, db: &DbConnection) -> Result<bool> {
     if db.environment == Environment::Production {
         return Ok(true);

@@ -1,5 +1,5 @@
-//! Conexões SSH do Hostdeck: pool por host, autenticação, terminal, exec, túneis e leitura do
-//! `~/.ssh/config`. Nenhuma dependência de interface.
+//! Hostdeck SSH connections: per-host pool, authentication, terminal, exec, tunnels and reading
+//! `~/.ssh/config`. No UI dependency.
 mod auth;
 mod channel;
 mod config;

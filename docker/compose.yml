@@ -1,13 +1,13 @@
-# Serviços reais para os testes de integração. Só escutam em 127.0.0.1 e em portas altas próprias.
+# Real services for the integration tests. They only listen on 127.0.0.1, on high ports of their own.
 name: hostdeck-test
 services:
   ssh:
     build: ./sshd
     ports: ["127.0.0.1:${HOSTDECK_SSH_PORT:-42022}:22"]
     mem_limit: 256m
-  # As portas passivas são iguais dentro e fora: o cliente as abre no mesmo endereço do controle.
-  # 42121: FTP e FTPS explícito; 42990: FTPS implícito.
-  # O limite conta o cache de disco: com pouco, um envio grande em disco lento derruba o servidor.
+  # The passive ports are the same inside and outside: the client opens them on the control address.
+  # 42121: FTP and explicit FTPS; 42990: implicit FTPS.
+  # The limit counts the disk cache: with too little, a large upload on a slow disk kills the server.
   vsftpd:
     build: { context: ./ftpd, target: vsftpd }
     ports: ["127.0.0.1:42121:42121", "127.0.0.1:42990:42990", "127.0.0.1:42130-42169:42130-42169"]
@@ -16,7 +16,7 @@ services:
     build: { context: ./ftpd, target: proftpd }
     ports: ["127.0.0.1:42221:42221", "127.0.0.1:42170-42189:42170-42189"]
     mem_limit: 512m
-  # Alcançável apenas a partir de `ssh`: exercita jump host.
+  # Reachable only from `ssh`: exercises the jump host.
   ssh-inner:
     build: ./sshd
     mem_limit: 256m

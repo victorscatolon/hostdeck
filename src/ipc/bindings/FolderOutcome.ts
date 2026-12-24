@@ -2,14 +2,14 @@
 import type { KeptFile } from "./KeptFile";
 
 /**
- * Resultado de aplicar a prévia de sincronização de pastas.
+ * Result of applying the folder synchronization preview.
  */
 export type FolderOutcome = { 
 /**
- * Ids das transferências criadas.
+ * Ids of the transfers created.
  */
 transfers: Array<string>, deleted: number, 
 /**
- * Exclusões recusadas porque o item mudou depois da prévia ou falhou.
+ * Deletions refused because the item changed after the preview, or that failed.
  */
 kept: Array<KeptFile>, };

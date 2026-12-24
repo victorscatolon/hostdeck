@@ -26,7 +26,7 @@ const form = reactive({ path: "", endpoint: "", region: "auto", bucket: "", pref
 const migrate = ref(true);
 const master = ref("");
 const oauthReady = ref<OAuthService[]>([]);
-/** Serviços já autorizados nesta janela. */
+/** Services already authorized in this window. */
 const connected = ref(new Set<OAuthService>());
 onMounted(async () => (oauthReady.value = await syncOauthConfigured().catch(() => [])));
 const kinds = computed(() => KINDS.map((k) => ({ value: k, label: t(`sync.provider.${k}`) })));

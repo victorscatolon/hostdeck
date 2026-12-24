@@ -2,6 +2,6 @@
 import type { ErrorCode } from "./ErrorCode";
 
 /**
- * `message` é diagnóstico (sem segredos); `detail` traz contexto como o SQLSTATE.
+ * `message` is diagnostic (no secrets); `detail` carries context such as the SQLSTATE.
  */
 export type AppError = { code: ErrorCode, message: string, detail: string | null, };

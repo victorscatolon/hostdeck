@@ -1,4 +1,5 @@
-//! Chaveiro do sistema. Sem a feature `keychain` as funções existem, mas informam indisponível.
+//! System keychain. Without the `keychain` feature the functions exist, but report it as
+//! unavailable.
 use hostdeck_core::Result;
 
 use crate::SymmetricKey;
@@ -14,7 +15,7 @@ mod imp {
     use zeroize::Zeroizing;
 
     fn fail(e: &KeyringError) -> Error {
-        // O erro do keyring pode carregar o conteúdo lido (BadEncoding); não o repasse.
+        // The keyring error may carry the content read (BadEncoding); do not pass it on.
         match e {
             KeyringError::NoEntry => Error::not_found("keychain entry"),
             KeyringError::NoStorageAccess(_) => Error::new(
@@ -73,7 +74,7 @@ mod imp {
     }
 }
 
-/// Todas podem bloquear (e abrir diálogo do sistema): rode fora das threads assíncronas.
+/// All of them may block (and open a system dialog): run them outside the async threads.
 pub fn available() -> bool {
     imp::available()
 }
@@ -92,7 +93,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "usa o chaveiro real do sistema"]
+    #[ignore = "uses the real system keychain"]
     fn real_keychain_round_trip() {
         let id = format!("test-{}", hostdeck_core::new_id());
         let key = SymmetricKey::random().unwrap();

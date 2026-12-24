@@ -1,4 +1,4 @@
-//! Repassa à interface as mudanças de baixo volume e cuida das tarefas de fundo.
+//! Passes low-volume changes on to the UI and takes care of the background tasks.
 use crate::state::{AppState, lock, now_ms};
 use hostdeck_core::model::{Forward, VaultState};
 use hostdeck_core::ssh::{ConnectionInfo, ConnectionState};
@@ -10,7 +10,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::broadcast::error::RecvError;
 
-/// Junta mudanças em rajada (importação, sync) em um só aviso.
+/// Merges bursts of changes (import, sync) into a single notice.
 const COALESCE: Duration = Duration::from_millis(60);
 const IDLE_CHECK: Duration = Duration::from_secs(20);
 const FORWARD_STATS: Duration = Duration::from_secs(2);
@@ -58,12 +58,12 @@ async fn store_events(app: AppHandle) {
                 }
                 match state.store.vault_status().await {
                     Ok(status) => emit(&app, "vault:changed", status),
-                    // Ao sair, o banco já fechou quando este aviso chega.
+                    // On exit, the database is already closed when this notice arrives.
                     Err(e) => tracing::debug!("vault status: {e}"),
                 }
             }
             Ok(_) => {}
-            // Perdeu avisos: recarrega tudo.
+            // Missed notices: reload everything.
             Err(RecvError::Lagged(_)) => {
                 kinds.extend(hostdeck_core::model::EntityKind::ALL.map(|k| k.as_str()));
             }
@@ -75,7 +75,7 @@ async fn store_events(app: AppHandle) {
     }
 }
 
-/// Preferências que o núcleo consome.
+/// Preferences the core consumes.
 async fn apply_preferences(state: &AppState) {
     if let Ok(p) = state.store.preferences().await {
         state
@@ -97,7 +97,8 @@ async fn connections(app: AppHandle) {
         };
         for info in changed {
             match info.state {
-                // Só na primeira conexão: depois de uma queda, o próprio crate religa os túneis.
+                // Only on the first connection: after a drop, the crate itself brings the tunnels
+                // back.
                 ConnectionState::Connected if started.insert(info.host_id.clone()) => {
                     tauri::async_runtime::spawn(auto_forwards(app.clone(), info.host_id.clone()));
                 }
@@ -138,7 +139,7 @@ async fn forwards(app: AppHandle) {
     let mut last = String::new();
     loop {
         let list = ssh.forwards();
-        // Compara o conteúdo para não acordar a interface com túneis parados.
+        // Compares the content so as not to wake the UI with idle tunnels.
         let text = serde_json::to_string(&list).unwrap_or_default();
         if text != last {
             last = text;
@@ -173,7 +174,7 @@ async fn external_edits(app: AppHandle) {
     }
 }
 
-/// Usa a hora do sistema: o tempo suspenso também conta como inatividade.
+/// Uses the system time: time spent suspended also counts as inactivity.
 async fn idle_lock(app: AppHandle) {
     let state = app.state::<AppState>();
     loop {

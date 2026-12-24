@@ -1,4 +1,4 @@
-//! Edição de células, transações auxiliares e EXPLAIN.
+//! Cell editing, helper transactions and EXPLAIN.
 use crate::analyze::Parsed;
 use crate::dialect::{literal, qualified, quote_ident};
 use crate::driver::{Item, TableInfo, cell};
@@ -10,7 +10,7 @@ use hostdeck_core::model::DbDriver;
 use hostdeck_core::{Error, ErrorCode, Result};
 use tokio_util::sync::CancellationToken;
 
-/// Um SQL por edição, na ordem recebida.
+/// One SQL per edit, in the order received.
 pub(crate) fn statements(
     info: &TableInfo,
     edits: &[RowEdit],
@@ -41,7 +41,7 @@ pub(crate) fn statements(
                 info.name
             )));
         }
-        // A chave inteira, e só ela: com menos colunas o WHERE alcançaria outras linhas.
+        // The whole key, and only it: with fewer columns the WHERE would reach other rows.
         let complete = key.len() == info.key.len()
             && info.key.iter().all(|k| key.iter().any(|c| c.column == *k));
         if !complete {
@@ -101,7 +101,7 @@ pub(crate) fn statements(
 
 const POINT: &str = "hostdeck_edit";
 
-/// Transação auxiliar: própria ou, se o usuário já abriu uma, um savepoint dentro dela.
+/// Helper transaction: our own or, if the user already opened one, a savepoint inside it.
 pub(crate) struct Tx {
     savepoint: bool,
     strict: bool,
@@ -110,12 +110,12 @@ pub(crate) struct Tx {
 impl Tx {
     pub async fn begin(driver: DbDriver, main: &mut Main) -> DbResult<Self> {
         let savepoint = match driver {
-            // No SQLite um SAVEPOINT fora de transação também a abre.
+            // In SQLite, a SAVEPOINT outside a transaction also opens one.
             DbDriver::Sqlite => true,
             DbDriver::Postgres => main.in_transaction,
             DbDriver::Mysql => {
-                // Fora de transação o SAVEPOINT é ignorado e o RELEASE falha com 1305: é o único
-                // teste que não exige privilégio e respeita autocommit=0.
+                // Outside a transaction the SAVEPOINT is ignored and RELEASE fails with 1305: it is
+                // the only test that needs no privilege and respects autocommit=0.
                 main.exec(&format!("SAVEPOINT {POINT}")).await?;
                 match main.exec(&format!("RELEASE SAVEPOINT {POINT}")).await {
                     Ok(_) => true,
@@ -139,7 +139,7 @@ impl Tx {
             strict: false,
         };
         let setup = match driver {
-            // Sem o modo estrito, valores longos demais seriam cortados com um simples aviso.
+            // Without strict mode, values that are too long would be truncated with a mere warning.
             DbDriver::Mysql => {
                 let r = main
                     .exec("SET @hostdeck_sql_mode = @@SESSION.sql_mode")
@@ -152,7 +152,7 @@ impl Tx {
                     e => e,
                 }
             }
-            // Uma linha presa por outra sessão não pode travar a aba para sempre.
+            // A row held by another session must not freeze the tab forever.
             DbDriver::Postgres if !savepoint => main.exec("SET LOCAL lock_timeout = '30s'").await,
             _ => Ok(0),
         };
@@ -194,13 +194,14 @@ impl Tx {
         }
     }
 
-    /// Desfaz; se nem isso for possível, descarta a conexão, o que tem o mesmo efeito.
+    /// Rolls back; if not even that is possible, discards the connection, which has the same
+    /// effect.
     pub async fn rollback(mut self, main: &mut Main) {
         if main.conn.is_none() {
             return;
         }
         let undone = if self.savepoint {
-            // Uma escrita interrompida no SQLite já desfaz a transação inteira.
+            // An interrupted write in SQLite already rolls back the whole transaction.
             match main.exec(&format!("ROLLBACK TO SAVEPOINT {POINT}")).await {
                 Ok(_) => main
                     .exec(&format!("RELEASE SAVEPOINT {POINT}"))
@@ -308,7 +309,7 @@ pub(crate) async fn explain(
     inner.guard(&mut main).await?;
     let mut columns: Vec<ResultColumn> = Vec::new();
     let mut rows: Vec<Row> = Vec::new();
-    // Até um SELECT pode gravar, por meio de uma função: tudo que executa é desfeito.
+    // Even a SELECT can write, through a function: everything that runs is rolled back.
     let tx = if plan.executes && !inner.read_only {
         Some(Tx::begin(inner.driver.kind(), &mut main).await?)
     } else {
@@ -359,7 +360,7 @@ fn from_hex(text: &str) -> String {
     )
 }
 
-/// `EXPLAIN QUERY PLAN` devolve (id, pai, _, detalhe).
+/// `EXPLAIN QUERY PLAN` returns (id, parent, _, detail).
 fn sqlite_tree(rows: &[Row]) -> String {
     let mut depth: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     let mut out = Vec::new();
@@ -447,11 +448,11 @@ mod tests {
         assert!(statements(&info(&["id"]), &del(vec![]), f).is_err());
         assert!(statements(&info(&["id"]), &del(vec![v("name", Some("x"))]), f).is_err());
         assert!(statements(&info(&["id"]), &del(vec![v("id", Some("1 OR 1=1"))]), f).is_err());
-        let nada = [RowEdit::Update {
+        let nothing = [RowEdit::Update {
             key: vec![v("id", Some("1"))],
             changes: vec![v("nope", None)],
         }];
-        assert!(statements(&info(&["id"]), &nada, f).is_err());
+        assert!(statements(&info(&["id"]), &nothing, f).is_err());
     }
 
     #[test]

@@ -18,7 +18,7 @@ const keymap = useKeymap();
 const connections = useConnections();
 const info = computed(() => paneInfo(props.leaf.pane));
 
-// O deck abre junto com o app; o resto só é baixado quando usado.
+// The deck opens with the app; the rest is only downloaded when used.
 const VIEWS: Record<PaneKind, Component> = {
   deck: DeckView,
   terminal: defineAsyncComponent(() => import("@/views/TerminalPane.vue")),

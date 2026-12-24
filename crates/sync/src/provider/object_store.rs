@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::{SyncProvider, already_exists, http};
 
-/// S3 compatível e WebDAV, via Apache OpenDAL.
+/// S3-compatible and WebDAV, through Apache OpenDAL.
 pub struct ObjectStore {
     op: Operator,
 }
@@ -20,7 +20,7 @@ fn convert(e: opendal::Error) -> Error {
         ErrorKind::AlreadyExists | ErrorKind::ConditionNotMatch => ErrorCode::AlreadyExists,
         _ => ErrorCode::Network,
     };
-    // Só o tipo: o texto completo pode trazer a URL assinada e a resposta do servidor.
+    // Only the kind: the full text may carry the signed URL and the server's response.
     Error::new(code, format!("storage error: {}", e.kind()))
 }
 
@@ -43,7 +43,7 @@ impl ObjectStore {
             .root(prefix)
             .access_key_id(access_key_id)
             .secret_access_key(secret_access_key.expose())
-            // Só as credenciais digitadas: nada de ~/.aws, variáveis de ambiente ou IMDS.
+            // Only the typed credentials: nothing from ~/.aws, environment variables or IMDS.
             .disable_config_load()
             .disable_ec2_metadata();
         if let Some(endpoint) = endpoint.map(str::trim).filter(|e| !e.is_empty()) {
@@ -82,8 +82,8 @@ impl ObjectStore {
 #[async_trait]
 impl SyncProvider for ObjectStore {
     async fn put(&self, name: &str, data: Vec<u8>) -> Result<()> {
-        // Consulta em vez de escrita condicional, que nem todo servidor implementa. Não há
-        // corrida: só o dono do prefixo escreve nele.
+        // A query instead of a conditional write, which not every server implements. There is no
+        // race: only the prefix's owner writes to it.
         if self.op.exists(name).await.map_err(convert)? {
             return Err(already_exists());
         }
@@ -98,7 +98,7 @@ impl SyncProvider for ObjectStore {
     async fn list(&self, prefix: &str) -> Result<Vec<String>> {
         let entries = match self.op.list("/").await {
             Ok(entries) => entries,
-            // No WebDAV a pasta só nasce na primeira escrita.
+            // In WebDAV the folder only comes into being on the first write.
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
             Err(e) => return Err(convert(e)),
         };

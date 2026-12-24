@@ -47,14 +47,14 @@ pub async fn ssh_config_import(
     Ok(out)
 }
 
-/// Cria o host e, antes dele, os saltos que faltam. Um nome já cadastrado é reaproveitado.
+/// Creates the host and, before it, the missing jumps. A name already registered is reused.
 async fn import(
     app: &App<'_>,
     entries: &HashMap<String, SshConfigEntry>,
     known: &mut HashMap<String, Host>,
     alias: &str,
 ) -> Result<Host> {
-    // Pilha explícita em vez de recursão assíncrona; `path` acusa ciclos.
+    // Explicit stack instead of async recursion; `path` reveals cycles.
     let mut path = vec![alias.to_owned()];
     while let Some(name) = path.last().cloned() {
         if known.contains_key(&name) {
@@ -88,7 +88,7 @@ async fn import(
         .ok_or_else(|| Error::not_found(alias))
 }
 
-/// Salto escrito como `[usuario@]host[:porta]`, sem bloco próprio no arquivo.
+/// Jump written as `[user@]host[:port]`, without its own block in the file.
 fn literal(text: &str) -> SshConfigEntry {
     let (user, rest) = match text.rsplit_once('@') {
         Some((user, rest)) => (Some(user.to_owned()), rest),
@@ -97,7 +97,7 @@ fn literal(text: &str) -> SshConfigEntry {
     let (host, port) = match rest.strip_prefix('[').and_then(|r| r.split_once(']')) {
         Some((v6, port)) => (v6, port.strip_prefix(':').and_then(|p| p.parse().ok())),
         None => match rest.rsplit_once(':') {
-            // Mais de um ':' sem colchetes é um IPv6 puro.
+            // More than one ':' without brackets is a bare IPv6.
             Some((host, port)) if !host.contains(':') => (host, port.parse().ok()),
             _ => (rest, None),
         },

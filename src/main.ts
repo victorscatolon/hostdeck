@@ -14,7 +14,7 @@ app.config.errorHandler = (e) => {
   console.error(e);
   ui.fail(e);
 };
-// Promessas de manipuladores de evento sem `catch` próprio chegam aqui.
+// Promises of event handlers without their own `catch` arrive here.
 window.addEventListener("unhandledrejection", (e) => {
   e.preventDefault();
   ui.fail(e.reason);
@@ -22,6 +22,6 @@ window.addEventListener("unhandledrejection", (e) => {
 try {
   app.mount("#app");
 } finally {
-  // Mesmo com falha na montagem, uma janela com o erro é melhor que um app invisível.
+  // Even if mounting fails, a window with the error is better than an invisible app.
   void nextTick(revealWindow);
 }

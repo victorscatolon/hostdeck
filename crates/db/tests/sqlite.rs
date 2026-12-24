@@ -6,7 +6,7 @@ use hostdeck_core::db::*;
 use hostdeck_db::{csv_preview, dump, open, restore, test_connection};
 use std::time::{Duration, Instant};
 
-/// Um arquivo vazio é um banco vazio; abrir não cria arquivos, para um erro de digitação aparecer.
+/// An empty file is an empty database; opening does not create files, so that a typo shows up.
 fn fresh(path: &std::path::Path) -> DbTarget {
     std::fs::File::create_new(path).unwrap();
     sqlite(path)
@@ -18,23 +18,23 @@ async fn values_state_and_introspection() {
     let t = fresh(&dir.path().join("á b.db"));
     let s = open(t).await.unwrap();
     ok(&s, "CREATE TABLE t (id INTEGER PRIMARY KEY, a, b REAL, c BLOB, d TEXT, e DECIMAL(10,2)); INSERT INTO t VALUES
-        (1, 9223372036854775807, 0.1, X'00FF', 'é;''', 1.5), (2, 'texto', 1e300, NULL, NULL, 'abc'), (3, 1.0, 9007199254740993, X'', '', 3)").await;
+        (1, 9223372036854775807, 0.1, X'00FF', 'é;''', 1.5), (2, 'text', 1e300, NULL, NULL, 'abc'), (3, 1.0, 9007199254740993, X'', '', 3)").await;
     let set = last(&s, "SELECT * FROM t ORDER BY id").await;
     let r = set.text();
     assert_eq!(
         r[0],
         ["1", "9223372036854775807", "0.1", "0x00FF", "é;'", "1.5"]
     );
-    assert_eq!(r[1][1..5], ["texto", "1e300", "NULL", "NULL"]);
+    assert_eq!(r[1][1..5], ["text", "1e300", "NULL", "NULL"]);
     assert_eq!(r[2][1], "1.0");
     assert_eq!(r[2][3], "0x");
     assert!(set.editable.is_some());
-    ok(&s, "CREATE TABLE nulos (i INTEGER, r REAL, n NUMERIC, b BOOLEAN, d DATETIME); INSERT INTO nulos DEFAULT VALUES").await;
+    ok(&s, "CREATE TABLE nulls (i INTEGER, r REAL, n NUMERIC, b BOOLEAN, d DATETIME); INSERT INTO nulls DEFAULT VALUES").await;
     assert_eq!(
-        last(&s, "SELECT * FROM nulos").await.rows,
+        last(&s, "SELECT * FROM nulls").await.rows,
         vec![vec![None; 5]]
     );
-    confirmed(&s, "DROP TABLE nulos", &["nulos"]).await.unwrap();
+    confirmed(&s, "DROP TABLE nulls", &["nulls"]).await.unwrap();
     ok(&s, "CREATE TEMP TABLE tmp (a); INSERT INTO tmp VALUES (5); BEGIN; INSERT INTO t (id) VALUES (9)").await;
     assert_eq!(one(&s, "SELECT a FROM tmp").await, "5");
     ok(&s, "ROLLBACK").await;
@@ -44,7 +44,7 @@ async fn values_state_and_introspection() {
     );
     ok(&s, "CREATE TRIGGER tr AFTER INSERT ON t BEGIN UPDATE t SET d = CASE WHEN 1 THEN 'x' END WHERE id = NEW.id; END; INSERT INTO t (id) VALUES (10)").await;
     assert_eq!(one(&s, "SELECT d FROM t WHERE id=10").await, "x");
-    ok(&s, "CREATE TABLE f (x INTEGER REFERENCES t (id), y TEXT, UNIQUE (y, x)); CREATE VIEW v AS SELECT 1 AS um; CREATE INDEX ix ON t (a)").await;
+    ok(&s, "CREATE TABLE f (x INTEGER REFERENCES t (id), y TEXT, UNIQUE (y, x)); CREATE VIEW v AS SELECT 1 AS one; CREATE INDEX ix ON t (a)").await;
     let path = |p: &[&str]| p.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
     let main = s.children(&[]).await.unwrap()[0].name.clone();
     assert_eq!(
@@ -128,7 +128,7 @@ async fn read_only_cannot_be_disabled() {
     })
     .await
     .unwrap();
-    let attach = format!("ATTACH '{}' AS x", dir.path().join("novo.db").display());
+    let attach = format!("ATTACH '{}' AS x", dir.path().join("new.db").display());
     for sql in [
         "INSERT INTO t VALUES (2)",
         "PRAGMA query_only = 0",
@@ -140,8 +140,8 @@ async fn read_only_cannot_be_disabled() {
         assert_eq!(code(run(&s, sql).await), ErrorCode::ReadOnly, "{sql}");
     }
     assert_eq!(one(&s, "SELECT count(*) FROM t").await, "1");
-    // Abrir somente leitura não cria o arquivo.
-    let missing = dir.path().join("nao-existe.db");
+    // Opening read-only does not create the file.
+    let missing = dir.path().join("no-such.db");
     assert!(
         test_connection(DbTarget {
             read_only: true,
@@ -157,7 +157,7 @@ async fn read_only_cannot_be_disabled() {
 async fn cancels_and_pages() {
     let dir = tempfile::tempdir().unwrap();
     let s = open(fresh(&dir.path().join("a.db"))).await.unwrap();
-    ok(&s, "CREATE TEMP TABLE fica (a)").await;
+    ok(&s, "CREATE TEMP TABLE kept (a)").await;
     const FOREVER: &str = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n)";
     let mut r = start(&s, &format!("{FOREVER} SELECT count(*) FROM n"), 0)
         .await
@@ -175,7 +175,7 @@ async fn cancels_and_pages() {
         r.read(&mut Vec::new()).await.err().unwrap().code,
         ErrorCode::Cancelled
     );
-    assert_eq!(one(&s, "SELECT count(*) FROM fica").await, "0");
+    assert_eq!(one(&s, "SELECT count(*) FROM kept").await, "0");
     let mut r = start(&s, &format!("{FOREVER} SELECT i FROM n"), 50)
         .await
         .unwrap();
@@ -184,7 +184,7 @@ async fn cancels_and_pages() {
     r.handle.fetch_more().unwrap();
     assert!(matches!(r.read(&mut sets).await.unwrap(), Stop::Page));
     assert_eq!(sets[0].rows.len(), 100);
-    assert_eq!(one(&s, "SELECT count(*) FROM fica").await, "0");
+    assert_eq!(one(&s, "SELECT count(*) FROM kept").await, "0");
     assert!(matches!(r.read(&mut sets).await.unwrap(), Stop::Finished));
 }
 
@@ -194,61 +194,61 @@ async fn csv_import() {
     let s = open(fresh(&dir.path().join("a.db"))).await.unwrap();
     ok(
         &s,
-        "CREATE TABLE t (id INTEGER PRIMARY KEY, nome TEXT, n NUMERIC)",
+        "CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT, n NUMERIC)",
     )
     .await;
     let csv = dir.path().join("e.csv");
     std::fs::write(
         &csv,
-        "\u{feff}código;ignorar;nome\r\n1;x;\"a;b\"\r\n\r\n2;y;\r\n3;z;\"\"\r\n",
+        "\u{feff}côde;ignore;name\r\n1;x;\"a;b\"\r\n\r\n2;y;\r\n3;z;\"\"\r\n",
     )
     .unwrap();
     let p = csv_preview(&csv, None).await.unwrap();
     assert_eq!((p.delimiter.as_str(), p.rows[0].len()), (";", 3));
-    assert_eq!(p.rows[0][0], "código");
+    assert_eq!(p.rows[0][0], "côde");
     let options = CsvImport {
         delimiter: p.delimiter,
-        mapping: vec![Some("id".into()), None, Some("nome".into())],
+        mapping: vec![Some("id".into()), None, Some("name".into())],
         ..import_of(&csv, table(Some("main"), "t"), &[])
     };
     assert_eq!(import(&s, &options).await.unwrap(), 3);
     assert_eq!(
-        last(&s, "SELECT id, nome FROM t").await.text(),
+        last(&s, "SELECT id, name FROM t").await.text(),
         vec![["1", "a;b"], ["2", "NULL"], ["3", ""]]
     );
 
-    // Uma coluna só: valores vazios e nulos sobrevivem à ida e volta.
-    ok(&s, "CREATE TABLE um (v TEXT); CREATE TABLE dois (v TEXT); INSERT INTO um VALUES ('a'), (NULL), (''), ('b')").await;
-    let one_column = dir.path().join("um.csv");
-    export(&s, "SELECT v FROM um", ExportFormat::Csv, &one_column)
+    // A single column: empty and null values survive the round trip.
+    ok(&s, "CREATE TABLE one (v TEXT); CREATE TABLE two (v TEXT); INSERT INTO one VALUES ('a'), (NULL), (''), ('b')").await;
+    let one_column = dir.path().join("one.csv");
+    export(&s, "SELECT v FROM one", ExportFormat::Csv, &one_column)
         .await
         .unwrap();
     assert_eq!(
         import(
             &s,
-            &import_of(&one_column, table(Some("main"), "dois"), &["v"])
+            &import_of(&one_column, table(Some("main"), "two"), &["v"])
         )
         .await
         .unwrap(),
         4
     );
     assert_eq!(
-        last(&s, "SELECT v FROM dois").await.rows,
-        last(&s, "SELECT v FROM um").await.rows
+        last(&s, "SELECT v FROM two").await.rows,
+        last(&s, "SELECT v FROM one").await.rows
     );
 
-    // Falha longe do começo: nada fica, e a linha é a do arquivo.
-    let mut text = String::from("id,nome\n");
+    // Failure far from the beginning: nothing remains, and the line is the file's.
+    let mut text = String::from("id,name\n");
     for i in 100..5100 {
         text.push_str(&format!("{i},n{i}\n"));
     }
-    text.push_str("1,repetido\n");
+    text.push_str("1,repeated\n");
     std::fs::write(&csv, &text).unwrap();
-    let options = import_of(&csv, table(Some("main"), "t"), &["id", "nome"]);
+    let options = import_of(&csv, table(Some("main"), "t"), &["id", "name"]);
     let e = import(&s, &options).await.unwrap_err();
     assert!(e.message.starts_with("line 5002"), "{e:?}");
     assert_eq!(one(&s, "SELECT count(*) FROM t").await, "3");
-    std::fs::write(&csv, "id,nome\n7,a\n8\n").unwrap();
+    std::fs::write(&csv, "id,name\n7,a\n8\n").unwrap();
     assert!(
         import(&s, &options)
             .await
@@ -259,7 +259,7 @@ async fn csv_import() {
     let (tx, _all) = progress();
     let cancel = CancellationToken::new();
     cancel.cancel();
-    std::fs::write(&csv, "id,nome\n7,a\n").unwrap();
+    std::fs::write(&csv, "id,name\n7,a\n").unwrap();
     assert_eq!(
         code(s.import_csv(&options, tx, cancel).await),
         ErrorCode::Cancelled
@@ -273,7 +273,7 @@ async fn dump_and_restore() {
     let (db, copy, other) = (
         dir.path().join("a.db"),
         dir.path().join("d'ump.db"),
-        dir.path().join("novo.db"),
+        dir.path().join("new.db"),
     );
     let s = open(fresh(&db)).await.unwrap();
     ok(&s, "PRAGMA journal_mode = WAL; CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT); INSERT INTO t VALUES (1,'original')").await;
@@ -287,15 +287,15 @@ async fn dump_and_restore() {
         };
         r.map(|()| all)
     };
-    // Dump com o banco em uso, sem o que não foi confirmado.
-    ok(&s, "BEGIN; INSERT INTO t VALUES (2,'pendente')").await;
+    // Dump with the database in use, without what was not committed.
+    ok(&s, "BEGIN; INSERT INTO t VALUES (2,'pending')").await;
     let all = go(&db, &copy, false).await.unwrap().await.unwrap();
     assert_eq!(
         all.last().unwrap().done,
         std::fs::metadata(&copy).unwrap().len()
     );
     ok(&s, "COMMIT").await;
-    // Em uso, a restauração recusa e nada muda.
+    // While in use, the restore refuses and nothing changes.
     assert_eq!(
         go(&copy, &db, true).await.err().unwrap().code,
         ErrorCode::Conflict
@@ -312,7 +312,7 @@ async fn dump_and_restore() {
     s.close().await;
     go(&copy, &other, true).await.unwrap();
     assert!(other.exists());
-    std::fs::write(&copy, "isto não é um banco").unwrap();
+    std::fs::write(&copy, "this is not a database").unwrap();
     assert!(go(&copy, &db, true).await.is_err());
     assert_eq!(
         go(&db, &db, false).await.err().unwrap().code,

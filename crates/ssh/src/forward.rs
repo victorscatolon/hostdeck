@@ -93,7 +93,7 @@ impl ForwardEntry {
         Active(self.clone())
     }
 
-    /// `remote` é o canal SSH: o que se lê dele é entrada, o que se escreve é saída.
+    /// `remote` is the SSH channel: what is read from it is input, what is written is output.
     async fn relay<L, R>(self: &Arc<Self>, mut local: L, remote: R)
     where
         L: AsyncRead + AsyncWrite + Unpin,
@@ -106,13 +106,13 @@ impl ForwardEntry {
             read: &self.bytes_in,
             written: &self.bytes_out,
         };
-        // Um lado que corta a conexão é fim normal, não falha do túnel.
+        // A side that cuts the connection is a normal end, not a tunnel failure.
         let _ =
             copy_bidirectional_with_sizes(&mut local, &mut remote, COPY_BUFFER, COPY_BUFFER).await;
     }
 }
 
-/// Conexão em andamento; sai da contagem ao ser descartada.
+/// Connection in progress; leaves the count when dropped.
 struct Active(Arc<ForwardEntry>);
 
 impl Drop for Active {
@@ -142,7 +142,8 @@ async fn bind(address: &str, port: u16) -> Result<TcpListener> {
     })
 }
 
-/// Atende um listener local até o cancelamento ou o fim da conexão. As conexões abertas caem junto.
+/// Serves a local listener until cancellation or the end of the connection. The open connections go
+/// down with it.
 async fn serve_local(listener: TcpListener, connection: SshConnection, entry: Arc<ForwardEntry>) {
     let mut tasks = JoinSet::new();
     let ended = connection.ended();
@@ -158,7 +159,8 @@ async fn serve_local(listener: TcpListener, connection: SshConnection, entry: Ar
                     let _ = stream.set_nodelay(true);
                     tasks.spawn(serve_client(stream, connection.clone(), entry.clone()));
                 }
-                // Falha passageira, como falta de descritores: não derruba o túnel nem gira em falso.
+                // Transient failure, such as running out of descriptors: neither takes the tunnel
+                // down nor spins.
                 Err(e) => {
                     entry.set_error(Some(e.to_string()));
                     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -202,7 +204,7 @@ async fn serve_client(mut stream: TcpStream, connection: SshConnection, entry: A
     }
 }
 
-/// Porta em 127.0.0.1 ligada a um destino visto do servidor. Fecha tudo ao ser descartada.
+/// Port on 127.0.0.1 linked to a destination seen from the server. Closes everything when dropped.
 pub struct LocalTunnel {
     port: u16,
     entry: Arc<ForwardEntry>,
@@ -213,14 +215,14 @@ impl LocalTunnel {
     pub fn port(&self) -> u16 {
         self.port
     }
-    /// Última falha ao alcançar o destino; o cliente TCP só enxerga a conexão fechada.
+    /// Last failure reaching the destination; the TCP client only sees the closed connection.
     pub fn last_error(&self) -> Option<String> {
         lock(&self.entry.error).clone()
     }
 }
 
 impl SshConnection {
-    /// Túnel efêmero para `address:port`, visto do servidor. Sobrevive a reconexões.
+    /// Ephemeral tunnel to `address:port`, seen from the server. Survives reconnections.
     pub async fn open_local_tunnel(&self, address: &str, port: u16) -> Result<LocalTunnel> {
         let config = Forward {
             target_address: address.to_owned(),
@@ -239,7 +241,7 @@ impl SshConnection {
     }
 }
 
-/// Endereço no formato do protocolo: vazio escuta em todas as interfaces.
+/// Address in the protocol's format: empty listens on all interfaces.
 fn remote_bind(address: &str) -> &str {
     if address == "*" { "" } else { address }
 }
@@ -249,7 +251,7 @@ type Listening = (Arc<Session>, mpsc::Receiver<Incoming>, Registration);
 async fn listen(session: Arc<Session>, entry: &ForwardEntry) -> Result<Listening> {
     let address = remote_bind(&entry.config.bind_address);
     let (tx, rx) = mpsc::channel(64);
-    // Com porta automática, tenta manter a mesma depois de uma reconexão.
+    // With an automatic port, tries to keep the same one after a reconnection.
     let last = entry.port.load(Ordering::Relaxed);
     let (port, registration) = match session.listen(address, last, tx.clone()).await {
         Err(_) if entry.config.bind_port == 0 && last != 0 && !session.is_closed() => {
@@ -270,7 +272,8 @@ async fn serve_remote(
         () = ready.closed() => return,
         s = connection.wait_session() => s,
     };
-    // Daqui em diante sem cancelar: um pedido abandonado deixaria a porta aberta no servidor.
+    // From here on without cancelling: an abandoned request would leave the port open on the
+    // server.
     let first = match session {
         Ok(session) => listen(session, &entry).await,
         Err(e) => Err(e),
@@ -303,7 +306,7 @@ async fn serve_remote(
                         };
                         match result {
                             Ok(l) => break l,
-                            // O servidor pode ainda segurar a porta da sessão que caiu.
+                            // The server may still be holding the port of the session that dropped.
                             Err(e) => {
                                 entry.set_error(Some(e.message));
                                 tokio::time::sleep(RETRY_LISTEN).await;
@@ -313,7 +316,7 @@ async fn serve_remote(
                 };
                 listening = tokio::select! {
                     () = entry.cancel.cancelled() => {
-                        // O pedido na sessão nova pode já ter chegado ao servidor.
+                        // The request on the new session may already have reached the server.
                         if let Phase::Connected(s) = &*connection.phase().borrow() {
                             break Some(s.clone());
                         }
@@ -381,7 +384,7 @@ fn validate(forward: &mut Forward) -> Result<()> {
 }
 
 impl SshManager {
-    /// Atalho para `connection(host_id)` seguido de `SshConnection::open_local_tunnel`.
+    /// Shortcut for `connection(host_id)` followed by `SshConnection::open_local_tunnel`.
     pub async fn open_local_tunnel(
         &self,
         host_id: &str,
@@ -394,8 +397,8 @@ impl SshManager {
             .await
     }
 
-    /// Ativa um forward sobre uma conexão aberta. Ele se refaz após reconexões e termina com
-    /// `stop_forward` ou com a desconexão definitiva do host.
+    /// Activates a forward over an open connection. It rebuilds itself after reconnections and ends
+    /// with `stop_forward` or with the final disconnection of the host.
     pub async fn start_forward(
         &self,
         connection: &SshConnection,
@@ -456,7 +459,7 @@ impl SshManager {
         Ok(entry.snapshot())
     }
 
-    /// Para o forward e só volta quando a porta foi liberada.
+    /// Stops the forward and only returns once the port has been released.
     pub async fn stop_forward(&self, id: &str) -> Result<()> {
         let entry = lock(&self.inner.forwards)
             .get(id)
@@ -474,8 +477,9 @@ impl SshManager {
             .collect()
     }
 
-    /// Muda quando um forward entra, sai, troca de porta, de erro ou de número de conexões. Os bytes
-    /// não disparam aviso: leia `forwards()` periodicamente enquanto o painel estiver visível.
+    /// Changes when a forward comes in, goes out, or changes port, error or number of connections.
+    /// The bytes do not trigger a notice: read `forwards()` periodically while the panel is
+    /// visible.
     pub fn watch_forwards(&self) -> watch::Receiver<u64> {
         self.inner.forwards_changed.subscribe()
     }

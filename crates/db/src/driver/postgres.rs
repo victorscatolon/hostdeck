@@ -20,7 +20,7 @@ use std::net::IpAddr;
 
 pub(crate) struct Postgres(pub DbTarget);
 
-/// Tipo que o driver só conhece pelo OID, até `resolve_types`.
+/// Type the driver only knows by OID, until `resolve_types`.
 const UNRESOLVED: &str = "oid:";
 
 fn kind_of(name: &str) -> CellKind {
@@ -50,7 +50,7 @@ fn column(c: &PgColumn) -> ResultColumn {
     }
 }
 
-/// `bytea` em texto: `\x..` ou, com `bytea_output = escape`, o formato antigo.
+/// `bytea` as text: `\x..` or, with `bytea_output = escape`, the old format.
 fn bytea(raw: &[u8]) -> String {
     if let Some(digits) = raw.strip_prefix(b"\\x") {
         return format!("0x{}", super::text(digits).to_ascii_uppercase());
@@ -100,7 +100,7 @@ struct PgConn(PgConnection);
 
 #[async_trait]
 impl Conn for PgConn {
-    // O protocolo simples devolve todo valor no texto do servidor.
+    // The simple protocol returns every value as the server's text.
     fn stream<'a>(&'a mut self, sql: &str, _pure: bool) -> ItemStream<'a> {
         let mut header: Option<Vec<bool>> = None;
         (&mut self.0)
@@ -171,7 +171,8 @@ impl Driver for Postgres {
     async fn connect(&self) -> DbResult<Opened> {
         let t = &self.0;
         let name = super::tls_name(t)?;
-        // As opções nascem das variáveis PG* do ambiente; tudo o que importa é sobrescrito.
+        // The options start from the environment's PG* variables; everything that matters is
+        // overwritten.
         let mut o = PgConnectOptions::new_without_pgpass()
             .host(name)
             .port(t.port)
@@ -191,7 +192,7 @@ impl Driver for Postgres {
                 TlsMode::VerifyFull => PgSslMode::VerifyFull,
             })
             .application_name("Hostdeck")
-            // 3 é o máximo aceito por todas as versões; a partir da 12 basta ser positivo.
+            // 3 is the maximum accepted by all versions; from 12 on it only has to be positive.
             .extra_float_digits(3)
             .statement_cache_capacity(0)
             .disable_statement_logging();
@@ -255,7 +256,7 @@ impl Driver for Postgres {
                 .into(),
             Listing::Tables => relations("'r', 'p', 'f'"),
             Listing::Views => relations("'v', 'm'"),
-            // prokind só existe a partir da 11.
+            // prokind only exists from version 11 on.
             Listing::Routines => format!(
                 "SELECT p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', \
                  COALESCE(pg_get_function_result(p.oid), 'procedure') FROM pg_catalog.pg_proc p \
@@ -343,7 +344,7 @@ impl Driver for Postgres {
                 ),
             )
             .await?;
-            // As NOT NULL do catálogo (18+) já saem junto da coluna.
+            // The catalog's NOT NULLs (18+) already come with the column.
             let constraints = rows(
                 conn,
                 &format!(
@@ -355,7 +356,8 @@ impl Driver for Postgres {
             let mut lines: Vec<String> = columns
                 .iter()
                 .map(|c| {
-                    // A sequência própria da coluna não existe fora dela: só `serial` a recria.
+                    // The column's own sequence does not exist outside it: only `serial` recreates
+                    // it.
                     if !cell(c, 7).is_empty() {
                         return format!(
                             "    {} {}",
@@ -407,7 +409,8 @@ impl Driver for Postgres {
             let _ = write!(out, "CREATE {word} {table} (\n{}\n)", lines.join(",\n"));
             match (cell(head, 7), cell(head, 8)) {
                 (_, "") => {}
-                // A partição repete as colunas da mãe; a relação fica anotada em instrução própria.
+                // A partition repeats the parent's columns; the relation is noted in a statement of
+                // its own.
                 (bound, parent) if !bound.is_empty() => {
                     let _ = write!(
                         out,
@@ -485,7 +488,7 @@ impl Driver for Postgres {
             [s, t] => qualified(Some(s), t, DbDriver::Postgres),
             _ => return Ok(None),
         };
-        // Domínios usam o tipo de base, que é o que define o formato do valor.
+        // Domains use the base type, which is what defines the value's format.
         let sql = format!(
             "WITH r AS (SELECT to_regclass({})::oid AS oid) \
              SELECT 'T', n.nspname::text, c.relname::text, '1', '', '0' FROM r \

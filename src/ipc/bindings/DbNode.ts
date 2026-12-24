@@ -2,10 +2,10 @@
 import type { DbNodeKind } from "./DbNodeKind";
 
 /**
- * `path` identifica o nó de forma opaca; a interface o devolve para pedir os filhos.
+ * `path` identifies the node opaquely; the UI sends it back to request the children.
  */
 export type DbNode = { path: Array<string>, name: string, kind: DbNodeKind, 
 /**
- * Tipo da coluna, colunas do índice, referência da chave etc.
+ * Column type, index columns, key reference etc.
  */
 detail: string | null, hasChildren: boolean, };

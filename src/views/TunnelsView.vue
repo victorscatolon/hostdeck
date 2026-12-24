@@ -18,7 +18,7 @@ const { t } = useI18n();
 const entities = useEntities();
 const forwards = useForwards();
 const ui = useUi();
-/** Túneis abertos pelo núcleo (de bancos, por exemplo) não têm cadastro: aparecem só enquanto ativos. */
+/** Tunnels opened by the core (for databases, for example) have no record: they only appear while active. */
 const automatic = computed(() => forwards.active.filter((f) => !entities.lists.forward.some((x) => x.id === f.id)));
 const rows = computed(() => [
   ...entities.lists.forward.map((f) => ({ id: f.id, saved: f, live: forwards.byId.get(f.id), name: f.name, hostId: f.hostId, kind: f.kind, bind: `${f.bindAddress}:${f.bindPort || t("tunnel.anyPort")}`, target: f.kind === "dynamic" ? null : `${f.targetAddress}:${f.targetPort}` })),

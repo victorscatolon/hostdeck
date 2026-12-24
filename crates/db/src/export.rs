@@ -1,4 +1,4 @@
-//! Exportação em streaming: arquivo temporário na mesma pasta e troca só ao terminar.
+//! Streaming export: temporary file in the same folder, swapped only when finished.
 use crate::analyze::Parsed;
 use crate::csv::write_field;
 use crate::dialect::{Class, class_of, is_integer, is_number, literal, quote_ident};
@@ -21,7 +21,7 @@ const INSERT_ROWS: usize = 200;
 const INSERT_BYTES: usize = 512 * 1024;
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
-/// Progresso com cadência limitada; quem não acompanha perde etapas, não atrasa o trabalho.
+/// Rate-limited progress; whoever does not keep up misses steps and does not delay the work.
 pub(crate) struct Progress<'a> {
     sender: &'a mpsc::Sender<JobProgress>,
     unit: &'static str,
@@ -60,7 +60,7 @@ impl<'a> Progress<'a> {
     }
 }
 
-/// Arquivo temporário ao lado do destino, apagado se não for confirmado.
+/// Temporary file next to the destination, deleted if not committed.
 pub(crate) struct PendingFile {
     temp: tempfile::NamedTempFile,
     pub file: tokio::fs::File,
@@ -88,7 +88,7 @@ impl PendingFile {
     }
 }
 
-/// Números dentro de um JSON que o JavaScript arredondaria.
+/// Numbers inside a JSON that JavaScript would round.
 fn json_is_exact(text: &str) -> bool {
     if serde_json::from_str::<serde_json::Value>(text).is_err() {
         return false;
@@ -130,7 +130,7 @@ fn json_value(column: &ResultColumn, value: Option<&str>) -> String {
         "BIGINT" | "BIGINT UNSIGNED" | "INT8"
     );
     match column.kind {
-        // O INTEGER do SQLite tem 64 bits: só vira texto quando não cabe em um double.
+        // SQLite's INTEGER has 64 bits: it only becomes text when it does not fit in a double.
         CellKind::Integer
             if !wide
                 && is_integer(v)
@@ -155,7 +155,7 @@ struct Writer {
     table: String,
     columns: Vec<ResultColumn>,
     classes: Vec<Class>,
-    /// Nomes já no formato de saída.
+    /// Names already in the output format.
     names: Vec<String>,
     out: String,
     rows: u64,
@@ -185,7 +185,7 @@ impl Writer {
                 self.out.push_str("\r\n");
             }
             ExportFormat::Json => {
-                // Chaves repetidas se sobrescreveriam ao ler o objeto.
+                // Repeated keys would overwrite each other when the object is read.
                 let mut used: Vec<String> = Vec::new();
                 for c in &columns {
                     let mut name = c.name.clone();
@@ -311,7 +311,7 @@ pub(crate) async fn run(
         return Err(Error::invalid("export needs exactly one query"));
     };
     let parsed = Parsed::new(sql, flavor);
-    // Exportar não pede confirmação; por isso só aceita leitura.
+    // Exporting does not ask for confirmation; that is why it only accepts reads.
     if !parsed.may_return_rows() || parsed.check_read_only().is_err() {
         return Err(Error::invalid(
             "only queries that read data can be exported",
@@ -323,7 +323,7 @@ pub(crate) async fn run(
     let mut pending = PendingFile::create(path)?;
     let mut writer = Writer {
         format,
-        // O arquivo será lido por outra sessão, com as opções padrão.
+        // The file will be read by another session, with the default options.
         flavor: Flavor::new(flavor.driver),
         table: table
             .iter()
@@ -362,7 +362,7 @@ pub(crate) async fn run(
             break Some(e);
         }
         if writer.out.len() >= CHUNK {
-            // Com dados sempre prontos, só este ponto observa o cancelamento.
+            // With data always ready, only this point observes the cancellation.
             if cancel.is_cancelled() {
                 break Some(Error::cancelled());
             }
@@ -383,7 +383,7 @@ pub(crate) async fn run(
     drop(stream);
     main.note(failure.map_or(Ok(()), Err))?;
     if writer.columns.is_empty() {
-        // Resultado vazio: o CSV ainda leva o cabeçalho.
+        // Empty result: the CSV still gets the header.
         let described = main.conn()?.describe(sql).await;
         if let Ok(columns) = main.note(described) {
             writer.header(columns)?;

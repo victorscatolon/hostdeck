@@ -38,7 +38,7 @@ pub(crate) fn from_russh(e: russh::Error) -> Error {
     }
 }
 
-/// Erro do handler do russh: preserva o erro do núcleo que causou a recusa.
+/// Error of the russh handler: preserves the core error that caused the refusal.
 #[derive(Debug)]
 pub(crate) enum HandlerError {
     App(Error),

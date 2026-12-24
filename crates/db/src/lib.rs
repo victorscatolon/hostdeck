@@ -1,5 +1,5 @@
-//! Bancos de dados do Hostdeck: sessões, execução em streaming, introspecção, edição, exportação,
-//! importação e dump. A camada Tauri usa só o que está reexportado aqui.
+//! Hostdeck databases: sessions, streaming execution, introspection, editing, export, import and
+//! dump. The Tauri layer only uses what is re-exported here.
 mod analyze;
 mod csv;
 mod dialect;

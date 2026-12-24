@@ -1,4 +1,4 @@
-/** Execução de um script: acumula os eventos do canal em um resultado por instrução. */
+/** Execution of a script: accumulates the channel's events into one result per statement. */
 import { markRaw, reactive } from "vue";
 import type { AppError } from "@/ipc/bindings/AppError";
 import type { EditableTable } from "@/ipc/bindings/EditableTable";
@@ -11,7 +11,7 @@ export interface StatementResult {
   sql: string;
   columns: ResultColumn[] | null;
   editable: EditableTable | null;
-  /** Fora da reatividade: pode ter centenas de milhares de linhas. */
+  /** Outside reactivity: may have hundreds of thousands of rows. */
   rows: Row[];
   count: number;
   hasMore: boolean;
@@ -23,7 +23,7 @@ export class QueryRun {
   readonly state = reactive({
     results: [] as StatementResult[],
     running: true,
-    /** Instrução parada em uma página cheia, à espera de `dbFetchMore`. */
+    /** Statement stopped at a full page, waiting for `dbFetchMore`. */
     pausedAt: null as number | null,
   });
   queryId: string | null = null;
@@ -68,7 +68,7 @@ export class QueryRun {
         break;
     }
   }
-  /** A chamada falhou antes de qualquer evento. */
+  /** The call failed before any event. */
   fail(error: AppError, sql: string) {
     this.handle({ type: "statement", index: -1, sql });
     this.handle({ type: "failed", index: -1, error });

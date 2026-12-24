@@ -1,5 +1,5 @@
-//! Entidades persistidas. Cada uma vira um registro JSON cifrado; o merge do sync é por campo
-//! de primeiro nível. Campos novos precisam de `#[serde(default)]`.
+//! Persisted entities. Each becomes an encrypted JSON record; the sync merge is per top-level
+//! field. New fields need `#[serde(default)]`.
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;
@@ -15,15 +15,15 @@ pub enum EntityKind {
     Snippet,
     SavedQuery,
     Forward,
-    /// Singletons: id "theme", "keymap" e "preferences".
+    /// Singletons: ids "theme", "keymap" and "preferences".
     Setting,
-    /// Só sincroniza com opção explícita.
+    /// Only syncs when explicitly enabled.
     Secret,
-    /// Local: nunca sincroniza.
+    /// Local: never syncs.
     Workspace,
-    /// Local: chaves de servidor aceitas.
+    /// Local: accepted server keys.
     KnownHost,
-    /// Local: configuração (com credenciais) do provedor de sync.
+    /// Local: configuration (with credentials) of the sync provider.
     SyncConfig,
 }
 
@@ -73,7 +73,7 @@ impl EntityKind {
     }
 }
 
-/// Associa cada tipo ao seu `EntityKind`.
+/// Associates each type with its `EntityKind`.
 pub trait Entity: Serialize + serde::de::DeserializeOwned + Send + Sync {
     const KIND: EntityKind;
     fn id(&self) -> &str;
@@ -134,11 +134,11 @@ pub struct Host {
     pub color: Option<String>,
     pub favorite: bool,
     pub environment: Environment,
-    /// Identidade reutilizável; quando ausente vale `username` + `auth` do host.
+    /// Reusable identity; when absent, the host's `username` + `auth` apply.
     pub identity_id: Option<String>,
     pub username: String,
     pub auth: AuthConfig,
-    /// Saltos em ordem, do mais próximo ao mais distante (ids de hosts).
+    /// Jumps in order, from the nearest to the farthest (host ids).
     pub jump_host_ids: Vec<String>,
     pub keepalive_secs: u32,
     pub auto_reconnect: bool,
@@ -146,18 +146,18 @@ pub struct Host {
     pub notes: String,
 }
 
-/// Os hosts FTP só têm arquivos: sem terminal, túneis nem saltos.
+/// FTP hosts only have files: no terminal, tunnels or jumps.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum HostProtocol {
     #[default]
     Ssh,
-    /// Sem cifra.
+    /// Unencrypted.
     Ftp,
-    /// Conecta como FTP e cifra antes do login (`AUTH TLS`).
+    /// Connects as FTP and encrypts before login (`AUTH TLS`).
     Ftps,
-    /// Cifrado desde o início, em porta própria.
+    /// Encrypted from the start, on its own port.
     FtpsImplicit,
 }
 
@@ -174,16 +174,16 @@ impl HostProtocol {
     }
 }
 
-/// Métodos tentados em ordem. Segredos são referenciados por id, nunca embutidos.
+/// Methods tried in order. Secrets are referenced by id, never embedded.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct AuthConfig {
     pub methods: Vec<AuthMethodKind>,
     pub password_secret_id: Option<String>,
-    /// Segredo com o conteúdo da chave privada (PEM/OpenSSH/PPK).
+    /// Secret with the content of the private key (PEM/OpenSSH/PPK).
     pub key_secret_id: Option<String>,
-    /// Alternativa: caminho local, lido na hora de conectar.
+    /// Alternative: local path, read when connecting.
     pub key_path: Option<String>,
     pub passphrase_secret_id: Option<String>,
 }
@@ -237,14 +237,14 @@ pub struct DbConnection {
     pub id: String,
     pub name: String,
     pub driver: DbDriver,
-    /// Host SSH do túnel. Com ele, `address` é resolvido a partir do servidor.
+    /// SSH host of the tunnel. With it, `address` is resolved from the server.
     pub host_id: Option<String>,
     pub address: String,
     pub port: u16,
     pub username: String,
     pub password_secret_id: Option<String>,
     pub database: Option<String>,
-    /// Caminho local do arquivo SQLite.
+    /// Local path of the SQLite file.
     pub file_path: Option<String>,
     pub tls: TlsMode,
     pub ca_cert_path: Option<String>,
@@ -255,7 +255,7 @@ pub struct DbConnection {
     pub tags: Vec<String>,
 }
 
-/// Corpo com `{{variavel}}`; `{{nome:padrão}}` define um valor inicial.
+/// Body with `{{variable}}`; `{{name:default}}` sets an initial value.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -297,15 +297,15 @@ pub struct Forward {
     pub host_id: String,
     pub kind: ForwardKind,
     pub bind_address: String,
-    /// 0 escolhe uma porta livre.
+    /// 0 picks a free port.
     pub bind_port: u16,
-    /// Ignorados no modo dinâmico.
+    /// Ignored in dynamic mode.
     pub target_address: String,
     pub target_port: u16,
     pub auto_start: bool,
 }
 
-/// Layout opaco para o núcleo; a interface define e valida o formato.
+/// Layout opaque to the core; the UI defines and validates the format.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -339,7 +339,7 @@ pub struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            locale: "pt-BR".into(),
+            locale: "en".into(),
             theme: "system".into(),
             gpu_acceleration: true,
             terminal_font_family: "JetBrains Mono".into(),
@@ -356,7 +356,7 @@ impl Default for Preferences {
     }
 }
 
-/// Atalhos personalizados: ação -> combinação ("Mod+K").
+/// Custom shortcuts: action -> combination ("Mod+K").
 pub type Keymap = BTreeMap<String, String>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

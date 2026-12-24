@@ -1,4 +1,4 @@
-//! `SshChannels` mínimo sobre `russh`, só para os testes.
+//! Minimal `SshChannels` over `russh`, only for the tests.
 use async_trait::async_trait;
 use hostdeck_core::ssh::{BoxStream, RemoteProcess, SshChannels};
 use hostdeck_core::{Error, Result};
@@ -21,7 +21,7 @@ impl client::Handler for Trust {
 
 pub struct Ssh(Handle<Trust>);
 
-/// `HOSTDECK_TEST_SSH_PORT` troca o servidor quando o do compose não tem as ferramentas.
+/// `HOSTDECK_TEST_SSH_PORT` changes the server when the compose one lacks the tools.
 pub async fn connect() -> Arc<Ssh> {
     let port = std::env::var("HOSTDECK_TEST_SSH_PORT")
         .ok()
@@ -64,10 +64,10 @@ fn failed(e: russh::Error) -> Error {
 #[async_trait]
 impl SshChannels for Ssh {
     async fn open_subsystem(&self, _: &str) -> Result<BoxStream> {
-        Err(Error::internal("não usado"))
+        Err(Error::internal("not used"))
     }
     async fn open_tcp(&self, _: &str, _: u16) -> Result<BoxStream> {
-        Err(Error::internal("não usado"))
+        Err(Error::internal("not used"))
     }
     async fn exec(&self, command: &str) -> Result<RemoteProcess> {
         let channel = self.0.channel_open_session().await.map_err(failed)?;

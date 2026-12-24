@@ -1,70 +1,69 @@
-# Registro dos client IDs (Google Drive, Dropbox, OneDrive)
+# Registering the client IDs (Google Drive, Dropbox, OneDrive)
 
-Sem client ID o serviço não aparece como opção. O fluxo é o de app instalado: código com PKCE (S256),
-navegador do sistema e retorno em `http://…/callback` na própria máquina.
+Without a client ID the service is not available. The flow is that of an installed app: code with PKCE (S256), system
+browser and redirect to `http://…/callback` on the machine itself.
 
-> **Estado da validação:** o fluxo e as chamadas foram testados contra um servidor HTTP local que imita os
-> três serviços (`crates/sync/tests/oauth.rs`). **Ainda não foram validados com contas reais.** Faça isso
-> com cada serviço antes de publicar.
+> **Validation status:** the flow and the calls were tested against a local HTTP server that imitates the three services
+> (`crates/sync/tests/oauth.rs`). **They have not been validated with real accounts yet.** Do that with each service before
+> publishing.
 
-## Configuração
+## Configuration
 
-`hostdeck_sync::oauth::OAuthClients` aceita este JSON. A camada Tauri decide de onde ele vem.
+The app reads this JSON from `oauth.json` in its data folder (on Windows, `%APPDATA%\app.hostdeck.desktop`). At build time,
+the same content in the `HOSTDECK_OAUTH_CLIENTS` environment variable is embedded in the app; the file takes precedence.
 
 ```json
 {
   "googleDrive": { "clientId": "…apps.googleusercontent.com", "clientSecret": "…" },
   "dropbox": { "clientId": "app key" },
-  "oneDrive": { "clientId": "GUID do aplicativo" }
+  "oneDrive": { "clientId": "application GUID" }
 }
 ```
 
-Opcionais: `redirectPort` (porta fixa) e `endpoints` (`authorize`, `token`, `api`, `content`), para testes ou
-nuvens nacionais. Um client ID não é segredo e pode ir no binário.
+Optional: `redirectPort` (fixed port) and `endpoints` (`authorize`, `token`, `api`, `content`), for tests or national
+clouds. A client ID is not a secret and can go in the binary.
 
 ## Google Drive
 
-1. No [Google Cloud Console](https://console.cloud.google.com/), crie um projeto e ative a **Google Drive API**.
-2. Configure a tela de consentimento e adicione só o escopo `https://www.googleapis.com/auth/drive.file`.
-3. Crie uma credencial **ID do cliente OAuth**, tipo **App para computador**.
-4. Copie o ID e o "client secret". O Google trata apps instalados como clientes públicos, então esse valor
-   não é confidencial; informe-o se a credencial tiver um.
-5. Publique o app. Em modo de teste só entram os usuários de teste cadastrados.
+1. In the [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Drive API**.
+2. Configure the consent screen as **External** and add only the scope `https://www.googleapis.com/auth/drive.file`.
+3. Create an **OAuth client ID** of type **Desktop app**.
+4. Copy the ID and the "client secret". Google treats installed apps as public clients, so this value is not confidential;
+   provide it if the credential has one.
+5. Publish the app, which requires the URLs of a home page and a privacy policy. In testing mode only the registered test
+   users get in, and the authorization expires after 7 days.
 
-O retorno usa `http://127.0.0.1` com porta livre e não precisa ser cadastrado. Com `drive.file` o app só vê
-os arquivos que ele criou. O campo "pasta" é o nome de uma pasta no Meu Drive (padrão: `Hostdeck`).
+The redirect uses `http://127.0.0.1` with a free port and does not need to be registered. With `drive.file` the app only sees
+the files it created. The "folder" field is the name of a folder in My Drive (default: `Hostdeck`).
 
 ## Dropbox
 
-1. No [App Console](https://www.dropbox.com/developers/apps), crie um app com **Scoped access** e **App folder**.
-2. Em **Permissions**, marque `files.metadata.read`, `files.content.read` e `files.content.write`.
-3. Em **Settings → Redirect URIs**, cadastre exatamente `http://localhost:48653/callback`.
-4. Copie a **App key**. O secret não é necessário com PKCE.
+1. In the [App Console](https://www.dropbox.com/developers/apps), create an app with **Scoped access** and **App folder**.
+2. Under **Permissions**, tick `files.metadata.read`, `files.content.read` and `files.content.write`.
+3. Under **Settings → Redirect URIs**, register exactly `http://localhost:48653/callback`.
+4. Copy the **App key**. The secret is not needed with PKCE.
 
-O Dropbox compara o endereço de retorno por inteiro, por isso a porta é fixa. Se ela estiver ocupada, a
-autorização falha com uma mensagem que cita a porta. Para usar outra, mude o cadastro e `redirectPort`.
+Dropbox compares the whole redirect address, which is why the port is fixed. If it is taken, the authorization fails with a
+message that names the port. To use another one, change the registration and `redirectPort`.
 
 ## OneDrive
 
-1. No [Microsoft Entra](https://entra.microsoft.com/), abra **Registros de aplicativo → Novo registro**.
-2. Em tipos de conta, escolha contas de qualquer organização **e contas pessoais da Microsoft**.
-3. Em **Autenticação**, adicione a plataforma **Aplicativos móveis e de desktop** com o endereço
-   `http://localhost/callback`. A porta é ignorada para `localhost`, mas o caminho precisa ser esse.
-4. Permita fluxos de cliente público.
-5. Em **Permissões de API → Microsoft Graph → Delegadas**, adicione `Files.ReadWrite.AppFolder` e
-   `offline_access`.
-6. Copie o **ID do aplicativo (cliente)**. Não crie segredo.
+1. In [Microsoft Entra](https://entra.microsoft.com/), open **App registrations → New registration**.
+2. Under account types, choose accounts in any organizational directory **and personal Microsoft accounts**.
+3. Under **Authentication**, add the **Mobile and desktop applications** platform with the address
+   `http://localhost/callback`. The port is ignored for `localhost`, but the path has to be this one.
+4. Allow public client flows.
+5. Under **API permissions → Microsoft Graph → Delegated**, add `Files.ReadWrite.AppFolder` and `offline_access`.
+6. Copy the **Application (client) ID**. Do not create a secret.
 
-Os dados ficam na pasta do app no OneDrive.
+The data is kept in the app's folder in OneDrive.
 
 ## Tokens
 
-O refresh token fica cifrado no banco local. A Microsoft pode trocá-lo a cada uso, e o novo é salvo na hora.
-Se o usuário revogar o acesso, o sync falha com `AuthFailed` e detalhe `oauthExpired`: ofereça autorizar de
-novo.
+The refresh token is kept encrypted in the local database. Microsoft may replace it on every use, and the new one is saved
+immediately. If the user revokes access, the sync fails with `AuthFailed` and detail `oauthExpired`: offer to authorize again.
 
-## Roteiro de validação com contas reais
+## Validation script with real accounts
 
-Para cada serviço: autorizar; configurar; entrar em um segundo dispositivo; editar nos dois; esperar mais de
-uma hora (renovação do token) e sincronizar; revogar o acesso na conta e conferir o pedido de nova
-autorização.
+For each service: authorize; set up; join from a second device; edit on both; wait more than an hour (token renewal) and
+sync; revoke access in the account and check that a new authorization is requested.

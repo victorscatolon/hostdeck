@@ -12,7 +12,7 @@ import { fillSnippet, snippetVars } from "@/lib/snippet";
 import { completionSchema, selectAll } from "@/lib/sql";
 import { buildForest, descendants, flatten, prune } from "@/lib/tree";
 
-describe("ordem numérica exata em texto", () => {
+describe("exact numeric order in text", () => {
   it.each([
     ["9007199254740992", "9007199254740993", -1],
     ["-9007199254740993", "-9007199254740992", -1],
@@ -26,11 +26,11 @@ describe("ordem numérica exata em texto", () => {
     ["-Infinity", "-99999999999999999999", -1],
     ["10", "9", 1],
     ["abc", "1", 1],
-  ])("%s contra %s", (a, b, expected) => {
+  ])("%s versus %s", (a, b, expected) => {
     expect(Math.sign(compareNumText(a, b))).toBe(expected);
     expect(Math.sign(compareNumText(b, a)) + 0).toBe(-expected + 0);
   });
-  it("concorda com BigInt em valores aleatórios grandes", () => {
+  it("agrees with BigInt on large random values", () => {
     let seed = 7n;
     const next = () => (seed = (seed * 6364136223846793005n + 1442695040888963407n) % (1n << 90n)) - (1n << 89n);
     const values = Array.from({ length: 500 }, next);
@@ -40,36 +40,36 @@ describe("ordem numérica exata em texto", () => {
 });
 
 describe("snippets", () => {
-  it("lista variáveis uma vez, com o primeiro padrão", () => {
+  it("lists variables once, with the first default", () => {
     expect(snippetVars("x {{a}} {{b:1 2}} {{a:z}} {{ação}}")).toEqual([
       { name: "a", initial: "z" },
       { name: "b", initial: "1 2" },
       { name: "ação", initial: "" },
     ]);
   });
-  it("substitui literalmente, sem interpretar $& nem variáveis no valor", () => {
+  it("replaces literally, interpreting neither $& nor variables in the value", () => {
     expect(fillSnippet("echo {{a}} {{b}}", { a: "$&", b: "{{a}}" })).toBe("echo $& {{a}}");
     expect(fillSnippet("{{constructor}}", {})).toBe("{{constructor}}");
   });
 });
 
-describe("caminhos", () => {
-  it("POSIX e Windows", () => {
+describe("paths", () => {
+  it("POSIX and Windows", () => {
     expect(joinPath("/", "a")).toBe("/a");
     expect(joinPath("C:\\", "a")).toBe("C:\\a");
     expect(joinPath("C:\\a", "b")).toBe("C:\\a\\b");
     expect([dirName("/a/b"), dirName("/a"), dirName("C:\\a"), dirName("C:\\a\\b")]).toEqual(["/a", "/", "C:\\", "C:\\a"]);
-    // Barra invertida é caractere válido em nome de arquivo POSIX.
+    // Backslash is a valid character in a POSIX file name.
     expect(baseName("/tmp/a\\b")).toBe("a\\b");
     expect(crumbs("C:\\x\\y").map((c) => c.path)).toEqual(["/", "C:\\", "C:\\x", "C:\\x\\y"]);
   });
-  it("detecta pasta dentro de si mesma sem confundir prefixos", () => {
+  it("detects a folder inside itself without confusing prefixes", () => {
     expect([isInside("/a", "/a/b"), isInside("/a", "/a"), isInside("/a", "/ab")]).toEqual([true, true, false]);
   });
-  it("mostra bits especiais", () => {
+  it("shows special bits", () => {
     expect([formatMode(0o755), formatMode(0o4755), formatMode(0o1777), formatMode(0o2644)]).toEqual(["rwxr-xr-x", "rwsr-xr-x", "rwxrwxrwt", "rw-r-Sr--"]);
   });
-  it("ordena pastas antes e números de forma natural", () => {
+  it("sorts folders first and numbers naturally", () => {
     const e = (name: string, patch: Partial<FileEntry> = {}): FileEntry => ({ name, path: name, kind: "file", targetIsDir: false, size: 0, modified: 0, mode: 0, owner: null, group: null, hidden: name.startsWith("."), ...patch });
     const list = [e("a10"), e("a2"), e(".x"), e("z", { kind: "dir" }), e("l", { kind: "symlink", targetIsDir: true })];
     const names = (desc: boolean, hidden = false) => arrange(list, { sort: "name", desc, hidden, filter: "" }).map((x) => x.name);
@@ -79,44 +79,44 @@ describe("caminhos", () => {
   });
 });
 
-describe("grupos", () => {
+describe("groups", () => {
   const g = (id: string, parentId: string | null): Group => ({ id, name: id, parentId, color: null, sort: 0 });
-  it("ciclo criado pelo sync não esconde nada", () => {
-    const forest = buildForest([g("a", "b"), g("b", "a"), g("c", "c"), g("d", "b")], [{ groupId: "a" }, { groupId: "sumiu" }]);
+  it("a cycle created by the sync hides nothing", () => {
+    const forest = buildForest([g("a", "b"), g("b", "a"), g("c", "c"), g("d", "b")], [{ groupId: "a" }, { groupId: "gone" }]);
     expect(flatten(forest.roots).map((n) => n.group.id).sort()).toEqual(["a", "b", "c", "d"]);
     expect(forest.loose).toHaveLength(1);
   });
-  it("poda ramos vazios e lista descendentes mesmo com ciclo", () => {
+  it("prunes empty branches and lists descendants even with a cycle", () => {
     const groups = [g("a", null), g("b", "a"), g("c", null)];
     expect(flatten(prune(buildForest(groups, [{ groupId: "b" }]).roots)).map((n) => n.group.id)).toEqual(["a", "b"]);
     expect([...descendants([g("a", "b"), g("b", "a")], "a")].sort()).toEqual(["a", "b"]);
   });
 });
 
-describe("atalhos e busca", () => {
+describe("shortcuts and search", () => {
   const key = (k: string, code: string, mods: Partial<KeyboardEvent> = {}) => ({ key: k, code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
-  it("Mod é Ctrl fora do macOS e Cmd nele", () => {
+  it("Mod is Ctrl outside macOS and Cmd on it", () => {
     expect(comboFromEvent(key("k", "KeyK", { ctrlKey: true }), false)).toBe("Mod+K");
     expect(comboFromEvent(key("k", "KeyK", { ctrlKey: true }), true)).toBe("Ctrl+K");
     expect(comboFromEvent(key("k", "KeyK", { metaKey: true }), true)).toBe("Mod+K");
     expect(comboFromEvent(key("!", "Digit1", { ctrlKey: true, shiftKey: true }), false)).toBe("Mod+Shift+1");
     expect(comboFromEvent(key("Shift", "ShiftLeft", { shiftKey: true }), false)).toBeNull();
   });
-  it("normaliza a ordem e recusa teclas sem modificador", () => {
+  it("normalises the order and refuses keys without a modifier", () => {
     expect(normalizeCombo("shift + Mod+Shift+p")).toBe("Mod+Shift+P");
     expect([isValidCombo("K"), isValidCombo("Shift+K"), isValidCombo("Mod+K"), isValidCombo("F5")]).toEqual([false, false, true, true]);
     expect(displayCombo("Mod+Shift+K", true)).toBe("⌘⇧K");
   });
-  it("busca ignora acento, exige todos os termos e prefere início de palavra", () => {
+  it("search ignores accents, requires all terms and prefers word starts", () => {
     expect(score("producao", "Produção web")).toBeGreaterThan(0);
     expect(score("web prod", "Produção web")).toBeGreaterThan(0);
     expect(score("web db", "Produção web")).toBe(0);
-    expect(score("web", "loja web")).toBeGreaterThan(score("web", "cobweb"));
+    expect(score("web", "shop web")).toBeGreaterThan(score("web", "cobweb"));
   });
 });
 
-describe("resultado de query", () => {
-  it("separa instruções, pausa na página e encerra", () => {
+describe("query result", () => {
+  it("separates statements, pauses at the page and ends", () => {
     const run = new QueryRun();
     run.handle({ type: "statement", index: 0, sql: "a" });
     run.handle({ type: "statementDone", index: 0, rowsAffected: 2, rowsReturned: 0, elapsedMs: 1 });
@@ -128,20 +128,20 @@ describe("resultado de query", () => {
     run.handle({ type: "finished" });
     expect([run.state.running, run.state.pausedAt, run.state.results[1].hasMore]).toEqual([false, null, false]);
   });
-  it("falha antes de qualquer evento vira resultado com erro", () => {
+  it("a failure before any event becomes a result with an error", () => {
     const run = new QueryRun();
     run.fail({ code: "network", message: "x", detail: null }, "select 1");
     expect([run.state.running, run.state.results[0].error?.code, run.state.results[0].sql]).toEqual([false, "network", "select 1"]);
   });
 });
 
-it("nomes SQL são citados conforme o banco", () => {
+it("SQL names are quoted according to the database", () => {
   expect(selectAll({ schema: 'a"b', name: "t" }, "postgres")).toBe('SELECT * FROM "a""b"."t";');
   expect(selectAll({ schema: null, name: "a`b" }, "mysql")).toBe("SELECT * FROM `a``b`;");
   expect(completionSchema([{ schema: "s", name: "t", columns: ["x"] }, { schema: null, name: "__proto__", columns: [] }])).toMatchObject({ s: { t: ["x"] } });
 });
 
-it("qualquer rejeição vira AppError", () => {
+it("any rejection becomes an AppError", () => {
   expect(toAppError({ code: "timeout", message: "m" })).toEqual({ code: "timeout", message: "m", detail: null });
   expect(toAppError({ code: "ENOENT" }).code).toBe("internal");
   expect(toAppError(new Error("x"))).toMatchObject({ code: "internal", message: "x" });

@@ -22,7 +22,7 @@ pub fn target(driver: DbDriver) -> DbTarget {
         _ => (45432, "deck", "deck-test"),
     };
     DbTarget {
-        connection_id: "teste".into(),
+        connection_id: "test".into(),
         driver,
         address: "127.0.0.1".into(),
         port,
@@ -46,7 +46,7 @@ pub fn sqlite(path: &Path) -> DbTarget {
     }
 }
 
-/// Banco próprio do teste, removido mesmo quando o teste falha.
+/// The test's own database, removed even when the test fails.
 pub async fn with_database<F: Future<Output = ()> + Send + 'static>(
     driver: DbDriver,
     test: impl FnOnce(DbTarget) -> F,
@@ -105,12 +105,12 @@ pub enum Stop {
 }
 
 impl Running {
-    /// Lê até a página encher ou a execução terminar.
+    /// Reads until the page fills up or the execution ends.
     pub async fn read(&mut self, sets: &mut Vec<Set>) -> Result<Stop, Error> {
         let mut failure = None;
         while let Some(e) = tokio::time::timeout(Duration::from_secs(600), self.events.recv())
             .await
-            .expect("sem eventos")
+            .expect("no events")
         {
             match e {
                 QueryEvent::Statement { index, sql } => {
@@ -148,7 +148,7 @@ impl Running {
                 QueryEvent::Finished => return failure.map_or(Ok(Stop::Finished), Err),
             }
         }
-        panic!("canal fechado sem Finished");
+        panic!("channel closed without Finished");
     }
 }
 
@@ -193,7 +193,7 @@ pub async fn ok(s: &Arc<dyn DbSession>, sql: &str) -> Vec<Set> {
     run(s, sql).await.unwrap_or_else(|e| panic!("{e:?}\n{sql}"))
 }
 
-/// Última instrução do script.
+/// Last statement of the script.
 pub async fn last(s: &Arc<dyn DbSession>, sql: &str) -> Set {
     ok(s, sql).await.pop().unwrap()
 }
@@ -218,7 +218,7 @@ pub fn table(schema: Option<&str>, name: &str) -> TableRef {
     }
 }
 
-/// Canal de progresso que guarda tudo.
+/// Progress channel that keeps everything.
 pub fn progress() -> (
     mpsc::Sender<JobProgress>,
     tokio::task::JoinHandle<Vec<JobProgress>>,
@@ -265,7 +265,7 @@ pub async fn import(s: &Arc<dyn DbSession>, options: &CsvImport) -> Result<u64, 
 }
 
 pub fn code<T: std::fmt::Debug>(r: Result<T, Error>) -> ErrorCode {
-    r.expect_err("deveria falhar").code
+    r.expect_err("should fail").code
 }
 
 pub async fn eventually<F: Future<Output = bool>>(what: &str, check: impl Fn() -> F) {
@@ -275,14 +275,14 @@ pub async fn eventually<F: Future<Output = bool>>(what: &str, check: impl Fn() -
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    panic!("não aconteceu: {what}");
+    panic!("did not happen: {what}");
 }
 
-/// Edições comuns aos três bancos sobre `t (id chave, name texto)` com (1,'a'), (2,'b'), (3,'c').
+/// Edits common to the three databases over `t (id key, name text)` with (1,'a'), (2,'b'), (3,'c').
 pub async fn edits_are_safe(s: &Arc<dyn DbSession>, other: &Arc<dyn DbSession>, t: &TableRef) {
     let select = "SELECT * FROM t ORDER BY id";
     let set = last(s, select).await;
-    let editable = set.editable.expect("editável");
+    let editable = set.editable.expect("editable");
     assert_eq!(
         (&editable.table, editable.key_columns.as_slice()),
         (t, &["id".to_owned()][..])
@@ -292,7 +292,7 @@ pub async fn edits_are_safe(s: &Arc<dyn DbSession>, other: &Arc<dyn DbSession>, 
         changes: vec![cell("name", v)],
     };
 
-    let nasty = "d'água \\ \"x\" ; -- `é` \u{1F980}\n%_";
+    let nasty = "l'été \\ \"x\" ; -- `é` \u{1F980}\n%_";
     let all = [
         update("1", Some(nasty)),
         update("2", Some("b")),
@@ -308,7 +308,7 @@ pub async fn edits_are_safe(s: &Arc<dyn DbSession>, other: &Arc<dyn DbSession>, 
     let expected = vec![vec!["1", nasty], vec!["2", "b"], vec!["4", "NULL"]];
     assert_eq!(last(other, select).await.text(), expected);
 
-    // A prévia é executável como está e dá o mesmo resultado.
+    // The preview can be run as is and gives the same result.
     ok(
         s,
         "DELETE FROM t WHERE id > 0; INSERT INTO t VALUES (1,'a'),(2,'b'),(3,'c')",
@@ -317,10 +317,10 @@ pub async fn edits_are_safe(s: &Arc<dyn DbSession>, other: &Arc<dyn DbSession>, 
     ok(s, &preview.join(";\n")).await;
     assert_eq!(last(other, select).await.text(), expected);
 
-    // Outra sessão apaga a linha 2: nada do lote pode ficar.
+    // Another session deletes row 2: nothing of the batch may remain.
     ok(other, "DELETE FROM t WHERE id = 2").await;
     let e = s
-        .apply_edits(t, &[update("1", Some("novo")), update("2", Some("x"))])
+        .apply_edits(t, &[update("1", Some("new")), update("2", Some("x"))])
         .await
         .unwrap_err();
     assert_eq!(e.code, ErrorCode::Conflict, "{e:?}");
@@ -328,21 +328,21 @@ pub async fn edits_are_safe(s: &Arc<dyn DbSession>, other: &Arc<dyn DbSession>, 
         last(other, select).await.text(),
         vec![vec!["1", nasty], vec!["4", "NULL"]]
     );
-    // Erro do banco também desfaz.
+    // A database error also rolls back.
     let duplicate = RowEdit::Insert {
         values: vec![cell("id", Some("4"))],
     };
     let e = s
-        .apply_edits(t, &[update("1", Some("novo")), duplicate])
+        .apply_edits(t, &[update("1", Some("new")), duplicate])
         .await
         .unwrap_err();
     assert!(e.message.starts_with("change 2"), "{e:?}");
     assert_eq!(last(other, select).await.text()[0][1], nasty);
 
-    // Dentro da transação do usuário, só vale depois do COMMIT dele.
+    // Inside the user's transaction, it only takes effect after their COMMIT.
     ok(s, "BEGIN").await;
     assert_eq!(
-        s.apply_edits(t, &[update("1", Some("em transação"))])
+        s.apply_edits(t, &[update("1", Some("in transaction"))])
             .await
             .unwrap(),
         1
@@ -353,7 +353,7 @@ pub async fn edits_are_safe(s: &Arc<dyn DbSession>, other: &Arc<dyn DbSession>, 
     );
     assert_eq!(
         one(s, "SELECT name FROM t WHERE id = 1").await,
-        "em transação"
+        "in transaction"
     );
     assert_eq!(one(other, "SELECT name FROM t WHERE id = 1").await, nasty);
     ok(s, "ROLLBACK").await;

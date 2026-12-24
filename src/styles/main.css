@@ -16,7 +16,7 @@
   src: url("@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-ext-wght-normal.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0;
 }
-/* Sem unicode-range: o canvas e o terminal precisam de um único arquivo por família. */
+/* No unicode-range: the canvas and the terminal need a single file per family. */
 @font-face {
   font-family: "JetBrains Mono";
   font-weight: 100 800;
@@ -237,7 +237,7 @@
     color: var(--faint);
     white-space: nowrap;
   }
-  /* Faixa de produção: padrão além da cor, para não depender só dela. */
+  /* Production stripe: a pattern besides the colour, so as not to depend on it alone. */
   .prod-strip {
     height: 4px;
     flex-shrink: 0;

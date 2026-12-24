@@ -1,9 +1,9 @@
-/** Liga um xterm a uma sessão do núcleo: ordem da digitação, backpressure e encerramento. */
+/** Ties an xterm to a core session: typing order, backpressure and closing. */
 import type { TerminalEvent } from "@/ipc/bindings/TerminalEvent";
 import type { TerminalSize } from "@/ipc/bindings/TerminalSize";
 import * as ipc from "@/ipc/commands";
 
-/** Agrupa confirmações: uma por bloco grande, ou depois de uma breve pausa. */
+/** Groups acknowledgements: one per large block, or after a brief pause. */
 const ACK_BYTES = 128 * 1024;
 const ACK_DELAY = 40;
 
@@ -37,7 +37,7 @@ export class TerminalSession {
         this.#sink.write(bytes, () => this.#drawn(bytes.byteLength));
       } else this.#sink.event(message);
     });
-    // A aba pode ter sido fechada enquanto a conexão abria.
+    // The tab may have been closed while the connection was opening.
     if (this.#closed) return ipc.terminalClose(id);
     this.#id = id;
     this.#flushAck();
@@ -59,7 +59,7 @@ export class TerminalSession {
     void ipc.terminalAck(this.#id, bytes).catch(() => undefined);
   }
 
-  /** Um envio por vez: comandos assíncronos simultâneos poderiam chegar fora de ordem. */
+  /** One send at a time: concurrent async commands could arrive out of order. */
   write(data: string) {
     this.#input += data;
     void this.#pump();

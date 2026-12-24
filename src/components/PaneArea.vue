@@ -6,7 +6,7 @@ import PaneFrame from "./PaneFrame.vue";
 
 const tabs = useTabs();
 const area = ref<HTMLElement | null>(null);
-/** Abas de um workspace restaurado só conectam quando vistas pela primeira vez. */
+/** Tabs of a restored workspace only connect when seen for the first time. */
 const visited = reactive(new Set<string>());
 watchEffect(() => visited.add(tabs.activeId));
 

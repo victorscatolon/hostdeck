@@ -7,7 +7,7 @@ const props = defineProps<{
   title: string;
   description?: string;
   width?: number;
-  /** Impede fechar por Esc ou clique fora: a resposta é obrigatória. */
+  /** Prevents closing by Esc or by clicking outside: the answer is mandatory. */
   strict?: boolean;
   tone?: "danger" | "prod";
 }>();
@@ -16,9 +16,9 @@ const { t } = useI18n();
 const guard = (e: Event) => {
   if (props.strict) e.preventDefault();
 };
-/** Clicar fora não descarta um formulário preenchido: só Esc e os botões fecham. */
+/** Clicking outside does not discard a filled form: only Esc and the buttons close it. */
 const outside = (e: Event) => e.preventDefault();
-/** O foco vai ao primeiro campo ou à ação segura do rodapé, nunca ao "x". */
+/** The focus goes to the first field or to the safe action in the footer, never to the "x". */
 function focusFirst(e: Event) {
   const root = e.target as HTMLElement;
   const target =

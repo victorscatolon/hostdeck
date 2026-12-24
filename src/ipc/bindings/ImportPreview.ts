@@ -3,6 +3,6 @@ import type { ImportEntry } from "./ImportEntry";
 
 export type ImportPreview = { 
 /**
- * Arquivo ou pasta de onde as entradas vieram.
+ * File or folder the entries came from.
  */
 path: string, entries: Array<ImportEntry>, };

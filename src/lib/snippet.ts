@@ -5,7 +5,7 @@ export interface SnippetVar {
 
 const VAR = /\{\{\s*([\p{L}\p{N}_-]+)\s*(?::([^}]*))?\}\}/gu;
 
-/** Variáveis na ordem em que aparecem; o primeiro valor padrão encontrado vence. */
+/** Variables in the order they appear; the first default value found wins. */
 export function snippetVars(body: string): SnippetVar[] {
   const found = new Map<string, string | undefined>();
   for (const m of body.matchAll(VAR)) {

@@ -36,7 +36,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked --no-fail-fast
       - if: runner.os == 'Linux'
-        name: Bindings TypeScript em dia
+        name: TypeScript bindings up to date
         run: git diff --exit-code -- src/ipc/bindings
 
   integration:
@@ -46,21 +46,21 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
       - run: docker compose -f docker/compose.yml up -d --build
-      # O pg_dump precisa ser ao menos da versão do servidor; o da imagem é mais antigo.
-      - name: Cliente do PostgreSQL 17
+      # pg_dump must be at least the server's version; the one in the image is older.
+      - name: PostgreSQL 17 client
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/hostdeck-pgdg.list
           sudo apt-get update && sudo apt-get install -y postgresql-client-17
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
-      - name: Esperar o MySQL
+      - name: Wait for MySQL
         run: timeout 120 bash -c 'until docker compose -f docker/compose.yml exec -T mysql mysql -udeck -pdeck-test hostdeck -e "select 1"; do sleep 2; done'
       - run: cargo test --locked -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync --no-fail-fast -- --ignored
-      - name: Estado dos servidores de teste
+      - name: State of the test servers
         if: failure()
         run: |
-          docker ps -aq | xargs docker inspect --format '{{.Name}} {{.State.Status}} saída={{.State.ExitCode}} oom={{.State.OOMKilled}}'
+          docker ps -aq | xargs docker inspect --format '{{.Name}} {{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}'
           sudo dmesg | grep -iE 'oom|killed process' | tail -20 || true
 
   audit:

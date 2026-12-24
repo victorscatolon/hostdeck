@@ -22,7 +22,7 @@ const vault = useVault();
 const ui = useUi();
 const prefs = usePrefs();
 const entities = useEntities();
-/** Depois do primeiro desbloqueio a casca fica montada: bloquear não derruba sessões abertas. */
+/** After the first unlock the shell stays mounted: locking does not take down open sessions. */
 const started = ref(false);
 let off: (() => void) | undefined;
 
@@ -45,7 +45,7 @@ watch(() => vault.ready, (ready) => {
 });
 
 const block = (e: Event) => {
-  // O menu nativo da WebView (recarregar, inspecionar) não faz parte do app.
+  // The WebView's native menu (reload, inspect) is not part of the app.
   if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) e.preventDefault();
 };
 const noDrop = (e: DragEvent) => e.preventDefault();

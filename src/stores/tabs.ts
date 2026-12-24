@@ -24,14 +24,14 @@ export interface Tab {
   root: LayoutNode;
   activeLeaf: string;
 }
-/** O que um painel vivo oferece à casca: estado para salvar e trava de fechamento. */
+/** What a live pane offers the shell: state to save and a closing guard. */
 export interface PaneHooks {
   snapshot?: () => PaneSpec;
   canClose?: () => boolean | Promise<boolean>;
   find?: () => void;
-  /** Recebe o foco quando o painel vira o ativo. */
+  /** Receives the focus when the pane becomes the active one. */
   focus?: () => void;
-  /** Só terminais: escreve no shell (inserir snippet). */
+  /** Terminals only: writes to the shell (insert snippet). */
   insert?: (text: string) => void;
 }
 
@@ -42,7 +42,7 @@ const tabOf = (pane: PaneSpec, id: string = newId()): Tab => {
 export const DECK_TAB = "deck";
 
 export const useTabs = defineStore("tabs", () => {
-  // A primeira aba é sempre o deck e não fecha.
+  // The first tab is always the deck and does not close.
   const tabs = shallowRef<Tab[]>([tabOf({ kind: "deck" }, DECK_TAB)]);
   const activeId = ref(DECK_TAB);
   const active = computed(() => tabs.value.find((x) => x.id === activeId.value) ?? tabs.value[0]);
@@ -68,7 +68,7 @@ export const useTabs = defineStore("tabs", () => {
     if (takeFocus) requestAnimationFrame(() => hooks.get(leafId)?.focus?.());
   }
 
-  /** Abre em nova aba ou ao lado do painel ativo. */
+  /** Opens in a new tab or beside the active pane. */
   function open(pane: PaneSpec, split?: SplitDir): string {
     const tab = active.value;
     if (split && tab.id !== DECK_TAB) {
@@ -138,7 +138,7 @@ export const useTabs = defineStore("tabs", () => {
       if (!(await closeTab(tab.id))) return;
     }
   }
-  /** Fecha o que dependia de uma entidade excluída. */
+  /** Closes whatever depended on a deleted entity. */
   function closeWhere(match: (pane: PaneSpec) => boolean) {
     for (const tab of [...tabs.value]) {
       for (const l of leaves(tab.root).filter((x) => match(x.pane))) {
@@ -189,7 +189,7 @@ export const useTabs = defineStore("tabs", () => {
       tabs: rest.map((x) => ({ root: fill(x.root) })),
     };
   }
-  /** Troca todas as abas pelas do workspace; aborta se algum painel recusar fechar. */
+  /** Replaces all tabs with those of the workspace; aborts if a pane refuses to close. */
   async function restore(saved: SavedLayout) {
     if (!(await mayCloseAll())) return false;
     const restored = saved.tabs.map(({ root }) => ({ id: newId(), root, activeLeaf: leaves(root)[0].id }));

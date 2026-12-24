@@ -3,10 +3,10 @@ import type { TableRef } from "./TableRef";
 
 export type CsvImport = { path: string, table: TableRef, delimiter: string, hasHeader: boolean, 
 /**
- * Coluna da tabela para cada coluna do CSV; `null` ignora.
+ * Table column for each CSV column; `null` ignores it.
  */
 mapping: Array<string | null>, 
 /**
- * Texto que representa NULL.
+ * Text that represents NULL.
  */
 nullText: string | null, };

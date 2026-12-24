@@ -11,7 +11,7 @@ export default defineConfig({
   },
   build: {
     target: ["chrome111", "safari16.4"],
-    // Fontes como arquivos: `data:` exigiria afrouxar a CSP.
+    // Fonts as files: `data:` would require loosening the CSP.
     assetsInlineLimit: 0,
     reportCompressedSize: false,
   },

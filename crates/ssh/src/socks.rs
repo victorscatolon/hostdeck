@@ -13,8 +13,9 @@ fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
 
-/// Lê a saudação e o pedido SOCKS5 (RFC 1928). Só CONNECT sem autenticação. O domínio não é resolvido
-/// aqui: vai ao servidor SSH, para não vazar DNS e para alcançar nomes internos.
+/// Reads the SOCKS5 greeting and request (RFC 1928). Only CONNECT without authentication. The
+/// domain is not resolved here: it goes to the SSH server, so as not to leak DNS and to reach
+/// internal names.
 pub(crate) async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
     s: &mut S,
 ) -> io::Result<(String, u16)> {
@@ -117,7 +118,7 @@ mod tests {
         let (r, out) = run(&[5, 1, 0, 5, 1, 0, 9]).await;
         assert!(r.is_err());
         assert_eq!(out[3], BAD_ADDRESS);
-        // Interrompido no meio.
+        // Interrupted halfway.
         assert!(run(&[5, 1, 0, 5, 1, 0, 3, 20, b'a']).await.0.is_err());
     }
 }

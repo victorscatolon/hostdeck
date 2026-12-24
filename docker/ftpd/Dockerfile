@@ -1,4 +1,4 @@
-# vsftpd: só LIST. ProFTPD: MLSD e MFMT. Os dois exigem reuso da sessão TLS no canal de dados.
+# vsftpd: LIST only. ProFTPD: MLSD and MFMT. Both require TLS session reuse on the data channel.
 FROM debian:trixie-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl \
  && useradd -m -s /bin/bash deck && echo 'deck:deck-test' | chpasswd \

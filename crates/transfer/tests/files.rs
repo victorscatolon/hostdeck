@@ -1,4 +1,4 @@
-//! Operações de arquivo, texto, edição externa e comparação contra o OpenSSH real.
+//! File operations, text, external editing and comparison against the real OpenSSH.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
@@ -10,15 +10,15 @@ use hostdeck_transfer::{TransferOptions, folder_apply, folder_compare};
 use std::time::Duration;
 
 const NAMES: [&str; 5] = [
-    "com espaço.txt",
+    "with space.txt",
     "ação 日本 🚀.txt",
-    "aspas 'simples'.txt",
+    "quotes 'single'.txt",
     "$(touch x) `y` & ;.txt",
     "-rf",
 ];
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn browse_create_rename_delete() {
     let env = Env::new().await;
     let mut home = env.r("");
@@ -31,15 +31,15 @@ async fn browse_create_rename_delete() {
         env.files.create_file(&env.r(name)).await.unwrap();
     }
     env.files.create_file(&env.r("a \"b\"")).await.unwrap();
-    env.files.create_dir(&env.r(".pasta")).await.unwrap();
-    let again = env.files.create_dir(&env.r(".pasta")).await.unwrap_err();
+    env.files.create_dir(&env.r(".folder")).await.unwrap();
+    let again = env.files.create_dir(&env.r(".folder")).await.unwrap_err();
     assert_eq!(again.code, ErrorCode::AlreadyExists);
     let again = env.files.create_file(&env.r("-rf")).await.unwrap_err();
     assert_eq!(again.code, ErrorCode::AlreadyExists);
 
     let listing = env.files.list(&env.r("")).await.unwrap();
     assert_eq!(listing.entries.len(), NAMES.len() + 2);
-    assert_eq!(listing.entries[0].name, ".pasta");
+    assert_eq!(listing.entries[0].name, ".folder");
     assert!(listing.entries[0].hidden);
     for name in NAMES {
         let entry = listing.entries.iter().find(|e| e.name == name).unwrap();
@@ -51,14 +51,14 @@ async fn browse_create_rename_delete() {
     let to = env.r("-rf").path;
     let taken = env.files.rename(&env.r(NAMES[0]), &to).await.unwrap_err();
     assert_eq!(taken.code, ErrorCode::AlreadyExists);
-    let to = env.r("novo 'nome'").path;
+    let to = env.r("new 'name'").path;
     env.files.rename(&env.r(NAMES[0]), &to).await.unwrap();
-    let entry = env.files.stat(&env.r("novo 'nome'")).await.unwrap();
-    assert_eq!(entry.name, "novo 'nome'");
+    let entry = env.files.stat(&env.r("new 'name'")).await.unwrap();
+    assert_eq!(entry.name, "new 'name'");
     let gone = env.files.stat(&env.r(NAMES[0])).await.unwrap_err();
     assert_eq!(gone.code, ErrorCode::NotFound);
 
-    // Nome que não é UTF-8 precisa continuar utilizável.
+    // A name that is not UTF-8 must remain usable.
     env.sh(&format!("touch \"$(printf '{}/caf\\351')\"", env.remote))
         .await;
     let listing = env.files.list(&env.r("")).await.unwrap();
@@ -78,7 +78,7 @@ async fn browse_create_rename_delete() {
             .any(|n| n.starts_with("caf"))
     );
 
-    // Queda com a sessão ociosa: a próxima leitura reconecta sozinha.
+    // Drop while the session is idle: the next read reconnects on its own.
     env.proxy.cut();
     tokio::time::sleep(Duration::from_millis(100)).await;
     env.files.list(&env.r("")).await.unwrap();
@@ -92,21 +92,21 @@ async fn browse_create_rename_delete() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn delete_and_chmod_never_follow_symlinks() {
     let env = Env::new().await;
     env.sh(&format!(
-        "cd '{}' && mkdir -p fora a/b/c && echo x > fora/x && chmod 600 fora/x && \
-         for i in $(seq 300); do echo $i > a/b/f$i; done && ln -s ../../fora a/b/link && \
-         ln -s ../fora/x a/arquivo && ln -s nada a/quebrado && ln -s . a/ciclo && chmod 000 a/b/c",
+        "cd '{}' && mkdir -p outside a/b/c && echo x > outside/x && chmod 600 outside/x && \
+         for i in $(seq 300); do echo $i > a/b/f$i; done && ln -s ../../outside a/b/link && \
+         ln -s ../outside/x a/file && ln -s nothing a/broken && ln -s . a/cycle && chmod 000 a/b/c",
         env.remote
     ))
     .await;
     let listing = env.files.list(&env.r("a")).await.unwrap();
     let find = |n: &str| listing.entries.iter().find(|e| e.name == n).unwrap();
-    assert!(find("ciclo").target_is_dir);
-    assert_eq!(find("quebrado").kind, FileKind::Symlink);
-    assert!(!find("arquivo").target_is_dir);
+    assert!(find("cycle").target_is_dir);
+    assert_eq!(find("broken").kind, FileKind::Symlink);
+    assert!(!find("file").target_is_dir);
 
     env.files
         .chmod(&env.r("a"), 0o640, true, &NEVER())
@@ -114,31 +114,34 @@ async fn delete_and_chmod_never_follow_symlinks() {
         .unwrap();
     let modes = env
         .sh(&format!(
-            "cd '{}' && stat -c %a a a/b a/b/c a/b/f1 a/b/f300 fora/x",
+            "cd '{}' && stat -c %a a a/b a/b/c a/b/f1 a/b/f300 outside/x",
             env.remote
         ))
         .await;
     assert_eq!(modes.replace('\n', " "), "750 750 750 640 640 600");
 
     env.files.delete(&[env.r("a")], &NEVER()).await.unwrap();
-    assert_eq!(env.remote_names().await, ["fora"]);
-    assert_eq!(env.sh(&format!("cat '{}/fora/x'", env.remote)).await, "x");
+    assert_eq!(env.remote_names().await, ["outside"]);
+    assert_eq!(
+        env.sh(&format!("cat '{}/outside/x'", env.remote)).await,
+        "x"
+    );
     env.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn search_streams_and_cancels() {
     let env = Env::new().await;
     env.sh(&format!(
-        "cd '{}' && for d in $(seq 40); do mkdir -p d$d/sub; touch d$d/sub/Alvo-$d.txt; done; \
-         ln -s . laço; mkdir proibida; chmod 000 proibida",
+        "cd '{}' && for d in $(seq 40); do mkdir -p d$d/sub; touch d$d/sub/Target-$d.txt; done; \
+         ln -s . loop; mkdir forbidden; chmod 000 forbidden",
         env.remote
     ))
     .await;
     let mut found = Vec::new();
     env.files
-        .search(&env.r(""), "alvo", &NEVER(), |batch| found.extend(batch))
+        .search(&env.r(""), "target", &NEVER(), |batch| found.extend(batch))
         .await
         .unwrap();
     assert_eq!(found.len(), 40);
@@ -165,68 +168,68 @@ async fn search_streams_and_cancels() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn text_versions() {
     let env = Env::new().await;
     let file = env.r("conf 'a'.txt");
     env.sh(&format!(
-        "cd '{}' && printf 'um' > \"conf 'a'.txt\" && chmod 640 \"conf 'a'.txt\" && \
+        "cd '{}' && printf 'one' > \"conf 'a'.txt\" && chmod 640 \"conf 'a'.txt\" && \
          ln -s \"conf 'a'.txt\" link && printf 'a\\0b' > bin && printf 'caf\\351' > latin && \
-         head -c 11000000 /dev/zero | tr '\\0' a > grande && mkdir so && printf velho > so/f && \
-         chmod 555 so",
+         head -c 11000000 /dev/zero | tr '\\0' a > big && mkdir ro && printf old > ro/f && \
+         chmod 555 ro",
         env.remote
     ))
     .await;
     let text = env.files.read_text(&file).await.unwrap();
-    assert_eq!(text.content, "um");
+    assert_eq!(text.content, "one");
 
     let v2 = env
         .files
-        .write_text(&file, "dois é".into(), Some(&text.version))
+        .write_text(&file, "two é".into(), Some(&text.version))
         .await
         .unwrap();
     let stat = format!("cd '{}' && stat -c %a \"conf 'a'.txt\"", env.remote);
     assert_eq!(env.sh(&stat).await, "640");
     assert_eq!(env.files.read_text(&file).await.unwrap().version, v2);
 
-    // Mesmo tamanho e mesmo segundo: só o conteúdo revela a mudança.
+    // Same size and same second: only the content reveals the change.
     env.sh(&format!(
-        "cd '{}' && T=$(stat -c %Y \"conf 'a'.txt\") && printf 'DOIS é' > \"conf 'a'.txt\" && \
+        "cd '{}' && T=$(stat -c %Y \"conf 'a'.txt\") && printf 'TWO é' > \"conf 'a'.txt\" && \
          touch -d @$T \"conf 'a'.txt\"",
         env.remote
     ))
     .await;
-    let stale = env.files.write_text(&file, "tres".into(), Some(&v2)).await;
+    let stale = env.files.write_text(&file, "three".into(), Some(&v2)).await;
     assert_eq!(stale.unwrap_err().code, ErrorCode::RemoteChanged);
-    assert_eq!(env.files.read_text(&file).await.unwrap().content, "DOIS é");
+    assert_eq!(env.files.read_text(&file).await.unwrap().content, "TWO é");
 
-    // Pelo link, grava no arquivo apontado; sem versão, força.
+    // Through the link, it writes to the file pointed to; without a version, it forces.
     env.files
-        .write_text(&env.r("link"), "forçado".into(), None)
+        .write_text(&env.r("link"), "forced".into(), None)
         .await
         .unwrap();
-    assert_eq!(env.files.read_text(&file).await.unwrap().content, "forçado");
+    assert_eq!(env.files.read_text(&file).await.unwrap().content, "forced");
     let link = env.files.stat(&env.r("link")).await.unwrap();
     assert_eq!(link.kind, FileKind::Symlink);
 
     for (name, detail) in [
         ("bin", "binaryFile"),
         ("latin", "unsupportedEncoding"),
-        ("grande", "fileTooLarge"),
+        ("big", "fileTooLarge"),
     ] {
         let err = env.files.read_text(&env.r(name)).await.unwrap_err();
         assert_eq!(err.code, ErrorCode::Unsupported);
         assert_eq!(err.detail.as_deref(), Some(detail));
     }
 
-    // Pasta sem permissão para o temporário: grava direto.
-    let direct = env.r("so/f");
+    // Folder without permission for the temporary: write directly.
+    let direct = env.r("ro/f");
     let version = env.files.read_text(&direct).await.unwrap().version;
     env.files
-        .write_text(&direct, "novo".into(), Some(&version))
+        .write_text(&direct, "new".into(), Some(&version))
         .await
         .unwrap();
-    assert_eq!(env.files.read_text(&direct).await.unwrap().content, "novo");
+    assert_eq!(env.files.read_text(&direct).await.unwrap().content, "new");
     assert!(!env.remote_names().await.iter().any(|n| n.contains(".part")));
 
     env.sh(&format!("rm \"{}/conf 'a'.txt\"", env.remote)).await;
@@ -237,61 +240,61 @@ async fn text_versions() {
 
 #[cfg(feature = "external-edit")]
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn external_edit() {
     let env = Env::new().await;
     env.sh(&format!(
-        "cd '{0}' && printf v1 > 'meu site.conf' && chmod 640 'meu site.conf' && printf z > z",
+        "cd '{0}' && printf v1 > 'my site.conf' && chmod 640 'my site.conf' && printf z > z",
         env.remote
     ))
     .await;
     let base = env.path("edits");
     let (editor, mut events) = ExternalEditor::new(env.files.clone(), Some(base.clone())).unwrap();
-    let file = env.r("meu site.conf");
+    let file = env.r("my site.conf");
     let path = editor.open(&file, &NEVER()).await.unwrap();
-    assert_eq!(path.file_name().unwrap(), "meu site.conf");
+    assert_eq!(path.file_name().unwrap(), "my site.conf");
     assert_eq!(std::fs::read(&path).unwrap(), b"v1");
     assert_eq!(editor.open(&file, &NEVER()).await.unwrap(), path);
     let mut next = async || {
         tokio::time::timeout(Duration::from_secs(15), events.recv())
             .await
-            .expect("sem evento")
+            .expect("no event")
             .unwrap()
     };
 
-    // Gravação direta.
+    // Direct write.
     std::fs::write(&path, "v2").unwrap();
     assert_eq!(next().await.status, ExternalEditStatus::Uploaded);
     let read = async || env.files.read_text(&file).await.unwrap().content;
     assert_eq!(read().await, "v2");
 
-    // Editor que grava um temporário e renomeia por cima.
+    // Editor that writes a temporary and renames it over the original.
     let temp = path.with_extension("tmp");
     std::fs::write(&temp, "v3").unwrap();
     std::fs::rename(&temp, &path).unwrap();
     assert_eq!(next().await.status, ExternalEditStatus::Uploaded);
     assert_eq!(read().await, "v3");
-    // Editor que move o original para backup e cria outro.
+    // Editor that moves the original to a backup and creates another.
     let backup = path.with_extension("bak");
     std::fs::rename(&path, &backup).unwrap();
     std::fs::write(&path, "v4").unwrap();
     std::fs::remove_file(&backup).unwrap();
     assert_eq!(next().await.status, ExternalEditStatus::Uploaded);
     assert_eq!(read().await, "v4");
-    let mode = format!("stat -c %a '{}/meu site.conf'", env.remote);
+    let mode = format!("stat -c %a '{}/my site.conf'", env.remote);
     assert_eq!(env.sh(&mode).await, "640");
 
-    // Mudou no servidor: avisa e não sobrescreve.
-    env.sh(&format!("printf outro > '{}/meu site.conf'", env.remote))
+    // Changed on the server: warns and does not overwrite.
+    env.sh(&format!("printf other > '{}/my site.conf'", env.remote))
         .await;
     std::fs::write(&path, "v5").unwrap();
     assert_eq!(next().await.status, ExternalEditStatus::RemoteChanged);
-    assert_eq!(read().await, "outro");
+    assert_eq!(read().await, "other");
     editor.upload(&file, true).await.unwrap();
     assert_eq!(next().await.status, ExternalEditStatus::Uploaded);
     assert_eq!(read().await, "v5");
 
-    // Alteração salva logo antes de encerrar ainda é enviada, e nada sobra no disco.
+    // A change saved right before closing is still uploaded, and nothing is left on disk.
     let other = env.r("z");
     let other_path = editor.open(&other, &NEVER()).await.unwrap();
     std::fs::write(&other_path, "z2").unwrap();
@@ -299,16 +302,16 @@ async fn external_edit() {
     assert_eq!(env.files.read_text(&other).await.unwrap().content, "z2");
     assert_eq!(std::fs::read_dir(&base).unwrap().count(), 0);
 
-    // Sem conseguir enviar, a cópia do usuário não é apagada.
+    // If the upload fails, the user's copy is not deleted.
     let (editor, _events) = ExternalEditor::new(env.files.clone(), Some(base.clone())).unwrap();
     let path = editor.open(&other, &NEVER()).await.unwrap();
-    env.sh(&format!("printf diferente > '{}/z'", env.remote))
+    env.sh(&format!("printf different > '{}/z'", env.remote))
         .await;
-    std::fs::write(&path, "minha").unwrap();
+    std::fs::write(&path, "mine").unwrap();
     assert_eq!(editor.shutdown().await, std::slice::from_ref(&path));
     drop(editor);
     let (_again, _) = ExternalEditor::new(env.files.clone(), Some(base)).unwrap();
-    assert_eq!(std::fs::read(&path).unwrap(), b"minha");
+    assert_eq!(std::fs::read(&path).unwrap(), b"mine");
     env.finish().await;
 }
 
@@ -320,24 +323,24 @@ fn summary(changes: &[FolderChange]) -> Vec<(String, FolderAction)> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn folder_sync() {
     use FolderAction::*;
     let env = Env::new().await;
     for (path, data) in [
-        ("o/igual", "1"),
-        ("o/mudou", "novo conteúdo"),
+        ("o/same", "1"),
+        ("o/changed", "new content"),
         ("o/sub dir/ação", "2"),
-        ("o/sub dir/fundo/x", "3"),
+        ("o/sub dir/deep/x", "3"),
     ] {
         env.put(path, data);
     }
-    std::fs::create_dir(env.path("o/vazia")).unwrap();
+    std::fs::create_dir(env.path("o/empty")).unwrap();
     env.copy(env.l("o"), env.r("d")).await;
     env.sh(&format!(
-        "cd '{}/d' && rm -r 'sub dir/fundo' vazia && touch -d '2020-01-01' mudou && \
-         printf velho > mudou && touch -d '2020-01-01' mudou && mkdir -p extra/dentro && \
-         echo a > extra/dentro/a && echo b > extra/b && ln -s /etc atalho && echo c > sobra",
+        "cd '{}/d' && rm -r 'sub dir/deep' empty && touch -d '2020-01-01' changed && \
+         printf old > changed && touch -d '2020-01-01' changed && mkdir -p extra/inner && \
+         echo a > extra/inner/a && echo b > extra/b && ln -s /etc shortcut && echo c > spare",
         env.remote
     ))
     .await;
@@ -348,10 +351,10 @@ async fn folder_sync() {
             .unwrap()
     };
     let mirror = [
-        ("mudou", CopyToTarget),
-        ("sub dir/fundo", CopyToTarget),
-        ("sub dir/fundo/x", CopyToTarget),
-        ("vazia", CopyToTarget),
+        ("changed", CopyToTarget),
+        ("sub dir/deep", CopyToTarget),
+        ("sub dir/deep/x", CopyToTarget),
+        ("empty", CopyToTarget),
     ];
     let expected = |list: &[(&str, FolderAction)]| -> Vec<(String, FolderAction)> {
         let mut list: Vec<_> = list.iter().map(|(p, a)| (p.to_string(), *a)).collect();
@@ -365,15 +368,15 @@ async fn folder_sync() {
     all.extend([
         ("extra", DeleteInTarget),
         ("extra/b", DeleteInTarget),
-        ("extra/dentro", DeleteInTarget),
-        ("extra/dentro/a", DeleteInTarget),
-        ("sobra", DeleteInTarget),
+        ("extra/inner", DeleteInTarget),
+        ("extra/inner/a", DeleteInTarget),
+        ("spare", DeleteInTarget),
     ]);
     assert_eq!(summary(&changes), expected(&all));
 
-    // Depois da prévia: um item a excluir muda e surge outro na pasta condenada.
+    // After the preview: an item to delete changes and another one appears in the condemned folder.
     env.sh(&format!(
-        "cd '{}/d' && echo mudei > sobra && echo novo > extra/dentro/novo",
+        "cd '{}/d' && echo altered > spare && echo new > extra/inner/new",
         env.remote
     ))
     .await;
@@ -389,24 +392,24 @@ async fn folder_sync() {
     .unwrap();
     let mut kept: Vec<_> = applied.kept.iter().map(|k| k.0.as_str()).collect();
     kept.sort_unstable();
-    assert_eq!(kept, ["extra", "extra/dentro", "sobra"]);
+    assert_eq!(kept, ["extra", "extra/inner", "spare"]);
     assert_eq!(applied.deleted, 2);
     assert_eq!(applied.transfers.len(), 1);
     let info = env.settled(&applied.transfers[0]).await;
     assert_eq!(info.state, TransferState::Done, "{info:?}");
     assert_eq!(info.total_files, 2);
     assert_eq!(
-        env.sh(&format!("cat '{}/d/mudou'", env.remote)).await,
-        "novo conteúdo"
+        env.sh(&format!("cat '{}/d/changed'", env.remote)).await,
+        "new content"
     );
     env.sh(&format!(
-        "test -d '{0}/d/vazia' && test -e '{0}/d/extra/dentro/novo'",
+        "test -d '{0}/d/empty' && test -e '{0}/d/extra/inner/new'",
         env.remote
     ))
     .await;
     assert!(compare(SyncDirection::Mirror).await.is_empty());
 
-    // Nos dois sentidos, o que falta na origem volta para ela.
+    // In both directions, what is missing at the source goes back to it.
     let changes = compare(SyncDirection::Both).await;
     assert!(changes.iter().all(|c| c.action == CopyToSource));
     let applied = folder_apply(
@@ -423,10 +426,10 @@ async fn folder_sync() {
         env.settled(&applied.transfers[0]).await.state,
         TransferState::Done
     );
-    assert_eq!(env.get("o/extra/dentro/novo"), b"novo\n");
+    assert_eq!(env.get("o/extra/inner/new"), b"new\n");
     assert!(compare(SyncDirection::Both).await.is_empty());
 
-    // Caminho adulterado não sai da pasta.
+    // A tampered path does not leave the folder.
     let mut evil = changes[0].clone();
     evil.relative_path = "../../evil".into();
     evil.source = None;
@@ -441,7 +444,7 @@ async fn folder_sync() {
     .await;
     assert_eq!(result.unwrap_err().code, ErrorCode::InvalidInput);
 
-    // Pasta ilegível não pode passar por vazia.
+    // An unreadable folder must not pass for an empty one.
     env.sh(&format!("chmod 000 '{}/d/sub dir'", env.remote))
         .await;
     let unreadable = folder_compare(
@@ -457,9 +460,9 @@ async fn folder_sync() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn server_without_extensions() {
-    // Sem posix-rename nem limits: troca com cópia de segurança e blocos de 32 KiB.
+    // Without posix-rename or limits: swap with a backup and 32 KiB blocks.
     let command = "/usr/lib/ssh/sftp-server -P posix-rename,limits,fsync";
     let env = Env::with(Some(command), 0, TransferOptions::default()).await;
     let hello = r"{ printf '\000\000\000\005\001\000\000\000\003'; sleep 1; } | ";
@@ -467,17 +470,17 @@ async fn server_without_extensions() {
     assert!(offered.contains("statvfs@openssh.com"), "{offered}");
     assert!(!offered.contains("posix-rename") && !offered.contains("limits"));
     env.sh(&format!(
-        "printf antigo > '{}/f' && chmod 600 '{0}/f'",
+        "printf old > '{}/f' && chmod 600 '{0}/f'",
         env.remote
     ))
     .await;
     let file = env.r("f");
     let version = env.files.read_text(&file).await.unwrap().version;
     env.files
-        .write_text(&file, "novo".into(), Some(&version))
+        .write_text(&file, "new".into(), Some(&version))
         .await
         .unwrap();
-    assert_eq!(env.files.read_text(&file).await.unwrap().content, "novo");
+    assert_eq!(env.files.read_text(&file).await.unwrap().content, "new");
     let data = random(5_000_000, 3);
     env.put("g", &data);
     let id = env.start(env.l("g"), env.r("f"), OverwritePolicy::Overwrite);

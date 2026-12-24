@@ -1,4 +1,4 @@
-/** Dados da grade: valores sempre em texto exato, ordenação e filtro sobre as linhas já carregadas. */
+/** Grid data: values always as exact text, sorting and filtering over the rows already loaded. */
 import type { CellKind } from "@/ipc/bindings/CellKind";
 import { compareNumKeys, compareNumText, parseNum, type NumKey } from "../decimal";
 import { includes } from "../fuzzy";
@@ -12,7 +12,7 @@ export interface SortSpec {
 export type FilterOp = "contains" | "equals" | "notEquals" | "less" | "greater" | "isNull" | "notNull";
 export const FILTER_OPS: FilterOp[] = ["contains", "equals", "notEquals", "less", "greater", "isNull", "notNull"];
 export interface FilterSpec {
-  /** -1 procura em todas as colunas. */
+  /** -1 searches all columns. */
   column: number;
   op: FilterOp;
   value: string;
@@ -20,7 +20,7 @@ export interface FilterSpec {
 
 export const isNumeric = (k: CellKind) => k === "integer" || k === "decimal" || k === "float";
 
-/** Índices das linhas na ordem de exibição; `null` = ordem original, sem alocar. */
+/** Row indices in display order; `null` = original order, without allocating. */
 export function buildView(rows: Row[], kinds: CellKind[], sort: SortSpec | null, filter: FilterSpec | null): Uint32Array | null {
   const match = filter && matcher(kinds, filter);
   if (!sort && !match) return null;
@@ -34,14 +34,14 @@ export function buildView(rows: Row[], kinds: CellKind[], sort: SortSpec | null,
   const sign = desc ? -1 : 1;
   let compare: (a: number, b: number) => number;
   if (isNumeric(kinds[column])) {
-    // Chaves prontas de uma vez: analisar o texto a cada comparação seria muito mais lento.
+    // Keys prepared at once: parsing the text on every comparison would be much slower.
     const keys = rows.map((r) => (r[column] === null ? null : parseNum(r[column])));
     compare = (a, b) => nullsLast(keys[a], keys[b], sign, (x: NumKey, y: NumKey) => compareNumKeys(x, y));
   } else {
     const keys = rows.map((r) => r[column]?.toLowerCase() ?? null);
     compare = (a, b) => nullsLast(keys[a], keys[b], sign, (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0));
   }
-  // Empate mantém a ordem do servidor.
+  // A tie keeps the server's order.
   return index.sort((a, b) => compare(a, b) || a - b);
 }
 
@@ -74,7 +74,7 @@ export function toTsv(rows: Row[], header?: string[]): string {
   const clean = (c: Cell) => (c === null ? "" : /[\t\n\r"]/.test(c) ? `"${c.replaceAll('"', '""')}"` : c);
   return [...(header ? [header.map(clean)] : []), ...rows.map((r) => r.map(clean))].map((r) => r.join("\t")).join("\n");
 }
-/** Números entram com os dígitos originais: o JSON não limita a precisão, só o `JSON.parse`. */
+/** Numbers go in with their original digits: JSON does not limit precision, only `JSON.parse` does. */
 export function toJsonText(rows: Row[], names: string[], kinds: CellKind[]): string {
   const cell = (c: Cell, k: CellKind) =>
     c === null ? "null" : isNumeric(k) && JSON_NUMBER.test(c) ? c : k === "boolean" && (c === "true" || c === "false") ? c : JSON.stringify(c);

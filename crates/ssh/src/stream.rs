@@ -7,20 +7,20 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::runtime::Handle;
 use tokio_util::sync::{CancellationToken, WaitForCancellationFutureOwned};
 
-/// Quanto o transporte lê adiante enquanto uma escrita está bloqueada.
+/// How much the transport reads ahead while a write is blocked.
 const READ_AHEAD: usize = 16 * 1024 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
-    /// Transporte: o token derruba leitura e escrita na hora.
+    /// Transport: the token takes reading and writing down immediately.
     Transport,
-    /// Canal: o token diz que a sessão acabou. O que já chegou ainda é lido, e o fim vira erro em vez
-    /// de EOF, para que uma queda não pareça um fluxo completo.
+    /// Channel: the token says the session is over. What has already arrived is still read, and the
+    /// end becomes an error instead of EOF, so that a drop does not look like a complete stream.
     Channel,
 }
 
-/// Liga um stream a um token. Sem isso o russh deixa a tarefa da sessão viva se o handshake for
-/// abandonado, e a escrita em um canal espera janela para sempre quando a sessão morre.
+/// Ties a stream to a token. Without it russh leaves the session task alive if the handshake is
+/// abandoned, and writing to a channel waits for window forever when the session dies.
 pub(crate) struct Guarded<S> {
     inner: Option<S>,
     token: CancellationToken,
@@ -28,7 +28,7 @@ pub(crate) struct Guarded<S> {
     mode: Mode,
     eof: bool,
     ahead: BytesMut,
-    /// O canal do russh usa `tokio::spawn` ao ser descartado, o que exige estar em um runtime.
+    /// russh's channel uses `tokio::spawn` when dropped, which requires being in a runtime.
     runtime: Handle,
 }
 
@@ -51,7 +51,7 @@ impl<S> Guarded<S> {
         }
     }
 
-    /// `true` quando o token já disparou; senão registra o waker.
+    /// `true` when the token has already fired; otherwise registers the waker.
     fn poll_cancelled(&mut self, cx: &mut Context<'_>) -> bool {
         self.token.is_cancelled() || self.cancelled.as_mut().poll(cx).is_ready()
     }
@@ -73,8 +73,8 @@ impl<S> Guarded<S> {
         op(Pin::new(inner), cx)
     }
 
-    /// O russh não lê enquanto escreve. Se o servidor fizer o mesmo (os baseados em russh fazem), os
-    /// dois lados enchem os buffers do TCP e esperam para sempre. Ler adiante quebra o impasse.
+    /// russh does not read while it writes. If the server does the same (those based on russh do),
+    /// both sides fill the TCP buffers and wait forever. Reading ahead breaks the deadlock.
     fn read_ahead(&mut self, cx: &mut Context<'_>)
     where
         S: AsyncRead + Unpin,
@@ -88,7 +88,7 @@ impl<S> Guarded<S> {
             match Pin::new(&mut *inner).poll_read(cx, &mut buf) {
                 Poll::Ready(Ok(())) if buf.filled().is_empty() => self.eof = true,
                 Poll::Ready(Ok(())) => self.ahead.extend_from_slice(buf.filled()),
-                // O erro reaparece na próxima leitura ou escrita.
+                // The error reappears on the next read or write.
                 Poll::Ready(Err(_)) | Poll::Pending => return,
             }
         }
@@ -147,7 +147,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncWrite for Guarded<S> {
         cx: &mut Context<'_>,
         buf: &[u8],
     ) -> Poll<io::Result<usize>> {
-        // O escritor do russh trata buffer vazio como erro.
+        // russh's writer treats an empty buffer as an error.
         if buf.is_empty() {
             return Poll::Ready(Ok(0));
         }
@@ -165,7 +165,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncWrite for Guarded<S> {
     }
 }
 
-/// Conta os bytes que passam pelo lado remoto de um túnel.
+/// Counts the bytes that go through the remote side of a tunnel.
 pub(crate) struct Counted<'a, S> {
     pub inner: S,
     pub read: &'a AtomicU64,

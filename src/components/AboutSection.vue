@@ -19,7 +19,7 @@ const update = shallowRef<Update | null>(null);
 const state = ref<"idle" | "latest" | "available" | "installed">("idle");
 const progress = ref<{ done: number; total: number } | null>(null);
 
-// A rede só é usada quando a pessoa pede a verificação.
+// The network is only used when the person asks for the check.
 const look = () =>
   submit(async () => {
     update.value = await check();

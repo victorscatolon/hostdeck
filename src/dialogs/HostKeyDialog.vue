@@ -4,7 +4,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { HostKeyInfo } from "@/ipc/bindings/HostKeyInfo";
 const props = defineProps<{ info: HostKeyInfo }>();
-/** Certificado de um servidor FTPS, sem autoridade reconhecida. */
+/** Certificate of an FTPS server, without a recognised authority. */
 const certificate = computed(() => props.info.algorithm === "X.509");
 const command = computed(() => {
   if (certificate.value) return `openssl x509 -noout -fingerprint -sha256 -in ${t("hostKey.certificate")}.pem`;

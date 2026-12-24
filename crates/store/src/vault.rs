@@ -6,7 +6,7 @@ use std::sync::{Arc, PoisonError};
 
 use crate::{Store, StoreEvent, db};
 
-/// Argon2 e chaveiro bloqueiam: rodam fora das threads assíncronas.
+/// Argon2 and the keychain block: they run outside the async threads.
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tokio::task::spawn_blocking(f)
         .await
@@ -32,7 +32,8 @@ impl Store {
         self.unlocked().is_ok()
     }
 
-    /// Cria o cofre, já aberto, e devolve o kit de recuperação, que não pode ser obtido de novo.
+    /// Creates the vault, already open, and returns the recovery kit, which cannot be obtained
+    /// again.
     pub async fn create_vault(&self, password: Secret) -> Result<Secret> {
         self.create_vault_with(password, KdfParams::default()).await
     }
@@ -65,7 +66,8 @@ impl Store {
         Ok(())
     }
 
-    /// Abre com o kit, define a nova senha e devolve o novo kit; o anterior deixa de valer.
+    /// Opens with the kit, sets the new password and returns the new kit; the previous one is no
+    /// longer valid.
     pub async fn recover(&self, kit: Secret, new_password: Secret) -> Result<Secret> {
         let _guard = self.0.write.lock().await;
         let header = self.require_header().await?;
@@ -75,7 +77,7 @@ impl Store {
         Ok(kit)
     }
 
-    /// Descarta a chave da memória.
+    /// Discards the key from memory.
     pub fn lock(&self) {
         if self.is_unlocked() {
             self.set_vault(None);
@@ -91,18 +93,18 @@ impl Store {
         })
         .await?;
         self.install(vault).await?;
-        // O sync republica o envelope da senha.
+        // The sync republishes the password envelope.
         self.emit(StoreEvent::Outbox);
         Ok(())
     }
 
-    /// `WrongPassword` se não for a senha mestra atual.
+    /// `WrongPassword` if it is not the current master password.
     pub async fn verify_password(&self, password: Secret) -> Result<()> {
         let header = self.require_header().await?;
         blocking(move || header.unlock(&password).map(drop)).await
     }
 
-    /// Liga ou desliga o desbloqueio pelo chaveiro do sistema.
+    /// Turns unlocking through the system keychain on or off.
     pub async fn set_keychain(&self, enabled: bool) -> Result<()> {
         let _guard = self.0.write.lock().await;
         let mut vault = (*self.unlocked()?).clone();
@@ -116,14 +118,14 @@ impl Store {
             .await?;
             self.install(vault).await
         } else {
-            // O cabeçalho primeiro: sem ele a chave que sobrar no chaveiro não abre nada.
+            // The header first: without it, a key left in the keychain opens nothing.
             vault.disable_device_key();
             self.install(vault).await?;
             blocking(move || keychain::delete(&id)).await
         }
     }
 
-    /// Envelope publicável da senha mestra e a chave que ele protege (veja o crate `sync`).
+    /// Publishable envelope of the master password and the key it protects (see the `sync` crate).
     pub fn share_envelope(&self) -> Result<(PasswordSlot, SymmetricKey)> {
         let vault = self.unlocked()?;
         Ok((vault.header().share_slot(), vault.share_key()?))

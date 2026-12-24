@@ -1,5 +1,5 @@
-//! Cópia de um arquivo entre dois endpoints: pedidos em paralelo com janela limitada, gravação em
-//! parcial no mesmo diretório e troca atômica no fim.
+//! Copies one file between two endpoints: parallel requests with a bounded window, writes to a
+//! partial in the same directory and an atomic swap at the end.
 use crate::endpoint::{Attrs, Endpoint, Meta, Reader, Writer, uninterrupted};
 use crate::files::cancellable;
 use crate::plan::same_time;
@@ -15,10 +15,10 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::CancellationToken;
 
-/// Bytes em trânsito por tarefa. É também o quanto um parcial pode ter de buracos após uma queda.
+/// Bytes in flight per task. Also how much of a partial may be holes after a crash.
 pub(crate) const WINDOW: u64 = 8 * 1024 * 1024;
 const UNIT: u64 = 1024;
-/// Até este tamanho a conferência de versão relê o conteúdo, e não só tamanho e data.
+/// Up to this size the version check rereads the content instead of only size and date.
 pub(crate) const VERIFY_LIMIT: u64 = 10 * 1024 * 1024;
 
 pub(crate) fn budget() -> Arc<Semaphore> {
@@ -37,12 +37,12 @@ pub(crate) fn sha256(data: &[u8]) -> String {
     hex(&Sha256::digest(data))
 }
 
-/// Contadores de um arquivo dentro da tarefa a que pertence.
+/// Counters of one file within the task it belongs to.
 #[derive(Debug, Default)]
 pub(crate) struct Counters {
-    /// Bytes prontos, incluindo o aproveitado de parciais.
+    /// Bytes done, including those reused from partials.
     pub done: AtomicU64,
-    /// Bytes que passaram pela rede ou pelo disco nesta execução; base da velocidade.
+    /// Bytes that went over the network or disk in this run; basis for the speed.
     pub moved: AtomicU64,
 }
 
@@ -66,12 +66,12 @@ impl Progress<'_> {
     }
 }
 
-/// Arquivo incompleto deixado por esta tarefa, por destino.
+/// Incomplete file left by this task, by destination.
 #[derive(Debug, Clone)]
 pub(crate) struct Partial {
     pub path: String,
     key: String,
-    /// Gravação direta em um arquivo que já existia: não pode ser apagado no cancelamento.
+    /// Direct write to a file that already existed: it must not be deleted on cancel.
     pub keep: bool,
 }
 
@@ -79,25 +79,25 @@ pub(crate) type Partials = Mutex<HashMap<String, Partial>>;
 
 pub(crate) struct CopyJob<'a> {
     pub reader: Reader,
-    /// Identifica a origem no nome do parcial.
+    /// Identifies the source in the name of the partial.
     pub source_key: &'a str,
     pub target: &'a Endpoint,
     pub path: &'a str,
-    /// Pode substituir o que estiver no destino.
+    /// May replace whatever is at the destination.
     pub replace: bool,
-    /// Aproveita parcial da mesma versão da origem, ainda que de outra execução do app.
+    /// Reuses a partial of the same source version, even from another run of the app.
     pub resume: bool,
     pub keep_time: bool,
-    /// Modo de um arquivo novo; o existente mantém o seu.
+    /// Mode of a new file; an existing one keeps its own.
     pub mode: Option<u32>,
     pub hash: bool,
-    /// Falha com `RemoteChanged` se o destino não for mais esta versão na hora da troca.
+    /// Fails with `RemoteChanged` if the destination is no longer this version at swap time.
     pub expected: Option<&'a FileVersion>,
     pub durable: bool,
     pub budget: &'a Arc<Semaphore>,
     pub partials: &'a Partials,
     pub progress: Progress<'a>,
-    /// Interrompe a cópia, mas nunca a troca do arquivo final já iniciada.
+    /// Interrupts the copy, but never a swap of the final file that has already started.
     pub cancel: &'a CancellationToken,
 }
 
@@ -109,7 +109,7 @@ pub(crate) struct Copied {
 
 struct Target {
     writer: Writer,
-    /// Onde os bytes estão sendo gravados.
+    /// Where the bytes are being written.
     temp: String,
     direct: bool,
     offset: u64,
@@ -120,7 +120,7 @@ fn partial_key(source_key: &str, path: &str, meta: &Meta) -> String {
     sha256(id.as_bytes())[..16].to_owned()
 }
 
-/// Um recomeço é seguro só até onde não pode haver buraco de gravações fora de ordem.
+/// A restart is only safe up to where there can be no holes from out-of-order writes.
 fn resume_offset(partial: u64, source: u64) -> u64 {
     if partial > source {
         return 0;
@@ -130,7 +130,7 @@ fn resume_offset(partial: u64, source: u64) -> u64 {
 
 impl CopyJob<'_> {
     pub async fn run(self) -> Result<Copied> {
-        // Origem que muda durante a cópia: recomeça em vez de entregar conteúdo misturado.
+        // Source that changes during the copy: start over instead of delivering mixed content.
         for attempt in 0..3 {
             let source = cancellable(self.cancel, self.reader.meta()).await?;
             if source.kind != FileKind::File {
@@ -172,7 +172,7 @@ impl CopyJob<'_> {
         ))
     }
 
-    /// Gravar por cima de um symlink deve atualizar o arquivo apontado.
+    /// Writing over a symlink must update the file it points to.
     async fn resolve_target(&self) -> Result<(String, Option<Meta>)> {
         if !self.replace {
             return Ok((self.path.to_owned(), None));
@@ -190,7 +190,7 @@ impl CopyJob<'_> {
                     "target is a link to a folder: {}",
                     self.path
                 ))),
-                // Link quebrado: é o próprio link que será substituído.
+                // Broken link: the link itself will be replaced.
                 Err(e) if e.code == ErrorCode::NotFound => Ok((self.path.to_owned(), None)),
                 Err(e) => Err(e),
             },
@@ -198,8 +198,8 @@ impl CopyJob<'_> {
         }
     }
 
-    /// A conexão pode cair depois da troca do arquivo e antes da resposta. Sem o parcial e com o
-    /// destino idêntico à origem, a cópia anterior terminou.
+    /// The connection may drop after the file swap and before the response. With no partial and a
+    /// destination identical to the source, the previous copy did finish.
     async fn already_there(&self, path: &str, source: &Meta) -> Result<bool> {
         let known = lock(self.partials).get(path).cloned();
         let key = partial_key(self.source_key, path, source);
@@ -231,9 +231,9 @@ impl CopyJob<'_> {
             let _ = self.target.remove_file(&old.path).await;
         }
 
-        // Enquanto incompleto, o conteúdo de um arquivo restrito não pode ficar exposto.
+        // While incomplete, the content of a restricted file must not be exposed.
         let private = existing.is_some() || self.mode.is_some();
-        // Caso comum: nada a retomar. Evita uma consulta por arquivo, que pesa com latência.
+        // Common case: nothing to resume. Saves one query per file, which is costly with latency.
         let mut created = None;
         if !same && !self.resume {
             self.remember(path, &temp, &key, false);
@@ -249,7 +249,7 @@ impl CopyJob<'_> {
                 true => resume_offset(found.size, source.size),
                 false => 0,
             };
-            // Com hash, é preciso ver o conteúdo inteiro.
+            // With a hash, the whole content has to be read.
             if (same || self.resume) && found.kind == FileKind::File && offset > 0 && !self.hash {
                 let writer = self.target.open_write(&temp, false).await?;
                 self.remember(path, &temp, &key, false);
@@ -280,8 +280,8 @@ impl CopyJob<'_> {
             Err(e) => e,
         };
         lock(self.partials).remove(path);
-        // Só a falta de permissão leva à gravação direta: com o disco cheio, por exemplo, ela
-        // destruiria o original.
+        // Only a permission error leads to a direct write: with a full disk, for example, it would
+        // destroy the original.
         if denied.code != ErrorCode::PermissionDenied {
             return Err(denied);
         }
@@ -330,8 +330,9 @@ impl CopyJob<'_> {
         }
     }
 
-    /// Lê e grava com vários pedidos em voo. As confirmações são consumidas em ordem: assim o que
-    /// falta confirmar nunca passa da janela, e a retomada sabe até onde pode confiar.
+    /// Reads and writes with several requests in flight. Acknowledgements are consumed in order:
+    /// what is still unacknowledged never exceeds the window, and a resume knows how far it can
+    /// trust.
     async fn pump(&self, target: &Target, size: u64) -> Result<Option<String>> {
         type Read = BoxFuture<'static, Result<(u64, Vec<u8>, OwnedSemaphorePermit)>>;
         type Write = BoxFuture<'static, Result<(u64, OwnedSemaphorePermit)>>;
@@ -434,7 +435,7 @@ impl CopyJob<'_> {
                 endpoint.rename_replace(&temp, &final_path).await
             } else {
                 match endpoint.rename_new(&temp, &final_path).await {
-                    // Apareceu depois da conferência, ou é um link quebrado.
+                    // It appeared after the check, or is a broken link.
                     Err(e) if replace && e.code == ErrorCode::AlreadyExists => {
                         endpoint.rename_replace(&temp, &final_path).await
                     }
@@ -449,7 +450,7 @@ impl CopyJob<'_> {
     }
 }
 
-/// Confere se o arquivo ainda é a versão que o usuário abriu.
+/// Checks whether the file is still the version the user opened.
 pub(crate) async fn verify(
     endpoint: &Endpoint,
     path: &str,
@@ -471,7 +472,7 @@ pub(crate) async fn verify(
     if now.size != expected.size {
         return changed();
     }
-    // A data do SFTP tem resolução de 1 s: só o conteúdo prova que nada mudou.
+    // SFTP dates have 1 s resolution: only the content proves that nothing changed.
     if now.size <= VERIFY_LIMIT {
         let (_, data) = read_all(endpoint, path, VERIFY_LIMIT).await?;
         return if sha256(&data) == expected.sha256 {
@@ -486,7 +487,7 @@ pub(crate) async fn verify(
     Ok(())
 }
 
-/// Lê um arquivo inteiro para a memória, com limite.
+/// Reads a whole file into memory, up to a limit.
 pub(crate) async fn read_all(
     endpoint: &Endpoint,
     path: &str,
@@ -499,7 +500,7 @@ pub(crate) async fn read_all(
         )
         .with_detail("fileTooLarge")
     };
-    // Abrir um FIFO bloquearia: confere o tipo antes.
+    // Opening a FIFO would block: check the type first.
     let before = endpoint.stat(path).await?;
     match before.kind {
         FileKind::File => {}
@@ -517,7 +518,7 @@ pub(crate) async fn read_all(
     let reader = endpoint.open_read(path).await?;
     let meta = reader.meta().await?;
     let chunk = reader.chunk() as u64;
-    // Além do tamanho informado: arquivos de /proc dizem ter 0 bytes.
+    // Past the reported size: /proc files claim to have 0 bytes.
     let parts = (0..=meta.size.min(limit) / chunk).map(|i| {
         let reader = reader.clone();
         reader.read(i * chunk, chunk as usize)
@@ -571,7 +572,7 @@ mod tests {
         async fn job<'a>(&'a self, from: &str, to: &'a str) -> CopyJob<'a> {
             CopyJob {
                 reader: Endpoint::Local.open_read(&self.path(from)).await.unwrap(),
-                source_key: "origem",
+                source_key: "source",
                 target: &Endpoint::Local,
                 path: to,
                 replace: false,
@@ -627,16 +628,16 @@ mod tests {
     #[tokio::test]
     async fn does_not_replace_without_permission() {
         let env = Env::new();
-        std::fs::write(env.path("a"), "novo").unwrap();
-        std::fs::write(env.path("b"), "velho").unwrap();
+        std::fs::write(env.path("a"), "new").unwrap();
+        std::fs::write(env.path("b"), "old").unwrap();
         let target = env.path("b");
         let err = env.job("a", &target).await.run().await.err().unwrap();
         assert_eq!(err.code, ErrorCode::AlreadyExists);
-        assert_eq!(std::fs::read(&target).unwrap(), b"velho");
+        assert_eq!(std::fs::read(&target).unwrap(), b"old");
         let mut job = env.job("a", &target).await;
         job.replace = true;
         job.run().await.unwrap();
-        assert_eq!(std::fs::read(&target).unwrap(), b"novo");
+        assert_eq!(std::fs::read(&target).unwrap(), b"new");
         assert_eq!(env.names(), ["a", "b"]);
     }
 
@@ -648,9 +649,9 @@ mod tests {
         let target = env.path("b");
         let job = env.job("a", &target).await;
         let meta = job.reader.meta().await.unwrap();
-        let key = partial_key("origem", &target, &meta);
+        let key = partial_key("source", &target, &meta);
         let partial = env.path(&format!(".hostdeck-{key}.part"));
-        // Buracos na última janela, como após uma queda.
+        // Holes in the last window, as after a crash.
         let mut broken = data[..15 * 1024 * 1024].to_vec();
         broken[8 * 1024 * 1024..].fill(0);
         std::fs::write(&partial, &broken).unwrap();
@@ -659,7 +660,7 @@ mod tests {
         job.run().await.unwrap();
         assert!(std::fs::read(&target).unwrap() == data);
         let moved = env.counters.moved.load(Ordering::Relaxed);
-        assert_eq!(moved, 13 * 1024 * 1024, "aproveitou 7 MiB do parcial");
+        assert_eq!(moved, 13 * 1024 * 1024, "reused 7 MiB of the partial");
 
         std::fs::remove_file(&target).unwrap();
         std::fs::write(&partial, &broken).unwrap();
@@ -673,7 +674,7 @@ mod tests {
     #[tokio::test]
     async fn expected_version_is_enforced() {
         let env = Env::new();
-        std::fs::write(env.path("a"), "novo").unwrap();
+        std::fs::write(env.path("a"), "new").unwrap();
         std::fs::write(env.path("b"), "v1").unwrap();
         let target = env.path("b");
         let old = FileVersion {

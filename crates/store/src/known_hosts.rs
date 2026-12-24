@@ -8,7 +8,8 @@ use crate::change::Change;
 
 pub(crate) const KIND: &str = "knownHost";
 
-/// O endereço não pode aparecer no banco, nem como hash simples (IPs são poucos e testáveis).
+/// The address must not appear in the database, not even as a plain hash (IPs are few and can be
+/// tried).
 pub(crate) fn record_id(vault: &Vault, address: &str, port: u16) -> Result<String> {
     vault.blind_id(KIND, &format!("{}:{port}", address.to_lowercase()))
 }
@@ -23,7 +24,7 @@ fn keys(fields: Option<&Map<String, Value>>) -> Vec<String> {
 }
 
 impl Store {
-    /// Chaves públicas aceitas para o endereço; vazio se nunca visto.
+    /// Public keys accepted for the address; empty if never seen.
     pub async fn known_host_keys(&self, address: &str, port: u16) -> Result<Vec<String>> {
         let id = record_id(&*self.unlocked()?, address, port)?;
         let record = self.read(KIND, &id).await?;
@@ -49,7 +50,7 @@ impl Store {
         w.commit().await
     }
 
-    /// Não falha se o endereço já era desconhecido.
+    /// Does not fail if the address was already unknown.
     pub async fn forget_host_keys(&self, address: &str, port: u16) -> Result<()> {
         let mut w = self.writer().await?;
         let id = record_id(&w.vault, address, port)?;

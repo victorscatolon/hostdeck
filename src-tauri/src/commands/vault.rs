@@ -7,7 +7,7 @@ pub async fn vault_status(app: App<'_>) -> Result<VaultStatus> {
     app.store.vault_status().await
 }
 
-/// O kit é o único segredo devolvido sem pedido de revelação: ele não fica guardado.
+/// The kit is the only secret returned without a reveal request: it is not stored.
 #[tauri::command]
 pub async fn vault_create(app: App<'_>, password: Secret) -> Result<String> {
     Ok(app.store.create_vault(password).await?.expose().to_owned())

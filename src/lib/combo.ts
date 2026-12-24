@@ -1,4 +1,4 @@
-/** Atalhos no formato "Mod+Shift+K"; `Mod` é Cmd no macOS e Ctrl nos demais. */
+/** Shortcuts in the format "Mod+Shift+K"; `Mod` is Cmd on macOS and Ctrl elsewhere. */
 export const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent);
 
 const NAMED: Record<string, string> = {
@@ -21,7 +21,7 @@ export function comboFromEvent(e: KeyLike, mac = isMac): string | null {
   if (!mac && e.metaKey) mods.push("Meta");
   if (e.altKey) mods.push("Alt");
   if (e.shiftKey) mods.push("Shift");
-  // Com modificadores, a tecla física evita que Shift+1 vire "!" conforme o layout.
+  // With modifiers, the physical key prevents Shift+1 from becoming "!" depending on the layout.
   const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
   const key = digit && mods.length ? digit[1] : (NAMED[e.key] ?? (e.key.length === 1 ? e.key.toUpperCase() : e.key));
   return [...mods, key].join("+");
@@ -35,7 +35,7 @@ export function normalizeCombo(text: string): string {
   return [...ORDER.filter((m) => parts.includes(m)), key.length === 1 ? key.toUpperCase() : key].join("+");
 }
 
-/** Uma combinação global precisa de modificador ou tecla de função, para não roubar a digitação. */
+/** A global combination needs a modifier or a function key, so as not to steal typing. */
 export const isValidCombo = (combo: string) =>
   /^F([1-9]|1\d|2[0-4])$/.test(combo.split("+").at(-1) ?? "") || /(^|\+)(Mod|Ctrl|Alt|Meta)\+/.test(combo);
 

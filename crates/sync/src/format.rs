@@ -1,4 +1,4 @@
-//! Nomes e conteúdo dos objetos no storage.
+//! Names and content of the objects in the storage.
 use base64::{Engine, engine::general_purpose::STANDARD};
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use hostdeck_core::{Error, ErrorCode, Result};
@@ -8,14 +8,14 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::io::{Read, Write};
 use zeroize::Zeroizing;
 
-/// Versão escrita por este código.
+/// Version written by this code.
 const FORMAT: u8 = 1;
-/// Maior `min_reader` que este código sabe ler. Uma versão futura que só acrescente dados
-/// mantém `min_reader` em 1; uma que mude o significado o aumenta e nos faz parar.
+/// Highest `min_reader` this code can read. A future version that only adds data keeps `min_reader`
+/// at 1; one that changes the meaning raises it and makes us stop.
 const READER: u8 = 1;
 const MAGIC: &[u8; 3] = b"HDK";
 const HEADER_LEN: usize = 5;
-/// Teto ao descompactar, contra um objeto hostil.
+/// Ceiling when decompressing, against a hostile object.
 const MAX_INFLATED: u64 = 512 * 1024 * 1024;
 
 pub(crate) fn random_hex() -> Result<String> {
@@ -35,10 +35,10 @@ fn corrupted(what: &str) -> Error {
     Error::new(ErrorCode::Corrupted, format!("damaged sync object: {what}"))
 }
 
-/// Nome de um objeto. Só há identificadores aleatórios e contadores.
+/// Name of an object. It only has random identifiers and counters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Name {
-    /// Descrição do repositório; vale a de maior `(generation, id)`.
+    /// Description of the repository; the one with the greatest `(generation, id)` applies.
     Meta { generation: u64, id: String },
     Object {
         epoch: String,
@@ -50,7 +50,7 @@ pub(crate) enum Name {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Part {
     Log(u64),
-    /// Cobre o log do próprio stream até `seq`. O `id` separa tentativas diferentes.
+    /// Covers its own stream's log up to `seq`. The `id` separates different attempts.
     Snapshot {
         seq: u64,
         id: String,
@@ -58,7 +58,7 @@ pub(crate) enum Part {
         total: u32,
     },
     Info(u64),
-    /// O stream indicado foi removido por este.
+    /// The given stream was removed by this one.
     Removed(String),
 }
 
@@ -89,7 +89,7 @@ impl std::fmt::Display for Name {
 }
 
 impl Name {
-    /// `None` para arquivos alheios e para tipos de objeto que esta versão não conhece.
+    /// `None` for foreign files and for object types this version does not know.
     pub(crate) fn parse(name: &str) -> Option<Self> {
         let parts: Vec<&str> = name.split('-').collect();
         let id = |s: &str| {
@@ -118,7 +118,7 @@ impl Name {
             },
             _ => return None,
         };
-        // Só a forma canônica: "l-1" e "l-000000000001" seriam o mesmo objeto.
+        // Only the canonical form: "l-1" and "l-000000000001" would be the same object.
         (parsed.to_string() == name).then_some(parsed)
     }
 }
@@ -142,7 +142,7 @@ fn object_aad(header: &[u8], name: &str) -> Vec<u8> {
     [b"hostdeck/sync/object/", header, name.as_bytes()].concat()
 }
 
-/// O nome entra como dado autenticado: o provedor não consegue trocar um objeto por outro.
+/// The name goes in as authenticated data: the provider cannot swap one object for another.
 pub(crate) fn seal<T: Serialize>(key: &SymmetricKey, name: &str, value: &T) -> Result<Vec<u8>> {
     let header = [MAGIC[0], MAGIC[1], MAGIC[2], FORMAT, 1];
     let plain = Zeroizing::new(serde_json::to_vec(value)?);
@@ -164,19 +164,19 @@ pub(crate) fn open<T: DeserializeOwned>(key: &SymmetricKey, name: &str, data: &[
     serde_json::from_slice(&inflate(&plain)?).map_err(|_| corrupted("content"))
 }
 
-/// Conteúdo de um item do log ou de uma parte de snapshot.
+/// Content of a log item or of a snapshot part.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Batch {
     pub changes: Vec<Change>,
 }
 
-/// Borrow de [`Batch`], para não clonar o conteúdo ao gravar.
+/// Borrow of [`Batch`], to avoid cloning the content when writing.
 #[derive(Serialize)]
 pub(crate) struct BatchRef<'a> {
     pub changes: &'a [Change],
 }
 
-/// Dados do dispositivo dono do stream.
+/// Data of the device that owns the stream.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Info {
@@ -186,20 +186,20 @@ pub(crate) struct Info {
     pub last_seen: u64,
 }
 
-/// Único objeto em claro: diz qual época está em uso e guarda a chave de sync cifrada pela chave
-/// que a senha mestra abre.
+/// The only plaintext object: tells which epoch is in use and holds the sync key encrypted with the
+/// key the master password opens.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Meta {
     format: u8,
     min_reader: u8,
     pub epoch: String,
-    /// Os dados foram migrados para outro provedor.
+    /// The data was migrated to another provider.
     #[serde(default)]
     pub moved: bool,
     slot: PasswordSlot,
     key: SealedKey,
-    /// Prova, para quem já tem a chave de sync, de que o conteúdo é legítimo.
+    /// Proof, for whoever already has the sync key, that the content is legitimate.
     proof: String,
 }
 
@@ -244,7 +244,7 @@ impl Meta {
         serde_json::from_slice(data).map_err(|_| corrupted("metadata"))
     }
 
-    /// Bloqueante (Argon2). Senha errada devolve `WrongPassword`.
+    /// Blocking (Argon2). A wrong password returns `WrongPassword`.
     pub(crate) fn unlock(
         &self,
         name: &str,
@@ -321,7 +321,7 @@ mod tests {
         for i in 0..data.len() {
             assert!(open::<String>(&key, "a", &data[..i]).is_err());
         }
-        // Cabeçalho adulterado também falha; versão maior é recusada antes de decifrar.
+        // A tampered header also fails; a higher version is refused before decrypting.
         let mut other = data.clone();
         other[3] = 2;
         assert_eq!(

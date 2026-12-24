@@ -1,4 +1,4 @@
-//! Operações de arquivo da interface, iguais para o disco local e para os hosts.
+//! File operations for the UI, the same for the local disk and for hosts.
 use crate::endpoint::{Endpoint, Listed, META_PARALLEL, exists_error, is_connection};
 use crate::names::Style;
 use crate::sftp::{Lease, Pool, RemoteProvider, spawned};
@@ -14,13 +14,13 @@ use std::time::Duration;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-/// Acesso a arquivos locais e remotos. Clonar é barato; os clones dividem as sessões SFTP.
+/// Access to local and remote files. Cloning is cheap; clones share the SFTP sessions.
 #[derive(Clone)]
 pub struct Files {
     pub(crate) pool: Arc<Pool>,
 }
 
-/// Endpoint reservado para uma transferência.
+/// Endpoint reserved for a transfer.
 pub(crate) struct Leased {
     pub endpoint: Endpoint,
     _lease: Option<Lease>,
@@ -51,7 +51,7 @@ impl Files {
         }
     }
 
-    /// Esquece as sessões do host. Chamar ao desconectar, para soltar a conexão SSH.
+    /// Forgets the host's sessions. Call on disconnect, to release the SSH connection.
     pub fn close_host(&self, host_id: &str) {
         self.pool.forget(host_id);
     }
@@ -76,7 +76,7 @@ impl Files {
         })
     }
 
-    /// Repete uma leitura se a sessão guardada tinha caído sem que se soubesse.
+    /// Repeats a read if the stored session had dropped unnoticed.
     async fn reading<T, F: Future<Output = Result<T>>>(
         &self,
         side: &FileSide,
@@ -89,7 +89,7 @@ impl Files {
         }
     }
 
-    /// Caminho vazio abre a pasta inicial. No Windows local, "/" lista as unidades.
+    /// An empty path opens the initial folder. On local Windows, "/" lists the drives.
     pub async fn list(&self, dir: &FileRef) -> Result<DirListing> {
         #[cfg(windows)]
         if dir.side == FileSide::Local && dir.path == "/" {
@@ -141,7 +141,7 @@ impl Files {
         writer.finish(Default::default(), false).await
     }
 
-    /// Não substitui: falha com `AlreadyExists` se `to_path` existir.
+    /// Does not replace: fails with `AlreadyExists` if `to_path` exists.
     pub async fn rename(&self, from: &FileRef, to_path: &str) -> Result<()> {
         style_of(&from.side).check_target(to_path)?;
         style_of(&from.side).check_target(&from.path)?;
@@ -149,7 +149,7 @@ impl Files {
         endpoint.rename_new(&from.path, to_path).await
     }
 
-    /// Exclui arquivos e pastas inteiras. Symlinks são removidos, nunca seguidos.
+    /// Deletes files and whole folders. Symlinks are removed, never followed.
     pub async fn delete(&self, targets: &[FileRef], cancel: &CancellationToken) -> Result<()> {
         for target in targets {
             style_of(&target.side).check_target(&target.path)?;
@@ -164,8 +164,8 @@ impl Files {
         .await
     }
 
-    /// No modo recursivo, pastas ganham execução onde há leitura; sem isso, aplicar 644 a uma
-    /// árvore a deixaria inacessível. Symlinks internos são ignorados.
+    /// In recursive mode, folders gain execute wherever there is read; otherwise applying 644 to a
+    /// tree would make it inaccessible. Inner symlinks are ignored.
     pub async fn chmod(
         &self,
         target: &FileRef,
@@ -193,8 +193,8 @@ impl Files {
         .await
     }
 
-    /// Procura `text` nos nomes, sem diferenciar maiúsculas, em toda a árvore. Pastas sem
-    /// permissão são puladas e symlinks não são seguidos. `on_found` recebe lotes.
+    /// Searches for `text` in names, case-insensitively, in the whole tree. Folders without
+    /// permission are skipped and symlinks are not followed. `on_found` receives batches.
     pub async fn search(
         &self,
         dir: &FileRef,
@@ -259,8 +259,8 @@ impl Files {
         .await
     }
 
-    /// Recusa binário, codificação que não seja UTF-8 e arquivo acima de `MAX_TEXT_BYTES` com
-    /// `Unsupported`; o motivo vai em `detail`.
+    /// Refuses binaries, encodings other than UTF-8 and files above `MAX_TEXT_BYTES` with
+    /// `Unsupported`; the reason goes in `detail`.
     pub async fn read_text(&self, target: &FileRef) -> Result<TextFile> {
         self.reading(&target.side, |endpoint| async move {
             text::read(&endpoint, &target.path).await
@@ -268,7 +268,8 @@ impl Files {
         .await
     }
 
-    /// Falha com `RemoteChanged` se o arquivo não for mais a versão `expected`; `None` força.
+    /// Fails with `RemoteChanged` if the file is no longer the `expected` version; `None` forces
+    /// it.
     pub async fn write_text(
         &self,
         target: &FileRef,
@@ -278,7 +279,7 @@ impl Files {
         style_of(&target.side).check_target(&target.path)?;
         let endpoint = self.endpoint(&target.side).await?;
         let (path, expected) = (target.path.clone(), expected.cloned());
-        // Vai até o fim mesmo que a janela feche no meio.
+        // Runs to the end even if the window closes halfway.
         spawned(async move { text::write(&endpoint, &path, content, expected.as_ref()).await })
             .await
     }
@@ -299,14 +300,14 @@ fn by_kind_and_name(a: &FileEntry, b: &FileEntry) -> Ordering {
         .then_with(|| a.name.cmp(&b.name))
 }
 
-/// Exclui em profundidade, com vários pedidos em paralelo.
+/// Deletes depth-first, with several requests in parallel.
 pub(crate) async fn delete_tree(endpoint: &Endpoint, root: &str) -> Result<()> {
     if endpoint.lstat(root).await?.kind != FileKind::Dir {
         return endpoint.remove_file(root).await;
     }
     let mut dirs = vec![root.to_owned()];
     let mut next = 0;
-    // Primeiro os arquivos, pasta a pasta; as pastas vazias saem depois, das mais fundas às rasas.
+    // Files first, folder by folder; the empty folders go afterwards, deepest first.
     while next < dirs.len() {
         let batch: Vec<String> = dirs[next..].iter().take(META_PARALLEL).cloned().collect();
         next += batch.len();
@@ -368,7 +369,7 @@ async fn chmod_tree(endpoint: &Endpoint, root: &str, now: Option<u32>, mode: u32
     while next < dirs.len() {
         let (dir, now) = dirs[next].clone();
         next += 1;
-        // Só o dono precisa entrar para aplicar; o modo final vem depois dos filhos.
+        // Only the owner needs access to apply it; the final mode comes after the children.
         if let Some(now) = now
             && now & 0o700 != 0o700
         {
@@ -393,7 +394,7 @@ async fn chmod_tree(endpoint: &Endpoint, root: &str, now: Option<u32>, mode: u32
     Ok(())
 }
 
-/// Nome livre na mesma pasta: "a.txt" -> "a (2).txt".
+/// Free name in the same folder: "a.txt" -> "a (2).txt".
 pub(crate) async fn free_name(endpoint: &Endpoint, path: &str) -> Result<String> {
     let style = endpoint.style();
     let dir = style.parent(path).unwrap_or_default();

@@ -14,7 +14,8 @@ use std::time::Duration;
 
 type Agent = AgentClient<Box<dyn AgentStream + Send + Unpin>>;
 
-/// O OpenSSH corta a conexão em 6 falhas; com outros métodos na lista, o agent não pode gastar todas.
+/// OpenSSH cuts the connection at 6 failures; with other methods in the list, the agent must not
+/// spend them all.
 const AGENT_KEYS_BEFORE_OTHERS: usize = 4;
 const KEYBOARD_ATTEMPTS: usize = 3;
 const KEYBOARD_ROUNDS: usize = 10;
@@ -25,7 +26,7 @@ enum Outcome {
         methods: MethodSet,
         note: String,
     },
-    /// Nada foi enviado ao servidor.
+    /// Nothing was sent to the server.
     Skipped(String),
 }
 
@@ -82,7 +83,7 @@ pub(crate) async fn authenticate(
     waiting: &AtomicBool,
     reason: &Mutex<Option<String>>,
 ) -> Result<()> {
-    // "none" revela o que o servidor aceita, sem contar como tentativa.
+    // "none" reveals what the server accepts, without counting as an attempt.
     let mut methods = match handle
         .authenticate_none(&hop.username)
         .await
@@ -103,8 +104,8 @@ pub(crate) async fn authenticate(
         options,
         waiting,
     };
-    // Recomeça do início a cada volta: depois de um sucesso parcial, o servidor pode passar a pedir
-    // um método que antes não servia.
+    // Starts from the beginning on each round: after a partial success, the server may ask for a
+    // method that was not acceptable before.
     while let Some(i) = pending.iter().position(|a| usable(a, &methods)) {
         if login.handle.is_closed() {
             break;
@@ -124,13 +125,14 @@ pub(crate) async fn authenticate(
                 }
             }
             Ok(Outcome::Skipped(note)) => notes.push(note),
-            // Queda no meio da autenticação: abaixo ela é relatada com as tentativas já recusadas.
+            // Drop in the middle of authentication: below, it is reported along with the attempts
+            // already refused.
             Err(_) if login.handle.is_closed() => break,
             Err(e) => return Err(e),
         }
     }
     let closed = login.handle.is_closed();
-    // O motivo é gravado pela tarefa da sessão, um instante depois de o canal fechar.
+    // The reason is recorded by the session task, a moment after the channel closes.
     if closed {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
@@ -183,7 +185,7 @@ impl Login<'_> {
                         .map_err(from_russh)?;
                     Ok(Outcome::from_result(result, "password"))
                 } else {
-                    // Servidores com PAM costumam aceitar a senha só por keyboard-interactive.
+                    // Servers with PAM often accept the password only through keyboard-interactive.
                     self.keyboard(Some(password)).await
                 }
             }
@@ -202,7 +204,7 @@ impl Login<'_> {
         }
     }
 
-    /// `Err` com a explicação quando o servidor só aceita RSA com SHA-1, que não usamos.
+    /// `Err` with the explanation when the server only accepts RSA with SHA-1, which we do not use.
     async fn rsa_hash(&self) -> Result<Result<HashAlg, String>> {
         Ok(
             match self
@@ -220,7 +222,7 @@ impl Login<'_> {
 
     async fn private_key(&mut self, pem: &Secret, passphrase: Option<&Secret>) -> Result<Outcome> {
         let (pem, passphrase) = (pem.clone(), passphrase.cloned());
-        // Derivar a chave da passphrase leva centenas de milissegundos de CPU.
+        // Deriving the key from the passphrase takes hundreds of milliseconds of CPU.
         let decoded: Result<PrivateKey, _> = tokio::task::spawn_blocking(move || {
             decode_secret_key(pem.expose(), passphrase.as_ref().map(Secret::expose))
         })
@@ -257,7 +259,7 @@ impl Login<'_> {
     }
 
     async fn agent(&mut self, others: bool) -> Result<Outcome> {
-        // O agent pode pedir confirmação ou toque em um token físico.
+        // The agent may ask for confirmation or a touch on a physical token.
         let _waiting = Waiting::start(self.waiting);
         let mut rejected = None;
         let mut offered = 0;
@@ -311,7 +313,7 @@ impl Login<'_> {
                         }
                     }
                     Ok(done) => return Ok(done),
-                    // Assinatura negada pelo usuário ou chave removida: segue para a próxima.
+                    // Signature denied by the user or key removed: move on to the next one.
                     Err(_) if !self.handle.is_closed() => {}
                     Err(_) => return Err(crate::error::connection_lost()),
                 }
@@ -397,7 +399,8 @@ impl Login<'_> {
     }
 }
 
-/// Só responde com a senha salva a uma pergunta que é claramente de senha, nunca a um código de 2FA.
+/// Only answers with the saved password to a question that is clearly about a password, never to a
+/// 2FA code.
 fn asks_password(prompts: &[Prompt]) -> bool {
     let [prompt] = prompts else { return false };
     let label = prompt.prompt.to_lowercase();
@@ -424,7 +427,7 @@ async fn connect_agents(options: &SshOptions) -> Vec<Agent> {
     }
     #[cfg(windows)]
     {
-        // SSH_AUTH_SOCK no Windows costuma ser um socket do Git Bash; só um named pipe serve aqui.
+        // SSH_AUTH_SOCK on Windows is usually a Git Bash socket; only a named pipe works here.
         let pipe = options
             .agent_path
             .clone()

@@ -1,8 +1,8 @@
-/** Mede rolagem da grade com 100 mil linhas, vazão do terminal e trabalho em repouso (build do simulador). */
+/** Measures grid scrolling with 100 thousand rows, terminal throughput and idle work (simulator build). */
 import { chromium } from "playwright-core";
 
 const BASE = process.env.MOCK_URL ?? "http://127.0.0.1:1422/";
-// Com janela visível, a GPU e o vsync são os reais; em headless o desenho é por software.
+// With a visible window, the GPU and vsync are the real ones; headless drawing is done in software.
 const headless = process.env.HEADED !== "1";
 const browser = await chromium.launch({ channel: process.env.BROWSER ?? "chrome", headless, args: headless ? ["--enable-unsafe-swiftshader"] : [] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
@@ -11,14 +11,14 @@ await cdp.send("Performance.enable");
 const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
 
 await page.goto(`${BASE}?all`);
-await page.locator("article", { hasText: "db-primary" }).first().getByRole("button", { name: /banco|database/i }).click();
+await page.locator("article", { hasText: "db-primary" }).first().getByRole("button", { name: /database/i }).click();
 await page.locator(".cm-content").first().click();
-await page.keyboard.type("SELECT * FROM eventos");
+await page.keyboard.type("SELECT * FROM events");
 await page.keyboard.press("Escape");
 const t0 = Date.now();
 await page.keyboard.press("Control+Enter");
 await page.waitForFunction(() => document.querySelector("[role=grid]")?.getAttribute("aria-rowcount") === "100001", null, { timeout: 60_000 });
-console.log(`100 mil linhas carregadas em ${Date.now() - t0} ms`);
+console.log(`100 thousand rows loaded in ${Date.now() - t0} ms`);
 await page.waitForTimeout(1000);
 
 const scroll = (pixels) =>
@@ -43,7 +43,7 @@ for (const step of [60, 1500, 9000]) {
   const r = await scroll(step);
   const after = await metrics();
   const cpu = ((after.TaskDuration - before.TaskDuration) * 1000) / r.frames;
-  console.log(`rolagem ${step} px/quadro: ${r.fps.toFixed(1)} fps, mediana ${r.median.toFixed(1)}, p95 ${r.p95.toFixed(1)}, p99 ${r.p99.toFixed(1)}, pior ${r.worst.toFixed(1)} ms, ${r.over20}/${r.frames} acima de 20 ms, thread principal ${cpu.toFixed(2)} ms/quadro`);
+  console.log(`scrolling ${step} px/frame: ${r.fps.toFixed(1)} fps, median ${r.median.toFixed(1)}, p95 ${r.p95.toFixed(1)}, p99 ${r.p99.toFixed(1)}, worst ${r.worst.toFixed(1)} ms, ${r.over20}/${r.frames} above 20 ms, main thread ${cpu.toFixed(2)} ms/frame`);
 }
 
 const sort = await page.evaluate(async () => {
@@ -59,9 +59,9 @@ const sort = await page.evaluate(async () => {
   await new Promise(requestAnimationFrame);
   return performance.now() - t;
 });
-console.log(`ordenar 100 mil BIGINT pelo cabeçalho: ${sort.toFixed(0)} ms`);
+console.log(`sorting 100 thousand BIGINTs by the header: ${sort.toFixed(0)} ms`);
 
-// Repouso: com terminal, grade e túneis abertos, nada deve rodar.
+// Idle: with terminal, grid and tunnels open, nothing should run.
 await page.getByRole("tab", { name: "Deck" }).or(page.getByText("Deck", { exact: true })).first().click();
 await page.locator("article", { hasText: "web-01" }).first().getByRole("button", { name: /terminal/i }).click();
 await page.locator("[data-renderer]").first().waitFor();
@@ -75,6 +75,6 @@ const calls = await page.evaluate(() => globalThis.__mock.calls.length);
 const idle0 = await metrics();
 await page.waitForTimeout(10_000);
 const idle1 = await metrics();
-console.log(`repouso 10 s: ${((idle1.TaskDuration - idle0.TaskDuration) * 1000).toFixed(1)} ms de thread principal, ${await page.evaluate(() => globalThis.__raf)} rAF, ${(await page.evaluate(() => globalThis.__mock.calls.length)) - calls} chamadas IPC`);
-console.log(`heap JS: ${(idle1.JSHeapUsedSize / 1048576).toFixed(1)} MB com 100 mil linhas carregadas`);
+console.log(`idle 10 s: ${((idle1.TaskDuration - idle0.TaskDuration) * 1000).toFixed(1)} ms of main thread, ${await page.evaluate(() => globalThis.__raf)} rAF, ${(await page.evaluate(() => globalThis.__mock.calls.length)) - calls} IPC calls`);
+console.log(`JS heap: ${(idle1.JSHeapUsedSize / 1048576).toFixed(1)} MB with 100 thousand rows loaded`);
 await browser.close();

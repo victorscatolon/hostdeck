@@ -14,7 +14,7 @@ import { baseName } from "./paths";
 const on = <K extends keyof AppEvents>(name: K, handler: (payload: AppEvents[K]) => void) =>
   listen<AppEvents[K]>(name, (e) => handler(e.payload));
 
-/** Liga os eventos de baixo volume do núcleo às stores. */
+/** Wires the core's low-volume events to the stores. */
 export async function bindCoreEvents(): Promise<UnlistenFn> {
   const { t } = i18n.global;
   const ui = useUi();

@@ -7,7 +7,8 @@ use crate::Store;
 use crate::change::{Change, wipe};
 use crate::known_hosts;
 
-/// Registro em claro, sem relógios, para backup. Contém segredos: só pode sair daqui cifrado.
+/// Plaintext record, without clocks, for backup. Contains secrets: it may only leave here
+/// encrypted.
 #[derive(Serialize, Deserialize)]
 pub struct PlainRecord {
     pub kind: String,
@@ -22,7 +23,7 @@ impl Drop for PlainRecord {
 }
 
 impl Store {
-    /// Todos os registros existentes, inclusive segredos, workspaces e chaves de servidor.
+    /// All existing records, including secrets, workspaces and server keys.
     pub async fn export_records(&self) -> Result<Vec<PlainRecord>> {
         let mut w = self.writer().await?;
         Ok(w.load_all()
@@ -38,8 +39,8 @@ impl Store {
             .collect())
     }
 
-    /// Restaura os registros como edições novas: o conteúdo do backup prevalece, inclusive sobre
-    /// exclusões, e o que não está nele é mantido. Devolve quantos mudaram.
+    /// Restores the records as new edits: the backup's content prevails, even over deletions, and
+    /// whatever is not in it is kept. Returns how many changed.
     pub async fn import_records(&self, records: Vec<PlainRecord>) -> Result<usize> {
         let mut w = self.writer().await?;
         let mut changed = 0;
@@ -51,7 +52,7 @@ impl Store {
             }
             let known_host = kind == Some(EntityKind::KnownHost);
             if known_host {
-                // O id depende da chave do cofre de origem.
+                // The id depends on the key of the source vault.
                 let address = fields.get("address").and_then(Value::as_str);
                 let port = fields.get("port").and_then(Value::as_u64);
                 let (Some(address), Some(Ok(port))) = (address, port.map(u16::try_from)) else {
@@ -62,7 +63,7 @@ impl Store {
             let edited = w
                 .edit(&record.kind, &record.id, |raw| {
                     Ok(match raw {
-                        // Uma chave já aceita aqui não é trocada por um arquivo.
+                        // A key already accepted here is not replaced by a file.
                         Some(_) if known_host => Map::new(),
                         Some(raw) => fields
                             .into_iter()

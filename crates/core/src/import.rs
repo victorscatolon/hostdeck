@@ -1,4 +1,4 @@
-//! Importação de hosts e bancos de outros programas.
+//! Importing hosts and databases from other programs.
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -17,11 +17,11 @@ pub enum ImportPassword {
     #[default]
     None,
     Saved,
-    /// Protegida por uma senha mestra do programa de origem.
+    /// Protected by a master password of the source program.
     Unreadable,
 }
 
-/// O que a interface mostra antes de importar. Segredos nunca vêm aqui.
+/// What the UI shows before importing. Secrets never come here.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -29,16 +29,16 @@ pub struct ImportEntry {
     pub id: String,
     pub name: String,
     pub folder: Option<String>,
-    /// Endereço resumido, como `usuario@host:22`, ou o arquivo do SQLite.
+    /// Condensed address, such as `user@host:22`, or the SQLite file.
     pub target: String,
-    /// Servidores SSH no caminho, do mais próximo ao mais distante.
+    /// SSH servers along the way, from the nearest to the farthest.
     pub via: Vec<String>,
     pub password: ImportPassword,
-    /// Protocolo ou driver que o Hostdeck não atende; a entrada não pode ser importada.
+    /// Protocol or driver Hostdeck does not support; the entry cannot be imported.
     pub unsupported: Option<String>,
-    /// Opções presentes na origem e sem equivalente aqui.
+    /// Options present in the source with no equivalent here.
     pub ignored: Vec<String>,
-    /// Já há um cadastro com o mesmo destino.
+    /// There is already an entry with the same destination.
     pub exists: bool,
 }
 
@@ -46,12 +46,12 @@ pub struct ImportEntry {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ImportPreview {
-    /// Arquivo ou pasta de onde as entradas vieram.
+    /// File or folder the entries came from.
     pub path: String,
     pub entries: Vec<ImportEntry>,
 }
 
-/// Quantos cadastros foram criados, contando os hosts de salto e de túnel.
+/// How many records were created, counting jump and tunnel hosts.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

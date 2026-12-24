@@ -40,7 +40,7 @@ onMounted(() => {
 watch(() => props.tables, () => view?.dispatch({ effects: language.reconfigure(lang()) }));
 onBeforeUnmount(() => view?.destroy());
 
-/** Seleção ou, sem ela, a instrução sob o cursor (ou a última antes dele). */
+/** Selection or, without one, the statement under the cursor (or the last one before it). */
 function current(): string {
   if (!view) return "";
   const { state } = view;

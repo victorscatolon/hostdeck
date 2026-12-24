@@ -2,6 +2,6 @@
 import type { OAuthService } from "./OAuthService";
 
 /**
- * Configuração vinda do formulário (com segredos), por isso só `Deserialize`.
+ * Configuration coming from the form (with secrets), hence only `Deserialize`.
  */
 export type SyncProviderConfig = { "type": "folder", path: string, } | { "type": "s3", endpoint: string | null, region: string, bucket: string, prefix: string, accessKeyId: string, secretAccessKey: string, } | { "type": "webDav", endpoint: string, username: string, password: string, root: string, } | { "type": "sftp", hostId: string, root: string, } | { "type": "oAuth", service: OAuthService, root: string, };

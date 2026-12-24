@@ -14,14 +14,14 @@ import { useUi } from "@/stores/ui";
 
 const props = defineProps<{
   columns: ResultColumn[];
-  /** Vetor cru, sem reatividade: `count` avisa que chegaram linhas. */
+  /** Raw array, without reactivity: `count` tells that rows arrived. */
   rows: Row[];
   count: number;
   hasMore: boolean;
   filter: FilterSpec | null;
-  /** `null` = somente leitura. */
+  /** `null` = read-only. */
   edits: PendingEdits | null;
-  /** Muda quando `edits` é alterado por fora (descartar, inserir). */
+  /** Changes when `edits` is altered from outside (discard, insert). */
   editVersion: number;
   label: string;
 }>();
@@ -49,7 +49,7 @@ const baseCount = computed(() => (view.value ? view.value.length : props.count))
 const insertCount = computed(() => (props.editVersion >= 0 ? (props.edits?.inserts.length ?? 0) : 0));
 const total = computed(() => baseCount.value + insertCount.value);
 
-/** Linha exibida -> linha dos dados; negativo identifica uma inserção pendente. */
+/** Displayed row -> data row; a negative one identifies a pending insert. */
 const dataRow = (r: number) => (r >= baseCount.value ? -1 - (r - baseCount.value) : view.value ? view.value[r] : r);
 function cellAt(r: number, c: number): Cell | undefined {
   const d = dataRow(r);
@@ -58,7 +58,7 @@ function cellAt(r: number, c: number): Cell | undefined {
   return changed?.has(c) ? changed.get(c)! : props.rows[d]?.[c];
 }
 
-// Seleção: âncora e foco, em índices de exibição.
+// Selection: anchor and focus, in display indices.
 const sel = ref({ ar: 0, ac: 0, fr: 0, fc: 0 });
 const range = computed(() => {
   const s = sel.value;
@@ -72,13 +72,13 @@ function readPalette() {
   palette = { bg: v("--bg"), text: v("--text"), muted: v("--muted"), faint: v("--faint"), line: v("--line"), head: v("--panel"), accent: v("--accent"), soft: v("--accent-soft"), danger: v("--danger"), dangerSoft: v("--danger-soft"), hover: v("--hover") };
 }
 
-/** Desenha no próximo quadro, uma vez só. Sem mudanças não há quadro algum. */
+/** Draws on the next frame, only once. Without changes there is no frame at all. */
 function invalidate() {
   frame ||= requestAnimationFrame(draw);
 }
 function fitText(text: string, width: number): string {
   const max = Math.floor(width / charW);
-  // Corta antes de limpar: células podem ter megabytes.
+  // Cut before cleaning: cells may have megabytes.
   const s = text.length > max + 1 ? `${text.slice(0, Math.max(0, max - 1))}…` : text;
   return /[\r\n\t]/.test(s) ? s.replace(/\r\n|[\r\n]/g, "↵").replaceAll("\t", " ") : s;
 }
@@ -146,7 +146,7 @@ function draw() {
   for (let r = r0; r <= r1; r++) ctx.fillRect(0, yOf(r + 1) - 1, Math.min(W, right), 1);
   for (let c = c0; c <= c1; c++) if (xOf(c + 1) > G) ctx.fillRect(xOf(c + 1) - 1, 0, 1, Math.min(H, yOf(r1 + 1)));
 
-  // Célula ativa.
+  // Active cell.
   const f = sel.value;
   if (total.value && f.fr >= r0 && f.fr <= r1) {
     ctx.save();
@@ -159,7 +159,7 @@ function draw() {
     ctx.restore();
   }
 
-  // Calha com o número da linha.
+  // Gutter with the row number.
   ctx.fillStyle = palette.head;
   ctx.fillRect(0, HEAD_H, G, H - HEAD_H);
   ctx.textAlign = "right";
@@ -167,7 +167,7 @@ function draw() {
     ctx.fillStyle = r >= s.r0 && r <= s.r1 ? palette.text : palette.faint;
     ctx.fillText(r >= base ? "+" : String(r + 1), G - 9, yOf(r) + ROW_H / 2 + 0.5);
   }
-  // Cabeçalho.
+  // Header.
   ctx.fillStyle = palette.head;
   ctx.fillRect(0, 0, W, HEAD_H);
   ctx.textAlign = "left";
@@ -211,16 +211,16 @@ function draw() {
   ctx.fillRect(G - 1, 0, 1, H);
 
   scheduleMirror();
-  // Com filtro ativo, buscar páginas sozinho varreria a tabela inteira.
+  // With an active filter, fetching pages automatically would scan the whole table.
   if (props.hasMore && !props.filter && r1 >= base - 60 && wanted !== props.count) {
     wanted = props.count;
     emit("more");
   }
 }
-/** Contagem para a qual já pedimos a próxima página. */
+/** Count for which the next page was already requested. */
 let wanted = -1;
 
-// Espelho acessível: a janela visível em DOM, atualizada só quando a rolagem para.
+// Accessible mirror: the visible window in DOM, updated only when scrolling stops.
 interface MirrorRow {
   index: number;
   cells: { col: number; text: string; selected: boolean }[];
@@ -406,7 +406,7 @@ function onDouble(e: MouseEvent) {
   else if (p.area === "cell" && p.row < total.value && p.col < props.columns.length) void startEdit();
 }
 
-// Edição e leitura do valor completo.
+// Editing and reading the full value.
 const editing = ref<{ row: number; col: number; text: string; style: Record<string, string>; readOnly: boolean } | null>(null);
 const editor = ref<HTMLTextAreaElement | null>(null);
 const canEdit = (r: number, c: number) => props.edits !== null && kinds.value[c] !== "binary" && !(dataRow(r) >= 0 && props.edits.deletes.has(dataRow(r)));
@@ -437,7 +437,7 @@ async function startEdit(initial?: string) {
 function put(r: number, c: number, value: Cell) {
   if (!props.edits || !canEdit(r, c)) return;
   const d = dataRow(r);
-  // `PendingEdits` é o modelo compartilhado com a aba, não um valor a copiar.
+  // `PendingEdits` is the model shared with the tab, not a value to copy.
   // eslint-disable-next-line vue/no-mutating-props
   if (d < 0) props.edits.inserts[-1 - d][c] = value;
   else props.edits.set(props.rows, d, c, value);
@@ -446,7 +446,7 @@ function commit() {
   const e = editing.value;
   editing.value = null;
   if (!e || e.readOnly) return;
-  // Sair sem mudar não transforma NULL em texto vazio.
+  // Leaving without changes does not turn NULL into an empty string.
   if (e.text !== (cellAt(e.row, e.col) ?? "")) {
     put(e.row, e.col, e.text);
     emit("edited");
@@ -492,7 +492,7 @@ function toggleDelete() {
   const s = range.value;
   const rows: number[] = [];
   for (let r = s.r0; r <= s.r1; r++) rows.push(dataRow(r));
-  // De trás para frente: remover uma inserção desloca as seguintes.
+  // Backwards: removing an insert shifts the following ones.
   for (const d of rows.reverse()) if (d < 0) edits.inserts.splice(-1 - d, 1); else edits.toggleDelete(d);
   emit("edited");
   invalidate();
@@ -595,7 +595,7 @@ onBeforeUnmount(() => {
 });
 defineExpose({
   focus: () => root.value?.focus(),
-  /** Leva a seleção a uma inserção recém-criada. */
+  /** Takes the selection to a newly created insert. */
   goToLast: async () => {
     await nextTick();
     moveTo(total.value - 1, 0, false);

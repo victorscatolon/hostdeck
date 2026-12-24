@@ -2,6 +2,6 @@
 import type { TableRef } from "./TableRef";
 
 /**
- * Presente só quando o resultado vem de uma tabela com chave primária ou única não nula.
+ * Present only when the result comes from a table with a primary or non-null unique key.
  */
 export type EditableTable = { table: TableRef, keyColumns: Array<string>, };

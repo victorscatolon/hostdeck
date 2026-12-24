@@ -37,7 +37,7 @@ const env = computed(() => (target.value.side.type === "remote" ? useEntities().
 
 interface Row {
   change: FolderChange;
-  /** Decisão do usuário; conflitos começam sem ação. */
+  /** The user's decision; conflicts start without an action. */
   action: FolderAction | "";
 }
 const rows = ref<Row[] | null>(null);

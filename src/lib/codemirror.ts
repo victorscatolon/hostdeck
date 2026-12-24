@@ -1,4 +1,4 @@
-/** Base comum dos editores: tema pelos tokens CSS, atalhos e linguagens sob demanda. */
+/** Common base of the editors: theme from the CSS tokens, shortcuts and languages on demand. */
 import { closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, foldGutter, foldKeymap, HighlightStyle, indentOnInput, StreamLanguage, syntaxHighlighting, type StreamParser } from "@codemirror/language";
@@ -42,7 +42,7 @@ const highlight = HighlightStyle.define([
   { tag: h.invalid, color: "var(--danger)" },
 ]);
 
-/** Textos do painel de busca do CodeMirror, que não passam pelo vue-i18n. */
+/** Texts of CodeMirror's search panel, which do not go through vue-i18n. */
 const PHRASES = ["Find", "Replace", "next", "previous", "all", "match case", "regexp", "by word", "replace", "replace all", "close", "Go to line", "go"] as const;
 const phrases = () => EditorState.phrases.of(Object.fromEntries(PHRASES.map((p) => [p, t(`cm.${p.replaceAll(" ", "_")}`)])));
 
@@ -66,7 +66,7 @@ export const baseExtensions = (): Extension[] => [
 
 const stream = async (parser: Promise<StreamParser<unknown>>) => StreamLanguage.define(await parser);
 
-/** Linguagem pela extensão ou nome do arquivo; `null` deixa como texto puro. */
+/** Language by the file's extension or name; `null` leaves it as plain text. */
 export async function languageFor(name: string): Promise<Extension | null> {
   const file = name.toLowerCase();
   const ext = file.includes(".") ? file.split(".").at(-1)! : file;

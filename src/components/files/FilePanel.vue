@@ -46,7 +46,7 @@ const desc = ref(false);
 const hidden = ref(localStorage.getItem("ui.hiddenFiles") === "1");
 const filter = ref("");
 const filtering = ref(false);
-/** Busca recursiva: troca a lista pelos resultados até ser fechada. */
+/** Recursive search: replaces the list with the results until it is closed. */
 const found = ref<FileEntry[] | null>(null);
 const searching = ref(false);
 let searchOp = "";
@@ -111,7 +111,7 @@ async function goBack() {
   await go(previous, false);
 }
 
-// Lista virtual: linhas de altura fixa, só as visíveis no DOM.
+// Virtual list: fixed-height rows, only the visible ones in the DOM.
 const ROW = 24;
 const scroller = ref<HTMLElement | null>(null);
 const scroll = reactive({ top: 0, height: 400 });
@@ -162,7 +162,7 @@ function onRowDown(e: PointerEvent, index: number) {
   else if (e.ctrlKey || e.metaKey) toggle(index);
   else if (!selected.value.has(entry.path)) selectOnly(index);
   else if (e.button === 0) {
-    // Clique em item já selecionado só reduz a seleção se não virar arraste.
+    // A click on an item already selected only narrows the selection if it does not become a drag.
     addEventListener("pointerup", () => !drag.active && selectOnly(index), { once: true, capture: true });
     cursor.value = index;
   }
@@ -216,7 +216,7 @@ function send(list: FileEntry[]) {
 }
 async function enqueue(items: DropItem[], target: FileRef) {
   const same = (i: DropItem) => sideKey(i.ref.side) === sideKey(target.side);
-  // Soltar na própria pasta, ou uma pasta dentro dela mesma, não faz nada.
+  // Dropping on the folder itself, or a folder inside itself, does nothing.
   const valid = items.filter((i) => !same(i) || (dirName(i.ref.path) !== target.path && !isInside(i.ref.path, target.path)));
   if (!valid.length) return;
   try {
@@ -253,7 +253,7 @@ function stopSearch() {
 }
 
 const chmod = ref<FileEntry[] | null>(null);
-/** Host FTP não tem terminal. */
+/** An FTP host has no terminal. */
 const hasTerminal = computed(() => side.value.type === "local" || isSsh(entities.hostById.get(side.value.hostId)));
 const terminalHere = (dir: string) => (side.value.type === "remote" ? openTerminal(side.value.hostId, dir) : openLocalTerminal(dir));
 const menu = computed<MenuItem[]>(() => {
@@ -309,7 +309,7 @@ function onKey(e: KeyboardEvent) {
   } else if (mod && e.key.toLowerCase() === "a") selected.value = new Set(view.value.map((x) => x.path));
   else if (mod && e.key.toLowerCase() === "r") void refresh();
   else if (e.key.length === 1 && !mod && !e.altKey) {
-    // Digitar o começo do nome pula até ele.
+    // Typing the start of the name jumps to it.
     clearTimeout(typedTimer);
     typedTimer = setTimeout(() => (typed = ""), 700);
     typed += e.key.toLowerCase();
@@ -409,7 +409,7 @@ defineExpose({ current: () => (error.value || !path.value ? null : ref_(path.val
         <input ref="pathInput" v-model="editingPath" type="text" class="field h-6 font-mono text-xs" spellcheck="false" :aria-label="t('files.path')" @blur="editingPath = null" @keydown.esc.stop="editingPath = null" />
       </form>
       <nav v-else class="flex min-w-0 flex-1 items-center overflow-hidden font-mono text-xs" :aria-label="t('files.path')" @dblclick="editPath">
-        <!-- Cabendo, fica à esquerda; sem espaço, corta o começo e mantém a pasta atual visível. -->
+        <!-- If it fits, it sits on the left; without room, it cuts the start and keeps the current folder visible. -->
         <span class="flex min-w-0 flex-1 justify-end overflow-hidden"><span class="mr-auto flex shrink-0 items-center">
           <template v-for="(c, i) in crumbs(path)" :key="c.path"><span v-if="i > 1" class="text-faint">/</span><button type="button" class="rounded-sm px-1 py-0.5 text-muted last:text-text hover:bg-hover" @click="go(c.path)">{{ c.label }}</button></template>
         </span></span>

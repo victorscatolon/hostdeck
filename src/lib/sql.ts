@@ -12,7 +12,7 @@ export const tableLabel = (t: TableRef) => (t.schema ? `${t.schema}.${t.name}` :
 
 export type CompletionSchema = Record<string, string[] | Record<string, string[]>>;
 
-/** Formato do lang-sql: tabelas soltas na raiz e tabelas com schema aninhadas. */
+/** lang-sql format: loose tables at the root and tables with a schema nested. */
 export function completionSchema(tables: CompletionTable[]): CompletionSchema {
   const out: Record<string, string[] | Record<string, string[]>> = Object.create(null) as CompletionSchema;
   for (const t of tables) {

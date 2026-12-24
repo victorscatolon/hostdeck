@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { score } from "@/lib/fuzzy";
 import { useEntities } from "./entities";
 
-/** Busca e filtros valem ao mesmo tempo para a barra lateral e para o deck. */
+/** Search and filters apply to the sidebar and the deck at the same time. */
 export const useFilter = defineStore("filter", () => {
   const text = ref("");
   const tags = ref<string[]>([]);

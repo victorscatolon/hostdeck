@@ -1,4 +1,4 @@
-/* Tokens de design. Uso e justificativas em docs/design.md; contraste conferido em tokens.test.ts. */
+/* Design tokens. Usage and rationale in docs/design.md; contrast checked in tokens.test.ts. */
 :root,
 [data-theme="light"] {
   color-scheme: light;

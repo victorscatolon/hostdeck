@@ -1,15 +1,15 @@
-//! Tradução dos erros do `sqlx` para o erro do núcleo.
+//! Translation of `sqlx` errors into the core error.
 use hostdeck_core::{Error, ErrorCode};
 use sqlx::mysql::MySqlDatabaseError;
 use sqlx::postgres::{PgDatabaseError, PgErrorPosition};
 
-/// Falha de uma instrução e o que ela diz sobre a conexão.
+/// Failure of a statement and what it says about the connection.
 #[derive(Debug)]
 pub(crate) struct Fail {
     pub error: Error,
-    /// A conexão não serve mais.
+    /// The connection is no longer usable.
     pub lost: bool,
-    /// O servidor interrompeu a pedido (KILL QUERY, pg_cancel_backend, progress handler).
+    /// The server interrupted on request (KILL QUERY, pg_cancel_backend, progress handler).
     pub interrupted: bool,
 }
 
@@ -73,7 +73,7 @@ impl From<sqlx::Error> for Fail {
                         plain(kind, my.message().to_owned())
                     };
                     f.error = f.error.with_detail(format!("{number} ({code})"));
-                    // 3024 é o limite de tempo do próprio servidor, não um pedido nosso.
+                    // 3024 is the server's own time limit, not a request of ours.
                     f.interrupted = number == 1317;
                     return f;
                 }
@@ -107,7 +107,7 @@ impl From<sqlx::Error> for Fail {
                     f.interrupted = code == "57014";
                     return f;
                 }
-                // SQLite: o código é o resultado estendido; o byte baixo é o primário.
+                // SQLite: the code is the extended result; the low byte is the primary one.
                 let primary = code.parse::<i32>().unwrap_or(0) & 0xff;
                 let kind = match primary {
                     8 => ErrorCode::ReadOnly,
@@ -123,7 +123,7 @@ impl From<sqlx::Error> for Fail {
                 f
             }
             sqlx::Error::Io(e) => Self::lost(e),
-            // Depois de um erro de protocolo o fluxo de bytes não é mais confiável.
+            // After a protocol error the byte stream can no longer be trusted.
             sqlx::Error::Protocol(m) => Self::lost(m),
             sqlx::Error::WorkerCrashed => Self::lost("database worker stopped"),
             sqlx::Error::Tls(e) => plain(ErrorCode::Network, format!("TLS: {e}")),

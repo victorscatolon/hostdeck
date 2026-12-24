@@ -14,10 +14,10 @@ use tokio::sync::{mpsc, oneshot};
 #[derive(Debug, Clone)]
 pub struct LocalTerminalOptions {
     pub size: TerminalSize,
-    /// `None` usa o shell padrão: PowerShell no Windows, `$SHELL` nos demais.
+    /// `None` uses the default shell: PowerShell on Windows, `$SHELL` elsewhere.
     pub program: Option<String>,
     pub args: Vec<String>,
-    /// `None` usa a pasta do usuário.
+    /// `None` uses the user's folder.
     pub cwd: Option<PathBuf>,
     pub startup_command: Option<String>,
     pub flow: FlowOptions,
@@ -131,7 +131,7 @@ impl Source for Chunks {
     }
 }
 
-/// O PTY só tem leitura bloqueante. A fila curta leva a backpressure até o processo.
+/// The PTY only has blocking reads. The short queue carries the backpressure to the process.
 fn read_loop(mut reader: Box<dyn Read + Send>, tx: mpsc::Sender<Bytes>) {
     let mut buf = vec![0; 32 * 1024];
     let mut listening = true;
@@ -139,14 +139,14 @@ fn read_loop(mut reader: Box<dyn Read + Send>, tx: mpsc::Sender<Bytes>) {
         if listening {
             listening = tx.blocking_send(Bytes::copy_from_slice(&buf[..n])).is_ok();
         }
-        // No Windows, fechar o pseudoconsole trava se ninguém consumir o resto da saída.
+        // On Windows, closing the pseudoconsole hangs if nobody consumes the rest of the output.
         if !listening && !cfg!(windows) {
             break;
         }
     }
 }
 
-/// Abre um shell na máquina local, com a mesma interface do terminal SSH.
+/// Opens a shell on the local machine, with the same interface as the SSH terminal.
 pub async fn open_local_terminal(
     options: LocalTerminalOptions,
 ) -> Result<(TerminalSession, TerminalReceiver)> {
@@ -196,7 +196,7 @@ pub async fn open_local_terminal(
                 .filter(|s| s.signal().is_none())
                 .map(|s| s.exit_code());
             let _ = exit_tx.send(code);
-            // Fechar o pseudoconsole descarrega o que falta e dá fim à leitura.
+            // Closing the pseudoconsole flushes what is left and ends the reading.
             let master = lock(&exited).take();
             drop(master);
         }),
@@ -240,10 +240,11 @@ pub async fn open_local_terminal(
             let _ = io.output.event(TerminalEvent::Exit { code }).await;
         } else {
             drop(chunks);
-            // Pode bloquear, então sai daqui.
+            // It may block, so it leaves here.
             tokio::task::spawn_blocking(move || {
-                // No Windows, um comando que o shell esteja iniciando neste instante pode sobreviver.
-                // Fechar o console e matar o shell logo em seguida foi a ordem que menos deixou restos.
+                // On Windows, a command the shell is starting at this very moment may survive.
+                // Closing the console and killing the shell right after was the order that left the
+                // fewest leftovers.
                 if cfg!(windows) {
                     drop(lock(&master).take());
                 }

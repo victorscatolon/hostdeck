@@ -1,5 +1,5 @@
-//! Fluxo OAuth e APIs de nuvem contra um servidor HTTP local que imita o que usamos de cada
-//! serviço. Não substitui a validação com contas reais.
+//! OAuth flow and cloud APIs against a local HTTP server that imitates what we use of each service.
+//! Does not replace validation with real accounts.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -25,11 +25,11 @@ struct Cloud {
     refresh: String,
     access: String,
     issued: u32,
-    /// Quantas renovações gravaram um refresh token novo.
+    /// How many renewals wrote a new refresh token.
     files: BTreeMap<String, (String, Vec<u8>)>,
     folders: BTreeMap<String, String>,
     deny: bool,
-    /// Próximas respostas da API são 429.
+    /// The next API responses are 429.
     throttle: u32,
     log: Vec<String>,
 }
@@ -186,7 +186,7 @@ fn dropbox(cloud: &mut Cloud, path: &str, r: &Request) -> Answer {
             Some(_) => ok(&json!({})),
             None => status(409),
         },
-        // Páginas de um item, para exercitar a continuação.
+        // Pages of one item, to exercise the continuation.
         list => {
             let body = r.json();
             let offset: usize = match list {
@@ -377,7 +377,7 @@ fn client(base: &str) -> OAuthClient {
     OAuthClient {
         client_id: "client".into(),
         client_secret: Some(Secret::new("not-secret")),
-        // Porta livre também no Dropbox: os testes rodam em paralelo.
+        // A free port for Dropbox too: the tests run in parallel.
         redirect_port: Some(0),
         endpoints: Some(Endpoints {
             authorize: format!("{base}/authorize"),
@@ -388,7 +388,7 @@ fn client(base: &str) -> OAuthClient {
     }
 }
 
-/// Faz o papel do navegador: abre o endereço e segue o redirecionamento até o app.
+/// Plays the browser: opens the address and follows the redirect to the app.
 fn browser(url: &str) -> Result<()> {
     let url = Url::parse(url).unwrap();
     tokio::spawn(async move {
@@ -398,7 +398,7 @@ fn browser(url: &str) -> Result<()> {
             .unwrap()
             .1
             .into_owned();
-        // Conexão especulativa muda, favicon e um retorno forjado não podem atrapalhar.
+        // A silent speculative connection, a favicon and a forged redirect must not get in the way.
         let address = Url::parse(&redirect).unwrap();
         let _idle = TcpStream::connect(("127.0.0.1", address.port().unwrap()))
             .await
@@ -467,7 +467,7 @@ async fn full_flow(service: OAuthService) {
     assert_eq!(providers.oauth_configured(), [service]);
     let config = SyncProviderConfig::OAuth {
         service,
-        root: "Minha Pasta".into(),
+        root: "My Folder".into(),
     };
     let err = providers.open(&config).await.err().unwrap();
     assert_eq!(err.detail.as_deref(), Some(detail::OAUTH_EXPIRED));
@@ -479,17 +479,17 @@ async fn full_flow(service: OAuthService) {
     let provider = providers.open(&config).await.unwrap();
     check_provider(&*provider).await;
 
-    // Token de acesso revogado no meio e limite de requisições: ambos são contornados.
+    // Access token revoked halfway and request limit: both are worked around.
     {
         let mut c = cloud.lock().unwrap();
         c.access = "revoked".into();
         c.throttle = 2;
     }
     assert_eq!(provider.get("aa-2").await.unwrap(), b"two");
-    // O refresh token trocado a cada uso foi salvo: uma nova sessão funciona.
+    // The refresh token replaced on every use was saved: a new session works.
     let again = providers.open(&config).await.unwrap();
     assert_eq!(again.list("bb").await.unwrap(), ["bb-1"]);
-    // Acesso revogado pelo usuário pede nova autorização.
+    // Access revoked by the user asks for a new authorization.
     {
         let mut c = cloud.lock().unwrap();
         c.access = "x".into();

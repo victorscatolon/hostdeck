@@ -17,20 +17,21 @@ use tokio::sync::{Notify, broadcast, watch};
 use tokio_util::sync::CancellationToken;
 
 const NO_LATENCY: u32 = u32::MAX;
-/// Uma sessão que durou menos que isto não zera o backoff: evita laço rápido de conecta e cai.
+/// A session shorter than this does not reset the backoff: avoids a tight loop of connecting and
+/// dropping.
 const STABLE_AFTER: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone)]
 pub struct SshOptions {
-    /// Por salto, só para o TCP.
+    /// Per jump, only for TCP.
     pub connect_timeout: Duration,
-    /// Por salto, sem contar o tempo em que a decisão está com o usuário.
+    /// Per jump, not counting the time the decision is with the user.
     pub handshake_timeout: Duration,
     pub reconnect_base: Duration,
     pub reconnect_max: Duration,
-    /// Quanto uma operação nova espera por uma reconexão em andamento.
+    /// How long a new operation waits for a reconnection in progress.
     pub reconnect_wait: Duration,
-    /// Named pipe (Windows) ou socket (Unix) do agent; `None` usa os padrões do sistema.
+    /// The agent's named pipe (Windows) or socket (Unix); `None` uses the system defaults.
     pub agent_path: Option<PathBuf>,
 }
 
@@ -55,7 +56,7 @@ pub(crate) enum Phase {
         attempt: u32,
         delay_ms: u64,
     },
-    /// Fim definitivo. `None` = desconexão pedida.
+    /// Final end. `None` = requested disconnection.
     Closed(Option<Error>),
 }
 
@@ -81,9 +82,9 @@ pub(crate) struct Host {
     phase: watch::Sender<Phase>,
     latency: AtomicU32,
     cancel: CancellationToken,
-    /// Antecipa a próxima tentativa quando alguém precisa da conexão agora.
+    /// Brings the next attempt forward when someone needs the connection now.
     retry: Notify,
-    /// Chamadores de `connect` esperando; protegido pela trava de `Inner::hosts`.
+    /// Callers of `connect` waiting; protected by the lock of `Inner::hosts`.
     waiters: AtomicU32,
     events: broadcast::Sender<ConnectionInfo>,
     reconnect_wait: Duration,
@@ -111,10 +112,10 @@ impl Host {
         self.cancel.is_cancelled() || matches!(*self.phase.borrow(), Phase::Closed(_))
     }
 
-    /// Mede a cada intervalo; sem keepalive configurado, mede uma vez só.
+    /// Measures at every interval; without a configured keepalive, it measures only once.
     async fn measure(&self, session: &Session, every: Option<Duration>) {
-        // Logo após o login a resposta pode ficar presa atrás de outros pacotes do servidor (Nagle com
-        // ACK atrasado, ~40 ms). A primeira ida e volta só limpa a fila.
+        // Right after login the reply may be stuck behind other packets from the server (Nagle with
+        // delayed ACK, ~40 ms). The first round trip only clears the queue.
         let _ = session.ping().await;
         while let Some(rtt) = session.ping().await {
             let ms = u32::try_from(rtt.as_millis()).unwrap_or(NO_LATENCY - 1);
@@ -143,14 +144,14 @@ impl Drop for Inner {
     }
 }
 
-/// Pool de conexões por `host_id`. Clonar é barato; ao descartar o último clone, tudo é encerrado.
-/// Precisa ser usado dentro de um runtime Tokio.
+/// Connection pool by `host_id`. Cloning is cheap; when the last clone is dropped, everything is
+/// closed. Must be used inside a Tokio runtime.
 #[derive(Clone)]
 pub struct SshManager {
     pub(crate) inner: Arc<Inner>,
 }
 
-/// Desiste da conexão inicial quando ninguém mais espera por ela.
+/// Gives up the initial connection when nobody is waiting for it any more.
 struct Waiter {
     inner: Arc<Inner>,
     host: Arc<Host>,
@@ -193,9 +194,9 @@ impl SshManager {
         }
     }
 
-    /// Devolve a conexão do host, abrindo-a se preciso. Chamadas simultâneas compartilham a mesma
-    /// abertura, que só é abandonada quando todas desistem. Com o host já conectado, `target` não é
-    /// reavaliado: para aplicar uma edição do cadastro, chame `disconnect` antes.
+    /// Returns the host's connection, opening it if needed. Concurrent calls share the same
+    /// opening, which is only abandoned when all of them give up. With the host already connected,
+    /// `target` is not re-evaluated: to apply an edit to the record, call `disconnect` first.
     pub async fn connect(
         &self,
         target: SshTarget,
@@ -250,7 +251,7 @@ impl SshManager {
         }
     }
 
-    /// Conexão já aberta (ou reconectando) do host.
+    /// Already open (or reconnecting) connection of the host.
     pub fn connection(&self, host_id: &str) -> Option<SshConnection> {
         lock(&self.inner.hosts)
             .get(host_id)
@@ -262,12 +263,13 @@ impl SshManager {
         lock(&self.inner.hosts).values().map(|h| h.info()).collect()
     }
 
-    /// Mudanças de estado e de latência de todos os hosts.
+    /// State and latency changes of all hosts.
     pub fn subscribe(&self) -> broadcast::Receiver<ConnectionInfo> {
         self.inner.events.subscribe()
     }
 
-    /// Encerra a conexão e tudo que depende dela. Sem conexão aberta, não faz nada.
+    /// Closes the connection and everything that depends on it. Without an open connection, does
+    /// nothing.
     pub async fn disconnect(&self, host_id: &str) {
         let host = lock(&self.inner.hosts).get(host_id).cloned();
         if let Some(host) = host {
@@ -283,7 +285,7 @@ impl SshManager {
     }
 }
 
-/// Erros que uma nova tentativa não resolve, ou que repetiriam uma pergunta já respondida.
+/// Errors a new attempt does not solve, or that would repeat a question already answered.
 fn is_transient(e: &Error) -> bool {
     matches!(
         e.code,
@@ -296,8 +298,8 @@ fn backoff(options: &SshOptions, attempt: u32) -> Duration {
         .reconnect_base
         .saturating_mul(1 << attempt.saturating_sub(1).min(16))
         .min(options.reconnect_max);
-    // Metade fixa e metade sorteada: espalha hosts que caíram juntos. O hasher da std já vem semeado
-    // ao acaso, o que basta aqui.
+    // Half fixed and half random: spreads out hosts that dropped together. The std hasher already
+    // comes randomly seeded, which is enough here.
     let random = std::hash::RandomState::new().build_hasher().finish() % 1000;
     cap / 2 + (cap / 2).mul_f64(random as f64 / 1000.0)
 }
@@ -363,8 +365,8 @@ async fn supervise(
     host.set(Phase::Closed(end));
 }
 
-/// Conexão de um host. Sobrevive a reconexões: cada canal novo é aberto na sessão atual. Depois de uma
-/// desconexão definitiva, peça outra a `SshManager::connect`.
+/// Connection of a host. Survives reconnections: each new channel is opened on the current session.
+/// After a final disconnection, ask `SshManager::connect` for another.
 #[derive(Clone)]
 pub struct SshConnection {
     host: Arc<Host>,
@@ -387,7 +389,7 @@ impl SshConnection {
         self.host.phase.subscribe()
     }
 
-    /// Termina quando a conexão acaba de vez.
+    /// Ends when the connection is gone for good.
     pub(crate) async fn ended(&self) {
         let _ = self
             .phase()
@@ -395,7 +397,7 @@ impl SshConnection {
             .await;
     }
 
-    /// Sessão utilizável, sem prazo.
+    /// Usable session, without a deadline.
     pub(crate) async fn wait_session(&self) -> Result<Arc<Session>> {
         let mut phase = self.phase();
         loop {
@@ -412,7 +414,7 @@ impl SshConnection {
         }
     }
 
-    /// Sessão utilizável. A primeira conexão tem os próprios prazos; uma reconexão espera só
+    /// Usable session. The first connection has its own deadlines; a reconnection waits only
     /// `reconnect_wait`.
     async fn session(&self) -> Result<Arc<Session>> {
         if matches!(*self.host.phase.borrow(), Phase::Connecting) {
@@ -423,7 +425,7 @@ impl SshConnection {
             .map_err(|_| timeout("waiting for the SSH connection to come back"))?
     }
 
-    /// Repete uma vez se a sessão caiu enquanto o canal abria.
+    /// Retries once if the session dropped while the channel was opening.
     pub(crate) async fn with_session<T, F, Fut>(&self, open: F) -> Result<T>
     where
         F: Fn(Arc<Session>) -> Fut,

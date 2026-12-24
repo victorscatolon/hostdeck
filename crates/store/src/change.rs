@@ -1,10 +1,10 @@
-//! Registro com relógio por campo e a função de merge.
+//! Record with a clock per field and the merge function.
 //!
-//! O estado é um CRDT: para cada campo vale o maior instante e, para o registro, o maior
-//! tombstone. Por isso a ordem e a repetição das entregas não importam.
+//! The state is a CRDT: for each field the greatest instant wins and, for the record, the greatest
+//! tombstone. That is why the order and repetition of deliveries do not matter.
 //!
-//! `seen` (o que o autor já tinha incorporado ao escrever) não influi no resultado; só separa uma
-//! edição concorrente, cuja versão perdedora merece ser guardada, de uma atualização comum.
+//! `seen` (what the author had already incorporated when writing) does not affect the result; it
+//! only tells a concurrent edit, whose losing version deserves to be kept, from an ordinary update.
 use hostdeck_core::{Error, ErrorCode, Hlc, Result};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
@@ -13,11 +13,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use zeroize::Zeroize;
 
-/// Vetor de versões: dispositivo -> (ms, contador) do último instante incorporado.
+/// Version vector: device -> (ms, counter) of the last instant incorporated.
 pub type Seen = BTreeMap<String, (u64, u32)>;
 
 const SECRET_KIND: &str = "secret";
-/// Maior inteiro exato em `number` do JavaScript; instantes acima disso são dados inválidos.
+/// Largest exact integer in a JavaScript `number`; instants above it are invalid data.
 const MAX_MS: u64 = (1 << 53) - 1;
 
 fn covers(seen: &Seen, at: &Hlc) -> bool {
@@ -46,8 +46,8 @@ impl Drop for Cell {
 
 impl Cell {
     fn cmp_rank(&self, other: &Self) -> Ordering {
-        // Instantes iguais com conteúdo diferente só ocorrem com identidade de dispositivo
-        // duplicada; ainda assim o desempate precisa ser igual em todo lugar.
+        // Equal instants with different content only occur with a duplicated device identity; even
+        // so, the tie-break must be the same everywhere.
         self.at
             .cmp(&other.at)
             .then_with(|| self.value.to_string().cmp(&other.value.to_string()))
@@ -58,7 +58,7 @@ impl Cell {
     }
 }
 
-/// Apaga os textos contidos no valor.
+/// Wipes the strings contained in the value.
 pub(crate) fn wipe(value: &mut Value) {
     match value {
         Value::String(s) => s.zeroize(),
@@ -74,9 +74,10 @@ pub struct Tombstone {
     pub seen: Arc<Seen>,
 }
 
-/// Estado (total ou parcial) de um registro. É a unidade gravada no banco e trocada pelo sync.
+/// State (total or partial) of a record. It is the unit stored in the database and exchanged by the
+/// sync.
 ///
-/// `kind` é texto para que tipos criados por versões mais novas atravessem esta sem se perder.
+/// `kind` is text so that types created by newer versions pass through this one without being lost.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Change {
     pub kind: String,
@@ -85,7 +86,7 @@ pub struct Change {
     pub deleted: Option<Tombstone>,
 }
 
-/// Versão perdedora de uma edição concorrente.
+/// Losing version of a concurrent edit.
 #[derive(Debug, Clone)]
 pub struct Lost {
     pub field: String,
@@ -102,15 +103,15 @@ impl Change {
         }
     }
 
-    /// Um campo mais novo que o tombstone recria o registro por inteiro: os campos antigos são
-    /// mantidos sob o tombstone, senão uma edição concorrente ressuscitaria um host sem endereço.
+    /// A field newer than the tombstone recreates the whole record: the old fields are kept under
+    /// the tombstone, otherwise a concurrent edit would resurrect a host without an address.
     pub fn is_alive(&self) -> bool {
         self.fields
             .values()
             .any(|c| self.deleted.as_ref().is_none_or(|d| c.at > d.at))
     }
 
-    /// Todos os instantes contidos.
+    /// All the instants contained.
     pub fn instants(&self) -> impl Iterator<Item = &Hlc> {
         self.fields
             .values()
@@ -118,7 +119,7 @@ impl Change {
             .chain(self.deleted.iter().map(|d| &d.at))
     }
 
-    /// Campos visíveis, sem o `id`.
+    /// Visible fields, without the `id`.
     pub(crate) fn view(&self) -> Option<Map<String, Value>> {
         self.is_alive().then(|| {
             self.fields
@@ -128,8 +129,8 @@ impl Change {
         })
     }
 
-    /// Incorpora `other` (mesmo kind e id) e devolve as versões que perderam sem que o vencedor
-    /// as conhecesse.
+    /// Incorporates `other` (same kind and id) and returns the versions that lost without the
+    /// winner knowing about them.
     pub fn merge(&mut self, other: Change) -> Vec<Lost> {
         let mut lost = Vec::new();
         for (field, incoming) in other.fields {
@@ -149,7 +150,7 @@ impl Change {
         self.deleted = self.deleted.take().max(other.deleted);
         if let Some(d) = &self.deleted {
             if !self.is_alive() {
-                // Edições que o autor da exclusão não conhecia.
+                // Edits the author of the deletion did not know about.
                 lost.extend(
                     self.fields
                         .iter()
@@ -160,8 +161,8 @@ impl Change {
                         }),
                 );
             }
-            // Segredo excluído não fica guardado: tem um campo só, então nada seria restaurado
-            // pela metade.
+            // A deleted secret is not kept: it has a single field, so nothing would be half
+            // restored.
             if self.kind == SECRET_KIND {
                 self.fields.retain(|_, c| c.at > d.at);
             }
@@ -180,7 +181,7 @@ struct CellOut<'a> {
 struct ChangeOut<'a> {
     kind: &'a str,
     id: &'a str,
-    /// Vetores distintos usados abaixo, por índice.
+    /// Distinct vectors used below, by index.
     seen: Vec<&'a Seen>,
     fields: BTreeMap<&'a str, CellOut<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -277,8 +278,8 @@ impl<'de> Deserialize<'de> for Change {
     }
 }
 
-/// Reaplica a edição `new` sobre o valor cru `raw`, mantendo em objetos aninhados as chaves que
-/// esta versão não conhece: as que estão em `raw` mas não em `known` (o que ela conseguiu ler).
+/// Reapplies the `new` edit over the raw value `raw`, keeping in nested objects the keys this
+/// version does not know: those in `raw` but not in `known` (what it managed to read).
 pub(crate) fn overlay(raw: Option<&Value>, known: Option<&Value>, new: Value) -> Value {
     match (raw, known, new) {
         (Some(Value::Object(raw)), Some(Value::Object(known)), Value::Object(new)) => {
@@ -300,8 +301,8 @@ pub(crate) fn overlay(raw: Option<&Value>, known: Option<&Value>, new: Value) ->
     }
 }
 
-/// Lê `T` ignorando só os campos que esta versão não entende (por exemplo, uma variante nova de
-/// enum), para que o registro continue visível. Eles seguem intactos no banco.
+/// Reads `T` ignoring only the fields this version does not understand (for example, a new enum
+/// variant), so that the record stays visible. They remain intact in the database.
 pub(crate) fn decode_lenient<T: serde::de::DeserializeOwned>(
     map: &Map<String, Value>,
 ) -> Result<T> {
@@ -386,7 +387,7 @@ mod tests {
             assert_eq!(lost[0].cell.value, json!("a"));
         }
         assert!(x.merge(b).is_empty());
-        // Mesmo valor dos dois lados não interessa a ninguém.
+        // The same value on both sides interests nobody.
         let same = edit("name", "b", hlc("C", 1), seen(&[]));
         assert!(x.merge(same).is_empty());
     }
@@ -442,7 +443,7 @@ mod tests {
             overlay(Some(&raw), Some(&known), new),
             json!({"methods": [], "keyPath": null, "future": 1})
         );
-        // Chave conhecida que saiu do valor novo foi removida de propósito.
+        // A known key that left the new value was removed on purpose.
         let raw = json!({"a": 1, "b": 2});
         assert_eq!(
             overlay(Some(&raw), Some(&raw), json!({"a": 1})),
@@ -479,7 +480,7 @@ mod tests {
                     at: t.at.clone(),
                     seen: t.seen.clone(),
                 });
-                // Um tombstone já vem normalizado, como sai de `merge`.
+                // A tombstone already comes normalised, as it leaves `merge`.
                 let mut out = Change::new(c.kind.clone(), "1");
                 out.merge(c);
                 out
@@ -495,7 +496,7 @@ mod tests {
             order in prop::collection::vec(any::<prop::sample::Index>(), 0..16),
         ) {
             let fold = |items: Vec<Change>| {
-                // Um registro por tipo: a mistura de segredo e host testa os dois ramos.
+                // One record per type: mixing secret and host tests both branches.
                 let mut hosts = Change::new("host", "1");
                 let mut secrets = Change::new("secret", "1");
                 for c in items {

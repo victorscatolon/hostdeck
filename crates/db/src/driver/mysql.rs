@@ -20,13 +20,13 @@ use sqlx::{
 
 pub(crate) struct Mysql(pub DbTarget);
 
-/// Como ler os bytes de uma coluna.
+/// How to read a column's bytes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Read {
     Text,
     Hex,
     Bit,
-    /// Só no protocolo binário.
+    /// Only in the binary protocol.
     Int {
         signed: bool,
     },
@@ -38,7 +38,7 @@ enum Read {
 fn column(c: &MySqlColumn, binary: bool) -> (ResultColumn, Read) {
     let ty = c.type_info();
     let name = ty.name();
-    // O nome vem da flag BINARY, que também marca texto com colação `_bin`.
+    // The name comes from the BINARY flag, which also marks text with a `_bin` collation.
     let is_text = <str as Type<sqlx::MySql>>::compatible(ty);
     let name = match (name, is_text) {
         ("BINARY", true) => "CHAR",
@@ -135,7 +135,7 @@ fn read_cell(b: &[u8], read: Read) -> String {
             }
             _ => hex(b),
         },
-        // [tamanho, ano(2), mês, dia, h, m, s, micros(4)]; tamanho 0 é a data zero.
+        // [length, year(2), month, day, h, m, s, micros(4)]; length 0 is the zero date.
         Read::Date => {
             let year = at(1) | (at(2) << 8);
             let date = format!("{year:04}-{:02}-{:02}", at(3), at(4));
@@ -166,7 +166,7 @@ fn read_row(row: &MySqlRow, reads: &[Read], columns: &[ResultColumn]) -> DbResul
         .enumerate()
         .map(|(i, read)| {
             let raw = row.try_get_raw(i)?;
-            // Não usa `is_null`: para o sqlx a data zero também é nula.
+            // Does not use `is_null`: to sqlx the zero date is null as well.
             let Ok(bytes) = <&[u8] as Decode<sqlx::MySql>>::decode(raw) else {
                 return Ok(None);
             };
@@ -186,7 +186,7 @@ impl Conn for MysqlConn {
     fn stream<'a>(&'a mut self, sql: &str, pure: bool) -> ItemStream<'a> {
         let sql = sql.to_owned();
         let open = async move {
-            // O protocolo de texto arredonda FLOAT para 6 dígitos; só o binário traz o valor.
+            // The text protocol rounds FLOAT to 6 digits; only the binary one brings the value.
             let binary = pure
                 && match (&mut self.0)
                     .prepare(AssertSqlSafe(sql.clone()).into_sql_str())
@@ -196,7 +196,7 @@ impl Conn for MysqlConn {
                     Err(e @ (sqlx::Error::Io(_) | sqlx::Error::Protocol(_))) => {
                         return Err(Fail::from(e));
                     }
-                    // A execução em seguida devolve o mesmo erro.
+                    // The execution right after returns the same error.
                     Err(_) => false,
                 };
             let inner = if binary {
@@ -249,7 +249,7 @@ fn plain(value: &str) -> String {
     quote_text(value, Flavor::new(DbDriver::Mysql))
 }
 
-/// `8.0.18` como `(8, 0, 18)`.
+/// `8.0.18` as `(8, 0, 18)`.
 fn version_number(v: &str) -> (u32, u32, u32) {
     let mut n = v.split(['.', '-']).map(|p| p.parse().unwrap_or(0));
     (
@@ -280,7 +280,7 @@ impl Driver for Mysql {
                 TlsMode::VerifyFull => MySqlSslMode::VerifyIdentity,
             })
             .statement_cache_capacity(0)
-            // A sessão fica com o sql_mode e o fuso do servidor, como em qualquer cliente.
+            // The session keeps the server's sql_mode and time zone, as in any client.
             .pipes_as_concat(false)
             .no_engine_substitution(false)
             .timezone(None)
@@ -295,7 +295,7 @@ impl Driver for Mysql {
             o = o.ssl_ca(ca);
         }
         let mut conn = MysqlConn(o.connect().await?);
-        // Uma página parada não pode ser derrubada pelo limite de escrita do servidor (60 s).
+        // An idle page must not be dropped by the server's write timeout (60 s).
         exec(&mut conn, "SET SESSION net_write_timeout = 86400").await?;
         if t.read_only {
             exec(&mut conn, "SET SESSION TRANSACTION READ ONLY").await?;
@@ -314,7 +314,7 @@ impl Driver for Mysql {
         )
         .await?;
         let row = r.first().cloned().unwrap_or_default();
-        // Fora de UTF-8 o servidor leria nossos bytes de outra forma, inclusive as aspas.
+        // Outside UTF-8 the server would read our bytes differently, quotes included.
         if !cell(&row, 1).starts_with("utf8") {
             exec(conn, "SET NAMES utf8mb4").await?;
         }
@@ -411,7 +411,7 @@ impl Driver for Mysql {
             [s, t] => (plain(s), plain(t)),
             _ => return Ok(None),
         };
-        // CAST uniformiza as colações das colunas do UNION.
+        // CAST evens out the collations of the UNION's columns.
         let sql = format!(
             "SELECT 'T', CAST(t.table_schema AS CHAR), CAST(t.table_name AS CHAR), \
              CAST(COALESCE(e.transactions = 'YES', 0) AS CHAR), '', '0' \
@@ -443,7 +443,7 @@ impl Driver for Mysql {
         let prefix = match (maria, analyze) {
             (true, false) => "EXPLAIN FORMAT=JSON ",
             (true, true) => "ANALYZE FORMAT=JSON ",
-            // O formato em árvore só descreve leituras.
+            // The tree format only describes reads.
             (false, false) if pure && number >= (8, 0, 16) => "EXPLAIN FORMAT=TREE ",
             (false, false) => "EXPLAIN FORMAT=JSON ",
             (false, true) if number >= (8, 0, 18) => "EXPLAIN ANALYZE ",

@@ -6,12 +6,12 @@ export type Locale = "pt-BR" | "en";
 export const LOCALES: readonly Locale[] = ["pt-BR", "en"];
 export type Messages = typeof ptBR;
 
-export const asLocale = (value: string): Locale => (value === "en" || value.startsWith("en-") ? "en" : "pt-BR");
+export const asLocale = (value: string): Locale => (value.toLowerCase().startsWith("pt") ? "pt-BR" : "en");
 
-/** O vue-i18n 11 interpreta as mensagens (AST), sem `new Function`: compatível com a CSP. */
+/** vue-i18n 11 interprets the messages (AST), without `new Function`: compatible with the CSP. */
 export const i18n = createI18n({
   legacy: false,
-  locale: "pt-BR",
+  locale: "en",
   fallbackLocale: "en",
   messages: { "pt-BR": ptBR, en },
 });

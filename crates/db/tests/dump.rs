@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// Um por vez: `nothing_left` olha a pasta temporária do servidor, que é comum a todos.
+/// One at a time: `nothing_left` looks at the server's temporary folder, which is shared by all.
 static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn tools(ssh: &Arc<Ssh>, driver: DbDriver) -> RemoteTools {
@@ -46,9 +46,9 @@ async fn load(
     Ok(all.await.unwrap())
 }
 
-/// Nada pode ficar no servidor: nem processos nem arquivos com a senha.
+/// Nothing may remain on the server: neither processes nor files with the password.
 async fn nothing_left(ssh: &Arc<Ssh>) {
-    eventually("limpeza no servidor", || async {
+    eventually("cleanup on the server", || async {
         ssh.output("ls -d /tmp/hostdeck.* 2>/dev/null; true")
             .await
             .is_empty()
@@ -102,26 +102,26 @@ async fn round_trip(driver: DbDriver) {
         let text = std::fs::read_to_string(&file).unwrap();
         assert!(!text.contains("hostdeck-test") && text.contains("vw"));
 
-        ok(&s, "UPDATE t SET v = 'mudou' WHERE id < 100; INSERT INTO t (v) VALUES ('extra')").await;
+        ok(&s, "UPDATE t SET v = 'changed' WHERE id < 100; INSERT INTO t (v) VALUES ('extra')").await;
         let all = load(&t, Some(&remote), &file).await.unwrap_or_else(|e| panic!("{e:?}"));
         let end = all.last().unwrap();
         assert_eq!((Some(end.done), end.total), (end.total, Some(text.len() as u64)));
         assert_eq!(fingerprint(&s, driver).await, before);
         ok(&s, if driver == DbDriver::Mysql { "CALL p()" } else { "SELECT p()" }).await;
 
-        // Erro no meio do arquivo: mensagem da ferramenta, com a linha.
-        let bad = dir.path().join("ruim.sql");
-        std::fs::write(&bad, "INSERT INTO t (v) VALUES ('antes');\nINSERT INTO nada VALUES (1);\nINSERT INTO t (v) VALUES ('depois');\n").unwrap();
+        // Error in the middle of the file: the tool's message, with the line.
+        let bad = dir.path().join("bad.sql");
+        std::fs::write(&bad, "INSERT INTO t (v) VALUES ('before');\nINSERT INTO nothing VALUES (1);\nINSERT INTO t (v) VALUES ('after');\n").unwrap();
         let e = load(&t, Some(&remote), &bad).await.unwrap_err();
-        assert!(e.code == ErrorCode::Database && e.message.contains("nada"), "{e:?}");
-        let rows = one(&s, "SELECT count(*) FROM t WHERE v LIKE 'depois%'").await;
+        assert!(e.code == ErrorCode::Database && e.message.contains("nothing"), "{e:?}");
+        let rows = one(&s, "SELECT count(*) FROM t WHERE v LIKE 'after%'").await;
         assert_eq!(rows, "0");
 
-        // Senha errada: erro de autenticação e o arquivo existente intacto.
-        let wrong = DbTarget { password: Some(Secret::new("errada'\"\\ $x")), ..t.clone() };
+        // Wrong password: authentication error and the existing file intact.
+        let wrong = DbTarget { password: Some(Secret::new("wrong'\"\\ $x")), ..t.clone() };
         let e = save(&wrong, Some(&remote), &file).await.unwrap_err();
         assert_eq!(e.code, ErrorCode::AuthFailed, "{e:?}");
-        assert!(!e.message.contains("errada'"));
+        assert!(!e.message.contains("wrong'"));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
         nothing_left(&ssh).await;
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
@@ -129,21 +129,21 @@ async fn round_trip(driver: DbDriver) {
 }
 
 #[tokio::test]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn mysql_over_ssh() {
     let _turn = ONE_AT_A_TIME.lock().await;
     round_trip(DbDriver::Mysql).await;
 }
 
 #[tokio::test]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn postgres_over_ssh() {
     let _turn = ONE_AT_A_TIME.lock().await;
     round_trip(DbDriver::Postgres).await;
 }
 
 #[tokio::test]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn passwords_with_quotes_stay_hidden() {
     let _turn = ONE_AT_A_TIME.lock().await;
     let password = r#"a'b"c\d $(id) `x` #; é%"#;
@@ -170,7 +170,8 @@ async fn passwords_with_quotes_stay_hidden() {
                     let dir = tempfile::tempdir().unwrap();
                     let file = dir.path().join("d.sql");
                     save(&t, Some(&tools(&ssh, driver)), &file).await.unwrap_or_else(|e| panic!("{e:?}"));
-                    // Enquanto uma restauração espera por dados, os processos do servidor não mostram a senha.
+                    // While a restore waits for data, the server's processes do not show the
+                    // password.
                     let mut big = std::fs::read(&file).unwrap();
                     let sleep = if driver == DbDriver::Mysql { "SELECT SLEEP(3);\n" } else { "SELECT pg_sleep(3);\n" };
                     big.extend_from_slice(sleep.as_bytes());
@@ -199,7 +200,7 @@ async fn passwords_with_quotes_stay_hidden() {
 }
 
 #[tokio::test]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn interruptions_leave_nothing_behind() {
     let _turn = ONE_AT_A_TIME.lock().await;
     for driver in [DbDriver::Mysql, DbDriver::Postgres] {
@@ -217,12 +218,13 @@ async fn interruptions_leave_nothing_behind() {
             } else {
                 "SELECT pg_sleep(4);"
             };
-            // Queda da conexão com a instrução ainda incompleta no cliente: o pedaço não pode rodar.
+            // Connection drop with the statement still incomplete in the client: the piece must not
+            // run.
             std::fs::write(
                 &file,
                 format!(
                     "{wait}\nDELETE FROM t\n{}WHERE id = 3;\n",
-                    "-- comentário\n".repeat(500_000)
+                    "-- comment\n".repeat(500_000)
                 ),
             )
             .unwrap();
@@ -248,7 +250,7 @@ async fn interruptions_leave_nothing_behind() {
                 drop(ssh);
                 let ssh = ssh::connect().await;
                 nothing_left(&ssh).await;
-                eventually("cliente encerrado", || async {
+                eventually("client ended", || async {
                     !ssh.output("ps -o args | grep -E '^(mysql|mariadb|psql) ' ; true")
                         .await
                         .contains(t.database.as_deref().unwrap())
@@ -261,7 +263,7 @@ async fn interruptions_leave_nothing_behind() {
                     "{driver:?} {cancel_it}"
                 );
             }
-            // Dump cancelado não deixa arquivo.
+            // A cancelled dump leaves no file.
             let cancel = CancellationToken::new();
             cancel.cancel();
             let ssh = ssh::connect().await;
@@ -278,13 +280,13 @@ async fn interruptions_leave_nothing_behind() {
 }
 
 #[tokio::test]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn strict_tls_is_kept_on_the_server() {
     let _turn = ONE_AT_A_TIME.lock().await;
     let ssh = ssh::connect().await;
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("d.sql");
-    // O certificado do MySQL é autoassinado e o Postgres do compose não tem TLS.
+    // MySQL's certificate is self-signed and the compose Postgres has no TLS.
     let my = DbTarget {
         tls: TlsMode::VerifyFull,
         ..target(DbDriver::Mysql)
@@ -339,7 +341,7 @@ async fn strict_tls_is_kept_on_the_server() {
 }
 
 #[tokio::test]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn local_tools() {
     let _turn = ONE_AT_A_TIME.lock().await;
     for driver in [DbDriver::Mysql, DbDriver::Postgres] {
@@ -355,8 +357,8 @@ async fn local_tools() {
                         .await
                         .unwrap_or_else(|e| panic!("{e:?}"));
                     assert_eq!(fingerprint(&s, driver).await, before);
-                    eprintln!("ida e volta com a ferramenta local: {driver:?}");
-                    // Cancelar no meio de uma instrução não pode executar o pedaço já enviado.
+                    eprintln!("round trip with the local tool: {driver:?}");
+                    // Cancelling in the middle of a statement must not run the piece already sent.
                     let wait = if driver == DbDriver::Mysql {
                         "SELECT SLEEP(3);"
                     } else {
@@ -366,7 +368,7 @@ async fn local_tools() {
                         &file,
                         format!(
                             "{wait}\nDELETE FROM t\n{}WHERE id = 3;\n",
-                            "-- comentário\n".repeat(500_000)
+                            "-- comment\n".repeat(500_000)
                         ),
                     )
                     .unwrap();
@@ -384,7 +386,7 @@ async fn local_tools() {
                     tokio::time::sleep(Duration::from_secs(4)).await;
                     assert_eq!(fingerprint(&s, driver).await, before);
                     let wrong = DbTarget {
-                        password: Some(Secret::new("errada")),
+                        password: Some(Secret::new("wrong")),
                         ..t.clone()
                     };
                     assert_eq!(code(save(&wrong, None, &file).await), ErrorCode::AuthFailed);
@@ -392,7 +394,7 @@ async fn local_tools() {
                 Err(e) => {
                     assert_eq!(e.code, ErrorCode::NotFound, "{e:?}");
                     assert!(e.message.contains("not found on this computer"), "{e:?}");
-                    eprintln!("ferramentas locais ausentes: {}", e.message);
+                    eprintln!("local tools missing: {}", e.message);
                     assert!(!file.exists());
                 }
             }

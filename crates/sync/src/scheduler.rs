@@ -11,8 +11,8 @@ use crate::SyncEngine;
 const FIRST_RETRY: Duration = Duration::from_secs(30);
 const MAX_RETRY: Duration = Duration::from_secs(15 * 60);
 
-/// Sincroniza ao iniciar, ao destrancar o cofre, após mudanças locais, no intervalo das
-/// preferências e quando pedido. Descartar encerra a tarefa.
+/// Syncs on startup, when the vault is unlocked, after local changes, at the interval in the
+/// preferences and when requested. Dropping it ends the task.
 pub struct SyncScheduler {
     cancel: CancellationToken,
 }
@@ -24,15 +24,15 @@ impl Drop for SyncScheduler {
 }
 
 impl SyncEngine {
-    /// Inicia o agendador (dentro de um runtime Tokio). `debounce` é o silêncio esperado depois
-    /// de uma mudança local; edições contínuas adiam no máximo dez vezes esse tempo.
+    /// Starts the scheduler (inside a Tokio runtime). `debounce` is the silence expected after a
+    /// local change; continuous edits postpone it by at most ten times that.
     pub fn start(&self, debounce: Duration) -> SyncScheduler {
         let cancel = CancellationToken::new();
         tokio::spawn(run(self.clone(), debounce, cancel.clone()));
         SyncScheduler { cancel }
     }
 
-    /// `None` quando o usuário desligou o intervalo (0 minutos) ou o cofre está trancado.
+    /// `None` when the user turned the interval off (0 minutes) or the vault is locked.
     async fn interval(&self) -> Option<Duration> {
         let minutes = self.store().preferences().await.ok()?.sync_interval_minutes;
         (minutes > 0).then(|| Duration::from_secs(u64::from(minutes) * 60))
@@ -42,7 +42,7 @@ impl SyncEngine {
 async fn run(engine: SyncEngine, debounce: Duration, cancel: CancellationToken) {
     let mut events = engine.store().subscribe();
     let mut due = Some(Instant::now());
-    // Primeira mudança local ainda não enviada.
+    // First local change not yet sent.
     let mut changed_at: Option<Instant> = None;
     let mut last_run = Instant::now();
     let mut failures = 0u32;
@@ -101,7 +101,7 @@ async fn refresh(engine: &SyncEngine) {
 
 async fn attempt(engine: &SyncEngine, cancel: &CancellationToken) -> Result<(), Error> {
     refresh(engine).await;
-    // Trancado ou desligado: um evento vai acordar o agendador quando isso mudar.
+    // Locked or off: an event will wake the scheduler when that changes.
     match engine.is_configured().await {
         Ok(true) => engine.sync_once(cancel).await.map(drop),
         Ok(false) => Ok(()),
@@ -110,8 +110,8 @@ async fn attempt(engine: &SyncEngine, cancel: &CancellationToken) -> Result<(), 
     }
 }
 
-/// Falhas passageiras são repetidas com espera crescente. As que dependem do usuário aguardam o
-/// intervalo normal.
+/// Transient failures are retried with increasing delay. Those that depend on the user wait for the
+/// normal interval.
 fn next_try(e: &Error, failures: u32, interval: Option<Duration>) -> Option<Instant> {
     let transient = matches!(
         e.code,

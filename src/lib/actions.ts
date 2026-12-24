@@ -1,4 +1,4 @@
-/** Ações compartilhadas entre deck, barra lateral, paleta e menus. */
+/** Actions shared by the deck, sidebar, palette and menus. */
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -63,7 +63,7 @@ const usesHost = (pane: PaneSpec, id: string) => {
 
 export async function deleteHost(host: Host) {
   const entities = useEntities();
-  // O núcleo não apaga em cascata: avisa o que deixará de funcionar.
+  // The core does not delete in cascade: warn about what will stop working.
   const affected = [
     ...entities.lists.dbConnection.filter((d) => d.hostId === host.id).map((d) => d.name),
     ...entities.lists.forward.filter((f) => f.hostId === host.id).map((f) => f.name),
@@ -102,7 +102,7 @@ export async function deleteGroup(group: Group) {
   });
   if (!ok) return;
   const entities = useEntities();
-  // O conteúdo sobe um nível em vez de sumir com o grupo.
+  // The content moves up one level instead of vanishing with the group.
   for (const g of entities.lists.group.filter((x) => x.parentId === group.id)) {
     await entities.save("group", { ...g, parentId: group.parentId });
   }
@@ -112,7 +112,7 @@ export async function deleteGroup(group: Group) {
   await entities.remove("group", group.id);
 }
 
-/** O que o clique principal em um host abre. */
+/** What the main click on a host opens. */
 export const openHost = (host: Host) => (isSsh(host) ? openTerminal(host.id) : openFiles(host.id));
 
 const canSplit = () => useTabs().activeId !== "deck";
@@ -137,7 +137,7 @@ export function hostMenu(host: Host): MenuItem[] {
     {
       label: t("common.duplicate"),
       icon: Copy,
-      // Segredos pertencem a um registro só: a cópia pede os seus.
+      // Secrets belong to a single record: the copy asks for its own.
       run: () =>
         ui.open("host", {
           value: { ...host, id: "", name: t("common.copyOf", { name: host.name }), auth: { ...newHost().auth, methods: host.auth.methods, keyPath: host.auth.keyPath } },

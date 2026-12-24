@@ -21,7 +21,7 @@ const latency = computed(() => (state.value === "connected" ? (connections.byHos
 const address = computed(() => hostAddress(props.host, entities.userOf(props.host)));
 const ssh = computed(() => isSsh(props.host));
 const color = computed(() => tagColor(props.host.color));
-// Um banco abre direto; vários perguntam qual; nenhum cadastra.
+// One database opens directly; several ask which one; none starts a new record.
 const dbItems = computed(() => dbs.value.map((d) => ({ label: d.name, icon: Database, run: () => openDatabase(d.id) })));
 </script>
 <template>

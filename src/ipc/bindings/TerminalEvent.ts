@@ -2,6 +2,6 @@
 import type { ConnectionState } from "./ConnectionState";
 
 /**
- * Eventos de controle; a saída em si vai como bytes crus no mesmo canal.
+ * Control events; the output itself goes as raw bytes on the same channel.
  */
 export type TerminalEvent = { "type": "connection", state: ConnectionState, } | { "type": "exit", code: number | null, };

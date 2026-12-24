@@ -5,11 +5,11 @@ use sqlx::Row;
 use crate::{Store, db};
 
 const AAD: &str = "history";
-/// Itens mantidos; os mais antigos são descartados.
+/// Items kept; the oldest are discarded.
 pub const HISTORY_LIMIT: u32 = 5000;
 
 impl Store {
-    /// Local e cifrado: nunca vai para o sync nem para o backup.
+    /// Local and encrypted: never goes to the sync or the backup.
     pub async fn history_add(&self, item: &QueryHistoryItem) -> Result<()> {
         self.history_add_limited(item, HISTORY_LIMIT).await
     }
@@ -33,7 +33,7 @@ impl Store {
             .await
             .map_err(db)?
             .last_insert_rowid();
-        // `seq` só cresce, mas pode ter lacunas depois de limpar; por isso a contagem.
+        // `seq` only grows, but may have gaps after clearing; hence the count.
         sqlx::query(
             "DELETE FROM history WHERE seq <= (
                 SELECT seq FROM history WHERE seq <= ? ORDER BY seq DESC LIMIT 1 OFFSET ?)",
@@ -46,7 +46,7 @@ impl Store {
         tx.commit().await.map_err(db)
     }
 
-    /// Mais recentes primeiro. `search` ignora maiúsculas e procura no SQL.
+    /// Most recent first. `search` ignores case and searches the SQL.
     pub async fn history(
         &self,
         connection_id: Option<&str>,
@@ -58,7 +58,7 @@ impl Store {
         let search = search.trim().to_lowercase();
         let mut out = Vec::new();
         let mut before = i64::MAX;
-        // Decifra em páginas: a busca costuma terminar bem antes do fim.
+        // Decrypts in pages: the search usually ends well before the last one.
         loop {
             let rows = sqlx::query(
                 "SELECT seq, id, data FROM history

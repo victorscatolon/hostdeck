@@ -1,15 +1,15 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-/** A janela nasce oculta (`visible: false`): só aparece com o tema aplicado, sem clarão branco. */
+/** The window is born hidden (`visible: false`): it only appears with the theme applied, without a white flash. */
 export async function revealWindow() {
   const window = getCurrentWindow();
   await window.show();
   await window.setFocus();
 }
-/** Barra de título nativa no mesmo tema. `system` volta a seguir o sistema. */
+/** Native title bar in the same theme. `system` goes back to following the system. */
 export const setNativeTheme = async (theme: string) => getCurrentWindow().setTheme(theme === "light" || theme === "dark" ? theme : null);
 
-/** Fechar a janela passa pelas mesmas travas de fechar abas (arquivo não salvo, edição pendente). */
+/** Closing the window goes through the same guards as closing tabs (unsaved file, pending edit). */
 export const guardClose = (mayClose: () => Promise<boolean>) =>
   getCurrentWindow().onCloseRequested(async (e) => {
     if (!(await mayClose())) e.preventDefault();

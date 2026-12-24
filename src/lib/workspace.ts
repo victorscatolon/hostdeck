@@ -1,4 +1,4 @@
-/** Formato salvo dos workspaces. O núcleo o trata como opaco, então a validação é aqui. */
+/** Saved format of the workspaces. The core treats it as opaque, so the validation is here. */
 import type { FileRef } from "@/ipc/bindings/FileRef";
 import type { JsonValue } from "@/ipc/bindings/serde_json/JsonValue";
 import type { TerminalSource } from "@/ipc/commands";
@@ -69,7 +69,7 @@ function parsePane(v: unknown): PaneSpec | null {
   }
 }
 
-/** Painéis inválidos somem e a árvore se ajusta, em vez de o workspace inteiro falhar. */
+/** Invalid panes vanish and the tree adjusts, instead of the whole workspace failing. */
 function parseNode(v: unknown, depth = 0): LayoutNode | null {
   if (!isObj(v) || depth > 12) return null;
   if (v.type === "leaf") {

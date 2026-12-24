@@ -30,7 +30,7 @@ export const ERROR_CODES = [
 
 const known = new Set<string>(ERROR_CODES);
 
-/** Normaliza qualquer rejeição (do núcleo, de plugin Tauri ou exceção JS) em `AppError`. */
+/** Normalises any rejection (from the core, a Tauri plugin or a JS exception) into `AppError`. */
 export function toAppError(e: unknown): AppError {
   if (typeof e === "object" && e !== null && "code" in e && known.has(String(e.code))) {
     const { message, detail } = e as Partial<AppError>;

@@ -3,7 +3,7 @@ use crate::model::EntityKind;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// Configuração vinda do formulário (com segredos), por isso só `Deserialize`.
+/// Configuration coming from the form (with secrets), hence only `Deserialize`.
 #[derive(Debug, Clone, Deserialize, TS)]
 #[serde(rename_all = "camelCase", tag = "type")]
 #[ts(export)]
@@ -58,7 +58,7 @@ pub enum SyncPhase {
 #[ts(export)]
 pub struct SyncStatus {
     pub phase: SyncPhase,
-    /// Descrição sem segredos do provedor atual.
+    /// Description of the current provider, without secrets.
     pub provider: Option<String>,
     pub last_sync: Option<u64>,
     pub pending_ops: u32,
@@ -76,7 +76,7 @@ pub struct SyncDevice {
     pub current: bool,
 }
 
-/// Versão perdedora de um campo, restaurável.
+/// Losing version of a field, restorable.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -86,7 +86,7 @@ pub struct SyncConflict {
     pub entity_id: String,
     pub entity_name: String,
     pub field: String,
-    /// `null` para segredos, que não são exibidos.
+    /// `null` for secrets, which are not shown.
     pub losing_value: serde_json::Value,
     pub winning_value: serde_json::Value,
     pub losing_device: String,

@@ -1,5 +1,5 @@
-//! FTP e FTPS. Cada conexão atende um pedido ou uma transferência por vez, então o cliente mantém
-//! um pequeno conjunto delas.
+//! FTP and FTPS. Each connection serves one request or transfer at a time, so the client keeps a
+//! small set of them.
 mod conn;
 mod parse;
 mod tls;
@@ -24,36 +24,36 @@ use tls::{PeerCertificate, TlsSettings};
 use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore};
 use tokio::time::{Instant, timeout};
 
-/// Conexões simultâneas por uso. As filas são separadas para que uma cópia dentro do mesmo
-/// servidor, que lê e grava, não espere por si mesma.
+/// Concurrent connections per use. The queues are separate so that a copy within the same server,
+/// which reads and writes, does not wait for itself.
 const READS: usize = 3;
 const WRITES: usize = 3;
 const CONTROLS: usize = 2;
-/// Parada há mais tempo que isto, a conexão é testada antes do uso.
+/// A connection idle for longer than this is tested before use.
 const STALE: Duration = Duration::from_secs(10);
-/// Espera por uma vaga quando o servidor limita as conexões.
+/// Wait for a slot when the server limits connections.
 const BUSY_WAIT: Duration = Duration::from_secs(45);
-/// Depois disto, volta a tentar abrir mais conexões do que o servidor aceitou.
+/// After this, try again to open more connections than the server accepted.
 const CAP_TIME: Duration = Duration::from_secs(120);
 const MAX_LISTING: usize = 256 * 1024 * 1024;
 const MAX_LINKS: usize = 16;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FtpTls {
-    /// Sem cifra: senha e arquivos passam abertos pela rede.
+    /// Unencrypted: password and files cross the network in the clear.
     None,
-    /// `AUTH TLS` na porta comum.
+    /// `AUTH TLS` on the regular port.
     Explicit,
-    /// Cifrado desde o início, em porta própria.
+    /// Encrypted from the start, on its own port.
     Implicit,
 }
 
-/// Servidor já resolvido, com a senha em mãos. Só circula dentro do núcleo.
+/// Resolved server, password in hand. Only circulates inside the core.
 #[derive(Debug, Clone)]
 pub struct FtpTarget {
     pub address: String,
     pub port: u16,
-    /// Vazio entra como anônimo.
+    /// Empty logs in as anonymous.
     pub username: String,
     pub password: Secret,
     pub tls: FtpTls,
@@ -66,13 +66,13 @@ pub(crate) enum Use {
     Control,
 }
 
-/// O que é comum a todas as conexões do servidor.
+/// What all connections to the server share.
 struct Info {
     features: conn::Features,
     home: String,
 }
 
-/// Contagem de conexões abertas.
+/// Count of open connections.
 struct Shared {
     alive: AtomicUsize,
     freed: Notify,
@@ -105,8 +105,8 @@ struct Pooled {
     _alive: Alive,
 }
 
-/// Uso exclusivo de uma conexão. Volta ao conjunto se estiver em ordem; no meio de uma
-/// transferência ou sem a resposta de um comando, é fechada.
+/// Exclusive use of a connection. It returns to the pool if in good order; in the middle of a
+/// transfer or without the reply to a command, it is closed.
 pub(crate) struct Lease {
     client: Arc<FtpClient>,
     pooled: Option<Pooled>,
@@ -115,7 +115,7 @@ pub(crate) struct Lease {
 
 impl Deref for Lease {
     type Target = Conn;
-    #[allow(clippy::expect_used)] // Só `drop` retira a conexão.
+    #[allow(clippy::expect_used)] // Only `drop` takes the connection out.
     fn deref(&self) -> &Conn {
         &self.pooled.as_ref().expect("lease in use").conn
     }
@@ -143,19 +143,19 @@ impl Drop for Lease {
 pub(crate) struct FtpClient {
     target: FtpTarget,
     tls: Mutex<Option<TlsSettings>>,
-    /// Certificado já aceito nesta sessão. A trava também evita duas perguntas ao mesmo tempo.
+    /// Certificate already accepted in this session. The lock also avoids two prompts at once.
     approved: tokio::sync::Mutex<Option<String>>,
     info: OnceLock<Info>,
     idle: Mutex<Vec<Pooled>>,
     shared: Arc<Shared>,
-    /// Limite que o servidor mostrou ter, e quando.
+    /// Limit the server turned out to have, and when.
     cap: Mutex<Option<(usize, Instant)>>,
     reads: Arc<Semaphore>,
     writes: Arc<Semaphore>,
     controls: Arc<Semaphore>,
     dead: AtomicBool,
     no_resume: AtomicBool,
-    /// Diferença, em segundos, entre as datas de `LIST` (fuso do servidor) e o UTC.
+    /// Difference, in seconds, between `LIST` dates (server time zone) and UTC.
     zone: OnceLock<i64>,
 }
 
@@ -164,7 +164,7 @@ fn ambiguous(e: &Error) -> bool {
 }
 
 impl FtpClient {
-    /// Conecta uma vez, para que endereço, certificado e senha sejam conferidos já.
+    /// Connects once, so that address, certificate and password are checked right away.
     pub async fn open(
         target: FtpTarget,
         provider: Arc<dyn RemoteProvider>,
@@ -202,14 +202,14 @@ impl FtpClient {
         self.dead.load(Ordering::SeqCst)
     }
 
-    /// Fecha as conexões paradas e impede novas; as em uso fecham ao terminar.
+    /// Closes idle connections and prevents new ones; those in use close when done.
     pub fn close(&self) {
         self.dead.store(true, Ordering::SeqCst);
         lock(&self.idle).clear();
         self.shared.freed.notify_waiters();
     }
 
-    /// Mantém só uma conexão parada.
+    /// Keeps only one idle connection.
     pub fn release_idle(&self) {
         lock(&self.idle).truncate(1);
     }
@@ -294,12 +294,12 @@ impl FtpClient {
     }
 
     async fn connect(&self) -> Result<Pooled> {
-        // A contagem só vale para a interface depois do login.
+        // The count only matters to the UI after login.
         let mut conn = self.dial().await?;
         if let Some(cert) = conn.peer_certificate()
             && self.check(&cert).await?
         {
-            // A pergunta pode ter demorado mais do que o servidor espera por um login.
+            // The prompt may have taken longer than the server waits for a login.
             conn = self.dial().await?;
             let now = conn.peer_certificate().map(|c| c.fingerprint);
             if now.as_ref() != Some(&cert.fingerprint) {
@@ -341,7 +341,7 @@ impl FtpClient {
         }
     }
 
-    /// Decide se o certificado é aceito. Devolve `true` quando foi preciso perguntar.
+    /// Decides whether the certificate is accepted. Returns `true` when it had to ask.
     async fn check(&self, cert: &PeerCertificate) -> Result<bool> {
         let mut approved = self.approved.lock().await;
         if cert.trusted || approved.as_ref() == Some(&cert.fingerprint) {
@@ -380,9 +380,9 @@ impl FtpClient {
         Ok(asked)
     }
 
-    // ---- Consultas ----
+    // ---- Queries ----
 
-    /// Caminho absoluto, resolvido sem o servidor.
+    /// Absolute path, resolved without the server.
     pub fn absolute(&self, path: &str) -> String {
         let home = self.info.get().map_or("/", |i| i.home.as_str());
         parse::normalize(home, path)
@@ -393,7 +393,7 @@ impl FtpClient {
             .await
     }
 
-    /// Inclui os links quebrados, que o `MLSD` de alguns servidores omite.
+    /// Includes broken links, which some servers omit from `MLSD`.
     pub async fn list_everything(self: &Arc<Self>, dir: &str) -> Result<Vec<Item>> {
         let mut items = self.list(dir).await?;
         if self.exact_times() {
@@ -408,7 +408,7 @@ impl FtpClient {
 
     async fn list_as(self: &Arc<Self>, dir: &str, machine: bool) -> Result<Vec<Item>> {
         let mut c = self.checkout(Use::Control).await?;
-        // `LIST` interpreta espaços e hífens do nome; entrar na pasta evita isso.
+        // `LIST` interprets spaces and hyphens in the name; entering the folder avoids that.
         let entered = c.command("CWD", Some(&names::encode(dir))).await?;
         if !entered.ok() {
             let e = entered.error(dir);
@@ -426,7 +426,7 @@ impl FtpClient {
             }
         }
         let data = match self.lines(&mut c, "LIST", Some(b"-a"), dir).await {
-            // Servidor que toma a opção por nome de arquivo.
+            // Server that takes the option for a file name.
             Err(e) if matches!(e.code, ErrorCode::Network | ErrorCode::Timeout) => return Err(e),
             Err(_) => self.lines(&mut c, "LIST", None, dir).await?,
             Ok(data) => data,
@@ -474,12 +474,12 @@ impl FtpClient {
         }
     }
 
-    /// Compara a data de um arquivo em `LIST` com a de `MDTM`, que é em UTC.
+    /// Compares a file's date in `LIST` with the one in `MDTM`, which is in UTC.
     async fn calibrate(&self, c: &mut Lease, items: &[Item]) -> Result<i64> {
         const QUARTER: i64 = 900;
         let sample = items.iter().map(|i| &i.listed.entry).find_map(|e| {
             let secs = i64::try_from(e.modified? / 1000).ok()?;
-            // Hora zero costuma ser data antiga, que o `ls` mostra sem a hora.
+            // Midnight is usually an old date, which `ls` shows without the time.
             (e.kind == FileKind::File && secs % 86_400 != 0).then_some((&e.path, secs))
         });
         let Some((path, listed)) = sample else {
@@ -498,12 +498,12 @@ impl FtpClient {
         Ok(parse::timestamp(&reply.text).filter(|_| reply.code == 213))
     }
 
-    /// As datas das listagens são exatas, e não arredondadas para minuto ou dia?
+    /// Are the listing dates exact, rather than rounded to the minute or day?
     pub fn exact_times(&self) -> bool {
         self.has("MLST") || self.has("MLSD")
     }
 
-    /// Data exata de um arquivo, em milissegundos.
+    /// Exact date of a file, in milliseconds.
     pub async fn modified(self: &Arc<Self>, path: &str) -> Result<Option<u64>> {
         let mut c = self.checkout(Use::Control).await?;
         let secs = self.time_of(&mut c, path).await?;
@@ -527,15 +527,15 @@ impl FtpClient {
         Ok(lines.find_map(|l| parse::mlsx(&dir, &names::encode(l), Some(name))))
     }
 
-    /// Alguns servidores (ProFTPD) descrevem um link em `MLST` com o tipo do destino, mas com o
-    /// tamanho e o modo do próprio link, sempre 777. Só outro modo garante que não é um.
+    /// Some servers (ProFTPD) describe a link in `MLST` with the type of the target but the size
+    /// and mode of the link itself, always 777. Only another mode guarantees it is not one.
     fn surely_not_link(item: &Item) -> bool {
         let e = &item.listed.entry;
         e.kind != FileKind::Symlink && e.mode.is_some_and(|m| m != 0o777)
     }
 
-    /// Pasta ou arquivo que o servidor consegue abrir, seguindo links. `None` tanto para o que
-    /// não existe quanto para o que ele não explica.
+    /// Folder or file the server can open, following links. `None` both for what does not exist and
+    /// for what it does not explain.
     pub async fn probe(self: &Arc<Self>, path: &str) -> Result<Option<Meta>> {
         let mut c = self.checkout(Use::Control).await?;
         let told = match self.mlst(&mut c, path).await {
@@ -566,17 +566,17 @@ impl FtpClient {
         meta.kind = FileKind::File;
         meta.size = size;
         meta.modified = time.and_then(|s| u64::try_from(s).ok()?.checked_mul(1000));
-        // Confere com o que foi dito: era mesmo o arquivo, e o modo vale.
+        // Matches what was claimed: it really was the file, and the mode is valid.
         if let Some(told) = told.filter(|t| t.size == size && t.modified == meta.modified) {
             meta.mode = told.mode;
         }
         Ok(Some(meta))
     }
 
-    /// Procura o item na listagem da pasta dele.
+    /// Looks for the item in the listing of its folder.
     async fn find(self: &Arc<Self>, path: &str, machine: bool) -> Result<Item> {
         let (dir, name) = split(path);
-        // Sem `explain`: ele usa esta função.
+        // Without `explain`: it uses this function.
         let mut c = self.checkout(Use::Control).await?;
         let entered = c.command("CWD", Some(&names::encode(&dir))).await?;
         if !entered.ok() {
@@ -609,7 +609,7 @@ impl FtpClient {
         }
     }
 
-    /// Sem seguir links. Muitas vezes, só a listagem da pasta mostra que é um.
+    /// Without following links. Often only the folder listing shows that it is one.
     pub async fn lstat(self: &Arc<Self>, path: &str) -> Result<Meta> {
         if path == "/" {
             return self.stat(path).await;
@@ -628,7 +628,7 @@ impl FtpClient {
         Ok(meta)
     }
 
-    /// Destino final de um link, pelo texto que o servidor mostra.
+    /// Final target of a link, from the text the server shows.
     pub async fn follow(self: &Arc<Self>, path: &str) -> Result<String> {
         let mut path = self.absolute(path);
         for _ in 0..MAX_LINKS {
@@ -640,7 +640,7 @@ impl FtpClient {
         Err(Error::new(ErrorCode::Io, format!("too many links: {path}")))
     }
 
-    /// Troca um "falhou" sem motivo pelo mais provável, consultando o caminho.
+    /// Replaces an unexplained "failed" with the most likely reason, by querying the path.
     async fn explain(self: &Arc<Self>, e: Error, path: &str) -> Error {
         if !ambiguous(&e) {
             return e;
@@ -654,7 +654,7 @@ impl FtpClient {
         Error { code, ..e }
     }
 
-    // ---- Alterações ----
+    // ---- Changes ----
 
     async fn simple(self: &Arc<Self>, verb: &str, path: &str) -> Result<()> {
         let mut c = self.checkout(Use::Control).await?;
@@ -691,7 +691,7 @@ impl FtpClient {
 
     pub async fn remove_dir(self: &Arc<Self>, path: &str) -> Result<()> {
         match self.simple("RMD", path).await {
-            // Existindo, o motivo provável é não estar vazia.
+            // If it exists, the likely reason is that it is not empty.
             Err(e) if ambiguous(&e) => match self.probe(path).await? {
                 Some(_) => Err(e),
                 None => Err(Error::not_found(path)),
@@ -700,7 +700,7 @@ impl FtpClient {
         }
     }
 
-    /// `RNTO` substitui o destino sem avisar na maioria dos servidores.
+    /// `RNTO` silently replaces the destination on most servers.
     pub async fn rename_new(self: &Arc<Self>, from: &str, to: &str) -> Result<()> {
         if self.probe(to).await?.is_some() {
             return Err(exists_error(to));
@@ -735,7 +735,7 @@ impl FtpClient {
         }
     }
 
-    /// O FTP não altera o dono.
+    /// FTP cannot change the owner.
     async fn apply(&self, c: &mut Lease, path: &str, attrs: Attrs) -> Result<()> {
         let name = names::encode(path);
         let with = |prefix: String| [prefix.as_bytes(), name.as_slice()].concat();
@@ -748,7 +748,7 @@ impl FtpClient {
             }
         }
         if let Some(ms) = attrs.modified {
-            // Sem `MFMT`, vários servidores aceitam a data em `MDTM`.
+            // Without `MFMT`, several servers accept the date in `MDTM`.
             let verb = if self.has("MFMT") { "MFMT" } else { "MDTM" };
             let arg = with(format!("{} ", parse::format_timestamp(ms)));
             let reply = c.command(verb, Some(&arg)).await?;
@@ -768,7 +768,7 @@ fn changed(expected: &str, received: &str) -> Error {
     ))
 }
 
-/// Recusa que é da conexão, e não do caminho pedido.
+/// Refusal that belongs to the connection, not to the requested path.
 fn fatal(reply: &Reply, path: &str) -> Result<()> {
     let e = reply.error(path);
     match e.code {

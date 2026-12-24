@@ -27,7 +27,7 @@ const invalid = computed(() => ({
   target: form.kind !== "dynamic" && !form.targetAddress.trim(),
   targetPort: form.kind !== "dynamic" && !port(form.targetPort, 1),
 }));
-/** Escutar fora do loopback expõe o destino para a rede toda. */
+/** Listening beyond the loopback exposes the destination to the whole network. */
 const exposed = computed(() => !["127.0.0.1", "localhost", "::1", ""].includes(form.bindAddress.trim()));
 const save = () => {
   touched.value = true;

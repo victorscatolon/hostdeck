@@ -34,7 +34,7 @@ async function load() {
   devices.value = enabled.value ? await ipc.syncDevices() : [];
 }
 onMounted(() => submit(load));
-// Cada ciclo concluído pode trazer dispositivos e conflitos novos.
+// Each completed cycle may bring new devices and conflicts.
 watch(() => [phase.value.state, sync.status?.lastSync, dialog.value], () => phase.value.state !== "syncing" && submit(load));
 
 const syncNow = () => submit(ipc.syncNow);

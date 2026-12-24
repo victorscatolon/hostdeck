@@ -1,5 +1,5 @@
-//! CSV em streaming. Leitor próprio porque a importação precisa saber se um campo vazio estava
-//! entre aspas (texto vazio) ou não (NULL).
+//! Streaming CSV. Our own reader because the import needs to know whether an empty field was quoted
+//! (empty string) or not (NULL).
 use hostdeck_core::db::CsvPreview;
 use hostdeck_core::{Error, ErrorCode, Result};
 use std::io::{BufRead, BufReader, Read};
@@ -7,7 +7,7 @@ use std::path::Path;
 
 const PREVIEW_ROWS: usize = 50;
 const SAMPLE_BYTES: usize = 256 * 1024;
-/// Uma aspa perdida engoliria o arquivo inteiro.
+/// A stray quote would swallow the whole file.
 const MAX_RECORD: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,7 +18,7 @@ pub(crate) struct Field {
 
 #[derive(Debug)]
 pub(crate) struct Record {
-    /// Linha do arquivo em que o registro começa, a partir de 1.
+    /// Line of the file where the record starts, from 1.
     pub line: u64,
     pub fields: Vec<Field>,
 }
@@ -28,12 +28,12 @@ pub(crate) struct Reader<R> {
     delimiter: u8,
     line: u64,
     pub bytes: u64,
-    /// Em arquivos de uma coluna, linha em branco é um valor vazio.
+    /// In single-column files, a blank line is an empty value.
     pub keep_blank: bool,
     started: bool,
 }
 
-/// UTF-8 ou, na falta, Windows-1252, que o Excel ainda grava.
+/// UTF-8 or, failing that, Windows-1252, which Excel still writes.
 fn decode(bytes: Vec<u8>) -> String {
     const HIGH: [char; 32] = [
         '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž',
@@ -91,7 +91,7 @@ impl<R: Read> Reader<R> {
         Ok(())
     }
 
-    /// Próximo registro; linhas em branco são puladas, salvo com `keep_blank`.
+    /// Next record; blank lines are skipped, except with `keep_blank`.
     pub fn next(&mut self) -> Result<Option<Record>> {
         if !self.started {
             self.start()?;
@@ -117,7 +117,7 @@ impl<R: Read> Reader<R> {
         }
     }
 
-    /// Lê um campo e diz se há outro no mesmo registro.
+    /// Reads a field and tells whether there is another one in the same record.
     fn field(&mut self, line: u64, size: &mut usize) -> Result<(Field, bool)> {
         let mut raw = Vec::new();
         let quoted = self.peek()? == Some(b'"');
@@ -126,7 +126,7 @@ impl<R: Read> Reader<R> {
             self.take();
         }
         let more = loop {
-            // Trecho sem caracteres especiais, copiado de uma vez.
+            // Stretch without special characters, copied at once.
             let buf = self.input.fill_buf()?;
             let d = self.delimiter;
             let plain = buf
@@ -207,7 +207,7 @@ pub(crate) fn delimiter_byte(text: &str) -> Result<u8> {
     }
 }
 
-/// Registros completos do começo do arquivo.
+/// Complete records from the start of the file.
 fn sample(bytes: &[u8], whole: bool, delimiter: u8) -> Result<Vec<Record>> {
     let mut reader = Reader::new(bytes, delimiter);
     let mut out = Vec::new();
@@ -215,7 +215,7 @@ fn sample(bytes: &[u8], whole: bool, delimiter: u8) -> Result<Vec<Record>> {
         match reader.next() {
             Ok(Some(r)) => out.push(r),
             Ok(None) => {
-                // O último registro da amostra pode estar cortado.
+                // The last record of the sample may be cut off.
                 if !whole && out.len() > 1 {
                     out.pop();
                 }
@@ -238,7 +238,7 @@ fn detect(bytes: &[u8], whole: bool) -> u8 {
         if width < 2 {
             return (0, 0);
         }
-        // Consistência primeiro; depois, mais colunas.
+        // Consistency first; then, more columns.
         let same = records.iter().filter(|r| r.fields.len() == width).count();
         (same * 100 / records.len(), width)
     };
@@ -252,7 +252,7 @@ fn detect(bytes: &[u8], whole: bool) -> u8 {
     best.0
 }
 
-/// Primeiras linhas do arquivo, com o delimitador informado ou detectado.
+/// First lines of the file, with the given or detected delimiter.
 pub async fn preview(path: &Path, delimiter: Option<&str>) -> Result<CsvPreview> {
     let path = path.to_owned();
     let delimiter = delimiter.map(delimiter_byte).transpose()?;
@@ -276,7 +276,8 @@ pub async fn preview(path: &Path, delimiter: Option<&str>) -> Result<CsvPreview>
         .map_err(|_| Error::internal("CSV reader stopped"))?
 }
 
-/// Grava um campo: NULL fica vazio e texto vazio fica entre aspas, para a volta ser exata.
+/// Writes a field: NULL is left empty and an empty string is quoted, so that the round trip is
+/// exact.
 pub(crate) fn write_field(out: &mut String, value: Option<&str>) {
     let Some(v) = value else { return };
     let edge = v.starts_with([' ', '\t']) || v.ends_with([' ', '\t']);
@@ -354,7 +355,7 @@ mod tests {
         assert_eq!(detect(b"a,b\n1,2\n", true), b',');
         assert_eq!(detect(b"a\tb\n1\t2\n", true), b'\t');
         assert_eq!(detect(b"a|b\n1|2\n", true), b'|');
-        assert_eq!(detect(b"unica\n1\n", true), b',');
+        assert_eq!(detect(b"single\n1\n", true), b',');
         assert_eq!(detect(b"\"a;b;c\",d\n\"x;y\",z\n", true), b',');
         assert!(delimiter_byte("ab").is_err() && delimiter_byte("\"").is_err());
     }
@@ -372,7 +373,7 @@ mod tests {
         ] {
             let mut s = String::new();
             write_field(&mut s, v);
-            s.push_str(",fim\n");
+            s.push_str(",end\n");
             let f = &read(s.as_bytes(), b',').unwrap()[0][0];
             let back = if f.0.is_empty() && !f.1 {
                 None

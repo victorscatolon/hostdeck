@@ -1,4 +1,4 @@
-//! Três dispositivos com edições concorrentes, relógios errados, falhas de rede e quedas.
+//! Three devices with concurrent edits, wrong clocks, network failures and crashes.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 
@@ -13,7 +13,7 @@ async fn random_edit(d: &Device, rng: &mut Rng, step: u64) {
     let id = format!("host-{}", rng.below(4));
     match rng.below(10) {
         0 => {
-            // Excluir o que não existe é um erro esperado aqui.
+            // Deleting what does not exist is an expected error here.
             let _ = d.store.delete::<Host>(&id).await;
         }
         1 => {
@@ -37,12 +37,12 @@ async fn random_edit(d: &Device, rng: &mut Rng, step: u64) {
     }
 }
 
-/// Devolve quantas falhas a simulação provocou, para o teste provar que elas ocorreram.
+/// Returns how many failures the simulation caused, so the test can prove they happened.
 async fn simulate(seed: u64) -> usize {
     let mut rng = Rng::new(seed);
     let cloud = Arc::new(Cloud::default());
     let mut devices = Vec::new();
-    // Um dez anos adiantado, um dez atrasado, um certo.
+    // One ten years ahead, one ten years behind, one right.
     for (i, now) in [NOW + 10 * YEAR, NOW - 10 * YEAR, NOW]
         .into_iter()
         .enumerate()
@@ -63,7 +63,7 @@ async fn simulate(seed: u64) -> usize {
     let mut failures = 0;
     for step in 0..60 {
         let d = &mut devices[rng.below(3) as usize];
-        // Relógio que anda, para ou volta.
+        // Clock that moves, stops or goes back.
         let now = d.clock.load(Ordering::SeqCst);
         let moved = now + rng.below(5000) - rng.below(5000).min(now);
         d.clock.store(moved, Ordering::SeqCst);
@@ -81,7 +81,7 @@ async fn simulate(seed: u64) -> usize {
     for d in &devices {
         d.link.fault_rate.store(0, Ordering::SeqCst);
     }
-    // Quem deixou um envio pela metade o refaz aqui; até lá os outros acusam o dano.
+    // Whoever left an upload halfway redoes it here; until then the others report the damage.
     for d in &devices {
         let _ = d.sync().await;
     }
@@ -89,16 +89,16 @@ async fn simulate(seed: u64) -> usize {
         for d in &devices {
             d.sync()
                 .await
-                .unwrap_or_else(|e| panic!("semente {seed}: {e}"));
+                .unwrap_or_else(|e| panic!("seed {seed}: {e}"));
         }
     }
     assert_converged(&devices.iter().collect::<Vec<_>>()).await;
     let names = devices[0].host_names().await;
     for d in &devices {
-        assert_eq!(d.host_names().await, names, "semente {seed}");
+        assert_eq!(d.host_names().await, names, "seed {seed}");
         assert_eq!(d.store.pending_ops().await.unwrap(), 0);
     }
-    // Quem entra agora, só com snapshots e o fim dos logs, vê o mesmo.
+    // Whoever joins now, with only snapshots and the ends of the logs, sees the same.
     let late = Device::new(&cloud, "late").await;
     late.join().await;
     assert_converged(&[&devices[0], &late]).await;
@@ -107,7 +107,7 @@ async fn simulate(seed: u64) -> usize {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 async fn three_devices_converge_despite_faults_and_wrong_clocks() {
-    // HOSTDECK_SEEDS amplia a busca fora da execução normal.
+    // HOSTDECK_SEEDS widens the search outside the normal run.
     let seeds = std::env::var("HOSTDECK_SEEDS").map_or(40, |s| s.parse().unwrap());
     let runs: Vec<_> = (1..=seeds)
         .map(|seed| tokio::spawn(simulate(seed)))
@@ -118,6 +118,6 @@ async fn three_devices_converge_despite_faults_and_wrong_clocks() {
     }
     assert!(
         failures as u64 > seeds * 2,
-        "só {failures} falhas simuladas"
+        "only {failures} simulated failures"
     );
 }

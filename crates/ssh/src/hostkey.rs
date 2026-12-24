@@ -20,7 +20,7 @@ pub(crate) fn info(address: &str, port: u16, key: &PublicKey) -> Result<HostKeyI
 pub(crate) fn parse_known(keys: &[String]) -> Result<Vec<PublicKey>> {
     keys.iter()
         .map(|k| {
-            // Ignorar uma chave ilegível transformaria um host conhecido em desconhecido.
+            // Ignoring an unreadable key would turn a known host into an unknown one.
             PublicKey::from_openssh(k)
                 .map_err(|_| Error::new(ErrorCode::Corrupted, "a saved server key is unreadable"))
         })
@@ -64,8 +64,8 @@ pub(crate) fn check(address: &str, port: u16, known: &[PublicKey], offered: &Pub
     )
 }
 
-/// Algoritmos oferecidos ao servidor. Os das chaves já conhecidas vêm primeiro: quando o servidor
-/// tem várias chaves, a apresentada é a que sabemos verificar. SHA-1 fica de fora.
+/// Algorithms offered to the server. Those of the keys already known come first: when the server
+/// has several keys, the one presented is one we can verify. SHA-1 is left out.
 pub(crate) fn preferred(known: &[PublicKey]) -> Preferred {
     let ecdsa = |curve| Algorithm::Ecdsa { curve };
     let rsa = |hash| Algorithm::Rsa { hash: Some(hash) };
@@ -77,7 +77,7 @@ pub(crate) fn preferred(known: &[PublicKey]) -> Preferred {
         rsa(HashAlg::Sha512),
         rsa(HashAlg::Sha256),
     ];
-    // Ordenação estável: preserva a preferência dentro de cada grupo.
+    // Stable sort: preserves the preference within each group.
     key.sort_by_key(|a| {
         !known.iter().any(|k| {
             let k = k.algorithm();
@@ -114,11 +114,11 @@ mod tests {
     #[test]
     fn verdicts() {
         assert!(matches!(check("h", 22, &[], &key(ED)), Verdict::Unknown));
-        // O comentário da chave não conta.
-        let same = key(&ED.replace(" a", " outro"));
+        // The key's comment does not count.
+        let same = key(&ED.replace(" a", " other"));
         assert!(matches!(check("h", 22, &[same], &key(ED)), Verdict::Known));
         let Verdict::Changed(e) = check("h", 22, &[key(ED)], &key(ED2)) else {
-            panic!("deveria bloquear")
+            panic!("should block")
         };
         assert_eq!(e.code, ErrorCode::HostKeyChanged);
         assert_eq!(e.detail.unwrap().matches("SHA256:").count(), 2);
@@ -146,6 +146,6 @@ mod tests {
 
     #[test]
     fn unreadable_saved_key_fails_closed() {
-        assert!(parse_known(&["lixo".into()]).is_err());
+        assert!(parse_known(&["junk".into()]).is_err());
     }
 }

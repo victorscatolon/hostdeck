@@ -1,4 +1,4 @@
-//! Leitura do `~/.ssh/config` com a semântica do OpenSSH (`ssh_config(5)`).
+//! Reading `~/.ssh/config` with OpenSSH semantics (`ssh_config(5)`).
 use hostdeck_core::ssh::SshConfigEntry;
 use hostdeck_core::{Error, ErrorCode, Result};
 use std::path::{Path, PathBuf};
@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 const MAX_INCLUDE_DEPTH: usize = 16;
 
-/// `None` lê o `~/.ssh/config` do usuário. Sem arquivo, devolve `NotFound`.
+/// `None` reads the user's `~/.ssh/config`. Without a file, returns `NotFound`.
 pub async fn read_ssh_config(path: Option<PathBuf>) -> Result<Vec<SshConfigEntry>> {
     let home = std::env::home_dir()
         .ok_or_else(|| Error::new(ErrorCode::NotFound, "home directory not found"))?;
@@ -16,7 +16,7 @@ pub async fn read_ssh_config(path: Option<PathBuf>) -> Result<Vec<SshConfigEntry
         .map_err(|_| Error::internal("reading the SSH config was interrupted"))?
 }
 
-/// Uma entrada por alias concreto (sem curingas), com as opções de todos os blocos que casam com ele.
+/// One entry per concrete alias (no wildcards), with the options of every block that matches it.
 pub fn parse_ssh_config(path: &Path, home: &Path) -> Result<Vec<SshConfigEntry>> {
     let mut parser = Parser {
         home,
@@ -31,7 +31,7 @@ pub fn parse_ssh_config(path: &Path, home: &Path) -> Result<Vec<SshConfigEntry>>
 
 enum Condition {
     Host(Vec<String>),
-    /// `Match` com critérios que dependem da conexão: não avaliado, então nunca casa.
+    /// `Match` with criteria that depend on the connection: not evaluated, so it never matches.
     Never,
 }
 
@@ -43,7 +43,7 @@ impl Condition {
         let mut matched = false;
         for p in patterns {
             match p.strip_prefix('!') {
-                // Uma negação que casa vence qualquer padrão positivo da linha.
+                // A matching negation beats any positive pattern on the line.
                 Some(p) if glob(p, alias) => return false,
                 Some(_) => {}
                 None => matched |= glob(p, alias),
@@ -54,7 +54,7 @@ impl Condition {
 }
 
 struct Line {
-    /// Todas precisam casar: um `Include` dentro de um bloco herda a condição dele.
+    /// All must match: an `Include` inside a block inherits its condition.
     conditions: Vec<Arc<Condition>>,
     keyword: String,
     args: Vec<String>,
@@ -84,7 +84,7 @@ impl Parser<'_> {
                 }
                 "match" => {
                     let all = matches!(args.as_slice(), [a] if a.eq_ignore_ascii_case("all"));
-                    // Guardada com as condições externas para aparecer entre as ignoradas.
+                    // Kept with the outer conditions so that it appears among the ignored ones.
                     if !all {
                         self.push(outer, "Match", Vec::new());
                     }
@@ -131,7 +131,7 @@ impl Parser<'_> {
             self.push(conditions, "Include", Vec::new());
             return;
         }
-        // Como no OpenSSH, um padrão sem arquivos não é erro.
+        // As in OpenSSH, a pattern without files is not an error.
         for file in expand_paths(&path) {
             match std::fs::read(&file) {
                 Ok(text) => self.file(&String::from_utf8_lossy(&text), conditions, depth + 1),
@@ -152,7 +152,7 @@ impl Parser<'_> {
                 continue;
             }
             let value = line.args.first().map(String::as_str);
-            // O primeiro valor vence; repetições são normais e não contam como ignoradas.
+            // The first value wins; repetitions are normal and do not count as ignored.
             let used = match (line.keyword.to_ascii_lowercase().as_str(), value) {
                 ("hostname", Some(v)) => {
                     host_name.get_or_insert(v);
@@ -169,9 +169,9 @@ impl Parser<'_> {
                     }
                     _ => false,
                 },
-                // O OpenSSH acumula chaves; o cadastro guarda uma, então as demais são avisadas.
+                // OpenSSH accumulates keys; our record holds one, so the others are reported.
                 ("identityfile", Some(v)) => identity.get_or_insert(v) == &v,
-                // Aceita espaços na lista, que o separador de argumentos já quebrou.
+                // Accepts spaces in the list, which the argument splitter has already broken up.
                 ("proxyjump", Some(_)) => {
                     jump.get_or_insert_with(|| line.args.concat());
                     true
@@ -223,7 +223,7 @@ impl Parser<'_> {
     }
 }
 
-/// `Palavra valor`, `Palavra=valor`, aspas e comentários, inclusive no fim da linha.
+/// `Word value`, `Word=value`, quotes and comments, including at the end of the line.
 fn tokenize(line: &str) -> Option<(String, Vec<String>)> {
     let line = line.trim();
     if line.is_empty() || line.starts_with('#') {
@@ -249,7 +249,7 @@ fn tokenize(line: &str) -> Option<(String, Vec<String>)> {
             match (c, quote) {
                 (c, Some(q)) if c == q => quote = None,
                 ('"' | '\'', None) => quote = Some(c),
-                // Só escapa aspas e barra: caminhos do Windows mantêm as barras invertidas.
+                // Only quotes and backslash are escaped: Windows paths keep their backslashes.
                 ('\\', _) => match chars.next_if(|n| matches!(n, '"' | '\'' | '\\')) {
                     Some(next) => arg.push(next),
                     None => arg.push('\\'),
@@ -270,7 +270,7 @@ fn expand_tilde(path: &str, home: &Path) -> PathBuf {
     }
 }
 
-/// Tokens desconhecidos ficam como estão.
+/// Unknown tokens stay as they are.
 fn expand_tokens(value: &str, tokens: &[(char, &str)]) -> String {
     let mut out = String::with_capacity(value.len());
     let mut chars = value.chars();
@@ -291,7 +291,7 @@ fn expand_tokens(value: &str, tokens: &[(char, &str)]) -> String {
     out
 }
 
-/// Casa `*` e `?`, em tempo linear por retrocesso ao último `*`.
+/// Matches `*` and `?`, in linear time by backtracking to the last `*`.
 fn glob(pattern: &str, text: &str) -> bool {
     let (p, t): (Vec<char>, Vec<char>) = (pattern.chars().collect(), text.chars().collect());
     let (mut i, mut j) = (0, 0);
@@ -319,7 +319,7 @@ fn glob(pattern: &str, text: &str) -> bool {
     p.iter().skip(i).all(|c| *c == '*')
 }
 
-/// Expande curingas em qualquer componente do caminho, em ordem alfabética.
+/// Expands wildcards in any component of the path, in alphabetical order.
 fn expand_paths(path: &Path) -> Vec<PathBuf> {
     let mut found = vec![PathBuf::new()];
     for part in path.components() {
@@ -338,7 +338,7 @@ fn expand_paths(path: &Path) -> Vec<PathBuf> {
             for entry in entries.flatten() {
                 let name = entry.file_name();
                 let name = name.to_string_lossy();
-                // Como no shell, um curinga não alcança arquivos ocultos.
+                // As in the shell, a wildcard does not reach hidden files.
                 if glob(&text, &name) && (!name.starts_with('.') || text.starts_with('.')) {
                     next.push(entry.path());
                 }
@@ -375,7 +375,7 @@ mod tests {
         let (home, e) = parse(&[(
             "config",
             "User global\r\nHost web\n  HostName %h.example.com\n  User late\n  Port=2222\n\
-             Host *\n  Port 9\n  IdentityFile ~/.ssh/id_%r # comentário\n",
+             Host *\n  Port 9\n  IdentityFile ~/.ssh/id_%r # comment\n",
         )]);
         let web = find(&e, "web");
         assert_eq!(web.host_name, "web.example.com");
@@ -385,7 +385,7 @@ mod tests {
             Path::new(web.identity_file.as_deref().unwrap()),
             home.path().join(".ssh/id_global")
         );
-        assert_eq!(e.len(), 1, "curingas não viram host");
+        assert_eq!(e.len(), 1, "wildcards do not become hosts");
         assert!(web.ignored.is_empty());
     }
 
@@ -428,13 +428,13 @@ mod tests {
         let (_h, e) = parse(&[(
             "config",
             "Host a\n ProxyJump u@j1:2200, j2\n ForwardAgent yes\n forwardagent no\n Port abc\n \
-             SetEnv TOKEN=segredo\nHost b\n ProxyJump none\nHost *\n ProxyJump other\n\
-             Match user root\n User nunca\nMatch all\n User todos\n",
+             SetEnv TOKEN=secret\nHost b\n ProxyJump none\nHost *\n ProxyJump other\n\
+             Match user root\n User never\nMatch all\n User everyone\n",
         )]);
         let a = find(&e, "a");
         assert_eq!(a.proxy_jump, ["u@j1:2200", "j2"]);
         assert_eq!(a.ignored, ["ForwardAgent", "Port", "SetEnv", "Match"]);
-        assert_eq!(a.user.as_deref(), Some("todos"));
+        assert_eq!(a.user.as_deref(), Some("everyone"));
         assert!(find(&e, "b").proxy_jump.is_empty());
     }
 
@@ -447,7 +447,7 @@ mod tests {
             [r"C:\Users\a b\key"]
         );
         assert_eq!(tokenize("Host = a  b").unwrap().1, ["a", "b"]);
-        assert!(tokenize("  # nada").is_none());
+        assert!(tokenize("  # nothing").is_none());
     }
 
     #[test]
@@ -460,7 +460,7 @@ mod tests {
 
     #[test]
     fn missing_file() {
-        let e = parse_ssh_config(Path::new("nao/existe"), Path::new(".")).unwrap_err();
+        let e = parse_ssh_config(Path::new("no/such"), Path::new(".")).unwrap_err();
         assert_eq!(e.code, ErrorCode::NotFound);
     }
 }

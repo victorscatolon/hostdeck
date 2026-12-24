@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { TriangleAlert } from "@lucide/vue";
 import type { AppError } from "@/ipc/bindings/AppError";
-/** O que houve e o que fazer, a partir do código estável; o diagnóstico fica recolhido. */
+/** What happened and what to do, from the stable code; the diagnostic stays collapsed. */
 defineProps<{ error: AppError; inline?: boolean; onRetry?: () => void }>();
 </script>
 <template>

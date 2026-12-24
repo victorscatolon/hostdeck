@@ -6,12 +6,12 @@ use crate::oauth::OAuthSession;
 
 const ATTEMPTS: u32 = 4;
 
-/// Cliente HTTP com rustls sobre `ring` e as autoridades do sistema.
-// O rustls marca `ring` como obsoleto por não ter algoritmos pós-quânticos; é o padrão do projeto
-// (sem aws-lc) e o conteúdo já vai cifrado de ponta a ponta.
+/// HTTP client with rustls over `ring` and the system's authorities.
+// rustls marks `ring` as deprecated for lacking post-quantum algorithms; it is the project's
+// default (no aws-lc) and the content is already end-to-end encrypted.
 #[allow(deprecated)]
 pub(crate) fn client() -> Result<Client> {
-    // Falha só se outro provedor já tiver sido instalado no processo, e ele também serve.
+    // Fails only if another provider was already installed in the process, and that one works too.
     let _ = rustls::crypto::ring::default_provider().install_default();
     Client::builder()
         .user_agent("Hostdeck")
@@ -29,8 +29,8 @@ pub(crate) fn network(e: &reqwest::Error) -> Error {
     }
 }
 
-/// Envia com token, renovando-o uma vez se for recusado e repetindo falhas passageiras.
-/// `build` recebe o token e é chamada a cada tentativa.
+/// Sends with a token, renewing it once if refused and retrying transient failures. `build`
+/// receives the token and is called on every attempt.
 pub(crate) async fn send(
     session: &OAuthSession,
     build: impl Fn(&Client, &str) -> RequestBuilder + Send + Sync,

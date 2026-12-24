@@ -34,20 +34,21 @@ pub fn now_ms() -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
-/// Abre conexões a partir do cadastro. Compartilhado por terminal, arquivos, túneis e sync.
+/// Opens connections from the saved records. Shared by terminal, files, tunnels and sync.
 pub struct Connector {
     pub store: Store,
     pub ssh: SshManager,
     pub delegate: Arc<Delegate>,
     opening: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
-    /// Hosts FTP com alguma conexão aberta.
+    /// FTP hosts with an open connection.
     ftp: Mutex<HashSet<String>>,
 }
 
 impl Connector {
     pub async fn open(&self, host_id: &str, cancel: &CancellationToken) -> Result<SshConnection> {
         if let Some(open) = self.ssh.connection(host_id) {
-            // Já conectado: funciona até com o cofre trancado, para não derrubar o que está em uso.
+            // Already connected: works even with the vault locked, so as not to take down what is
+            // in use.
             if matches!(
                 open.info().state,
                 hostdeck_core::ssh::ConnectionState::Connected
@@ -55,7 +56,7 @@ impl Connector {
                 return Ok(open);
             }
         }
-        // Uma abertura por host, para a senha não ser pedida duas vezes.
+        // One opening per host, so that the password is not asked twice.
         let turn = lock(&self.opening)
             .entry(host_id.to_owned())
             .or_default()
@@ -65,7 +66,7 @@ impl Connector {
         self.ssh.connect(target, cancel).await
     }
 
-    /// Conexões SSH e FTP abertas.
+    /// Open SSH and FTP connections.
     pub fn connections(&self) -> Vec<ConnectionInfo> {
         let mut all = self.ssh.connections();
         all.extend(lock(&self.ftp).iter().map(|id| ftp_info(id, true)));
@@ -108,7 +109,7 @@ impl RemoteProvider for Connector {
         } else {
             open.remove(host_id);
         }
-        // Com a trava, os avisos saem na mesma ordem das mudanças.
+        // With the lock, the notices go out in the same order as the changes.
         self.delegate
             .connection_changed(ftp_info(host_id, connected));
     }
@@ -125,9 +126,9 @@ pub struct OpenDb {
     pub session: Arc<dyn DbSession>,
     pub connection_id: String,
     pub production: bool,
-    /// Arquivo SQLite aberto.
+    /// Open SQLite file.
     pub file_path: Option<String>,
-    /// Fecha com a sessão.
+    /// Closes with the session.
     pub _tunnel: Option<LocalTunnel>,
 }
 
@@ -156,7 +157,7 @@ pub struct AppState {
     pub updates: bool,
 }
 
-/// Operação cancelável por `op_cancel`; descartar a esquece.
+/// Operation cancellable through `op_cancel`; dropping it forgets it.
 pub struct Op {
     pub cancel: CancellationToken,
     id: String,
@@ -249,7 +250,7 @@ impl AppState {
             .ok_or_else(|| Error::new(ErrorCode::NotFound, "database session is closed"))
     }
 
-    /// Os comandos que leem ou enviam dados do usuário não funcionam com o cofre trancado.
+    /// Commands that read or send user data do not work with the vault locked.
     pub fn require_unlocked(&self) -> Result<()> {
         if self.store.is_unlocked() {
             return Ok(());
@@ -274,7 +275,7 @@ impl AppState {
     }
 }
 
-/// `oauth.json` na pasta de dados substitui os client IDs embutidos na compilação.
+/// `oauth.json` in the data folder replaces the client IDs embedded at build time.
 fn oauth_clients(dir: &Path) -> OAuthClients {
     let embedded = option_env!("HOSTDECK_OAUTH_CLIENTS")
         .unwrap_or("{}")

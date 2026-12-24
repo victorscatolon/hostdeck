@@ -8,11 +8,11 @@ use tokio::io::AsyncWriteExt;
 
 use super::{SyncProvider, already_exists};
 
-/// Pasta em um servidor SSH.
+/// Folder on an SSH server.
 pub struct Sftp {
     session: SftpSession,
     root: String,
-    /// Mantém a conexão viva enquanto o provedor existir.
+    /// Keeps the connection alive while the provider exists.
     _ssh: Arc<dyn SshChannels>,
 }
 
@@ -31,7 +31,8 @@ fn convert(e: SftpError) -> Error {
 }
 
 impl Sftp {
-    /// `root` relativo (ou com `~/`) parte da pasta inicial do usuário. É criada se faltar.
+    /// A relative `root` (or one with `~/`) starts from the user's home folder. It is created if
+    /// missing.
     pub async fn new(ssh: Arc<dyn SshChannels>, root: &str) -> Result<Self> {
         let stream = ssh.open_subsystem("sftp").await?;
         let session = SftpSession::new(stream).await.map_err(convert)?;

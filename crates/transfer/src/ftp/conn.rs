@@ -1,4 +1,4 @@
-//! Uma conexão de controle e os canais de dados que ela abre.
+//! A control connection and the data channels it opens.
 use super::parse;
 use super::tls::Tls;
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
@@ -12,7 +12,7 @@ use zeroize::Zeroizing;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 pub const REPLY_TIMEOUT: Duration = Duration::from_secs(60);
-/// Limites contra um servidor hostil ou que não fala FTP.
+/// Limits against a hostile server or one that does not speak FTP.
 const MAX_LINE: usize = 64 * 1024;
 const MAX_REPLY: usize = 1024 * 1024;
 
@@ -21,7 +21,7 @@ pub type Stream = hostdeck_core::ssh::BoxStream;
 #[derive(Debug)]
 pub struct Reply {
     pub code: u16,
-    /// Linhas sem o código, separadas por `\n`.
+    /// Lines without the code, separated by `\n`.
     pub text: String,
 }
 
@@ -44,7 +44,7 @@ impl Reply {
             }
             450 | 550 | 553 if has(&["exists"]) => ErrorCode::AlreadyExists,
             553 => ErrorCode::PermissionDenied,
-            // Muitos servidores só dizem "falhou"; quem chama descobre o motivo.
+            // Many servers only say "failed"; the caller finds out why.
             _ => ErrorCode::Io,
         };
         let line = self.text.lines().last().unwrap_or_default().trim();
@@ -52,7 +52,7 @@ impl Reply {
     }
 }
 
-/// O que o servidor anuncia em `FEAT`.
+/// What the server announces in `FEAT`.
 #[derive(Debug, Clone, Default)]
 pub struct Features(HashSet<String>);
 
@@ -80,7 +80,7 @@ pub struct Conn {
     tls: Option<Tls>,
     pub features: Features,
     pub home: String,
-    /// Uma resposta está pendente: se quem pediu desistir agora, a conexão perde a sincronia.
+    /// A reply is pending: if the caller gives up now, the connection loses sync.
     pending: bool,
     pub used: Instant,
 }
@@ -103,7 +103,7 @@ async fn dial(what: &str, address: impl tokio::net::ToSocketAddrs) -> Result<Tcp
 }
 
 impl Conn {
-    /// Conecta e, no modo implícito, já cifra. Ainda sem credenciais.
+    /// Connects and, in implicit mode, already encrypts. No credentials yet.
     pub async fn open(address: &str, port: u16, tls: Option<Tls>, implicit: bool) -> Result<Self> {
         let tcp = dial("connection", (address, port)).await?;
         let peer = tcp.peer_addr().map_err(network("connection failed"))?;
@@ -127,14 +127,14 @@ impl Conn {
         }
         if !implicit && conn.tls.is_some() {
             let reply = conn.command("AUTH", Some(b"TLS")).await?;
-            // Nunca segue sem cifra: quem escolheu FTPS não pode ter a senha exposta.
+            // Never continues unencrypted: whoever chose FTPS must not have the password exposed.
             if reply.code != 234 {
                 return Err(Error::new(
                     ErrorCode::Unsupported,
                     format!("the server does not offer TLS ({})", reply.code),
                 ));
             }
-            // Bytes enviados antes da cifra poderiam ter sido injetados no caminho.
+            // Bytes sent before encryption could have been injected along the way.
             if conn.at < conn.buffer.len() {
                 return Err(Error::new(ErrorCode::Network, "unexpected data before TLS"));
             }
@@ -193,7 +193,7 @@ impl Conn {
         ))
     }
 
-    /// Sem resposta pendente e, portanto, pronta para outro uso.
+    /// No pending reply and therefore ready for another use.
     pub fn is_clean(&self) -> bool {
         !self.pending
     }
@@ -205,7 +205,7 @@ impl Conn {
 
     async fn send(&mut self, verb: &str, arg: Option<&[u8]>) -> Result<()> {
         let arg = arg.unwrap_or_default();
-        // Uma quebra de linha no nome viraria outro comando.
+        // A line break in the name would become another command.
         if arg.iter().any(|b| matches!(b, b'\r' | b'\n' | 0)) {
             return Err(Error::invalid("name not allowed in FTP: line break or NUL"));
         }
@@ -231,7 +231,7 @@ impl Conn {
         let reply = timeout(REPLY_TIMEOUT, self.read_reply())
             .await
             .map_err(|_| timed_out())??;
-        // 1xx anuncia outra resposta; 421 é a despedida do servidor.
+        // 1xx announces another reply; 421 is the server's farewell.
         self.pending = reply.code < 200 || reply.code == 421;
         self.used = Instant::now();
         Ok(reply)
@@ -284,8 +284,8 @@ impl Conn {
         }
     }
 
-    /// Abre o canal de dados e envia o comando que o usa.
-    /// Depois de ler ou gravar tudo, `reply` traz o resultado final.
+    /// Opens the data channel and sends the command that uses it. After everything is read or
+    /// written, `reply` brings the final result.
     pub async fn data(
         &mut self,
         verb: &str,
@@ -301,7 +301,7 @@ impl Conn {
                 return Err(reply.error(path));
             }
         }
-        // Só o servidor da conexão de controle, nunca o endereço que ele sugerir.
+        // Only the server of the control connection, never the address it suggests.
         let tcp = dial("data connection", SocketAddr::new(self.peer.ip(), port)).await?;
         let reply = self.command(verb, arg).await?;
         if !(100..200).contains(&reply.code) {
@@ -334,7 +334,7 @@ impl Conn {
     }
 }
 
-/// Recusa antes ou durante o login. Excesso de conexões não é senha errada.
+/// Refusal before or during login. Too many connections is not a wrong password.
 fn refused(reply: &Reply) -> Error {
     let text = reply.text.to_ascii_lowercase();
     let full = ["too many", "maximum", "limit"]
@@ -350,5 +350,5 @@ fn refused(reply: &Reply) -> Error {
     }
 }
 
-/// Marca, em `detail`, a recusa por excesso de conexões.
+/// Marks, in `detail`, a refusal due to too many connections.
 pub const BUSY: &str = "tooManyConnections";

@@ -2,14 +2,14 @@
 import type { AuthMethodKind } from "./AuthMethodKind";
 
 /**
- * Métodos tentados em ordem. Segredos são referenciados por id, nunca embutidos.
+ * Methods tried in order. Secrets are referenced by id, never embedded.
  */
 export type AuthConfig = { methods: Array<AuthMethodKind>, passwordSecretId: string | null, 
 /**
- * Segredo com o conteúdo da chave privada (PEM/OpenSSH/PPK).
+ * Secret with the content of the private key (PEM/OpenSSH/PPK).
  */
 keySecretId: string | null, 
 /**
- * Alternativa: caminho local, lido na hora de conectar.
+ * Alternative: local path, read when connecting.
  */
 keyPath: string | null, passphraseSecretId: string | null, };

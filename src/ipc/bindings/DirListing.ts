@@ -3,6 +3,6 @@ import type { FileEntry } from "./FileEntry";
 
 export type DirListing = { 
 /**
- * Caminho absoluto resolvido.
+ * Resolved absolute path.
  */
 path: string, parent: string | null, entries: Array<FileEntry>, };

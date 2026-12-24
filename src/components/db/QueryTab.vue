@@ -36,7 +36,7 @@ const grid = ref<InstanceType<typeof ResultGrid> | null>(null);
 const ratio = ref(0.42);
 const box = ref<HTMLElement | null>(null);
 
-/** Cada aba tem a própria sessão: uma query longa não trava a árvore nem as outras abas. */
+/** Each tab has its own session: a long query blocks neither the tree nor the other tabs. */
 let sessionId: string | null = null;
 let opening: Promise<string> | null = null;
 let gone = false;
@@ -64,7 +64,7 @@ let lastSql = "";
 const results = computed(() => run.value?.state.results ?? []);
 const active = computed(() => results.value[Math.min(activeIndex.value, results.value.length - 1)]);
 const busy = computed(() => preparing.value || (!!run.value?.state.running && run.value.state.pausedAt === null));
-/** Script parado em uma página cheia que não é a do resultado em exibição. */
+/** Script stopped at a full page that is not the one of the result on display. */
 const pausedElsewhere = computed(() => {
   const at = run.value?.state.pausedAt ?? null;
   return at !== null && at !== active.value?.index ? results.value.findIndex((r) => r.index === at) : -1;
@@ -109,7 +109,7 @@ async function execute(sql: string) {
   } catch (e) {
     const error = toAppError(e);
     if (error.code === "cancelled") return void (current.state.running = false);
-    // Sessão perdida: a próxima execução abre outra.
+    // Session lost: the next execution opens another.
     if (error.code === "network" || error.code === "notFound") sessionId = null;
     run.value = current;
     current.fail(error, sql);
@@ -237,7 +237,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   gone = true;
-  // Fechar a sessão também cancela no servidor o que estiver rodando.
+  // Closing the session also cancels on the server whatever is running.
   if (sessionId) void ipc.dbClose(sessionId).catch(() => undefined);
 });
 defineExpose({

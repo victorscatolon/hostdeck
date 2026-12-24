@@ -3,8 +3,8 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 use ts_rs::TS;
 
-/// Relógio lógico híbrido. A ordem derivada (ms, contador, dispositivo) é total e
-/// igual em todos os dispositivos.
+/// Hybrid logical clock. The derived order (ms, counter, device) is total and the same on all
+/// devices.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Hlc {
@@ -13,7 +13,7 @@ pub struct Hlc {
     pub device: String,
 }
 
-/// Gera instantes sempre crescentes, mesmo que o relógio do sistema ande para trás.
+/// Generates ever-increasing instants, even if the system clock goes backwards.
 pub struct Clock {
     device: String,
     last: Mutex<(u64, u32)>,
@@ -29,7 +29,7 @@ impl Clock {
         })
     }
 
-    /// Fonte de tempo injetável, para simular relógios errados nos testes.
+    /// Injectable time source, to simulate wrong clocks in tests.
     pub fn with_source(
         device: impl Into<String>,
         last: Option<&Hlc>,
@@ -61,7 +61,7 @@ impl Clock {
         }
     }
 
-    /// Incorpora um instante remoto: o próximo `tick` será maior que ele.
+    /// Incorporates a remote instant: the next `tick` will be greater than it.
     pub fn observe(&self, remote: &Hlc) {
         let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
         *last = (*last).max((remote.ms, remote.counter));

@@ -1,4 +1,4 @@
-//! Sessão SFTP crua e conjunto de sessões por host.
+//! Raw SFTP session and per-host set of sessions.
 use crate::endpoint::Endpoint;
 use crate::ftp::{FtpClient, FtpTarget};
 use crate::names;
@@ -18,30 +18,30 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
-/// De onde vêm as conexões. A camada do app liga isto ao gerenciador de `hostdeck-ssh`, que
-/// reaproveita ou reabre a conexão do host.
+/// Where connections come from. The app layer wires this to the `hostdeck-ssh` manager, which
+/// reuses or reopens the host's connection.
 #[async_trait]
 pub trait RemoteProvider: Send + Sync {
     async fn channels(&self, host_id: &str) -> Result<Arc<dyn SshChannels>>;
 
-    /// Dados de conexão, se o host for FTP. `None` para os que usam SSH.
+    /// Connection data, if the host is FTP. `None` for those using SSH.
     async fn ftp(&self, _host_id: &str) -> Result<Option<FtpTarget>> {
         Ok(None)
     }
-    /// Quem aprova e guarda certificados de servidores FTPS.
+    /// Who approves and stores certificates of FTPS servers.
     fn ftp_delegate(&self) -> Result<Arc<dyn SshDelegate>> {
         Err(Error::internal("no certificate store"))
     }
-    /// Um host FTP passou a ter alguma conexão, ou perdeu a última.
+    /// An FTP host now has a connection, or lost its last one.
     fn ftp_changed(&self, _host_id: &str, _connected: bool) {}
 }
 
-/// Sem a extensão `limits`, 32 KiB é o que todo servidor aceita.
+/// Without the `limits` extension, 32 KiB is what every server accepts.
 const SAFE_CHUNK: u64 = 32 * 1024;
 const MAX_CHUNK: u64 = 256 * 1024;
 const REQUEST_TIMEOUT: u64 = 60;
-/// Uma sessão usa um núcleo no servidor; várias dividem a carga, mas o OpenSSH limita canais
-/// por conexão (`MaxSessions`, 10 por padrão) e os terminais usam os mesmos.
+/// A session uses one core on the server; several share the load, but OpenSSH limits channels per
+/// connection (`MaxSessions`, 10 by default) and terminals use the same ones.
 const TRANSFER_SESSIONS: usize = 4;
 
 pub(crate) struct SftpClient {
@@ -51,7 +51,7 @@ pub(crate) struct SftpClient {
     pub read_chunk: usize,
     pub write_chunk: usize,
     load: AtomicUsize,
-    // Mantém viva a conexão enquanto a sessão existir.
+    // Keeps the connection alive while the session exists.
     _channels: Arc<dyn SshChannels>,
 }
 
@@ -95,7 +95,7 @@ impl SftpClient {
         self.dead.load(Ordering::Relaxed)
     }
 
-    /// Traduz o erro e, se a sessão ficou inútil, deixa de reaproveitá-la.
+    /// Translates the error and, if the session became unusable, stops reusing it.
     pub fn error(&self, e: SftpError, path: &str) -> Error {
         let e = map(e, path);
         if matches!(e.code, ErrorCode::Network | ErrorCode::Timeout) {
@@ -104,8 +104,8 @@ impl SftpClient {
         e
     }
 
-    /// Abre um arquivo. Roda à parte para o servidor não ficar com o handle aberto se quem pediu
-    /// for cancelado antes da resposta.
+    /// Opens a file. Runs separately so that the server is not left with an open handle if the
+    /// caller is cancelled before the reply.
     pub async fn open_file(
         self: &Arc<Self>,
         path: &str,
@@ -138,7 +138,7 @@ impl SftpClient {
     }
 }
 
-/// Roda até o fim mesmo que quem espera seja cancelado.
+/// Runs to the end even if the waiter is cancelled.
 pub(crate) async fn spawned<T: Send + 'static>(
     work: impl Future<Output = Result<T>> + Send + 'static,
 ) -> Result<T> {
@@ -172,7 +172,7 @@ fn map(e: SftpError, path: &str) -> Error {
     Error::new(code, format!("{text}: {path}"))
 }
 
-/// Fecha o handle no servidor ao ser descartado.
+/// Closes the handle on the server when dropped.
 pub(crate) struct Handle {
     client: Arc<SftpClient>,
     pub id: Vec<u8>,
@@ -192,7 +192,7 @@ impl Handle {
         &self.client
     }
 
-    /// Alguns servidores só relatam falha de gravação (cota, disco cheio) ao fechar.
+    /// Some servers only report a write failure (quota, disk full) on close.
     pub async fn close(mut self, path: &str) -> Result<()> {
         self.open = false;
         match self.client.raw.close(self.id.clone()).await {
@@ -216,7 +216,7 @@ impl Drop for Handle {
     }
 }
 
-/// Marca a sessão como morta assim que o canal fecha, para não ser reaproveitada.
+/// Marks the session as dead as soon as the channel closes, so that it is not reused.
 struct Watched {
     stream: BoxStream,
     dead: Arc<AtomicBool>,
@@ -276,10 +276,10 @@ impl AsyncWrite for Watched {
 
 #[derive(Default)]
 struct Sessions {
-    /// Navegação: não disputa a fila de pedidos com as transferências.
+    /// Browsing: does not compete with transfers for the request queue.
     browse: Option<Arc<SftpClient>>,
     transfer: Vec<Arc<SftpClient>>,
-    /// Host FTP: um cliente só, que cuida das próprias conexões.
+    /// FTP host: a single client, which manages its own connections.
     ftp: Option<Arc<FtpClient>>,
 }
 
@@ -288,7 +288,7 @@ pub(crate) struct Pool {
     hosts: Mutex<HashMap<String, Arc<tokio::sync::Mutex<Sessions>>>>,
 }
 
-/// Uso de uma sessão por uma transferência; serve para distribuir a carga.
+/// Use of a session by a transfer; serves to distribute the load.
 pub(crate) struct Lease(Arc<SftpClient>);
 
 impl Drop for Lease {
@@ -314,7 +314,7 @@ impl Pool {
         SftpClient::open(self.provider.channels(host_id).await?).await
     }
 
-    /// Cliente do host, se ele for FTP.
+    /// The host's client, if it is FTP.
     async fn ftp(&self, host_id: &str, sessions: &mut Sessions) -> Result<Option<Endpoint>> {
         if let Some(client) = sessions.ftp.as_ref().filter(|c| !c.is_dead()) {
             return Ok(Some(Endpoint::Ftp(client.clone())));
@@ -367,7 +367,7 @@ impl Pool {
                     sessions.transfer.push(client.clone());
                     client
                 }
-                // Servidor no limite de canais: divide uma sessão que já existe.
+                // Server at its channel limit: share an existing session.
                 Err(e) => idlest
                     .or_else(|| sessions.browse.clone())
                     .filter(|c| !c.is_dead())
@@ -380,7 +380,7 @@ impl Pool {
         Ok((Endpoint::Remote(client.clone()), Some(Lease(client))))
     }
 
-    /// Fecha as sessões de transferência sem uso.
+    /// Closes unused transfer sessions.
     pub async fn release_idle(&self) {
         let hosts: Vec<_> = lock(&self.hosts).values().cloned().collect();
         for host in hosts {
@@ -396,7 +396,7 @@ impl Pool {
 
     pub fn forget(&self, host_id: &str) {
         let host = lock(&self.hosts).remove(host_id);
-        // Ocupado só durante a abertura; nesse caso, quem abre fica com a única referência.
+        // Busy only while opening; in that case the opener holds the only reference.
         if let Some(mut sessions) = host.as_ref().and_then(|h| h.try_lock().ok())
             && let Some(ftp) = sessions.ftp.take()
         {
@@ -405,7 +405,7 @@ impl Pool {
     }
 }
 
-/// Os dados protegidos continuam válidos mesmo se outra tarefa caiu com a trava.
+/// The protected data stays valid even if another task crashed holding the lock.
 pub(crate) fn lock<T: ?Sized>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }

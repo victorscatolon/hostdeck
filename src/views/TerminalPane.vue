@@ -50,7 +50,7 @@ const p = prefs.value;
 const term = new Terminal({
   allowProposedApi: true,
   convertEol: false,
-  // Piscar manteria a GPU acordada com o app parado.
+  // Blinking would keep the GPU awake with the app idle.
   cursorBlink: false,
   cursorInactiveStyle: "outline",
   scrollback: p.terminalScrollback,
@@ -74,12 +74,13 @@ function fontStack(family: string) {
   return `"${family.replace(/["\\]/g, "")}", "JetBrains Mono", ui-monospace, Consolas, monospace`;
 }
 function openLink(e: MouseEvent, uri: string) {
-  // Clique simples posiciona a seleção; abrir exige Ctrl/Cmd, e só http(s) sai do app.
+  // A simple click places the selection; opening requires Ctrl/Cmd, and only http(s) leaves the
+  // app.
   if (!(isMac ? e.metaKey : e.ctrlKey) || !/^https?:\/\//i.test(uri)) return;
   openUrl(uri).catch(ui.fail);
 }
 
-/** WebGL só com a aba visível: o navegador limita os contextos vivos (cerca de 16). */
+/** WebGL only with the tab visible: the browser limits live contexts (about 16). */
 function syncRenderer() {
   const want = props.visible && prefs.value.gpuAcceleration;
   if (!want) return releaseWebgl();
@@ -87,7 +88,7 @@ function syncRenderer() {
   try {
     const addon = new WebglAddon();
     addon.onContextLoss(() => {
-      // O xterm volta sozinho ao renderizador DOM quando o addon sai.
+      // xterm goes back to the DOM renderer by itself when the addon leaves.
       releaseWebgl();
     });
     term.loadAddon(addon);
@@ -102,7 +103,7 @@ function releaseWebgl() {
   webgl?.dispose();
   webgl = undefined;
   renderer.value = "dom";
-  // Libera na hora, sem esperar o coletor de lixo.
+  // Release at once, without waiting for the garbage collector.
   for (const c of canvases) c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
 }
 
@@ -231,7 +232,7 @@ function find(back = false, incremental = false) {
     if (back) search.findPrevious(query.value, findOptions());
     else search.findNext(query.value, { ...findOptions(), incremental });
   } catch {
-    // Expressão regular ainda incompleta.
+    // Regular expression still incomplete.
     matches.value = { index: -1, count: 0 };
   }
 }
@@ -280,7 +281,7 @@ watch(() => prefs.value, (v) => {
 watch([() => prefs.value.terminalTheme, () => prefs.dark], ([name, dark]) => (term.options.theme = terminalTheme(name, dark)));
 
 onMounted(async () => {
-  // Sem a fonte pronta o xterm mede a célula errada.
+  // Without the font ready, xterm measures the wrong cell.
   await document.fonts.load(`${p.terminalFontSize}px "${p.terminalFontFamily.replace(/["\\]/g, "")}"`).catch(() => []);
   if (gone || !box.value) return;
   term.loadAddon(fit);

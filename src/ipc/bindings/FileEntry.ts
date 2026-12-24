@@ -3,14 +3,14 @@ import type { FileKind } from "./FileKind";
 
 export type FileEntry = { name: string, path: string, kind: FileKind, 
 /**
- * Para symlinks: o destino é um diretório.
+ * For symlinks: the target is a directory.
  */
 targetIsDir: boolean, size: number, 
 /**
- * Milissegundos desde 1970.
+ * Milliseconds since 1970.
  */
 modified: number | null, 
 /**
- * Bits POSIX (0o7777); ausente no Windows local.
+ * POSIX bits (0o7777); absent on local Windows.
  */
 mode: number | null, owner: string | null, group: string | null, hidden: boolean, };

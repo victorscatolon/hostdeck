@@ -3,6 +3,6 @@ import type { DangerKind } from "./DangerKind";
 
 export type Danger = { kind: DangerKind, statement: string, 
 /**
- * Texto que o usuário precisa digitar para confirmar.
+ * Text the user must type to confirm.
  */
 confirm: string, };

@@ -6,7 +6,7 @@ use serde::Deserialize;
 use super::{SyncProvider, http};
 use crate::oauth::OAuthSession;
 
-/// OneDrive pela pasta do app no Microsoft Graph (`Files.ReadWrite.AppFolder`).
+/// OneDrive through the app folder in Microsoft Graph (`Files.ReadWrite.AppFolder`).
 pub struct OneDrive {
     session: OAuthSession,
     root: String,
@@ -32,7 +32,7 @@ impl OneDrive {
         }
     }
 
-    /// `approot:/pasta/nome:sufixo`, com os trechos digitados pelo usuário codificados.
+    /// `approot:/folder/name:suffix`, with the parts typed by the user encoded.
     fn url(&self, name: Option<&str>, suffix: &str) -> Result<Url> {
         let invalid = |_| Error::invalid("invalid OneDrive address");
         let mut url = Url::parse(&self.session.endpoints().api).map_err(invalid)?;
@@ -87,7 +87,7 @@ impl SyncProvider for OneDrive {
 
     async fn get(&self, name: &str) -> Result<Vec<u8>> {
         let url = self.url(Some(name), "content")?;
-        // Responde com redirecionamento; o reqwest descarta o token ao mudar de host.
+        // Answers with a redirect; reqwest drops the token when the host changes.
         http::bytes(http::send(&self.session, |c, t| c.get(url.clone()).bearer_auth(t)).await?)
             .await
     }
@@ -103,7 +103,7 @@ impl SyncProvider for OneDrive {
             let response =
                 match http::send(&self.session, |c, t| c.get(url.clone()).bearer_auth(t)).await {
                     Ok(r) => r,
-                    // A pasta só nasce no primeiro envio.
+                    // The folder only comes into being on the first upload.
                     Err(e) if e.code == ErrorCode::NotFound => return Ok(names),
                     Err(e) => return Err(e),
                 };
@@ -119,7 +119,7 @@ impl SyncProvider for OneDrive {
             };
             url = Url::parse(&next)
                 .ok()
-                // O token não pode ir para outro servidor.
+                // The token must not go to another server.
                 .filter(|u| u.origin() == origin)
                 .ok_or_else(|| Error::new(ErrorCode::Network, "unexpected answer from storage"))?;
         }

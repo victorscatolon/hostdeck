@@ -3,6 +3,6 @@ import type { SyncPhase } from "./SyncPhase";
 
 export type SyncStatus = { phase: SyncPhase, 
 /**
- * Descrição sem segredos do provedor atual.
+ * Description of the current provider, without secrets.
  */
 provider: string | null, lastSync: number | null, pendingOps: number, includeSecrets: boolean, };

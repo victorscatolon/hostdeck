@@ -3,7 +3,7 @@ import type { JobProgress } from "@/ipc/bindings/JobProgress";
 import { opCancel } from "@/ipc/commands";
 import { useSubmit } from "./use-form";
 
-/** Operação longa com progresso e cancelamento por `opId`. */
+/** Long operation with progress and cancellation by `opId`. */
 export function useJob() {
   const { busy, error, submit } = useSubmit();
   const progress = ref<JobProgress | null>(null);

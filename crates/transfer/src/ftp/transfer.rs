@@ -1,4 +1,4 @@
-//! Leitura e gravação de arquivos, sempre em sequência: é o que o protocolo permite.
+//! Reading and writing files, always sequentially: that is what the protocol allows.
 use super::conn::{REPLY_TIMEOUT, Stream};
 use super::{FtpClient, Lease, Use, ambiguous, split, timed_out};
 use crate::endpoint::{Attrs, Meta, exists_error};
@@ -14,15 +14,15 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
 
 const CHUNK: usize = 256 * 1024;
-/// Espera pelo desfecho de algo que já terminou ou falhou.
+/// Wait for the outcome of something that already finished or failed.
 const SHORT: Duration = Duration::from_secs(10);
 
 fn lost(e: &io::Error) -> Error {
     Error::new(ErrorCode::Network, format!("data connection lost: {e}"))
 }
 
-/// Acrescenta a `out` o que chegar; 0 no fim. Muitos servidores fecham o TLS sem avisar: quem diz
-/// se a transferência foi inteira é a resposta na conexão de controle.
+/// Appends to `out` whatever arrives; 0 at the end. Many servers close TLS without notice: what
+/// tells whether the transfer was complete is the reply on the control connection.
 pub async fn receive(stream: &mut Stream, out: &mut Vec<u8>) -> Result<usize> {
     if out.capacity() - out.len() < 16 * 1024 {
         out.reserve(64 * 1024);
@@ -35,7 +35,7 @@ pub async fn receive(stream: &mut Stream, out: &mut Vec<u8>) -> Result<usize> {
     }
 }
 
-/// Arquivo aberto para leitura. A conexão só é tomada no primeiro pedido.
+/// File open for reading. The connection is only taken on the first request.
 pub(crate) struct Download {
     client: Arc<FtpClient>,
     path: String,
@@ -45,20 +45,20 @@ pub(crate) struct Download {
 #[derive(Default)]
 struct State {
     running: Option<Running>,
-    /// Onde o arquivo acabou, se já se chegou lá.
+    /// Where the file ended, if that has been reached.
     end: Option<u64>,
 }
 
 struct Running {
-    // Antes da conexão, para que o canal de dados feche primeiro.
+    // Before the connection, so that the data channel closes first.
     stream: Stream,
     lease: Lease,
     at: u64,
 }
 
 impl Running {
-    /// Lido até o tamanho esperado, falta só o servidor confirmar o fim, e a conexão serve para o
-    /// próximo arquivo. Se ainda há conteúdo, é mais simples fechá-la.
+    /// Once read up to the expected size, only the server's confirmation of the end is missing, and
+    /// the connection can serve the next file. If there is content left, closing it is simpler.
     async fn release(self) {
         let Self {
             mut stream,
@@ -96,7 +96,7 @@ impl Download {
         CHUNK
     }
 
-    /// Consulta o servidor de novo; encerra a leitura em andamento.
+    /// Queries the server again; ends the read in progress.
     pub async fn meta(&self) -> Result<Meta> {
         let old = std::mem::take(&mut *self.state.lock().await);
         if let Some(running) = old.running {
@@ -122,7 +122,7 @@ impl Download {
             lease,
             at: from,
         };
-        // Servidor que não recomeça do meio: passa de novo pelo que já foi lido.
+        // Server that cannot restart midway: go again through what was already read.
         let mut skipped = Vec::new();
         while running.at < offset {
             skipped.clear();
@@ -136,13 +136,13 @@ impl Download {
         Ok(running)
     }
 
-    /// Lê `len` bytes; menos que isso só no fim do arquivo.
+    /// Reads `len` bytes; fewer only at the end of the file.
     pub async fn read(&self, offset: u64, len: usize) -> Result<Vec<u8>> {
         let mut state = self.state.lock().await;
         if state.end.is_some_and(|end| offset >= end) {
             return Ok(Vec::new());
         }
-        // Retirado durante o uso: se esta leitura for cancelada, a conexão é fechada.
+        // Taken out during use: if this read is cancelled, the connection is closed.
         let current = state.running.take().filter(|r| r.at == offset);
         let mut running = match current {
             Some(running) => running,
@@ -192,7 +192,7 @@ enum Message {
     Finish(Attrs, oneshot::Sender<Result<()>>),
 }
 
-/// Arquivo em gravação. Descartar sem `finish` interrompe o envio.
+/// File being written. Dropping it without `finish` aborts the upload.
 pub(crate) struct Upload {
     messages: mpsc::UnboundedSender<Message>,
     end: Mutex<u64>,
@@ -211,7 +211,7 @@ struct Sender {
 }
 
 impl Upload {
-    /// Já abre o arquivo, vazio, para que uma recusa apareça aqui.
+    /// Opens the file right away, empty, so that a refusal shows up here.
     pub async fn create(client: &Arc<FtpClient>, path: &str, new: bool) -> Result<Self> {
         if new && client.probe(path).await?.is_some() {
             return Err(exists_error(path));
@@ -225,7 +225,7 @@ impl Upload {
         Ok(Self::run(sender))
     }
 
-    /// Continua um arquivo existente a partir de onde vier a primeira gravação.
+    /// Continues an existing file from wherever the first write comes.
     pub fn resume(client: &Arc<FtpClient>, path: &str) -> Self {
         Self::run(Sender {
             client: client.clone(),
@@ -235,7 +235,7 @@ impl Upload {
     }
 
     fn run(mut sender: Sender) -> Self {
-        // O tamanho da fila é limitado por quem copia, que espera as confirmações.
+        // The queue size is bounded by the copier, which waits for the acknowledgements.
         let (messages, mut inbox) = mpsc::unbounded_channel();
         tokio::spawn(async move {
             let mut failed: Option<Error> = None;
@@ -271,7 +271,7 @@ impl Upload {
         message: impl FnOnce(oneshot::Sender<Result<()>>) -> Message,
     ) -> impl Future<Output = Result<()>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
-        // Sem quem receba, `answer` falha logo abaixo.
+        // With no receiver, `answer` fails just below.
         let _ = self.messages.send(message(reply));
         async move {
             let stopped = |_| Error::internal("upload task stopped");
@@ -288,7 +288,7 @@ impl Upload {
         self.send(move |reply| Message::Data(offset, data, reply))
     }
 
-    /// Até onde se gravou; `finish` confere com o servidor.
+    /// How far it was written; `finish` checks with the server.
     pub fn meta(&self) -> Meta {
         Meta {
             kind: FileKind::File,
@@ -327,7 +327,8 @@ impl Sender {
             return e;
         }
         if offset > 0 {
-            // Não aceita continuar envios. Como falha de rede, a fila repete, do início.
+            // Does not accept continuing uploads. As a network failure, the queue retries from the
+            // start.
             self.client
                 .no_resume
                 .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -365,7 +366,7 @@ impl Sender {
         }
     }
 
-    /// O servidor cortou os dados: o motivo (disco cheio, cota) vem na conexão de controle.
+    /// The server cut the data: the reason (disk full, quota) comes on the control connection.
     async fn reason(&mut self, e: Error) -> Error {
         let Some(Sending { mut lease, .. }) = self.sending.take() else {
             return e;
@@ -400,7 +401,7 @@ impl Sender {
         else {
             return Ok(());
         };
-        // Espera o servidor fechar o lado dele: fechar antes pode descartar o fim do envio.
+        // Waits for the server to close its side: closing earlier can drop the end of the upload.
         let mut stream = stream;
         let mut rest = Vec::new();
         let _ = timeout(SHORT, receive(&mut stream, &mut rest)).await;
@@ -417,7 +418,8 @@ impl Sender {
                 format!("server stored {} bytes, expected {at}", size.text.trim()),
             ));
         }
-        // Cada um por si: a recusa de um não impede o outro nem invalida o conteúdo.
+        // Each on its own: the refusal of one neither prevents the other nor invalidates the
+        // content.
         for attrs in [
             Attrs {
                 mode: attrs.mode,

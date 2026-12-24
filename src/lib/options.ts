@@ -7,7 +7,7 @@ import { flatten, buildForest } from "./tree";
 
 const ENVS: Environment[] = ["none", "dev", "staging", "production"];
 export const envOptions = () => computed(() => ENVS.map((value) => ({ value, label: t(`env.${value}`) })));
-/** Só os hosts SSH: são eles que servem de salto, túnel e destino de comandos. */
+/** Only SSH hosts: they are the ones that serve as jump, tunnel and command target. */
 export function hostOptions(exclude: () => string[] = () => []) {
   const entities = useEntities();
   return computed(() =>

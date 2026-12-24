@@ -6,7 +6,7 @@ import { preferencesGet, preferencesSet } from "@/ipc/commands";
 import { defaultPreferences } from "@/lib/defaults";
 import { setNativeTheme } from "@/lib/window";
 
-/** Tema e idioma ficam também fora do cofre: a tela de desbloqueio precisa deles. */
+/** Theme and language are also kept outside the vault: the unlock screen needs them. */
 const CACHE = "ui.look";
 
 function cachedLook(): Partial<Preferences> {
@@ -42,7 +42,7 @@ export const usePrefs = defineStore("prefs", () => {
     value.value = await preferencesGet();
     cache();
   }
-  /** Aplica na hora e desfaz se o núcleo recusar. */
+  /** Applies at once and undoes it if the core refuses. */
   async function update(patch: Partial<Preferences>) {
     const before = value.value;
     value.value = { ...before, ...patch };

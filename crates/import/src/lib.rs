@@ -1,4 +1,5 @@
-//! Traz hosts do WinSCP e bancos do DBeaver. As senhas vão do arquivo direto para o cofre.
+//! Brings in hosts from WinSCP and databases from DBeaver. Passwords go straight from the file to
+//! the vault.
 mod apply;
 mod dbeaver;
 mod winscp;
@@ -11,7 +12,8 @@ use hostdeck_core::{Error, Result, Secret};
 use hostdeck_store::Store;
 use std::path::{Path, PathBuf};
 
-/// `path` ausente procura no local padrão do programa; sem nada lá, devolve `NotFound`.
+/// A missing `path` searches the program's default location; with nothing there, returns
+/// `NotFound`.
 pub async fn preview(
     store: &Store,
     source: ImportSource,
@@ -26,7 +28,7 @@ pub async fn preview(
     })
 }
 
-/// Cria os cadastros escolhidos, com as pastas, os hosts de salto e os segredos deles.
+/// Creates the chosen records, with their folders, jump hosts and secrets.
 pub async fn run(
     store: &Store,
     source: ImportSource,
@@ -55,7 +57,7 @@ fn read_file(path: &Path) -> Result<Vec<u8>> {
     std::fs::read(path).map_err(|e| Error::from(e).with_detail(path.display().to_string()))
 }
 
-/// Acesso a um servidor SSH, seja destino, salto ou túnel.
+/// Access to an SSH server, whether destination, jump or tunnel.
 #[derive(Debug, Default)]
 struct Login {
     address: String,
@@ -95,7 +97,7 @@ struct DbDraft {
 enum Draft {
     Host(HostDraft),
     Database(Box<DbDraft>),
-    /// Protocolo ou driver sem suporte.
+    /// Unsupported protocol or driver.
     Unsupported {
         kind: String,
         target: String,
@@ -107,7 +109,7 @@ struct Item {
     id: String,
     name: String,
     folder: Vec<String>,
-    /// Do mais próximo ao mais distante. Num banco, o último é o host do túnel.
+    /// From the nearest to the farthest. For a database, the last one is the tunnel's host.
     jumps: Vec<Login>,
     password: ImportPassword,
     ignored: Vec<String>,
@@ -163,7 +165,7 @@ fn database_label(c: &DbConnection) -> String {
     format!("{user}{}:{}{database}", c.address, c.port)
 }
 
-/// Ausente e vazia são a mesma coisa nos dois programas.
+/// Missing and empty mean the same in both programs.
 fn filled(secret: Option<Secret>) -> Option<Secret> {
     secret.filter(|s| !s.is_empty())
 }

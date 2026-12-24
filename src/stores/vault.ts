@@ -8,7 +8,7 @@ import { toAppError } from "@/lib/errors";
 export const useVault = defineStore("vault", () => {
   const status = ref<VaultStatus | null>(null);
   const loadError = ref<AppError | null>(null);
-  /** Kit recém-gerado: mantém a tela do cofre até o usuário confirmar que guardou. */
+  /** Newly generated kit: keeps the vault screen until the user confirms having stored it. */
   const pendingKit = ref<string | null>(null);
   const ready = computed(() => status.value?.state === "unlocked" && pendingKit.value === null);
 
@@ -45,7 +45,7 @@ export const useVault = defineStore("vault", () => {
     await refresh();
   }
 
-  /** Atividade do usuário adia o bloqueio automático; no máximo uma chamada a cada 15 s. */
+  /** User activity postpones the automatic lock; at most one call every 15 s. */
   let lastTouch = 0;
   function touch() {
     const now = Date.now();

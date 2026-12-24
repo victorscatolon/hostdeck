@@ -10,7 +10,7 @@ workspace = true
 
 [features]
 default = ["local-terminal"]
-# Desligue no mobile, onde não há shell local.
+# Turn off on mobile, where there is no local shell.
 local-terminal = ["dep:portable-pty"]
 
 [dependencies]

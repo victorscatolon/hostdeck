@@ -1,5 +1,5 @@
-//! Dump e restauração com as ferramentas do próprio banco, no servidor (SSH) ou locais, e por
-//! `VACUUM INTO` no SQLite.
+//! Dump and restore with the database's own tools, on the server (SSH) or local, and through
+//! `VACUUM INTO` in SQLite.
 use crate::driver::{Conn, Interrupt, exec, scalar, sqlite};
 use crate::export::{PendingFile, Progress};
 use hostdeck_core::db::{DbTarget, JobProgress};
@@ -18,10 +18,10 @@ use tokio_util::sync::CancellationToken;
 
 const CHUNK: usize = 128 * 1024;
 const STDERR_LIMIT: usize = 64 * 1024;
-/// Só a preparação tem prazo; o trabalho em si dura o que durar.
+/// Only the preparation has a deadline; the work itself takes as long as it takes.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Executa as ferramentas no servidor, por SSH, com o endereço do banco visto de lá.
+/// Runs the tools on the server, over SSH, with the database address as seen from there.
 #[derive(Clone)]
 pub struct RemoteTools {
     pub ssh: Arc<dyn SshChannels>,
@@ -40,12 +40,12 @@ struct Process {
     stdout: Box<dyn AsyncRead + Unpin + Send>,
     stderr: Box<dyn AsyncRead + Unpin + Send>,
     exit: oneshot::Receiver<Option<u32>>,
-    /// Encerra o processo local ao ser descartado.
+    /// Ends the local process when dropped.
     kill: Option<tokio_util::sync::DropGuard>,
 }
 
-/// Fim de um processo cuja transferência falhou: se ele mesmo encerrou, o que importa é o que
-/// disse; se continua vivo, nada mais virá e ele é encerrado.
+/// End of a process whose transfer failed: if it ended by itself, what matters is what it said; if
+/// it is still alive, nothing else will come and it is terminated.
 async fn exit_or_kill(
     exit: &mut oneshot::Receiver<Option<u32>>,
     kill: &mut Option<tokio_util::sync::DropGuard>,
@@ -56,7 +56,8 @@ async fn exit_or_kill(
         .ok()
         .map(|e| e.unwrap_or(None));
     if ended.is_none() && kill.take().is_some() {
-        // Só depois de morto a entrada pode fechar: o cliente executaria a instrução pela metade.
+        // The input can only close after it is dead: the client would run the half-received
+        // statement.
         let _ = timeout(Duration::from_secs(10), exit).await;
     }
     ended
@@ -64,7 +65,7 @@ async fn exit_or_kill(
 
 const GRACE: Duration = Duration::from_secs(5);
 
-/// Grava o banco em `path` (SQL em texto; no SQLite, um arquivo de banco compactado).
+/// Writes the database to `path` (SQL text; in SQLite, a compacted database file).
 pub async fn dump(
     target: &DbTarget,
     remote: Option<&RemoteTools>,
@@ -121,7 +122,7 @@ pub async fn dump(
     Ok(())
 }
 
-/// Restaura `path` no banco do destino. Tabelas existentes no dump são substituídas.
+/// Restores `path` into the target database. Existing tables that are in the dump are replaced.
 pub async fn restore(
     target: &DbTarget,
     remote: Option<&RemoteTools>,
@@ -171,7 +172,7 @@ pub async fn restore(
         stdin.shutdown().await?;
         Ok::<(), Error>(())
     });
-    // `None`: a ferramenta encerrou antes de receber tudo.
+    // `None`: the tool ended before receiving everything.
     let fed = tokio::select! {
         biased;
         () = cancel.cancelled() => Some(Err(cancelled_restore(target.driver))),
@@ -214,14 +215,14 @@ pub async fn restore(
 
 fn cancelled_restore(driver: DbDriver) -> Error {
     let message = match driver {
-        // O DDL do MySQL confirma a transação a cada comando.
+        // MySQL's DDL commits the transaction on every command.
         DbDriver::Mysql => "restore cancelled; what was already restored stays in the database",
         _ => "restore cancelled; nothing was changed",
     };
     Error::new(ErrorCode::Cancelled, message)
 }
 
-/// O `mariadb-dump` abre com um comando que só o cliente do MariaDB entende.
+/// `mariadb-dump` starts with a command only the MariaDB client understands.
 fn strip_sandbox_line(chunk: &[u8]) -> &[u8] {
     if chunk.starts_with(b"/*M!999999\\- enable the sandbox mode")
         || chunk.starts_with(b"/*!999999\\- enable the sandbox mode")
@@ -246,7 +247,7 @@ async fn wait_exit(
     }
 }
 
-/// Guarda o fim da saída de erro e consome o resto, para a ferramenta não travar.
+/// Keeps the end of the error output and consumes the rest, so that the tool does not hang.
 async fn collect_errors(mut stderr: Box<dyn AsyncRead + Unpin + Send>) -> Vec<u8> {
     let mut kept = Vec::new();
     let mut buffer = vec![0; 8192];
@@ -266,7 +267,7 @@ fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
-/// Valor em um arquivo de opções do MySQL.
+/// Value in a MySQL option file.
 fn option_value(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
@@ -277,7 +278,7 @@ struct Tool {
     task: Task,
     driver: DbDriver,
     password: Secret,
-    /// O que vai à frente na entrada do script remoto: credenciais e CA, nunca em argumentos.
+    /// What goes first into the remote script's input: credentials and CA, never in arguments.
     preamble: Secret,
     place: Place,
 }
@@ -291,7 +292,7 @@ enum Place {
         program: PathBuf,
         args: Vec<String>,
         env: Vec<(&'static str, Secret)>,
-        /// Arquivo de opções (0600), apagado junto com `Tool`.
+        /// Option file (0600), deleted together with `Tool`.
         _options: Option<tempfile::NamedTempFile>,
     },
 }
@@ -303,7 +304,7 @@ impl Tool {
         task: Task,
         cancel: &CancellationToken,
     ) -> Result<Self> {
-        // Também recusa a combinação de TLS que não verificaria nada.
+        // Also refuses the TLS combination that would verify nothing.
         crate::driver::tls_name(target)?;
         let database = target.database.as_deref().filter(|d| !d.is_empty());
         let database = database.ok_or_else(|| {
@@ -439,14 +440,14 @@ impl Tool {
         }
     }
 
-    /// O que vai antes e depois do arquivo na restauração.
+    /// What goes before and after the file in the restore.
     fn wrapping(&self) -> (&'static str, &'static str) {
         match (self.task, self.driver, &self.place) {
             (Task::Dump, ..) => ("", ""),
-            // Sem o COMMIT, que só vai depois do último byte, uma queda desfaz tudo. Com
-            // `--single-transaction` o psql confirmaria no fim prematuro da entrada.
+            // Without the COMMIT, which only goes after the last byte, a drop undoes everything.
+            // With `--single-transaction`, psql would commit at the premature end of the input.
             (_, DbDriver::Postgres, _) => ("BEGIN;\n", "\nCOMMIT;\n"),
-            // Sai antes do texto inválido que o script remoto acrescenta.
+            // Goes out before the invalid text the remote script appends.
             (_, _, Place::Remote { .. }) => ("", "\n;\n\\q\n"),
             _ => ("", ""),
         }
@@ -533,7 +534,7 @@ async fn probe_remote(r: &RemoteTools, names: &[&str]) -> Result<(String, String
     Ok((name.to_owned(), version.to_owned()))
 }
 
-/// Pastas de instalação que costumam ficar fora do PATH.
+/// Installation folders that are often missing from PATH.
 fn tool_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).collect())
@@ -564,7 +565,7 @@ fn tool_dirs() -> Vec<PathBuf> {
                 })
                 .map(|e| e.path().join("bin"))
                 .collect();
-            // A versão mais nova entende servidores antigos; o contrário não vale.
+            // The newest version understands old servers; the reverse does not hold.
             found.sort();
             dirs.extend(found.into_iter().rev());
         }
@@ -615,10 +616,10 @@ impl Connection<'_> {
         );
         o.push_str(match (mariadb, self.target.tls) {
             (true, TlsMode::Disabled) => "skip-ssl\n",
-            // Sem isto o cliente 11.4+ recusa o certificado que o próprio MySQL gera.
+            // Without this, client 11.4+ refuses the certificate MySQL itself generates.
             (true, TlsMode::Preferred) => "skip-ssl-verify-server-cert\n",
             (true, TlsMode::Required) => "ssl\nskip-ssl-verify-server-cert\n",
-            // O cliente do MariaDB não separa CA de nome: verifica os dois, nunca menos.
+            // The MariaDB client does not separate CA from name: verify both, never less.
             (true, TlsMode::VerifyCa | TlsMode::VerifyFull) => "ssl\nssl-verify-server-cert\n",
             (false, TlsMode::Disabled) => "ssl-mode=DISABLED\n",
             (false, TlsMode::Preferred) => "ssl-mode=PREFERRED\n",
@@ -644,7 +645,7 @@ impl Connection<'_> {
                 a.push(o.into());
             }
             if !mariadb {
-                // O GTID amarraria o dump à replicação do servidor de origem.
+                // The GTID would tie the dump to the source server's replication.
                 a.push("--set-gtid-purged=OFF".into());
                 a.push("--loose-column-statistics=0".into());
             }
@@ -674,7 +675,7 @@ impl Connection<'_> {
         ];
         match (ca, self.target.tls) {
             (Some(p), _) => env.push(("PGSSLROOTCERT", p.to_owned())),
-            // Autoridades públicas (libpq 16+); versões antigas falham em vez de aceitar.
+            // Public authorities (libpq 16+); old versions fail instead of accepting.
             (None, TlsMode::VerifyFull) => env.push(("PGSSLROOTCERT", "system".to_owned())),
             _ => {}
         }
@@ -703,7 +704,7 @@ impl Connection<'_> {
         list.iter().map(|s| (*s).to_owned()).collect()
     }
 
-    /// Entrada inicial e script `sh`. Os segredos chegam pela entrada padrão, em seções.
+    /// Initial input and `sh` script. The secrets arrive through standard input, in sections.
     async fn remote(&self, name: &str, task: Task, mariadb: bool) -> Result<(Secret, String)> {
         let mark = format!("HOSTDECK-{}", new_id());
         let ca = match &self.ca {
@@ -728,7 +729,7 @@ impl Connection<'_> {
         if mysql {
             s.push_str("section > \"$d/options\" && section > \"$d/ca\" || exit 1\n");
         } else {
-            // A senha fica só no ambiente do processo, nunca em disco.
+            // The password stays only in the process environment, never on disk.
             s.push_str("p=$(section) && section > \"$d/ca\" || exit 1\n");
             if !self.password.is_empty() {
                 s.push_str("PGPASSWORD=$p; export PGPASSWORD\n");
@@ -744,7 +745,7 @@ impl Connection<'_> {
         }
         let mut command = name.to_owned();
         if mysql {
-            // `--defaults-file` ignora o ~/.my.cnf do servidor, que teria precedência.
+            // `--defaults-file` ignores the server's ~/.my.cnf, which would take precedence.
             command.push_str(" --defaults-file=\"$d/options\"");
             if has_ca {
                 command.push_str(" --ssl-ca=\"$d/ca\"");
@@ -760,8 +761,8 @@ impl Connection<'_> {
         }
         match (task, mysql) {
             (Task::Dump, _) => s.push_str(&format!("{command} </dev/null\n")),
-            // Se a conexão cair no meio de um comando, o cliente executaria o pedaço recebido
-            // (um DELETE sem o WHERE); o texto inválido no fim impede isso.
+            // If the connection dropped in the middle of a command, the client would run the piece
+            // received (a DELETE without its WHERE); the invalid text at the end prevents that.
             (Task::Restore, true) => {
                 s.push_str(&format!("{{ cat; printf '\\n) )\\n'; }} | {command}\n"))
             }
@@ -772,7 +773,7 @@ impl Connection<'_> {
 
     fn local(&self, program: &str, task: Task, mariadb: bool) -> Result<Place> {
         if self.target.driver == DbDriver::Mysql {
-            // Criado com 0600; no Windows herda a pasta temporária do próprio usuário.
+            // Created with 0600; on Windows it inherits the user's own temporary folder.
             let mut file = tempfile::Builder::new()
                 .prefix("hostdeck-")
                 .suffix(".cnf")
@@ -810,7 +811,7 @@ fn sqlite_path(target: &DbTarget) -> Result<PathBuf> {
         .ok_or_else(|| Error::invalid("SQLite connection without a file path"))
 }
 
-/// Cópia consistente e compacta de `from` em `to`, mesmo com o banco em uso.
+/// Consistent, compacted copy of `from` into `to`, even with the database in use.
 async fn vacuum_into(
     from: &Path,
     to: &Path,
@@ -854,7 +855,7 @@ fn temp_beside(path: &Path) -> Result<tempfile::TempPath> {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    // O VACUUM INTO aceita um arquivo existente desde que vazio.
+    // VACUUM INTO accepts an existing file as long as it is empty.
     Ok(tempfile::Builder::new()
         .prefix(".hostdeck-")
         .suffix(".part")
@@ -946,7 +947,8 @@ async fn sqlite_restore(
     Ok(())
 }
 
-/// Garante que ninguém usa o banco e que não sobra um `-wal`, que corromperia o novo arquivo.
+/// Ensures nobody is using the database and no `-wal` is left over, which would corrupt the new
+/// file.
 async fn release_database(conn: &mut dyn Conn, wal: bool) -> Result<()> {
     let in_use = || {
         Error::new(
@@ -958,7 +960,7 @@ async fn release_database(conn: &mut dyn Conn, wal: bool) -> Result<()> {
         exec(conn, "PRAGMA wal_checkpoint(TRUNCATE)")
             .await
             .map_err(|_| in_use())?;
-        // Sair do WAL exige ser a única conexão.
+        // Leaving WAL requires being the only connection.
         if scalar(conn, "PRAGMA journal_mode = DELETE")
             .await
             .map_err(|_| in_use())?
@@ -1056,13 +1058,13 @@ mod tests {
             .unwrap_err();
         assert_eq!(e.message, "pg_dump failed with code 1: oops ***");
         assert_eq!(tool.check(None, b"").unwrap_err().code, ErrorCode::Network);
-        assert!(tool.check(Some(0), b"aviso").is_ok());
+        assert!(tool.check(Some(0), b"warning").is_ok());
     }
 
     #[tokio::test]
     async fn missing_tool_is_a_clear_error() {
-        let e = probe_local(&["hostdeck-inexistente"]).await.unwrap_err();
+        let e = probe_local(&["hostdeck-missing"]).await.unwrap_err();
         assert_eq!(e.code, ErrorCode::NotFound);
-        assert!(e.message.contains("hostdeck-inexistente"));
+        assert!(e.message.contains("hostdeck-missing"));
     }
 }

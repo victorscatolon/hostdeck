@@ -15,9 +15,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Conferir a configuração do atualizador
+      - name: Check the updater configuration
         shell: bash
-        run: "! grep -n PREENCHER_ src-tauri/tauri.release.conf.json"
+        run: "! grep -n FILL_IN_ src-tauri/tauri.release.conf.json"
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libdbus-1-dev patchelf
       - uses: pnpm/action-setup@v4
@@ -27,7 +27,7 @@ jobs:
       - if: runner.os == 'macOS'
         run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
       - run: pnpm install --frozen-lockfile
-      # Sem os segredos o build falha: um release sem assinatura quebraria a atualização automática.
+      # Without the secrets the build fails: an unsigned release would break automatic updates.
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,5 +1,5 @@
-//! Motor de sincronização. Cada passo pode ser interrompido e repetido: o que já foi feito é
-//! reconhecido pelo estado salvo no banco e pelos objetos no storage.
+//! Synchronization engine. Every step can be interrupted and repeated: what was already done is
+//! recognised from the state saved in the database and from the objects in the storage.
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures::stream::BoxStream;
@@ -27,13 +27,13 @@ const INFLIGHT: &str = "sync.inflight";
 const ROTATION: &str = "sync.rotation";
 const REMOVALS: &str = "sync.removals";
 
-/// Objetos baixados ao mesmo tempo de um log.
+/// Objects downloaded at the same time from a log.
 const PARALLEL: usize = 8;
-/// Vezes que a lista é refeita quando uma compactação alheia apaga objetos durante a leitura.
+/// Times the listing is redone when someone else's compaction deletes objects during the read.
 const RELIST: usize = 5;
 const INFO_INTERVAL_MS: u64 = 60 * 60 * 1000;
 
-/// Constrói o provedor a partir da configuração. O app usa [`crate::Providers`].
+/// Builds the provider from the configuration. The app uses [`crate::Providers`].
 #[async_trait]
 pub trait ProviderFactory: Send + Sync {
     async fn open(&self, config: &SyncProviderConfig) -> Result<Arc<dyn SyncProvider>>;
@@ -41,14 +41,14 @@ pub trait ProviderFactory: Send + Sync {
 
 #[derive(Debug, Clone)]
 pub struct SyncOptions {
-    /// Nome deste dispositivo na lista de dispositivos (só visível a quem tem a chave).
+    /// Name of this device in the device list (only visible to whoever has the key).
     pub device_name: String,
     pub platform: String,
-    /// Itens no log próprio que disparam a compactação.
+    /// Items in our own log that trigger the compaction.
     pub compact_after: usize,
-    /// Tamanho aproximado de cada objeto, antes de comprimir.
+    /// Approximate size of each object, before compression.
     pub batch_bytes: usize,
-    /// Limite de cada operação no provedor.
+    /// Time limit of each operation at the provider.
     pub timeout: Duration,
 }
 
@@ -66,7 +66,7 @@ impl SyncOptions {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SyncReport {
-    /// Objetos enviados e recebidos.
+    /// Objects sent and received.
     pub sent: usize,
     pub received: usize,
 }
@@ -91,25 +91,25 @@ impl<'de> Deserialize<'de> for SyncKey {
     }
 }
 
-/// Vínculo deste dispositivo com um repositório. Fica cifrado no banco local.
+/// This device's attachment to a repository. Kept encrypted in the local database.
 #[derive(Clone, Serialize, Deserialize)]
 struct Attachment {
     config: SavedSyncConfig,
-    /// Muda a cada troca de chave ou de provedor; separa os objetos de uma chave dos de outra.
+    /// Changes with every key or provider change; separates one key's objects from another's.
     epoch: String,
     key: SyncKey,
-    /// Prefixo em que só este dispositivo escreve. Novo a cada vínculo.
+    /// Prefix only this device writes to. New on every attachment.
     stream: String,
     next_seq: u64,
-    /// `last_seen` publicado por último.
+    /// Last `last_seen` published.
     info_at: Option<u64>,
-    /// Metadados já verificados.
+    /// Metadata already verified.
     meta_name: String,
-    /// Envelope da senha local já publicado (ou o que valia ao entrar): se mudar, a senha
-    /// mestra foi trocada aqui e os metadados precisam ser refeitos.
+    /// Envelope of the local password already published (or the one in force when joining): if it
+    /// changes, the master password was changed here and the metadata must be rebuilt.
     slot: PasswordSlot,
     last_sync: Option<u64>,
-    /// Épocas substituídas por este dispositivo, a apagar do storage.
+    /// Epochs replaced by this device, to be deleted from the storage.
     #[serde(default)]
     old_epochs: Vec<String>,
 }
@@ -125,8 +125,8 @@ impl Attachment {
     }
 }
 
-/// Lote já cifrado, salvo antes do envio: depois de uma queda, a nova tentativa manda
-/// exatamente os mesmos bytes no mesmo nome.
+/// Batch already encrypted, saved before sending: after a crash, the retry sends exactly the same
+/// bytes under the same name.
 #[derive(Serialize, Deserialize)]
 struct Inflight {
     stream: String,
@@ -135,10 +135,10 @@ struct Inflight {
     data: String,
 }
 
-/// Objetos presentes no storage.
+/// Objects present in the storage.
 #[derive(Default)]
 struct Listing {
-    /// Do mais novo para o mais antigo.
+    /// From the newest to the oldest.
     metas: Vec<(u64, String)>,
     epochs: BTreeMap<String, BTreeMap<String, Stream>>,
 }
@@ -146,14 +146,14 @@ struct Listing {
 #[derive(Default)]
 struct Stream {
     logs: BTreeMap<u64, String>,
-    /// (seq, id) -> partes presentes e total esperado.
+    /// (seq, id) -> parts present and total expected.
     snapshots: BTreeMap<(u64, String), (BTreeMap<u32, String>, u32)>,
     infos: BTreeMap<u64, String>,
     removed: Vec<String>,
 }
 
 impl Stream {
-    /// Snapshots com todas as partes presentes, do mais novo para o mais antigo.
+    /// Snapshots with all parts present, from the newest to the oldest.
     fn complete_snapshots(&self) -> impl Iterator<Item = (u64, Vec<&str>)> {
         self.snapshots
             .iter()
@@ -231,7 +231,7 @@ impl Listing {
     }
 }
 
-/// Limita o tempo de cada operação, qualquer que seja o provedor.
+/// Bounds the time of each operation, whatever the provider.
 struct Timed {
     inner: Arc<dyn SyncProvider>,
     limit: Duration,
@@ -266,20 +266,20 @@ struct Inner {
     factory: Arc<dyn ProviderFactory>,
     options: SyncOptions,
     status: watch::Sender<SyncStatus>,
-    /// Uma operação por vez.
+    /// One operation at a time.
     op: Mutex<()>,
-    /// Provedor aberto, para reaproveitar conexões e tokens.
+    /// Open provider, to reuse connections and tokens.
     provider: std::sync::Mutex<Option<Arc<dyn SyncProvider>>>,
     kick: Notify,
 }
 
-/// Barato de clonar.
+/// Cheap to clone.
 #[derive(Clone)]
 pub struct SyncEngine(Arc<Inner>);
 
 enum Step {
     Done(SyncReport),
-    /// O vínculo mudou no meio do caminho: recomeçar com o novo.
+    /// The attachment changed halfway: start over with the new one.
     Restart,
 }
 
@@ -311,12 +311,12 @@ impl SyncEngine {
         self.0.kick.notified()
     }
 
-    /// Estado atual e suas mudanças.
+    /// Current state and its changes.
     pub fn status(&self) -> watch::Receiver<SyncStatus> {
         self.0.status.subscribe()
     }
 
-    /// Relê do banco os números do status. Com o cofre trancado, mantém os últimos.
+    /// Rereads the status numbers from the database. With the vault locked, keeps the last ones.
     pub async fn refresh_status(&self) -> Result<()> {
         let att = match self.attachment().await {
             Err(e) if e.code == ErrorCode::VaultLocked => return Ok(()),
@@ -342,17 +342,18 @@ impl SyncEngine {
         Ok(self.attachment().await?.is_some())
     }
 
-    /// Pede uma sincronização ao agendador, sem esperar por ela.
+    /// Asks the scheduler for a synchronization, without waiting for it.
     pub fn request_sync(&self) {
         self.0.kick.notify_one();
     }
 
-    /// Passa a guardar os dados no provedor, criando um repositório novo nele.
+    /// Starts storing the data at the provider, creating a new repository there.
     ///
-    /// Com `migrate`, primeiro traz tudo do provedor atual e, no fim, avisa nele que os dados
-    /// mudaram de lugar; os outros dispositivos precisam entrar no novo. Se o destino for o
-    /// repositório já em uso, só atualiza a configuração (credenciais novas, por exemplo). Se for
-    /// outro já existente, falha com `AlreadyExists`: o caminho é [`SyncEngine::join`].
+    /// With `migrate`, first brings everything from the current provider and, at the end, leaves a
+    /// notice there that the data moved; the other devices have to join the new one. If the
+    /// destination is the repository already in use, it only updates the configuration (new
+    /// credentials, for example). If it is another existing one, it fails with `AlreadyExists`: the
+    /// way in is [`SyncEngine::join`].
     pub async fn configure(
         &self,
         config: SyncProviderConfig,
@@ -363,7 +364,7 @@ impl SyncEngine {
             let old = self.attachment().await?;
             let new = self.open_provider(&config).await?;
             let listing = match Listing::fetch(&*new).await {
-                // Pasta local que ainda não existe é criada na primeira escrita.
+                // A local folder that does not exist yet is created on the first write.
                 Err(e) if e.code == ErrorCode::NotFound => Listing::default(),
                 other => other?,
             };
@@ -398,7 +399,7 @@ impl SyncEngine {
             self.attach(&att).await?;
             self.set_provider(Some(new));
             if let Some((provider, old)) = source {
-                // Só um aviso: a migração já está concluída e não falha por causa dele.
+                // Just a notice: the migration is already complete and does not fail because of it.
                 let notice = async {
                     let next = Listing::fetch(&*provider).await?.next_generation();
                     self.publish_meta(&*provider, &old, next, true).await
@@ -414,8 +415,8 @@ impl SyncEngine {
         Ok(())
     }
 
-    /// Entra em um repositório criado por outro dispositivo, com a senha mestra dele. Os dados
-    /// locais são combinados com os remotos.
+    /// Joins a repository created by another device, with that device's master password. Local data
+    /// is combined with the remote data.
     pub async fn join(
         &self,
         config: SyncProviderConfig,
@@ -423,7 +424,7 @@ impl SyncEngine {
         cancel: &CancellationToken,
     ) -> Result<()> {
         self.exclusive(cancel, async {
-            // Falha cedo se o cofre estiver trancado.
+            // Fails early if the vault is locked.
             self.0.store.share_envelope()?;
             let provider = self.open_provider(&config).await?;
             let listing = Listing::fetch(&*provider).await?;
@@ -449,7 +450,7 @@ impl SyncEngine {
         Ok(())
     }
 
-    /// Para de sincronizar. Os dados locais ficam, e o que está no provedor também.
+    /// Stops syncing. The local data stays, and so does what is at the provider.
     pub async fn disable(&self) -> Result<()> {
         let guard = self.0.op.lock().await;
         self.0
@@ -462,14 +463,14 @@ impl SyncEngine {
         self.refresh_status().await
     }
 
-    /// Uma sincronização completa: recebe, envia e, se for hora, compacta. Interromper em
-    /// qualquer ponto é seguro.
+    /// A complete synchronization: receives, sends and, if it is time, compacts. Interrupting at
+    /// any point is safe.
     pub async fn sync_once(&self, cancel: &CancellationToken) -> Result<SyncReport> {
         self.exclusive(cancel, self.run_sync()).await
     }
 
-    /// Ligar envia também os segredos já existentes. Desligar não apaga os já enviados; para
-    /// isso, troque a chave.
+    /// Turning it on also sends the secrets that already exist. Turning it off does not delete
+    /// those already sent; for that, rotate the key.
     pub async fn set_include_secrets(&self, enabled: bool) -> Result<()> {
         self.0.store.set_include_secrets(enabled).await?;
         self.refresh_status().await?;
@@ -477,7 +478,7 @@ impl SyncEngine {
         Ok(())
     }
 
-    /// Dispositivos do repositório, deste para os vistos há mais tempo.
+    /// Devices of the repository, from this one to those seen longest ago.
     pub async fn devices(&self, cancel: &CancellationToken) -> Result<Vec<SyncDevice>> {
         self.exclusive(cancel, async {
             let (att, provider) = self.current().await?;
@@ -493,7 +494,7 @@ impl SyncEngine {
                     last_seen: info.last_seen,
                     current,
                 };
-                // Quem saiu e voltou aparece em mais de um stream.
+                // Whoever left and came back appears in more than one stream.
                 let entry = devices.entry(info.device_id).or_insert(device.clone());
                 if device.last_seen > entry.last_seen {
                     *entry = device;
@@ -506,9 +507,9 @@ impl SyncEngine {
         .await
     }
 
-    /// Remove um dispositivo do repositório. O que ele publicou é preservado e ele para de
-    /// sincronizar, mas continua com o que já baixou e com a chave: para barrar o acesso, use
-    /// depois [`SyncEngine::rotate_key`].
+    /// Removes a device from the repository. What it published is preserved and it stops syncing,
+    /// but it keeps what it already downloaded and the key: to block access, use
+    /// [`SyncEngine::rotate_key`] afterwards.
     pub async fn remove_device(&self, id: &str, cancel: &CancellationToken) -> Result<()> {
         if id == self.0.store.device_id() {
             return Err(Error::invalid("use disable to leave from this device"));
@@ -527,7 +528,7 @@ impl SyncEngine {
             if targets.is_empty() {
                 return Err(Error::not_found("device"));
             }
-            // Salvo antes de começar: se cair no meio, a próxima sincronização termina.
+            // Saved before starting: if it crashes halfway, the next synchronization finishes it.
             let mut removals: BTreeSet<String> = self.removals().await?;
             removals.extend(targets);
             self.0.store.state_set(REMOVALS, &removals).await?;
@@ -536,12 +537,12 @@ impl SyncEngine {
         .await
     }
 
-    /// Gera uma chave de sync nova e regrava os dados com ela. Os outros dispositivos param até
-    /// entrarem de novo com a senha mestra deste; nada que tenham de pendente se perde.
+    /// Generates a new sync key and rewrites the data with it. The other devices stop until they
+    /// join again with this one's master password; nothing they have pending is lost.
     pub async fn rotate_key(&self, password: Secret, cancel: &CancellationToken) -> Result<()> {
         self.0.store.verify_password(password).await?;
         self.exclusive(cancel, async {
-            // Também conclui uma troca anterior interrompida, da qual só este banco tem a chave.
+            // Also completes an earlier interrupted rotation, whose key only this database has.
             self.run_sync().await?;
             let (old, provider) = self.current().await?;
             let mut att =
@@ -550,7 +551,7 @@ impl SyncEngine {
             att.old_epochs.push(old.epoch.clone());
             let listing = Listing::fetch(&*provider).await?;
             let generation = listing.next_generation();
-            // A chave nova precisa estar salva antes de o repositório apontar para ela.
+            // The new key must be saved before the repository points to it.
             self.0.store.state_set(ROTATION, &att).await?;
             att.meta_name = self
                 .publish_meta(&*provider, &att, generation, false)
@@ -561,9 +562,9 @@ impl SyncEngine {
         .await
     }
 
-    // Suporte
+    // Support
 
-    /// Uma operação por vez, cancelável, refletida no status.
+    /// One operation at a time, cancellable, reflected in the status.
     async fn exclusive<T>(
         &self,
         cancel: &CancellationToken,
@@ -574,8 +575,8 @@ impl SyncEngine {
             () = cancel.cancelled() => return Err(Error::cancelled()),
             guard = self.0.op.lock() => guard,
         };
-        // Se a operação não concluir uma sincronização (ou for descartada no meio), o status
-        // volta ao que era.
+        // If the operation does not complete a synchronization (or is dropped halfway), the status
+        // goes back to what it was.
         struct Restore<'a>(&'a watch::Sender<SyncStatus>, SyncPhase);
         impl Drop for Restore<'_> {
             fn drop(&mut self) {
@@ -598,7 +599,7 @@ impl SyncEngine {
             r = f => r,
         };
         if result.is_err() {
-            // A conexão pode ter caído: a próxima tentativa abre outra.
+            // The connection may have dropped: the next attempt opens another.
             self.set_provider(None);
         }
         drop(restore);
@@ -705,8 +706,8 @@ impl SyncEngine {
         Ok(name)
     }
 
-    /// Confere se o repositório ainda é o mesmo a que este dispositivo está vinculado. Devolve o
-    /// nome dos metadados em vigor.
+    /// Checks whether the repository is still the one this device is attached to. Returns the name
+    /// of the metadata in force.
     async fn check_epoch(
         &self,
         att: &Attachment,
@@ -753,7 +754,7 @@ impl SyncEngine {
 
     async fn run_sync(&self) -> Result<SyncReport> {
         let result = async {
-            // Cada reinício troca o vínculo por um que não volta a precisar disso.
+            // Each restart replaces the attachment with one that will not need this again.
             for _ in 0..4 {
                 if let Step::Done(report) = self.sync_step().await? {
                     return Ok(report);
@@ -785,7 +786,7 @@ impl SyncEngine {
             EpochCheck::Same(name) => att.meta_name = name,
         }
 
-        // Alguém escreveu no nosso prefixo: o banco foi copiado ou restaurado de outra máquina.
+        // Someone wrote to our prefix: the database was copied or restored from another machine.
         let inflight = self.inflight(&att).await?;
         let expected = inflight.as_ref().map_or(att.next_seq, |i| i.seq + 1);
         if listing
@@ -799,7 +800,7 @@ impl SyncEngine {
         self.refresh_password(&mut att, p, &listing).await?;
         self.publish_info(&mut att, p, &listing).await?;
 
-        // Um log danificado não impede os outros, nem o envio; o erro aparece no fim.
+        // A damaged log does not prevent the others, nor the send; the error shows up at the end.
         let (received, damaged) = self.pull(&att, p, &mut listing).await?;
         let mut report = SyncReport { sent: 0, received };
         if !self.push(&mut att, p, inflight, &mut report).await? {
@@ -835,8 +836,8 @@ impl SyncEngine {
         self.attach(&fresh).await
     }
 
-    /// Republica os metadados se a senha mestra mudou aqui e apaga os superados, que ainda
-    /// abririam com a senha antiga.
+    /// Republishes the metadata if the master password changed here and deletes the superseded
+    /// ones, which would still open with the old password.
     async fn refresh_password(
         &self,
         att: &mut Attachment,
@@ -850,7 +851,8 @@ impl SyncEngine {
             att.slot = slot;
             self.0.store.state_set(ATTACHMENT, att).await?;
         }
-        // Do atual para trás; um mais novo que não abriu pode ser de outro dispositivo.
+        // From the current one backwards; a newer one that did not open may belong to another
+        // device.
         let superseded = listing
             .metas
             .iter()
@@ -893,7 +895,7 @@ impl SyncEngine {
         self.0.store.state_set(ATTACHMENT, att).await
     }
 
-    /// Info mais recente de cada stream que ainda não foi removido.
+    /// Most recent info of each stream that has not been removed yet.
     async fn infos(
         &self,
         att: &Attachment,
@@ -911,7 +913,7 @@ impl SyncEngine {
             }
             match p.get(name).await {
                 Ok(data) => out.push((stream.clone(), format::open(&att.key.0, name, &data)?)),
-                // Substituída neste instante pelo dono; a próxima consulta a encontra.
+                // Replaced at this very moment by its owner; the next query finds it.
                 Err(e) if e.code == ErrorCode::NotFound => {}
                 Err(e) => return Err(e),
             }
@@ -919,7 +921,7 @@ impl SyncEngine {
         Ok(out)
     }
 
-    /// Aplica o que há de novo nos outros streams. O segundo valor é o primeiro dano encontrado.
+    /// Applies what is new in the other streams. The second value is the first damage found.
     async fn pull(
         &self,
         att: &Attachment,
@@ -941,7 +943,7 @@ impl SyncEngine {
                     .await
                 {
                     Ok(()) => {}
-                    // Compactado enquanto era lido: o snapshot novo cobre o que sumiu.
+                    // Compacted while it was being read: the new snapshot covers what disappeared.
                     Err(e) if e.code == ErrorCode::NotFound => again = true,
                     Err(e) if e.code == ErrorCode::Corrupted => damaged = Some(e),
                     Err(e) => return Err(e),
@@ -964,7 +966,7 @@ impl SyncEngine {
         mut cursor: u64,
         received: &mut usize,
     ) -> Result<()> {
-        // O snapshot só é preciso quando a sequência do log já não alcança este dispositivo.
+        // The snapshot is only needed when the log sequence no longer reaches this device.
         let mut damaged = None;
         for (seq, parts) in objects.complete_snapshots() {
             if seq <= cursor || (cursor + 1..=seq).all(|s| objects.logs.contains_key(&s)) {
@@ -987,7 +989,7 @@ impl SyncEngine {
         if let Some(e) = damaged {
             return Err(e);
         }
-        // Só até a primeira lacuna: serviços de arquivo podem entregar fora de ordem.
+        // Only up to the first gap: file services may deliver out of order.
         let ready: Vec<(u64, &str)> = (cursor + 1..)
             .map_while(|seq| objects.logs.get(&seq).map(|name| (seq, name.as_str())))
             .collect();
@@ -1003,13 +1005,13 @@ impl SyncEngine {
         Ok(())
     }
 
-    /// Lote preparado e ainda não confirmado deste vínculo.
+    /// Batch of this attachment that was prepared and not yet confirmed.
     async fn inflight(&self, att: &Attachment) -> Result<Option<Inflight>> {
         let saved: Option<Inflight> = self.0.store.state_get(INFLIGHT).await?;
         Ok(saved.filter(|i| i.stream == att.stream && i.seq == att.next_seq))
     }
 
-    /// Envia toda a outbox. `false` se outro dispositivo estiver usando este stream.
+    /// Sends the whole outbox. `false` if another device is using this stream.
     async fn push(
         &self,
         att: &mut Attachment,
@@ -1053,8 +1055,8 @@ impl SyncEngine {
         Ok(true)
     }
 
-    /// Conteúdo combinado de um stream, em ordem estável, e até onde ele vai. Com `skip_damaged`,
-    /// ignora o que não abrir.
+    /// Combined content of a stream, in a stable order, and how far it goes. With `skip_damaged`,
+    /// ignores whatever does not open.
     async fn fold(
         &self,
         att: &Attachment,
@@ -1086,7 +1088,7 @@ impl SyncEngine {
         let mut downloads = download(p, logs.map(|(s, n)| (*s, n.as_str())).collect());
         while let Some((s, name, data)) = downloads.try_next().await? {
             if s != seq + 1 && !skip_damaged {
-                // Compactar por cima de uma lacuna apagaria dados sem volta.
+                // Compacting over a gap would delete data irretrievably.
                 return Err(damaged.unwrap_or_else(|| {
                     Error::new(ErrorCode::Corrupted, "sync log has a missing object")
                 }));
@@ -1103,8 +1105,8 @@ impl SyncEngine {
         Ok((merged.into_values().collect(), seq))
     }
 
-    /// Troca o log próprio por um snapshot dele. Só o dono compacta, e a partir do que está no
-    /// storage, então nenhum dispositivo depende de quando os outros sincronizam.
+    /// Replaces our own log with a snapshot of it. Only the owner compacts, and from what is in the
+    /// storage, so no device depends on when the others sync.
     async fn compact(&self, att: &Attachment, p: &dyn SyncProvider) -> Result<()> {
         if att.next_seq <= self.0.options.compact_after as u64 {
             return Ok(());
@@ -1117,7 +1119,7 @@ impl SyncEngine {
             return Ok(());
         }
         let (mut changes, seq) = self.fold(att, p, own, false).await?;
-        // Segredo excluído por outro dispositivo também sai daqui.
+        // A secret deleted by another device leaves here too.
         let tombstones: BTreeMap<String, Change> = self
             .0
             .store
@@ -1148,15 +1150,15 @@ impl SyncEngine {
             p.put(&name, format::seal(&att.key.0, &name, &content)?)
                 .await?;
         }
-        // O snapshot já está completo: a partir daqui uma queda só deixa sobras para a próxima.
+        // The snapshot is complete: from here on, a crash only leaves leftovers for the next run.
         for name in own.data_names() {
             p.delete(name).await?;
         }
         Ok(())
     }
 
-    /// Republica no próprio stream o conteúdo de um stream removido e o apaga. `false` se a
-    /// identidade deste dispositivo estiver em uso por outro.
+    /// Republishes in our own stream the content of a removed stream and deletes it. `false` if
+    /// this device's identity is in use by another.
     async fn finish_removal(
         &self,
         att: &mut Attachment,
@@ -1164,7 +1166,7 @@ impl SyncEngine {
         target: &str,
         report: &mut SyncReport,
     ) -> Result<bool> {
-        // A marca vem antes da leitura: depois dela o removido não escreve mais.
+        // The mark comes before the read: after it, the removed device writes no more.
         let marker = att.name(Part::Removed(target.to_owned()));
         let sealed = format::seal(&att.key.0, &marker, &())?;
         match p.put(&marker, sealed).await {
@@ -1186,7 +1188,7 @@ impl SyncEngine {
                 }
                 .to_string()
             });
-            // As marcas que ele criou continuam valendo, agora em nosso nome.
+            // The marks it created remain valid, now in our name.
             for (old, removed) in markers.zip(&objects.removed) {
                 let own = att.name(Part::Removed(removed.clone()));
                 match p.put(&own, format::seal(&att.key.0, &own, &())?).await {
@@ -1252,7 +1254,7 @@ fn moved() -> Error {
     .with_detail(detail::MOVED)
 }
 
-/// Lê todas as partes antes de devolver qualquer coisa.
+/// Reads all the parts before returning anything.
 async fn read_all(p: &dyn SyncProvider, key: &SymmetricKey, names: &[&str]) -> Result<Vec<Change>> {
     let mut changes = Vec::new();
     let mut downloads = download(p, names.iter().map(|n| (0, *n)).collect());
@@ -1262,8 +1264,8 @@ async fn read_all(p: &dyn SyncProvider, key: &SymmetricKey, names: &[&str]) -> R
     Ok(changes)
 }
 
-/// `None` para um snapshot danificado (um envio que parou no meio), guardando o erro. O dono só
-/// apaga o log depois de um snapshot inteiro, então sempre há outro caminho até os dados.
+/// `None` for a damaged snapshot (a send that stopped halfway), keeping the error. The owner only
+/// deletes the log after a whole snapshot, so there is always another path to the data.
 fn skip_corrupted<T>(result: Result<T>, damaged: &mut Option<Error>) -> Result<Option<T>> {
     match result {
         Ok(v) => Ok(Some(v)),
@@ -1275,8 +1277,8 @@ fn skip_corrupted<T>(result: Result<T>, damaged: &mut Option<Error>) -> Result<O
     }
 }
 
-/// Metadados em vigor: os mais novos que estejam inteiros. Um envio interrompido não pode
-/// inutilizar o repositório.
+/// Metadata in force: the newest that is intact. An interrupted send must not make the repository
+/// unusable.
 async fn current_meta(p: &dyn SyncProvider, listing: &Listing) -> Result<Option<(String, Meta)>> {
     for (_, name) in &listing.metas {
         match Meta::from_bytes(&p.get(name).await?) {
@@ -1290,7 +1292,7 @@ async fn current_meta(p: &dyn SyncProvider, listing: &Listing) -> Result<Option<
     Ok(None)
 }
 
-/// Baixa em paralelo, entregando na ordem pedida.
+/// Downloads in parallel, delivering in the requested order.
 fn download<'a>(
     p: &'a dyn SyncProvider,
     names: Vec<(u64, &'a str)>,
@@ -1301,7 +1303,7 @@ fn download<'a>(
         .boxed()
 }
 
-/// Grava um item do próprio log. `false` se já houver outro conteúdo válido no lugar.
+/// Writes an item of our own log. `false` if there is already other valid content in its place.
 async fn put_own(
     p: &dyn SyncProvider,
     key: &SymmetricKey,
@@ -1312,7 +1314,7 @@ async fn put_own(
         Err(e) if e.code == ErrorCode::AlreadyExists => {}
         other => return other.map(|()| true),
     }
-    // Ou a confirmação do envio anterior se perdeu, ou ele parou no meio.
+    // Either the confirmation of the previous send was lost, or it stopped halfway.
     let existing = p.get(name).await?;
     if existing == data {
         return Ok(true);
@@ -1325,7 +1327,7 @@ async fn put_own(
     Ok(true)
 }
 
-/// Divide em partes de até `max` bytes de JSON; ao menos uma, mesmo vazia.
+/// Splits into parts of up to `max` bytes of JSON; at least one, even if empty.
 fn split(changes: &[Change], max: usize) -> Result<Vec<&[Change]>> {
     let (mut parts, mut start, mut size) = (Vec::new(), 0, 0);
     for (i, change) in changes.iter().enumerate() {

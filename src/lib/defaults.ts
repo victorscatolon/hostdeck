@@ -70,9 +70,9 @@ export const newForward = (): Forward => ({
 });
 export const newSnippet = (): Snippet => ({ id: "", name: "", body: "", description: "", tags: [] });
 
-/** Valores usados antes de o cofre abrir; iguais aos do núcleo. */
+/** Values used before the vault opens; the same as the core's. */
 export const defaultPreferences = (): Preferences => ({
-  locale: "pt-BR",
+  locale: "en",
   theme: "system",
   gpuAcceleration: true,
   terminalFontFamily: "JetBrains Mono",
@@ -88,6 +88,6 @@ export const defaultPreferences = (): Preferences => ({
 });
 
 export const TAG_COLORS = ["slate", "blue", "cyan", "green", "olive", "pink", "indigo"] as const;
-/** Só nomes da paleta viram cor: valores desconhecidos (ou de versões futuras) são ignorados. */
+/** Only palette names become a colour: unknown values (or from future versions) are ignored. */
 export const tagColor = (name: string | null) =>
   name && (TAG_COLORS as readonly string[]).includes(name) ? `var(--tag-${name})` : null;

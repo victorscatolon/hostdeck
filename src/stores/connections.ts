@@ -11,7 +11,7 @@ export type SshQuestion =
 
 export const useConnections = defineStore("connections", () => {
   const byHost = shallowReactive(new Map<string, ConnectionInfo>());
-  /** Perguntas em fila: vários hosts podem conectar ao mesmo tempo (snippets, workspaces). */
+  /** Queued questions: several hosts may connect at the same time (snippets, workspaces). */
   const questions = ref<SshQuestion[]>([]);
 
   const update = (info: ConnectionInfo) => byHost.set(info.hostId, info);

@@ -13,7 +13,7 @@ import type { ImportSource } from "@/ipc/bindings/ImportSource";
 import type { Snippet } from "@/ipc/bindings/Snippet";
 import { toAppError } from "@/lib/errors";
 
-/** Botão no aviso, que é dispensado ao ser usado. */
+/** Button in the notice, which is dismissed when used. */
 export interface ToastAction {
   label: string;
   run: () => Promise<unknown>;
@@ -33,7 +33,7 @@ export interface ConfirmOptions {
   items?: string[];
   confirmLabel?: string;
   danger?: boolean;
-  /** Exige digitar este texto. */
+  /** Requires typing this text. */
   typed?: string;
 }
 export interface PromptOptions {
@@ -43,11 +43,11 @@ export interface PromptOptions {
   hint?: string;
   password?: boolean;
   confirmLabel?: string;
-  /** Seleciona só o nome, sem a extensão. */
+  /** Selects only the name, without the extension. */
   selectStem?: boolean;
 }
 
-/** Propriedades de cada diálogo; `resolve` existe nos que devolvem resposta. */
+/** Properties of each dialog; `resolve` exists in those that return an answer. */
 export interface DialogMap {
   host: { value: Host };
   group: { value: Group };
@@ -93,13 +93,13 @@ export const useUi = defineStore("ui", () => {
   function toast(tone: Toast["tone"], title: string, body?: string, error?: AppError, action?: ToastAction) {
     const id = nextId++;
     toasts.value = [...toasts.value.slice(-3), { id, tone, title, body, error, action }];
-    // Erros ficam até serem dispensados: há uma ação sugerida para ler.
+    // Errors stay until dismissed: there is a suggested action to read.
     if (tone !== "error") setTimeout(() => dismiss(id), 4500);
     return id;
   }
   const ok = (title: string, body?: string) => toast("ok", title, body);
   const info = (title: string, body?: string) => toast("info", title, body);
-  /** Mostra o erro traduzido. Cancelamentos partiram do usuário e não viram aviso. */
+  /** Shows the translated error. Cancellations came from the user and do not become a notice. */
   function fail(e: unknown) {
     const error = toAppError(e);
     if (error.code === "cancelled") return;

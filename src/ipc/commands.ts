@@ -1,6 +1,6 @@
 /**
- * Contrato entre a interface e o núcleo. Cada função corresponde a um comando Tauri de mesmo nome
- * em snake_case, com os mesmos argumentos. Erros chegam como `AppError`.
+ * Contract between the UI and the core. Each function corresponds to a Tauri command with the same
+ * name in snake_case and the same arguments. Errors arrive as `AppError`.
  */
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { ActiveForward } from "./bindings/ActiveForward";
@@ -51,7 +51,7 @@ import type { TransferRequest } from "./bindings/TransferRequest";
 import type { VaultStatus } from "./bindings/VaultStatus";
 import type { Workspace } from "./bindings/Workspace";
 
-/** Entidades editáveis pela interface, por tipo. */
+/** Entities the UI can edit, by type. */
 export interface EntityMap {
   group: Group;
   host: Host;
@@ -64,17 +64,17 @@ export interface EntityMap {
 }
 export type EditableKind = keyof EntityMap;
 
-/** Eventos de baixo volume (Tauri `listen`). */
+/** Low-volume events (Tauri `listen`). */
 export interface AppEvents {
   "vault:changed": VaultStatus;
-  /** Alteração vinda do sync ou de outra parte do núcleo: recarregar o tipo indicado. */
+  /** Change coming from the sync or another part of the core: reload the given type. */
   "entities:changed": { kinds: string[] };
   "ssh:connection": ConnectionInfo;
   "ssh:host-key": { requestId: string; info: HostKeyInfo };
   "ssh:auth-prompt": { requestId: string; prompt: AuthPrompt };
   "forwards:changed": ActiveForward[];
   "sync:status": SyncStatus;
-  /** Arquivo aberto em editor externo: enviado, ou alterado no servidor nesse meio-tempo. */
+  /** File open in an external editor: uploaded, or changed on the server in the meantime. */
   "files:external-edit": { file: FileRef; status: "uploaded" | "remoteChanged" | "failed"; message: string | null };
 }
 
@@ -84,33 +84,33 @@ function channel<T>(onMessage: (message: T) => void): Channel<T> {
   return c;
 }
 
-// Cofre
+// Vault
 export const vaultStatus = () => invoke<VaultStatus>("vault_status");
-/** Devolve o kit de recuperação, exibido uma única vez. */
+/** Returns the recovery kit, shown only once. */
 export const vaultCreate = (password: string) => invoke<string>("vault_create", { password });
 export const vaultUnlock = (password: string) => invoke<void>("vault_unlock", { password });
 export const vaultUnlockKeychain = () => invoke<void>("vault_unlock_keychain");
-/** Destrava com o kit e define nova senha; devolve o novo kit. */
+/** Unlocks with the kit and sets a new password; returns the new kit. */
 export const vaultRecover = (kit: string, newPassword: string) =>
   invoke<string>("vault_recover", { kit, newPassword });
 export const vaultLock = () => invoke<void>("vault_lock");
 export const vaultChangePassword = (current: string, next: string) =>
   invoke<void>("vault_change_password", { current, next });
 export const vaultSetKeychain = (enabled: boolean) => invoke<void>("vault_set_keychain", { enabled });
-/** Zera o contador de inatividade. Chamar com moderação (no máximo a cada 15 s). */
+/** Resets the inactivity counter. Call sparingly (at most every 15 s). */
 export const vaultTouch = () => invoke<void>("vault_touch");
 
-// Entidades
+// Entities
 export const entityList = <K extends EditableKind>(kind: K) => invoke<EntityMap[K][]>("entity_list", { kind });
-/** Id vazio cria. Devolve o registro salvo. */
+/** An empty id creates. Returns the saved record. */
 export const entitySave = <K extends EditableKind>(kind: K, value: EntityMap[K]) =>
   invoke<EntityMap[K]>("entity_save", { kind, value });
 export const entityDelete = (kind: EditableKind, id: string) => invoke<void>("entity_delete", { kind, id });
-/** Grava um segredo e devolve o id a guardar na entidade. `id` existente substitui. */
+/** Writes a secret and returns the id to keep in the entity. An existing `id` replaces it. */
 export const secretSet = (id: string | null, value: string) => invoke<string>("secret_set", { id, value });
-/** Só por ação explícita do usuário. */
+/** Only by explicit user action. */
 export const secretReveal = (id: string) => invoke<string>("secret_reveal", { id });
-/** Copia sem passar pela interface e limpa a área de transferência depois. */
+/** Copies without going through the UI and clears the clipboard afterwards. */
 export const secretCopy = (id: string) => invoke<void>("secret_copy", { id });
 export const secretDelete = (id: string) => invoke<void>("secret_delete", { id });
 export const preferencesGet = () => invoke<Preferences>("preferences_get");
@@ -120,30 +120,30 @@ export const keymapSet = (value: Record<string, string>) => invoke<void>("keymap
 
 // SSH
 export const sshConfigPreview = (path: string | null) => invoke<SshConfigEntry[]>("ssh_config_preview", { path });
-/** Importa os aliases escolhidos, criando também os jump hosts necessários. */
+/** Imports the chosen aliases, also creating the jump hosts they need. */
 export const sshConfigImport = (path: string | null, aliases: string[]) =>
   invoke<Host[]>("ssh_config_import", { path, aliases });
-/** Hosts do WinSCP ou bancos do DBeaver; `path` nulo procura no local padrão do programa. */
+/** WinSCP hosts or DBeaver databases; a null `path` searches the program's default location. */
 export const importPreview = (source: ImportSource, path: string | null) => invoke<ImportPreview>("import_preview", { source, path });
-/** Cria os escolhidos, com pastas, hosts de salto e senhas (que vão direto para o cofre). */
+/** Creates the chosen ones, with folders, jump hosts and passwords (which go straight to the vault). */
 export const importRun = (source: ImportSource, path: string | null, ids: string[]) =>
   invoke<ImportSummary>("import_run", { source, path, ids });
 export const sshConnections = () => invoke<ConnectionInfo[]>("ssh_connections");
 export const sshDisconnect = (hostId: string) => invoke<void>("ssh_disconnect", { hostId });
 export const sshAnswerHostKey = (requestId: string, accept: boolean) =>
   invoke<void>("ssh_answer_host_key", { requestId, accept });
-/** `null` cancela a autenticação. */
+/** `null` cancels the authentication. */
 export const sshAnswerPrompt = (requestId: string, answers: string[] | null) =>
   invoke<void>("ssh_answer_prompt", { requestId, answers });
-/** Esquece a chave aceita, depois de o usuário conferir a troca. */
+/** Forgets the accepted key, after the user has checked the change. */
 export const sshForgetHostKey = (address: string, port: number) =>
   invoke<void>("ssh_forget_host_key", { address, port });
 
 // Terminal
 export type TerminalSource = { type: "ssh"; hostId: string; cwd: string | null } | { type: "local"; cwd: string | null };
 /**
- * Saída em `ArrayBuffer`, controle em `TerminalEvent`. Quem consome precisa confirmar os bytes já
- * desenhados com `terminalAck`; sem isso o núcleo para de ler (backpressure).
+ * Output as `ArrayBuffer`, control as `TerminalEvent`. The consumer must acknowledge the bytes
+ * already drawn with `terminalAck`; otherwise the core stops reading (backpressure).
  */
 export const terminalOpen = (
   source: TerminalSource,
@@ -161,17 +161,17 @@ export interface SnippetResult {
   stderr: string;
   error: string | null;
 }
-/** Um resultado por host, à medida que terminam. Cancelar encerra os que ainda rodam. */
+/** One result per host, as they finish. Cancelling ends those still running. */
 export const snippetRun = (command: string, hostIds: string[], opId: string, onResult: (r: SnippetResult) => void) =>
   invoke<void>("snippet_run", { command, hostIds, opId, channel: channel(onResult) });
 
-// Túneis
+// Tunnels
 export const forwardList = () => invoke<ActiveForward[]>("forward_list");
 export const forwardStart = (forward: Forward) => invoke<ActiveForward>("forward_start", { forward });
 export const forwardStop = (id: string) => invoke<void>("forward_stop", { id });
 
-// Arquivos
-/** Caminho vazio abre a pasta inicial. No Windows local, "/" lista as unidades. */
+// Files
+/** An empty path opens the initial folder. On local Windows, "/" lists the drives. */
 export const fileList = (dir: FileRef) => invoke<DirListing>("file_list", { dir });
 export const fileCreateDir = (target: FileRef) => invoke<void>("file_create_dir", { target });
 export const fileCreate = (target: FileRef) => invoke<void>("file_create", { target });
@@ -182,19 +182,19 @@ export const fileChmod = (target: FileRef, mode: number, recursive: boolean) =>
 export const fileSearch = (dir: FileRef, text: string, opId: string, onFound: (entries: FileEntry[]) => void) =>
   invoke<void>("file_search", { dir, text, opId, channel: channel(onFound) });
 export const fileReadText = (target: FileRef) => invoke<TextFile>("file_read_text", { target });
-/** Falha com `remoteChanged` se `expected` não bater com o servidor. `null` força. */
+/** Fails with `remoteChanged` if `expected` does not match the server. `null` forces it. */
 export const fileWriteText = (target: FileRef, content: string, expected: FileVersion | null) =>
   invoke<FileVersion>("file_write_text", { target, content, expected });
 export const fileEditExternal = (target: FileRef) => invoke<void>("file_edit_external", { target });
-/** Resposta a `remoteChanged` da edição externa: grava por cima do que está no servidor. */
+/** Answer to `remoteChanged` in an external edit: writes over what is on the server. */
 export const fileExternalOverwrite = (target: FileRef) => invoke<void>("file_external_overwrite", { target });
 export const folderCompare = (source: FileRef, target: FileRef, direction: SyncDirection, opId: string) =>
   invoke<FolderChange[]>("folder_compare", { source, target, direction, opId });
 export const folderApply = (source: FileRef, target: FileRef, changes: FolderChange[]) =>
   invoke<FolderOutcome>("folder_apply", { source, target, changes });
 
-// Transferências
-/** Lista completa e, depois, apenas os itens alterados (no máximo ~5 vezes por segundo). */
+// Transfers
+/** Full list and then only the changed items (at most ~5 times per second). */
 export const transferSubscribe = (onUpdate: (items: TransferInfo[]) => void) =>
   invoke<void>("transfer_subscribe", { channel: channel(onUpdate) });
 export const transferEnqueue = (requests: TransferRequest[]) => invoke<string[]>("transfer_enqueue", { requests });
@@ -206,20 +206,20 @@ export const transferResolve = (id: string, policy: OverwritePolicy, applyToAll:
   invoke<void>("transfer_resolve", { id, policy, applyToAll });
 export const transferClearFinished = () => invoke<void>("transfer_clear_finished");
 
-// Bancos
+// Databases
 export const dbTest = (connection: DbConnection, password: string | null) =>
   invoke<string>("db_test", { connection, password });
-/** Abre a sessão (e o túnel, se houver). Uma sessão por aba. */
+/** Opens the session (and the tunnel, if any). One session per tab. */
 export const dbOpen = (connectionId: string) => invoke<string>("db_open", { connectionId });
 export const dbClose = (sessionId: string) => invoke<void>("db_close", { sessionId });
-/** `path` vazio lista a raiz. */
+/** An empty `path` lists the root. */
 export const dbChildren = (sessionId: string, path: string[]) =>
   invoke<DbNode[]>("db_children", { sessionId, path });
 export const dbCompletion = (sessionId: string) => invoke<CompletionTable[]>("db_completion", { sessionId });
 export const dbDdl = (sessionId: string, table: TableRef) => invoke<string>("db_ddl", { sessionId, table });
-/** Instruções que exigem confirmação digitada. */
+/** Statements that require typed confirmation. */
 export const dbInspect = (sessionId: string, sql: string) => invoke<Danger[]>("db_inspect", { sessionId, sql });
-/** `confirmations` traz os textos digitados, na ordem de `dbInspect`; o núcleo confere de novo. */
+/** `confirmations` carries the typed texts, in the order of `dbInspect`; the core checks again. */
 export const dbExecute = (
   sessionId: string,
   sql: string,
@@ -228,13 +228,13 @@ export const dbExecute = (
   onEvent: (event: QueryEvent) => void,
 ) => invoke<string>("db_execute", { sessionId, sql, pageSize, confirmations, channel: channel(onEvent) });
 export const dbFetchMore = (queryId: string) => invoke<void>("db_fetch_more", { queryId });
-/** Cancela no servidor. */
+/** Cancels on the server. */
 export const dbCancel = (queryId: string) => invoke<void>("db_cancel", { queryId });
 export const dbExplain = (sessionId: string, sql: string, analyze: boolean) =>
   invoke<string>("db_explain", { sessionId, sql, analyze });
 export const dbPreviewEdits = (sessionId: string, table: TableRef, edits: RowEdit[]) =>
   invoke<string[]>("db_preview_edits", { sessionId, table, edits });
-/** Aplica em uma transação; qualquer falha desfaz tudo. Devolve as linhas afetadas. */
+/** Applies in one transaction; any failure undoes everything. Returns the affected rows. */
 export const dbApplyEdits = (sessionId: string, table: TableRef, edits: RowEdit[]) =>
   invoke<number>("db_apply_edits", { sessionId, table, edits });
 export const dbExport = (
@@ -254,7 +254,7 @@ export const dbHistory = (connectionId: string | null, search: string, limit: nu
 export const dbHistoryClear = (connectionId: string | null) => invoke<void>("db_history_clear", { connectionId });
 export const dbDump = (connectionId: string, path: string, opId: string, onProgress: (p: JobProgress) => void) =>
   invoke<void>("db_dump", { connectionId, path, opId, channel: channel(onProgress) });
-/** Em produção exige `confirmation` igual ao nome da conexão. */
+/** In production requires `confirmation` equal to the connection's name. */
 export const dbRestore = (
   connectionId: string,
   path: string,
@@ -265,13 +265,13 @@ export const dbRestore = (
 
 // Sync
 export const syncStatus = () => invoke<SyncStatus>("sync_status");
-/** Configura ou troca de provedor. `migrate` copia os dados do provedor atual. */
+/** Sets up or changes the provider. `migrate` copies the data from the current provider. */
 export const syncConfigure = (config: SyncProviderConfig, migrate: boolean) =>
   invoke<void>("sync_configure", { config, migrate });
-/** Conecta a um cofre já existente no provedor, com a senha mestra dele. */
+/** Connects to a vault that already exists at the provider, with its master password. */
 export const syncJoin = (config: SyncProviderConfig, password: string) =>
   invoke<void>("sync_join", { config, password });
-/** Abre o navegador do sistema e espera o retorno. */
+/** Opens the system browser and waits for the redirect. */
 export const syncOauth = (service: OAuthService) => invoke<void>("sync_oauth", { service });
 export const syncOauthConfigured = () => invoke<OAuthService[]>("sync_oauth_configured");
 export const syncDisable = () => invoke<void>("sync_disable");
@@ -279,7 +279,7 @@ export const syncNow = () => invoke<void>("sync_now");
 export const syncSetIncludeSecrets = (enabled: boolean) => invoke<void>("sync_set_include_secrets", { enabled });
 export const syncDevices = () => invoke<SyncDevice[]>("sync_devices");
 export const syncRemoveDevice = (id: string) => invoke<void>("sync_remove_device", { id });
-/** Gera nova chave de sync e regrava os dados; os outros dispositivos precisam entrar de novo. */
+/** Generates a new sync key and rewrites the data; the other devices have to join again. */
 export const syncRotateKey = (password: string) => invoke<void>("sync_rotate_key", { password });
 export const syncConflicts = () => invoke<SyncConflict[]>("sync_conflicts");
 export const syncRestoreConflict = (id: string) => invoke<void>("sync_restore_conflict", { id });
@@ -287,8 +287,8 @@ export const syncDismissConflict = (id: string) => invoke<void>("sync_dismiss_co
 export const backupExport = (path: string, password: string) => invoke<void>("backup_export", { path, password });
 export const backupImport = (path: string, password: string) => invoke<void>("backup_import", { path, password });
 
-// Geral
-/** Cancela qualquer operação iniciada com `opId`. */
+// General
+/** Cancels any operation started with `opId`. */
 export const opCancel = (opId: string) => invoke<void>("op_cancel", { opId });
-/** Falso quando esta versão foi compilada sem servidor de atualização. */
+/** False when this version was built without an update server. */
 export const updatesEnabled = () => invoke<boolean>("updates_enabled");

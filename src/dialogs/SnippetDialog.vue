@@ -27,7 +27,7 @@ const save = () =>
     <form id="snippet-form" class="flex flex-col gap-3" @submit.prevent="save">
       <UiField v-slot="{ id }" :label="$t('common.name')"><input :id="id" v-model="form.name" type="text" class="field" autocomplete="off" /></UiField>
       <UiField v-slot="{ id }" :label="$t('snippet.description')" optional><input :id="id" v-model="form.description" type="text" class="field" /></UiField>
-      <UiField v-slot="{ id, describedby }" :label="$t('snippet.body')" :hint="$t('snippet.varsHint', { a: '{' + '{nome}' + '}', b: '{' + '{nome:valor}' + '}' })">
+      <UiField v-slot="{ id, describedby }" :label="$t('snippet.body')" :hint="$t('snippet.varsHint', { a: '{' + '{name}' + '}', b: '{' + '{name:value}' + '}' })">
         <textarea :id="id" v-model="form.body" rows="8" class="field font-mono text-xs" spellcheck="false" :aria-describedby="describedby" />
       </UiField>
       <p v-if="vars.length" class="text-xs text-muted">{{ $t("snippet.variables") }}: <span class="font-mono">{{ vars.map((v) => v.name).join(", ") }}</span></p>

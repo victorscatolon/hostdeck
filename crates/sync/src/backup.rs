@@ -1,4 +1,4 @@
-//! Backup manual em um único arquivo cifrado por senha própria.
+//! Manual backup in a single file encrypted with its own password.
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use hostdeck_store::{PlainRecord, Store};
 use hostdeck_vault::{KdfParams, PasswordSlot};
@@ -22,8 +22,8 @@ fn not_a_backup() -> Error {
     Error::new(ErrorCode::Corrupted, "file is not a valid Hostdeck backup")
 }
 
-/// Exporta todos os registros, inclusive senhas e chaves privadas. Histórico de queries e
-/// configuração de sync ficam de fora.
+/// Exports all records, including passwords and private keys. Query history and sync configuration
+/// are left out.
 pub async fn export_backup(store: &Store, path: &Path, password: Secret) -> Result<()> {
     if password.is_empty() {
         return Err(Error::invalid("password cannot be empty"));
@@ -35,7 +35,7 @@ pub async fn export_backup(store: &Store, path: &Path, password: Secret) -> Resu
     let data = tokio::task::spawn_blocking(move || encode(&content, &password))
         .await
         .map_err(|_| Error::internal("background task failed"))??;
-    // Um backup anterior só é substituído quando o novo está inteiro no disco.
+    // A previous backup is only replaced once the new one is entirely on disk.
     let mut name = path
         .file_name()
         .ok_or_else(|| Error::invalid("invalid backup path"))?
@@ -57,8 +57,8 @@ pub async fn export_backup(store: &Store, path: &Path, password: Secret) -> Resu
     Ok(())
 }
 
-/// Restaura um backup sobre os dados atuais: o conteúdo do arquivo prevalece e o que não está
-/// nele é mantido. Devolve quantos registros mudaram.
+/// Restores a backup over the current data: the file's content prevails and whatever is not in it
+/// is kept. Returns how many records changed.
 pub async fn import_backup(store: &Store, path: &Path, password: Secret) -> Result<usize> {
     let data = tokio::fs::read(path).await?;
     let content = tokio::task::spawn_blocking(move || decode(&data, &password))
@@ -67,8 +67,8 @@ pub async fn import_backup(store: &Store, path: &Path, password: Secret) -> Resu
     store.import_records(content.records).await
 }
 
-/// `MAGIC | versão | tamanho do envelope (u32 LE) | envelope JSON | conteúdo cifrado`. Tudo que
-/// vem antes do conteúdo entra como dado autenticado.
+/// `MAGIC | version | envelope size (u32 LE) | JSON envelope | encrypted content`. Everything
+/// before the content is included as authenticated data.
 fn encode(content: &Content, password: &Secret) -> Result<Vec<u8>> {
     let (slot, key) = PasswordSlot::create(password, KdfParams::default())?;
     let slot = serde_json::to_vec(&slot)?;

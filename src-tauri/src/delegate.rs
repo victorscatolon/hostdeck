@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::oneshot;
 
-/// Leva à interface as decisões que só o usuário pode tomar e espera a resposta.
+/// Takes to the UI the decisions only the user can make and waits for the answer.
 pub struct Delegate {
     app: AppHandle,
     store: Store,

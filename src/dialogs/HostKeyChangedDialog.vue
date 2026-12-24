@@ -12,7 +12,7 @@ const emit = defineEmits<{ close: [] }>();
 const { busy, error: failure, submit } = useSubmit();
 const { t } = useI18n();
 const verified = ref(false);
-/** O núcleo manda "expected ALG FP\nreceived ALG FP"; fora disso, mostra o texto como veio. */
+/** The core sends "expected ALG FP\nreceived ALG FP"; otherwise, shows the text as it came. */
 const keys = /^expected (.+)\nreceived (.+)$/.exec(props.error.detail ?? "");
 const forget = () =>
   submit(async () => {

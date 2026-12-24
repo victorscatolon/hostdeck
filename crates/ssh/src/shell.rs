@@ -1,12 +1,13 @@
 use hostdeck_core::{Error, Result};
 
-/// Cita um argumento para shells POSIX: nada dentro dele é interpretado.
+/// Quotes an argument for POSIX shells: nothing inside it is interpreted.
 pub fn shell_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', r"'\''"))
 }
 
-/// Comando que abre o shell de login do usuário já em `cwd`. Se a pasta não existir, o `cd` mostra o
-/// erro e o shell abre na pasta inicial. O `/bin/sh -c` externo dá a mesma semântica a quem usa fish ou csh.
+/// Command that opens the user's login shell already in `cwd`. If the folder does not exist, `cd`
+/// shows the error and the shell opens in the home folder. The outer `/bin/sh -c` gives the same
+/// semantics to fish or csh users.
 pub(crate) fn login_shell_in(cwd: &str) -> Result<String> {
     if cwd.contains('\0') {
         return Err(Error::invalid("the directory contains a NUL character"));
@@ -18,14 +19,14 @@ pub(crate) fn login_shell_in(cwd: &str) -> Result<String> {
     } else if cwd.starts_with('/') {
         shell_quote(cwd)
     } else {
-        // `./` impede que `-` e CDPATH mudem o significado de um caminho relativo.
+        // `./` prevents `-` and CDPATH from changing the meaning of a relative path.
         shell_quote(&format!("./{cwd}"))
     };
     let script = format!("cd {dir}; exec \"${{SHELL:-/bin/sh}}\" -l");
     Ok(format!("exec /bin/sh -c {}", shell_quote(&script)))
 }
 
-/// Texto digitado no shell recém-aberto para rodar o comando de inicialização.
+/// Text typed into the newly opened shell to run the startup command.
 pub(crate) fn typed_command(command: &str) -> Vec<u8> {
     let mut text = command
         .trim_end_matches(['\r', '\n'])

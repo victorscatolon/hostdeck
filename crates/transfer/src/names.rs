@@ -1,5 +1,5 @@
-//! Nomes e caminhos. O servidor não é confiável: um nome vindo dele nunca pode mudar a pasta de
-//! destino nem ganhar significado especial no sistema local.
+//! Names and paths. The server is not trusted: a name coming from it can never change the
+//! destination folder or gain a special meaning on the local system.
 use hostdeck_core::{Error, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,7 +36,7 @@ impl Style {
         out
     }
 
-    /// Junta um caminho relativo escrito com `/`.
+    /// Joins a relative path written with `/`.
     pub fn join_relative(self, dir: &str, relative: &str) -> String {
         relative
             .split('/')
@@ -44,7 +44,7 @@ impl Style {
             .fold(dir.to_owned(), |acc, part| self.join(&acc, part))
     }
 
-    /// Tamanho do prefixo que não tem pai: `/`, `C:\` ou `\\servidor\pasta`.
+    /// Length of the prefix that has no parent: `/`, `C:\` or `\\server\share`.
     fn root_len(self, path: &str) -> usize {
         let b = path.as_bytes();
         if self == Style::Windows {
@@ -73,7 +73,7 @@ impl Style {
         &path[..end.max(root)]
     }
 
-    /// Acima da raiz de uma unidade do Windows fica "/", que lista as unidades.
+    /// Above the root of a Windows drive is "/", which lists the drives.
     pub fn parent(self, path: &str) -> Option<String> {
         let path = self.trimmed(path);
         let root = self.root_len(path);
@@ -105,7 +105,7 @@ impl Style {
             .filter(|p| !p.is_empty() && *p != ".")
     }
 
-    /// `path` fica dentro de `root` (ou é a própria), sem passar por "..".
+    /// `path` is inside `root` (or is it), without going through "..".
     pub fn contains(self, root: &str, path: &str) -> bool {
         if self.parts(path).any(|p| p == "..") {
             return false;
@@ -115,7 +115,7 @@ impl Style {
             .all(|r| path.next().is_some_and(|p| self.key(p) == self.key(r)))
     }
 
-    /// Chave de comparação de nomes: Windows ignora maiúsculas.
+    /// Key for comparing names: Windows ignores case.
     pub fn key(self, name: &str) -> String {
         match self {
             Style::Posix => name.to_owned(),
@@ -123,8 +123,8 @@ impl Style {
         }
     }
 
-    /// Recusa destinos que o sistema interpretaria de outro jeito: "..", fluxo alternativo do NTFS
-    /// ("a:b"), dispositivos ("NUL") e nomes que o Windows altera em silêncio ("a.").
+    /// Refuses destinations the system would interpret differently: "..", NTFS alternate streams
+    /// ("a:b"), devices ("NUL") and names Windows silently alters ("a.").
     pub fn check_target(self, path: &str) -> Result<()> {
         let bad = |why: &str| Err(Error::invalid(format!("invalid path ({why}): {path}")));
         if path.is_empty() || path.contains('\0') {
@@ -153,17 +153,17 @@ impl Style {
     }
 }
 
-/// Parcial ou cópia de segurança criados por este crate.
+/// Partial or backup created by this crate.
 pub(crate) fn is_own_temp(name: &str) -> bool {
     name.starts_with(".hostdeck-") && (name.ends_with(".part") || name.ends_with(".bak"))
 }
 
-/// Nome que pode vir em uma listagem honesta de pasta.
+/// Name that may appear in an honest folder listing.
 pub(crate) fn is_plain_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\0'])
 }
 
-/// Nome local seguro para um arquivo do servidor. No Windows, o que é inválido vira `%XX`.
+/// Safe local name for a file from the server. On Windows, whatever is invalid becomes `%XX`.
 pub fn local_name(name: &str) -> String {
     match Style::LOCAL {
         Style::Posix => name.replace(['/', '\0'], "_"),
@@ -206,7 +206,7 @@ pub(crate) fn windows_name(name: &str) -> String {
     out
 }
 
-/// "relatório.pdf" -> "relatório (2).pdf".
+/// "résumé.pdf" -> "résumé (2).pdf".
 pub(crate) fn numbered(name: &str, n: u32) -> String {
     match name.rfind('.') {
         Some(dot) if dot > 0 => format!("{} ({n}){}", &name[..dot], &name[dot..]),
@@ -214,8 +214,8 @@ pub(crate) fn numbered(name: &str, n: u32) -> String {
     }
 }
 
-// Nomes POSIX são bytes. O que não é UTF-8 vira um caractere de uso privado por byte
-// (U+EF80..U+EFFF), de forma reversível: assim o arquivo pode ser aberto, copiado e excluído.
+// POSIX names are bytes. Whatever is not UTF-8 becomes one private-use character per byte
+// (U+EF80..U+EFFF), reversibly: that way the file can be opened, copied and deleted.
 const RAW: u32 = 0xEF00;
 
 fn is_raw(c: char) -> bool {
@@ -283,9 +283,9 @@ mod tests {
             ("nul", "%6Eul"),
             ("COM1.txt", "%43OM1.txt"),
             ("con .txt", "%63on .txt"),
-            ("fim.", "fim%2E"),
+            ("end.", "end%2E"),
             ("..", ".%2E"),
-            ("fim ", "fim%20"),
+            ("end ", "end%20"),
             ("com10", "com10"),
             ("normal ação.txt", "normal ação.txt"),
         ] {
@@ -317,9 +317,9 @@ mod tests {
         assert_eq!(w.file_name("C:\\a\\b.txt"), "b.txt");
         assert_eq!(w.file_name("C:/a/"), "a");
         assert!(w.is_root("C:\\") && w.is_root("C:") && w.is_root("/"));
-        assert!(w.contains("C:\\Dados", "c:\\dados\\x"));
-        assert!(!w.contains("C:\\dados", "C:\\dados2"));
-        assert!(!w.contains("C:\\dados", "C:\\dados\\..\\x"));
+        assert!(w.contains("C:\\Data", "c:\\data\\x"));
+        assert!(!w.contains("C:\\data", "C:\\data2"));
+        assert!(!w.contains("C:\\data", "C:\\data\\..\\x"));
     }
 
     #[test]
@@ -359,6 +359,6 @@ mod tests {
     fn numbering() {
         assert_eq!(numbered("a.tar.gz", 2), "a.tar (2).gz");
         assert_eq!(numbered(".bashrc", 3), ".bashrc (3)");
-        assert_eq!(numbered("nome", 2), "nome (2)");
+        assert_eq!(numbered("name", 2), "name (2)");
     }
 }

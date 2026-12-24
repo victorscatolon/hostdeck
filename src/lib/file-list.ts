@@ -6,7 +6,7 @@ export const isDir = (e: FileEntry) => e.kind === "dir" || (e.kind === "symlink"
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-/** Pastas sempre antes; empates caem no nome. */
+/** Folders always first; ties fall back to the name. */
 export function arrange(entries: FileEntry[], opts: { sort: FileSort; desc: boolean; hidden: boolean; filter: string }): FileEntry[] {
   const value = (e: FileEntry) => (opts.sort === "size" ? e.size : opts.sort === "modified" ? (e.modified ?? 0) : (e.mode ?? 0));
   const sign = opts.desc ? -1 : 1;

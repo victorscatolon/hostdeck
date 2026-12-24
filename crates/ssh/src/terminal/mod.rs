@@ -1,4 +1,4 @@
-//! Sessão de terminal: a mesma interface para o shell remoto e o local.
+//! Terminal session: the same interface for the remote and the local shell.
 #[cfg(feature = "local-terminal")]
 pub(crate) mod local;
 mod ssh;
@@ -15,11 +15,12 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 #[derive(Debug, Clone)]
 pub struct FlowOptions {
-    /// Bytes entregues e não confirmados a partir dos quais a leitura para. Pode ser ultrapassado
-    /// em no máximo um lote.
+    /// Bytes delivered and not acknowledged beyond which the reading stops. May be exceeded by at
+    /// most one batch.
     pub max_unacked: usize,
     pub max_batch: usize,
-    /// Intervalo mínimo entre lotes. O primeiro byte após uma pausa sai na hora, sem esperar.
+    /// Minimum interval between batches. The first byte after a pause goes out at once, without
+    /// waiting.
     pub batch_delay: Duration,
 }
 
@@ -36,9 +37,10 @@ impl Default for FlowOptions {
 #[derive(Debug, Clone)]
 pub struct TerminalOptions {
     pub size: TerminalSize,
-    /// Aceita caminho absoluto, `~`, `~/...` ou relativo à pasta inicial. Exige `/bin/sh` no servidor.
+    /// Accepts an absolute path, `~`, `~/...` or one relative to the home folder. Requires
+    /// `/bin/sh` on the server.
     pub cwd: Option<String>,
-    /// Digitado no shell a cada abertura, inclusive depois de uma reconexão.
+    /// Typed into the shell on every opening, including after a reconnection.
     pub startup_command: Option<String>,
     pub term: String,
     pub flow: FlowOptions,
@@ -84,7 +86,7 @@ impl Flow {
     }
 }
 
-/// Controle de um terminal aberto. Descartar encerra o shell.
+/// Control of an open terminal. Dropping it ends the shell.
 pub struct TerminalSession {
     input: mpsc::Sender<Vec<u8>>,
     size: watch::Sender<TerminalSize>,
@@ -93,8 +95,8 @@ pub struct TerminalSession {
     stop: DropGuard,
 }
 
-/// Saída de um terminal. Termina (`None`) depois de `Exit`, de uma desconexão definitiva ou do
-/// fechamento. Descartar também encerra o shell.
+/// Output of a terminal. Ends (`None`) after `Exit`, a final disconnection or closing. Dropping it
+/// also ends the shell.
 pub struct TerminalReceiver {
     output: mpsc::Receiver<TerminalOutput>,
 }
@@ -106,8 +108,8 @@ impl TerminalReceiver {
 }
 
 impl TerminalSession {
-    /// Envia o que foi digitado. Não depende da saída: Ctrl+C passa mesmo com a leitura pausada. Falha
-    /// durante uma reconexão, para que nada digitado às cegas rode depois.
+    /// Sends what was typed. Does not depend on the output: Ctrl+C goes through even with the
+    /// reading paused. Fails during a reconnection, so that nothing typed blindly runs later.
     pub async fn write(&self, data: &[u8]) -> Result<()> {
         let closed = || Error::new(ErrorCode::Network, "the terminal is not connected");
         if !self.connected.load(Ordering::Acquire) {
@@ -119,12 +121,12 @@ impl TerminalSession {
         self.input.send(data.to_vec()).await.map_err(|_| closed())
     }
 
-    /// Só o último tamanho importa, e ele vale também para o shell reaberto após uma queda.
+    /// Only the last size matters, and it also applies to the shell reopened after a drop.
     pub fn resize(&self, size: TerminalSize) {
         self.size.send_replace(clamp(size));
     }
 
-    /// Confirma bytes já desenhados.
+    /// Acknowledges bytes already drawn.
     pub fn ack(&self, bytes: usize) {
         self.flow.ack(bytes);
     }
@@ -145,7 +147,7 @@ fn clamp(size: TerminalSize) -> TerminalSize {
     }
 }
 
-/// Lado do núcleo de uma `TerminalSession`.
+/// Core side of a `TerminalSession`.
 struct Backend {
     input: mpsc::Receiver<Vec<u8>>,
     size: watch::Receiver<TerminalSize>,
@@ -187,7 +189,7 @@ fn create(size: TerminalSize, flow: FlowOptions) -> (TerminalSession, TerminalRe
     )
 }
 
-/// Quem recebia a saída foi embora.
+/// Whoever received the output is gone.
 struct Gone;
 
 struct Output {
@@ -196,7 +198,7 @@ struct Output {
 }
 
 trait Source {
-    /// Próximo pedaço de saída; `None` no fim. Precisa poder ser cancelado sem perder dados.
+    /// Next piece of output; `None` at the end. Must be cancellable without losing data.
     fn next(&mut self) -> impl Future<Output = Option<Bytes>> + Send;
 }
 
@@ -217,7 +219,8 @@ impl Output {
             .map_err(|_| Gone)
     }
 
-    /// Leva a saída da fonte ao receptor até ela acabar. Só lê quando há crédito.
+    /// Carries the output from the source to the receiver until it ends. Only reads when there is
+    /// credit.
     async fn pump(&self, source: &mut impl Source) -> Result<(), Gone> {
         let max = self.flow.options.max_batch.max(1);
         let delay = self.flow.options.batch_delay;
@@ -307,7 +310,7 @@ mod tests {
             assert!(d.len() <= 40);
             got.extend(d);
         }
-        assert!((100..140).contains(&got.len()), "parou em {}", got.len());
+        assert!((100..140).contains(&got.len()), "stopped at {}", got.len());
         assert_eq!(session.unacked(), got.len());
         session.ack(got.len());
         while let Some(d) = data(&mut rx).await {
@@ -315,7 +318,7 @@ mod tests {
             got.extend(d);
         }
         assert_eq!(got, sent);
-        // Confirmar a mais não estoura o contador.
+        // Acknowledging too much does not overflow the counter.
         session.ack(usize::MAX);
         assert_eq!(session.unacked(), 0);
     }

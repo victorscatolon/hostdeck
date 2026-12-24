@@ -19,7 +19,7 @@ struct Shell {
 
 struct ShellReader {
     reader: ChannelReader,
-    /// `Some` quando o servidor encerrou o shell; `None` no fim significa queda.
+    /// `Some` when the server ended the shell; `None` at the end means a drop.
     exit: Option<Option<u32>>,
 }
 
@@ -88,8 +88,9 @@ async fn open_shell(
 }
 
 impl SshConnection {
-    /// Abre um shell com PTY. Se a conexão cair e o host tiver `auto_reconnect`, um shell novo é aberto
-    /// na mesma `TerminalSession`; as mudanças de estado chegam como `TerminalEvent::Connection`.
+    /// Opens a shell with a PTY. If the connection drops and the host has `auto_reconnect`, a new
+    /// shell is opened in the same `TerminalSession`; state changes arrive as
+    /// `TerminalEvent::Connection`.
     pub async fn open_terminal(
         &self,
         options: TerminalOptions,
@@ -102,8 +103,8 @@ impl SshConnection {
     }
 }
 
-/// Repassa a digitação e os redimensionamentos. Nunca termina: um erro aqui sempre vem acompanhado do
-/// fim da leitura, que é quem decide.
+/// Passes on typing and resizes. Never ends: an error here always comes with the end of the
+/// reading, which is what decides.
 async fn feed(
     writer: &ChannelWriter,
     input: &mut mpsc::Receiver<Vec<u8>>,
@@ -162,7 +163,7 @@ async fn run(
     io.connected.store(false, Ordering::Release);
 }
 
-/// Acompanha a reconexão até haver um shell novo. `None` quando não haverá outro.
+/// Follows the reconnection until there is a new shell. `None` when there will be no other.
 async fn reopen(
     connection: &SshConnection,
     options: &TerminalOptions,
@@ -176,7 +177,7 @@ async fn reopen(
                 let size = *io.size.borrow_and_update();
                 match open_shell(session.clone(), options, size).await {
                     Ok(shell) => {
-                        // Restos digitados antes da queda não devem rodar no shell novo.
+                        // Leftovers typed before the drop must not run in the new shell.
                         while io.input.try_recv().is_ok() {}
                         return Ok(Some(shell));
                     }
@@ -190,7 +191,7 @@ async fn reopen(
                     }
                 }
             }
-            // A sessão morreu, mas o supervisor ainda não publicou o próximo estado.
+            // The session died, but the supervisor has not published the next state yet.
             Phase::Connected(_) | Phase::Connecting => {}
             phase => {
                 let state = phase.state();

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Deserializer};
 use zeroize::Zeroizing;
 
-/// Texto secreto: apagado da memória ao sair de escopo, nunca impresso e propositalmente
-/// sem `Serialize`, para que não possa voltar ao frontend por acidente.
+/// Secret text: wiped from memory when it goes out of scope, never printed and purposely without
+/// `Serialize`, so that it cannot return to the frontend by accident.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Secret(Zeroizing<String>);
 

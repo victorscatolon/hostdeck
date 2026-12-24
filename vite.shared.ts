@@ -5,8 +5,8 @@ import type { UserConfig } from "vite";
 
 const INHERITED = /(?<![\w$.\])])((?:[A-Za-z_$][\w$]*)(?:\.[A-Za-z_$][\w$]*)*)\.(toString|toLocaleString|valueOf|constructor|hasOwnProperty|isPrototypeOf|propertyIsEnumerable)(\s*=)(?![=>])/g;
 /**
- * Com `freezePrototype` do Tauri, `x.toString = f` lança erro: a propriedade herdada é somente leitura.
- * O xterm e o sql-formatter fazem isso. Criar antes a propriedade própria preserva a proteção.
+ * With Tauri's `freezePrototype`, `x.toString = f` throws: the inherited property is read-only.
+ * xterm and sql-formatter do that. Creating the own property first preserves the protection.
  */
 export const frozenPrototype = {
   name: "frozen-prototype",
@@ -17,10 +17,10 @@ export const frozenPrototype = {
   },
 };
 
-/** Base comum entre o app e o simulador de `dev/`. */
+/** Common base between the app and the `dev/` simulator. */
 export const shared = {
   plugins: [vue(), tailwindcss(), frozenPrototype],
-  // As dependências pré-empacotadas do modo dev não passam pelos plugins acima.
+  // The dev mode's pre-bundled dependencies do not go through the plugins above.
   optimizeDeps: { rolldownOptions: { plugins: [frozenPrototype] } },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   define: {

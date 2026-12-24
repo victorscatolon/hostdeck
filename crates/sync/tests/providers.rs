@@ -1,4 +1,4 @@
-//! Provedores contra serviços reais (`docker/compose.yml`) e pasta local.
+//! Providers against real services (`docker/compose.yml`) and a local folder.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 
@@ -119,7 +119,7 @@ async fn check_contract(p: &dyn SyncProvider) {
     assert!(p.list("").await.unwrap().is_empty());
 }
 
-/// Contrato do provedor e, sobre ele, dois dispositivos com compactação, remoção e troca de chave.
+/// The provider contract and, on top of it, two devices with compaction, removal and key rotation.
 async fn check(config: SyncProviderConfig) {
     let cancel = CancellationToken::new();
     let a = device("a").await;
@@ -175,7 +175,7 @@ async fn local_folder() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("nested/sync");
     std::fs::create_dir_all(&root).unwrap();
-    // Arquivos alheios e sobras de outros programas são ignorados.
+    // Foreign files and leftovers from other programs are ignored.
     check(SyncProviderConfig::Folder {
         path: root.to_str().unwrap().into(),
     })
@@ -188,7 +188,7 @@ async fn local_folder() {
 }
 
 #[tokio::test]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn sftp() {
     let root = format!("hostdeck-sync-{}/nested", new_id());
     check(SyncProviderConfig::Sftp {
@@ -207,7 +207,7 @@ async fn sftp() {
 }
 
 #[tokio::test]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn webdav() {
     let root = format!("hostdeck-sync-{}", new_id());
     let config = |password: &str| SyncProviderConfig::WebDav {
@@ -233,13 +233,13 @@ async fn webdav() {
     assert!(response.status().is_success());
 }
 
-/// O OpenDAL não cria buckets: assina (SigV4) um pedido direto ao MinIO.
+/// OpenDAL does not create buckets: sign (SigV4) a direct request to MinIO.
 async fn bucket(method: reqwest::Method, name: &str) {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_secs() as i64;
-    // Data civil a partir dos dias desde 1970.
+    // Civil date from the days since 1970.
     let (days, rest) = (secs / 86400, secs % 86400);
     let z = days + 719_468;
     let era = z / 146_097;
@@ -298,7 +298,7 @@ async fn bucket(method: reqwest::Method, name: &str) {
 }
 
 #[tokio::test]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn s3_on_minio() {
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();

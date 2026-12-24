@@ -17,7 +17,7 @@ const emit = defineEmits<{ close: [] }>();
 const entities = useEntities();
 const { t } = useI18n();
 const { busy, error, submit } = useSubmit();
-// Bancos do mesmo host primeiro: é o caso mais provável.
+// Databases of the same host first: it is the most likely case.
 const hostId = props.file.side.type === "remote" ? props.file.side.hostId : null;
 const options = computed(() => [...entities.lists.dbConnection].sort((a, b) => Number(b.hostId === hostId) - Number(a.hostId === hostId)));
 const chosen = ref<string>(options.value[0]?.id ?? "");

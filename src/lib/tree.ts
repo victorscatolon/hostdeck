@@ -3,20 +3,20 @@ import type { Group } from "@/ipc/bindings/Group";
 export interface GroupNode<T> {
   group: Group;
   depth: number;
-  /** Nomes do caminho até aqui, inclusive. */
+  /** Names of the path up to here, inclusive. */
   path: string[];
   children: GroupNode<T>[];
   items: T[];
 }
 export interface Forest<T> {
   roots: GroupNode<T>[];
-  /** Itens sem grupo, ou cujo grupo não existe mais. */
+  /** Items without a group, or whose group no longer exists. */
   loose: T[];
 }
 
 /**
- * Monta a árvore de grupos. O sync mescla `parentId` por campo, então dois dispositivos podem
- * criar um ciclo: o grupo que fecharia o ciclo vira raiz, e nada some da tela.
+ * Builds the group tree. The sync merges `parentId` per field, so two devices can
+ * create a cycle: the group that would close the cycle becomes a root, and nothing vanishes.
  */
 export function buildForest<T extends { groupId: string | null }>(groups: Group[], items: T[]): Forest<T> {
   const byId = new Map(groups.map((g) => [g.id, g]));
@@ -49,7 +49,7 @@ export function buildForest<T extends { groupId: string | null }>(groups: Group[
   return { roots: walk(null, 0, []), loose };
 }
 
-/** Remove ramos sem itens (usado durante a busca). */
+/** Removes branches without items (used during the search). */
 export const prune = <T>(nodes: GroupNode<T>[]): GroupNode<T>[] =>
   nodes.flatMap((n) => {
     const children = prune(n.children);
@@ -58,7 +58,7 @@ export const prune = <T>(nodes: GroupNode<T>[]): GroupNode<T>[] =>
 
 export const flatten = <T>(nodes: GroupNode<T>[]): GroupNode<T>[] => nodes.flatMap((n) => [n, ...flatten(n.children)]);
 
-/** Grupos que não podem ser pai de `id`: ele mesmo e os descendentes. */
+/** Groups that cannot be the parent of `id`: itself and its descendants. */
 export function descendants(groups: Group[], id: string): Set<string> {
   const out = new Set([id]);
   let grew = true;

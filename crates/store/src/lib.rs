@@ -1,6 +1,6 @@
-//! Persistência local: registros cifrados em SQLite, com merge por campo e outbox para o sync.
+//! Local persistence: encrypted records in SQLite, with per-field merge and an outbox for the sync.
 //!
-//! [`Store`] é barato de clonar. Com o cofre trancado, tudo que lê ou grava dados devolve
+//! [`Store`] is cheap to clone. With the vault locked, everything that reads or writes data returns
 //! `VaultLocked`.
 mod backup;
 mod change;
@@ -30,19 +30,19 @@ use tokio::sync::broadcast;
 
 type TimeSource = Arc<dyn Fn() -> u64 + Send + Sync>;
 
-/// Aviso emitido depois do commit. Quem ficar para trás no canal deve recarregar tudo.
+/// Notice emitted after the commit. Whoever falls behind on the channel must reload everything.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StoreEvent {
     Vault(VaultState),
-    /// `remote` indica alteração vinda do sync.
+    /// `remote` indicates a change coming from the sync.
     Changed {
         kind: EntityKind,
         id: String,
         remote: bool,
     },
-    /// A lista de conflitos mudou.
+    /// The list of conflicts changed.
     Conflicts,
-    /// Há algo novo a enviar.
+    /// There is something new to send.
     Outbox,
 }
 
@@ -51,7 +51,7 @@ struct Inner {
     vault: RwLock<Option<Arc<Vault>>>,
     clock: Mutex<Arc<Clock>>,
     now: TimeSource,
-    /// Serializa escritas: o instante de cada alteração segue a ordem dos commits.
+    /// Serialises writes: the instant of each change follows the order of the commits.
     write: tokio::sync::Mutex<()>,
     events: broadcast::Sender<StoreEvent>,
 }
@@ -60,13 +60,13 @@ struct Inner {
 pub struct Store(Arc<Inner>);
 
 impl Store {
-    /// Abre ou cria o banco e aplica as migrations. Banco de uma versão mais nova é recusado com
-    /// `NewerFormat`.
+    /// Opens or creates the database and applies the migrations. A database from a newer version is
+    /// refused with `NewerFormat`.
     pub async fn open(path: &Path) -> Result<Self> {
         Self::open_with_time(path, now_ms).await
     }
 
-    /// Como [`Store::open`], com fonte de tempo (ms desde 1970) injetável.
+    /// Like [`Store::open`], with an injectable time source (ms since 1970).
     pub async fn open_with_time(
         path: &Path,
         now: impl Fn() -> u64 + Send + Sync + 'static,
@@ -78,7 +78,8 @@ impl Store {
             .filename(path)
             .create_if_missing(true)
             .journal_mode(SqliteJournalMode::Wal)
-            // Um lote confirmado no provedor não pode sumir do banco numa queda de energia.
+            // A batch confirmed at the provider must not vanish from the database in a power
+            // failure.
             .synchronous(SqliteSynchronous::Full)
             .pragma("secure_delete", "ON")
             .busy_timeout(std::time::Duration::from_secs(10));
@@ -106,7 +107,7 @@ impl Store {
         })))
     }
 
-    /// Fecha as conexões e consolida o WAL.
+    /// Closes the connections and checkpoints the WAL.
     pub async fn close(&self) {
         self.lock();
         self.0.pool.close().await;
@@ -120,7 +121,7 @@ impl Store {
         self.clock().device().to_owned()
     }
 
-    /// Instante atual segundo a fonte de tempo do banco.
+    /// Current instant according to the database's time source.
     pub fn now(&self) -> u64 {
         (self.0.now)()
     }
@@ -133,8 +134,8 @@ impl Store {
             .clone()
     }
 
-    /// Assume uma identidade nova. Necessário quando o banco foi copiado de outro dispositivo:
-    /// dois autores com o mesmo id quebrariam a ordem do relógio.
+    /// Takes on a new identity. Needed when the database was copied from another device: two
+    /// authors with the same id would break the clock order.
     pub async fn reset_device_id(&self) -> Result<String> {
         let _guard = self.0.write.lock().await;
         let id = hostdeck_core::new_id();
@@ -158,7 +159,7 @@ impl Store {
     }
 
     fn emit(&self, event: StoreEvent) {
-        // Sem assinantes não há o que avisar.
+        // Without subscribers there is nobody to notify.
         let _ = self.0.events.send(event);
     }
 }
@@ -197,12 +198,12 @@ fn get_u64(row: &sqlx::sqlite::SqliteRow, column: usize) -> Result<u64> {
     u64::try_from(v).map_err(|_| Error::new(ErrorCode::Corrupted, "negative value in database"))
 }
 
-/// SQLite só tem inteiros com sinal.
+/// SQLite only has signed integers.
 fn to_i64(v: u64) -> i64 {
     i64::try_from(v).unwrap_or(i64::MAX)
 }
 
-/// Os textos do SQLite citam só nomes do esquema, nunca valores.
+/// SQLite messages only mention schema names, never values.
 fn db(e: sqlx::Error) -> Error {
     let code = match &e {
         // 11 = CORRUPT, 26 = NOTADB.

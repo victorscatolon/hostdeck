@@ -2,7 +2,7 @@
 import type { AuthConfig } from "@/ipc/bindings/AuthConfig";
 import { saveWithSecrets, secretDraft, type SecretDraft } from "@/lib/secrets";
 
-/** Estado do editor de autenticação, com os segredos ainda não gravados. */
+/** State of the authentication editor, with the secrets not yet written. */
 export interface AuthDraft {
   auth: AuthConfig;
   password: SecretDraft;
@@ -17,7 +17,7 @@ export const authDraft = (auth: AuthConfig): AuthDraft => ({
   passphrase: secretDraft(auth.passphraseSecretId),
   keySource: auth.keySecretId ? "vault" : auth.keyPath ? "file" : "none",
 });
-/** Descarta o que não vale para a origem de chave escolhida e grava o resto. */
+/** Discards what does not apply to the chosen key source and writes the rest. */
 export function saveAuth<T>(d: AuthDraft, save: (auth: AuthConfig) => Promise<T>): Promise<T> {
   const drop = (s: SecretDraft): SecretDraft => ({ id: s.id, value: "", removed: true });
   const key = d.keySource === "vault" ? d.key : drop(d.key);
@@ -46,12 +46,12 @@ import UiField from "./ui/UiField.vue";
 import UiSelect from "./ui/UiSelect.vue";
 import { useI18n } from "vue-i18n";
 
-/** `passwordOnly`: FTP não tem chave nem outros métodos. */
+/** `passwordOnly`: FTP has neither keys nor other methods. */
 defineProps<{ passwordOnly?: boolean }>();
 const draft = defineModel<AuthDraft>({ required: true });
 const { t } = useI18n();
 const ALL: AuthMethodKind[] = ["agent", "privateKey", "password", "keyboardInteractive"];
-// Ativos na ordem de tentativa; os demais embaixo.
+// Active ones in the order they are tried; the others below.
 const methods = computed(() => [...draft.value.auth.methods, ...ALL.filter((m) => !draft.value.auth.methods.includes(m))]);
 const on = (m: AuthMethodKind) => draft.value.auth.methods.includes(m);
 const setMethods = (next: AuthMethodKind[]) => (draft.value.auth.methods = next);

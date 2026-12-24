@@ -21,7 +21,7 @@ const { t } = useI18n();
 const { busy, error, submit } = useSubmit();
 const path = ref<string | null>(null);
 const preview = ref<ImportPreview | null>(null);
-/** Nada no local padrão: é preciso escolher o arquivo. */
+/** Nothing in the default location: the file has to be chosen. */
 const missing = ref(false);
 const chosen = ref(new Set<string>());
 const available = computed(() => preview.value?.entries.filter((e) => !e.unsupported) ?? []);
@@ -36,7 +36,7 @@ const load = () =>
       if (path.value || !isCode(e, "notFound")) throw e;
       missing.value = true;
     }
-    // Os já cadastrados começam desmarcados, para não duplicar.
+    // Those already registered start unticked, to avoid duplicates.
     chosen.value = new Set(available.value.filter((e) => !e.exists).map((e) => e.id));
   });
 onMounted(load);
@@ -69,7 +69,7 @@ const run = () =>
       useUi().ok(t("import.done", { list: parts.filter(Boolean).join(", ") }));
       emit("close");
     } finally {
-      // Numa falha no meio, o que já entrou precisa aparecer.
+      // On a failure halfway, what already went in must show up.
       await useEntities().reloadKinds(["group", "host", "dbConnection"]);
     }
   });

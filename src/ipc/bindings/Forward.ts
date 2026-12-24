@@ -3,10 +3,10 @@ import type { ForwardKind } from "./ForwardKind";
 
 export type Forward = { id: string, name: string, hostId: string, kind: ForwardKind, bindAddress: string, 
 /**
- * 0 escolhe uma porta livre.
+ * 0 picks a free port.
  */
 bindPort: number, 
 /**
- * Ignorados no modo dinâmico.
+ * Ignored in dynamic mode.
  */
 targetAddress: string, targetPort: number, autoStart: boolean, };

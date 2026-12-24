@@ -13,13 +13,13 @@ const us = flat(en);
 const sources = import.meta.glob<string>(["../**/*.vue", "../**/*.ts", "!../test/**", "!../i18n/*", "!../ipc/**"], { query: "?raw", import: "default", eager: true });
 const vars = (s: string) => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort();
 
-describe("traduções", () => {
-  it("pt-BR e en têm as mesmas chaves, sem texto vazio", () => {
+describe("translations", () => {
+  it("pt-BR and en have the same keys, without empty text", () => {
     expect([...us.keys()].sort()).toEqual([...pt.keys()].sort());
     const empty = [...pt, ...us].filter(([k, v]) => !v.trim() && k !== "env.short.none");
     expect(empty).toEqual([]);
   });
-  it("usam as mesmas variáveis e compilam", () => {
+  it("use the same variables and compile", () => {
     for (const [key, text] of pt) {
       expect(vars(us.get(key)!), key).toEqual(vars(text));
       for (const message of [text, us.get(key)!]) {
@@ -29,16 +29,16 @@ describe("traduções", () => {
       }
     }
   });
-  it("toda chave usada no código existe", () => {
+  it("every key used in the code exists", () => {
     const missing: string[] = [];
     for (const [file, text] of Object.entries(sources)) {
       for (const [, key] of text.matchAll(/(?<![\w.])\$?t\(\s*["']([\w.]+)["']/g)) if (!pt.has(key)) missing.push(`${file}: ${key}`);
-      // Chaves montadas: ao menos o prefixo precisa existir.
+      // Assembled keys: at least the prefix must exist.
       for (const [, prefix] of text.matchAll(/(?<![\w.])\$?t\(\s*`([\w.]+\.)\$\{/g)) if (![...pt.keys()].some((k) => k.startsWith(prefix))) missing.push(`${file}: ${prefix}*`);
     }
     expect(missing).toEqual([]);
   });
-  it("todo erro do núcleo diz o que houve e o que fazer; toda ação tem nome", () => {
+  it("every core error says what happened and what to do; every action has a name", () => {
     for (const code of ERROR_CODES) {
       expect(pt.has(`errors.${code}.title`) && pt.has(`errors.${code}.action`), code).toBe(true);
     }

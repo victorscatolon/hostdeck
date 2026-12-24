@@ -3,10 +3,10 @@ import type { EntityKind } from "./EntityKind";
 import type { JsonValue } from "./serde_json/JsonValue";
 
 /**
- * Versão perdedora de um campo, restaurável.
+ * Losing version of a field, restorable.
  */
 export type SyncConflict = { id: string, kind: EntityKind, entityId: string, entityName: string, field: string, 
 /**
- * `null` para segredos, que não são exibidos.
+ * `null` for secrets, which are not shown.
  */
 losingValue: JsonValue, winningValue: JsonValue, losingDevice: string, detectedAt: number, };

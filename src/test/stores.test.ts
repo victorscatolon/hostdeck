@@ -29,15 +29,15 @@ beforeEach(() => {
 afterEach(() => clearMocks());
 const sent = (cmd: string) => calls.filter(([c]) => c === cmd).map(([, a]) => a);
 
-describe("abas", () => {
-  it("deck não fecha nem divide; dividir ali abre outra aba", async () => {
+describe("tabs", () => {
+  it("the deck neither closes nor splits; splitting there opens another tab", async () => {
     const tabs = useTabs();
     tabs.open({ kind: "settings" }, "row");
     expect(tabs.tabs).toHaveLength(2);
     await tabs.closeTab(DECK_TAB);
     expect(tabs.tabs).toHaveLength(2);
   });
-  it("painel com alteração não salva segura o fechamento", async () => {
+  it("a pane with unsaved changes holds back closing", async () => {
     const tabs = useTabs();
     const id = tabs.open({ kind: "settings" });
     tabs.register(id, { canClose: () => false });
@@ -46,7 +46,7 @@ describe("abas", () => {
     expect(await tabs.closeTab(tabs.active.id)).toBe(true);
     expect(tabs.activeId).toBe(DECK_TAB);
   });
-  it("tela única é reaproveitada e o snapshot usa o estado vivo", () => {
+  it("a single screen is reused and the snapshot uses the live state", () => {
     const tabs = useTabs();
     tabs.openSingleton("sync");
     tabs.openSingleton("sync");
@@ -55,7 +55,7 @@ describe("abas", () => {
     tabs.register(id, { snapshot: () => ({ kind: "database", connectionId: "d", queries: [{ title: "Q", sql: "select 1", savedQueryId: null }] }) });
     expect(JSON.stringify(tabs.snapshot())).toContain("select 1");
   });
-  it("fechar o último painel fecha a aba; mover nunca passa o deck", async () => {
+  it("closing the last pane closes the tab; moving never passes the deck", async () => {
     const tabs = useTabs();
     const a = tabs.open({ kind: "settings" });
     const b = tabs.open({ kind: "sync" });
@@ -66,9 +66,9 @@ describe("abas", () => {
   });
 });
 
-describe("transferências", () => {
+describe("transfers", () => {
   const t = (state: TransferInfo["state"]): TransferInfo => ({ id: "1", source: { side: { type: "local" }, path: "/a" }, target: { side: { type: "local" }, path: "/b" }, state, totalBytes: 1, doneBytes: 0, totalFiles: 1, doneFiles: 0, currentFile: null, bytesPerSecond: 0, etaSeconds: null, error: null });
-  it("avisa o fim uma única vez e abre a fila em conflito", () => {
+  it("reports the end only once and opens the queue on conflict", () => {
     const store = useTransfers();
     const done = vi.fn();
     const off = store.onDone(done);
@@ -85,8 +85,8 @@ describe("transferências", () => {
   });
 });
 
-describe("cadastros", () => {
-  it("banco atrás de host de produção é produção", async () => {
+describe("records", () => {
+  it("a database behind a production host is production", async () => {
     handlers.entity_list = ({ kind }) =>
       kind === "host" ? [{ ...newHost(), id: "h", environment: "production" }] : kind === "dbConnection" ? [{ ...newDb(), id: "d", hostId: "h", environment: "dev" }] : [];
     const entities = useEntities();
@@ -94,20 +94,20 @@ describe("cadastros", () => {
     expect(entities.dbEnv("d")).toBe("production");
     expect(entities.dbEnv("x")).toBe("none");
   });
-  it("falha ao salvar apaga os segredos novos e mantém os antigos", async () => {
-    handlers.secret_set = ({ id }) => id ?? "novo";
-    const drafts = [{ ...secretDraft(null), value: "a" }, { ...secretDraft("velho"), value: "b" }, { ...secretDraft("sai"), removed: true }];
+  it("a failed save deletes the new secrets and keeps the old ones", async () => {
+    handlers.secret_set = ({ id }) => id ?? "new";
+    const drafts = [{ ...secretDraft(null), value: "a" }, { ...secretDraft("old"), value: "b" }, { ...secretDraft("gone"), removed: true }];
     await expect(saveWithSecrets(drafts, () => Promise.reject(new Error("x")))).rejects.toThrow();
-    expect(sent("secret_delete")).toEqual([{ id: "novo" }]);
+    expect(sent("secret_delete")).toEqual([{ id: "new" }]);
     calls = [];
-    await saveWithSecrets(drafts, (ids) => (expect(ids).toEqual(["novo", "velho", null]), Promise.resolve()));
-    expect(sent("secret_delete")).toEqual([{ id: "sai" }]);
+    await saveWithSecrets(drafts, (ids) => (expect(ids).toEqual(["new", "old", null]), Promise.resolve()));
+    expect(sent("secret_delete")).toEqual([{ id: "gone" }]);
     expect(drafts.every((d) => d.value === "")).toBe(true);
   });
 });
 
-describe("preferências e atalhos", () => {
-  it("desfaz a mudança que o núcleo recusou", async () => {
+describe("preferences and shortcuts", () => {
+  it("undoes the change the core refused", async () => {
     const prefs = usePrefs();
     const before = prefs.value.theme;
     handlers.preferences_set = () => {
@@ -116,7 +116,7 @@ describe("preferências e atalhos", () => {
     await expect(prefs.update({ theme: before === "dark" ? "light" : "dark" })).rejects.toThrow();
     expect(prefs.value.theme).toBe(before);
   });
-  it("guarda só o que difere do padrão e aponta conflito", async () => {
+  it("stores only what differs from the default and points out conflicts", async () => {
     const keymap = useKeymap();
     expect(new Set(Object.values(keymap.combos)).size).toBe(Object.keys(keymap.combos).length);
     await keymap.assign("lock", "Mod+K");
@@ -126,10 +126,10 @@ describe("preferências e atalhos", () => {
   });
 });
 
-describe("sessão de terminal", () => {
+describe("terminal session", () => {
   const size = { cols: 80, rows: 24 };
   const sink = () => ({ write: vi.fn(), event: vi.fn(), failed: vi.fn() });
-  it("mantém a ordem da digitação com um envio por vez", async () => {
+  it("keeps the typing order with one send at a time", async () => {
     const releases: (() => void)[] = [];
     handlers.terminal_open = () => "t1";
     handlers.terminal_write = () => new Promise<void>((r) => releases.push(r));
@@ -142,7 +142,7 @@ describe("sessão de terminal", () => {
     releases[0]();
     await vi.waitFor(() => expect(sent("terminal_write").map((w) => w.data)).toEqual(["a", "bc"]));
   });
-  it("fechar durante a conexão encerra a sessão que chegar", async () => {
+  it("closing during the connection ends the session that arrives", async () => {
     let opened: (id: string) => void = () => undefined;
     handlers.terminal_open = () => new Promise<string>((r) => (opened = r));
     const s = new TerminalSession(sink(), size);

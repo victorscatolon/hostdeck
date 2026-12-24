@@ -53,7 +53,7 @@ async function connect() {
 }
 async function loadCompletion() {
   if (!sessionId.value) return;
-  // Sem autocomplete o editor continua útil: a falha não interrompe.
+  // Without autocomplete the editor is still useful: the failure does not interrupt.
   tables.value = await ipc.dbCompletion(sessionId.value).catch(() => []);
 }
 const host = computed(() => (connection.value?.hostId ? entities.hostById.get(connection.value.hostId) : undefined));

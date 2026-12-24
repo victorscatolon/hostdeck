@@ -1,4 +1,4 @@
-/** Serve o build do simulador com a CSP de produção, para provar que a interface inteira cabe nela. */
+/** Serves the simulator build with the production CSP, to prove that the whole UI fits in it. */
 import { createReadStream, existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";

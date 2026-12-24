@@ -10,12 +10,12 @@ use crate::oauth::OAuthSession;
 
 const FOLDER: &str = "application/vnd.google-apps.folder";
 
-/// Google Drive com o escopo `drive.file`: o app só enxerga o que ele mesmo criou.
+/// Google Drive with the `drive.file` scope: the app only sees what it created itself.
 pub struct GoogleDrive {
     session: OAuthSession,
     folder_name: String,
-    /// Dois dispositivos podem criar a pasta ao mesmo tempo, porque o Drive aceita nomes
-    /// repetidos. Lê de todas e escreve na mais antiga.
+    /// Two devices may create the folder at the same time, because Drive accepts repeated names.
+    /// Reads from all of them and writes to the oldest.
     folders: Mutex<Vec<String>>,
     ids: Mutex<HashMap<String, String>>,
 }
@@ -135,8 +135,8 @@ impl SyncProvider for GoogleDrive {
             "{}/upload/drive/v3/files?uploadType=multipart&fields=id",
             self.session.endpoints().content
         );
-        // multipart/related montado à mão: o do reqwest é form-data. O conteúdo cifrado não
-        // tem como conter um limite aleatório de 128 bits.
+        // Hand-built multipart/related: reqwest's is form-data. The encrypted content cannot
+        // contain a random 128-bit boundary.
         let boundary = hostdeck_core::new_id();
         let metadata = json!({"name": name, "parents": [folder]});
         let mut body = format!(
@@ -186,7 +186,7 @@ impl SyncProvider for GoogleDrive {
     }
 
     async fn delete(&self, name: &str) -> Result<()> {
-        // Uma repetição de envio pode ter criado dois arquivos com o mesmo nome.
+        // A retried upload may have created two files with the same name.
         while let Some(id) = self.find(name).await? {
             let url = format!("{}/{id}", self.files_url());
             match http::send(&self.session, |c, t| c.delete(&url).bearer_auth(t)).await {

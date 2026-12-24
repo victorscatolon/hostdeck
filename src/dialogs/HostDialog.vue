@@ -49,7 +49,7 @@ const identities = computed(() => [{ value: "", label: t("host.ownAuth") }, ...e
 const jumps = hostOptions(() => [form.id, ...form.jumpHostIds]);
 const text = (v: string | null) => v ?? "";
 
-/** Colar "user@host:porta" preenche os três campos; "ftp://" troca o protocolo. */
+/** Pasting "user@host:port" fills the three fields; "ftp://" switches the protocol. */
 function splitAddress() {
   const url = /^(ssh|sftp|ftps?):\/\//i.exec(form.address.trim());
   const m = /^(?:([^@\s]+)@)?(\[[^\]]+\]|[^:/\s]+)(?::(\d+))?\/?$/.exec(form.address.trim().slice(url?.[0].length ?? 0));
@@ -74,9 +74,10 @@ const save = () => {
   if (!valid.value) return;
   void submit(async () => {
     const base = { ...form, name: form.name.trim(), address: form.address.trim(), username: form.username.trim(), startupCommand: form.startupCommand?.trim() || null };
-    // O que não existe em FTP não fica guardado escondido.
+    // What does not exist in FTP is not kept hidden.
     if (!ssh.value) Object.assign(base, { jumpHostIds: [], startupCommand: null });
-    // Com identidade, a autenticação própria deixa de valer e os segredos antigos são apagados.
+    // With an identity, the host's own authentication no longer applies and the old secrets are
+    // deleted.
     const draft = form.identityId ? { ...auth.value, keySource: "none" as const, password: { ...auth.value.password, value: "", removed: true }, auth: newAuth() } : ssh.value ? auth.value : { ...auth.value, keySource: "none" as const, auth: { ...auth.value.auth, methods: ["password" as const] } };
     await saveAuth(draft, (a) => entities.save("host", { ...base, auth: a }));
     emit("close");

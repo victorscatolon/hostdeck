@@ -1,4 +1,4 @@
-//! Kit de recuperação: chave aleatória em Base32 de Crockford (sem letras ambíguas), com checksum.
+//! Recovery kit: random key in Crockford Base32 (no ambiguous letters), with a checksum.
 use hostdeck_core::{Error, Result, Secret};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
@@ -7,7 +7,7 @@ use crate::SymmetricKey;
 
 const PREFIX: &str = "HD1";
 const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-/// 32 bytes de chave e 5 de checksum: 296 bits em 60 caracteres (12 grupos de 5).
+/// 32 bytes of key and 5 of checksum: 296 bits in 60 characters (12 groups of 5).
 const LEN: usize = 37;
 const CHARS: usize = 60;
 
@@ -40,7 +40,7 @@ pub(crate) fn encode(key: &SymmetricKey) -> Secret {
     Secret::new(out.as_str())
 }
 
-/// Aceita minúsculas, espaços, quebras de linha e as trocas comuns O/0 e I/L/1.
+/// Accepts lowercase, spaces, line breaks and the common swaps O/0 and I/L/1.
 pub(crate) fn decode(text: &Secret) -> Result<SymmetricKey> {
     let clean: Zeroizing<String> = Zeroizing::new(
         text.expose()
@@ -49,7 +49,7 @@ pub(crate) fn decode(text: &Secret) -> Result<SymmetricKey> {
             .map(|c| c.to_ascii_uppercase())
             .collect(),
     );
-    // O próprio prefixo pode vir com a troca de 1 por I ou L.
+    // The prefix itself may come with 1 swapped for I or L.
     let body = ["HD1", "HDI", "HDL"]
         .iter()
         .find_map(|p| clean.strip_prefix(p).filter(|rest| rest.len() == CHARS))

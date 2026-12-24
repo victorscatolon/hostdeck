@@ -1,4 +1,4 @@
-//! Respostas do servidor: listagens (`MLSD` e `LIST`), datas e portas. Nada aqui é confiável.
+//! Server replies: listings (`MLSD` and `LIST`), dates and ports. Nothing here is trusted.
 use crate::endpoint::{Listed, Meta};
 use crate::names::{self, Style, is_plain_name};
 use hostdeck_core::files::{FileEntry, FileKind};
@@ -7,11 +7,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const MINUTE: i64 = 60;
 const DAY: i64 = 86_400;
 
-/// Item com o que só o FTP informa.
+/// Item with what only FTP reports.
 #[derive(Debug, Clone)]
 pub struct Item {
     pub listed: Listed,
-    /// Destino do symlink, como o servidor o escreve.
+    /// Symlink target, as the server writes it.
     pub link: Option<String>,
 }
 
@@ -32,7 +32,7 @@ struct Parts {
     name: String,
     kind: FileKind,
     size: u64,
-    /// Segundos desde 1970.
+    /// Seconds since 1970.
     modified: Option<i64>,
     mode: Option<u32>,
     owner: Option<String>,
@@ -69,7 +69,7 @@ fn item(dir: &str, p: Parts) -> Option<Item> {
     })
 }
 
-/// Linha de `MLSD` ou `MLST`: `type=file;size=10;modify=20240102030405; nome`.
+/// `MLSD` or `MLST` line: `type=file;size=10;modify=20240102030405; name`.
 pub fn mlsx(dir: &str, line: &[u8], name: Option<&str>) -> Option<Item> {
     let line = line.strip_prefix(b" ").unwrap_or(line);
     let cut = line.iter().position(|b| *b == b' ')?;
@@ -94,7 +94,8 @@ pub fn mlsx(dir: &str, line: &[u8], name: Option<&str>) -> Option<Item> {
                 p.kind = match kind.as_str() {
                     "file" => FileKind::File,
                     "dir" => FileKind::Dir,
-                    // A própria pasta e a de cima vêm na mesma lista. Em MLST, é o item pedido.
+                    // The folder itself and its parent come in the same list. In MLST, it is the
+                    // requested item.
                     "cdir" | "pdir" if name.is_none() => return None,
                     "cdir" | "pdir" => FileKind::Dir,
                     k if k.starts_with("os.unix=slink") || k.starts_with("os.unix=symlink") => {
@@ -117,8 +118,8 @@ pub fn mlsx(dir: &str, line: &[u8], name: Option<&str>) -> Option<Item> {
     typed.then(|| item(dir, p)).flatten()
 }
 
-/// Linha de `LIST`, no formato do `ls -l` ou do IIS. `None` para o que não é um item.
-/// As datas vêm no fuso do servidor; `now` resolve o ano que o `ls` omite.
+/// `LIST` line, in the format of `ls -l` or IIS. `None` for what is not an item. Dates come in the
+/// server's time zone; `now` resolves the year that `ls` omits.
 pub fn list(dir: &str, line: &[u8], now: i64) -> Option<Item> {
     let text = names::decode(line);
     let text = text.trim_end_matches('\r');
@@ -129,7 +130,7 @@ pub fn list(dir: &str, line: &[u8], now: i64) -> Option<Item> {
     item(dir, parts)
 }
 
-/// Próxima coluna e o que vem depois dela.
+/// Next column and what comes after it.
 fn column(s: &str) -> Option<(&str, &str)> {
     let s = s.trim_start_matches(' ');
     let end = s.find(' ').unwrap_or(s.len());
@@ -148,7 +149,7 @@ fn unix(line: &str, now: i64) -> Option<Parts> {
         b'b' | b'c' | b'p' | b's' => FileKind::Other,
         _ => return None,
     };
-    // As colunas antes da data variam (sem grupo, sem contagem de links): a data é a âncora.
+    // The columns before the date vary (no group, no link count): the date is the anchor.
     let mut before = Vec::new();
     let mut at = rest;
     let (modified, name) = loop {
@@ -162,7 +163,7 @@ fn unix(line: &str, now: i64) -> Option<Parts> {
         }
         at = next;
     };
-    // Exatamente um espaço separa a data do nome, que pode começar com espaço.
+    // Exactly one space separates the date from the name, which may start with a space.
     let name = name.strip_prefix(' ')?;
     let size = before.pop().and_then(|s| s.parse().ok()).unwrap_or(0);
     let names_at = usize::from(before.first().is_some_and(|c| c.parse::<u64>().is_ok()));
@@ -198,7 +199,7 @@ fn mode(p: &[u8]) -> u32 {
     out
 }
 
-/// `Jan  2 03:04`, `Jan  2  2024` ou `2024-01-02 03:04`.
+/// `Jan  2 03:04`, `Jan  2  2024` or `2024-01-02 03:04`.
 fn unix_date(s: &str, now: i64) -> Option<(i64, &str)> {
     let (first, rest) = column(s)?;
     if let Some((y, m, d)) = dashed(first) {
@@ -217,7 +218,8 @@ fn unix_date(s: &str, now: i64) -> Option<(i64, &str)> {
         let year: i64 = last.parse().ok().filter(|y| (1970..10_000).contains(y))?;
         return Some((date(year, month, day)?, rest));
     };
-    // Sem ano é dos últimos meses. A folga de um dia cobre a diferença de fuso.
+    // Without a year it is from the last few months. One day of slack covers the time zone
+    // difference.
     let year = civil(now.div_euclid(DAY)).0;
     let this = date(year, month, day).map(|d| d + time);
     match this.filter(|t| *t <= now + DAY) {
@@ -226,7 +228,7 @@ fn unix_date(s: &str, now: i64) -> Option<(i64, &str)> {
     }
 }
 
-/// IIS: `01-02-24  03:04PM       <DIR>          nome`.
+/// IIS: `01-02-24  03:04PM       <DIR>          name`.
 fn dos(line: &str) -> Option<Parts> {
     let (day, rest) = column(line)?;
     let mut parts = day.split('-').map(|p| p.parse::<i64>().ok());
@@ -246,7 +248,7 @@ fn dos(line: &str) -> Option<Parts> {
     };
     let (size, rest) = column(rest)?;
     let is_dir = size.eq_ignore_ascii_case("<DIR>");
-    // As colunas do IIS são alinhadas: sobra um espaço após o tamanho e vários após `<DIR>`.
+    // IIS columns are aligned: one space is left after the size and several after `<DIR>`.
     let name = if is_dir {
         rest.trim_start_matches(' ')
     } else {
@@ -286,7 +288,7 @@ fn clock(s: &str) -> Option<i64> {
     valid.then_some(h * 3600 + m * MINUTE + sec)
 }
 
-/// `20240102030405[.123]`, em UTC, de `MDTM` e `MLSD`.
+/// `20240102030405[.123]`, in UTC, from `MDTM` and `MLSD`.
 pub fn timestamp(s: &str) -> Option<i64> {
     let s = s.trim().split('.').next()?;
     if s.len() != 14 || !s.bytes().all(|b| b.is_ascii_digit()) {
@@ -310,7 +312,7 @@ pub fn now() -> i64 {
     since.map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX / 2))
 }
 
-/// Segundos de 1970 até a meia-noite do dia (calendário gregoriano, algoritmo de Hinnant).
+/// Seconds from 1970 to midnight of the day (Gregorian calendar, Hinnant's algorithm).
 fn date(y: i64, m: i64, d: i64) -> Option<i64> {
     if !(1..=12).contains(&m) || !(1..=31).contains(&d) || !(0..10_000).contains(&y) {
         return None;
@@ -338,15 +340,15 @@ fn civil(days: i64) -> (i64, i64, i64) {
     )
 }
 
-/// Porta de `229 ... (|||6446|)`.
+/// Port from `229 ... (|||6446|)`.
 pub fn epsv_port(text: &str) -> Option<u16> {
     let inside = text.rsplit_once('(')?.1.split_once(')')?.0;
     let sep = inside.chars().next()?;
     inside.split(sep).nth(3)?.parse().ok().filter(|p| *p != 0)
 }
 
-/// Porta de `227 ... (h1,h2,h3,h4,p1,p2)`. O endereço é ignorado: atrás de NAT costuma estar
-/// errado, e segui-lo deixaria o servidor apontar a conexão para outra máquina.
+/// Port from `227 ... (h1,h2,h3,h4,p1,p2)`. The address is ignored: behind NAT it is often wrong,
+/// and following it would let the server point the connection at another machine.
 pub fn pasv_port(text: &str) -> Option<u16> {
     let numbers: Vec<u8> = text
         .split(|c: char| !c.is_ascii_digit() && c != ',')
@@ -360,7 +362,7 @@ pub fn pasv_port(text: &str) -> Option<u16> {
     }
 }
 
-/// Caminho de `257 "/pasta ""x""" ...`, com aspas dobradas.
+/// Path from `257 "/folder ""x""" ...`, with doubled quotes.
 pub fn quoted(text: &str) -> Option<String> {
     let mut chars = text.split_once('"')?.1.chars().peekable();
     let mut out = String::new();
@@ -376,7 +378,7 @@ pub fn quoted(text: &str) -> Option<String> {
     None
 }
 
-/// Resolve `.` e `..` sem consultar o servidor.
+/// Resolves `.` and `..` without asking the server.
 pub fn normalize(base: &str, path: &str) -> String {
     let full = if path.starts_with('/') {
         path.to_owned()
@@ -419,20 +421,20 @@ mod tests {
 
     #[test]
     fn unix_listing() {
-        let i = unix_item("-rw-r--r--    1 deck     staff        1234 Feb 29 10:05  com espaço ");
+        let i = unix_item("-rw-r--r--    1 deck     staff        1234 Feb 29 10:05  with space ");
         let e = &i.listed.entry;
         assert_eq!(
             (e.name.as_str(), e.size, e.mode),
-            (" com espaço ", 1234, Some(0o644))
+            (" with space ", 1234, Some(0o644))
         );
-        assert_eq!(e.path, "/d/ com espaço ");
+        assert_eq!(e.path, "/d/ with space ");
         assert_eq!(
             (e.owner.as_deref(), e.group.as_deref()),
             (Some("deck"), Some("staff"))
         );
         assert_eq!(format_timestamp(e.modified.unwrap()), "20240229100500");
-        // Mês à frente de hoje, sem ano: é do ano passado.
-        let old = unix_item("drwxrwsr-t 2 0 0 4096 Dec 31 23:59 pasta");
+        // Month ahead of today, without a year: it is from last year.
+        let old = unix_item("drwxrwsr-t 2 0 0 4096 Dec 31 23:59 folder");
         assert_eq!(
             format_timestamp(old.listed.entry.modified.unwrap()),
             "20231231235900"
@@ -449,7 +451,7 @@ mod tests {
             (link.listed.entry.name.as_str(), link.link.as_deref()),
             ("a", Some("../b c"))
         );
-        // Sem grupo, e usuário com nome de mês.
+        // No group, and a user named after a month.
         let short = unix_item("-rw-r--r-- 1 may 77 Jan 02 2020 x");
         assert_eq!(
             (short.listed.entry.size, short.listed.entry.owner.as_deref()),
@@ -472,10 +474,10 @@ mod tests {
 
     #[test]
     fn dos_listing() {
-        let i = unix_item("01-02-24  12:04AM       <DIR>          Meus dados");
+        let i = unix_item("01-02-24  12:04AM       <DIR>          My data");
         assert_eq!(
             (i.listed.entry.name.as_str(), i.listed.entry.kind),
-            ("Meus dados", FileKind::Dir)
+            ("My data", FileKind::Dir)
         );
         assert_eq!(
             format_timestamp(i.listed.entry.modified.unwrap()),
@@ -512,8 +514,8 @@ mod tests {
             (link.meta().kind, link.link.as_deref()),
             (FileKind::Symlink, Some("/x"))
         );
-        assert!(mlsx("/d", b"type=file; ../fora", None).is_none());
-        assert!(mlsx("/d", b"lixo", None).is_none());
+        assert!(mlsx("/d", b"type=file; ../outside", None).is_none());
+        assert!(mlsx("/d", b"junk", None).is_none());
     }
 
     #[test]
@@ -522,7 +524,7 @@ mod tests {
             epsv_port("Entering Extended Passive Mode (|||6446|)"),
             Some(6446)
         );
-        assert_eq!(epsv_port("nada"), None);
+        assert_eq!(epsv_port("nothing"), None);
         assert_eq!(
             pasv_port("Entering Passive Mode (10,0,0,1,164,146)."),
             Some(42130)

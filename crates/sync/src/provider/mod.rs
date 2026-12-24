@@ -1,4 +1,4 @@
-//! Storages suportados. Todos guardam os objetos em uma única pasta, sem subpastas.
+//! Supported storages. All of them keep the objects in a single folder, without subfolders.
 mod drive;
 mod dropbox;
 mod folder;
@@ -25,20 +25,20 @@ use tokio_util::sync::CancellationToken;
 use crate::engine::ProviderFactory;
 use crate::oauth::{self, OAuthClients, OAuthSession, TokenSaver};
 
-/// Storage de objetos imutáveis. Os nomes têm só `[a-z0-9-]`.
+/// Storage of immutable objects. The names only have `[a-z0-9-]`.
 #[async_trait]
 pub trait SyncProvider: Send + Sync {
-    /// Cria o objeto. `AlreadyExists` se já houver um com esse nome.
+    /// Creates the object. `AlreadyExists` if there is already one with that name.
     async fn put(&self, name: &str, data: Vec<u8>) -> Result<()>;
-    /// `NotFound` se não existir.
+    /// `NotFound` if it does not exist.
     async fn get(&self, name: &str) -> Result<Vec<u8>>;
-    /// Nomes que começam com `prefix`, em qualquer ordem. Pode incluir arquivos alheios.
+    /// Names starting with `prefix`, in any order. May include foreign files.
     async fn list(&self, prefix: &str) -> Result<Vec<String>>;
-    /// Não falha se já não existir.
+    /// Does not fail if it no longer exists.
     async fn delete(&self, name: &str) -> Result<()>;
 }
 
-/// Abre (ou reaproveita) a conexão SSH de um host cadastrado, para o provedor SFTP.
+/// Opens (or reuses) the SSH connection of a saved host, for the SFTP provider.
 #[async_trait]
 pub trait SshConnector: Send + Sync {
     async fn connect(&self, host_id: &str) -> Result<Arc<dyn SshChannels>>;
@@ -48,7 +48,8 @@ pub(crate) fn already_exists() -> Error {
     Error::new(ErrorCode::AlreadyExists, "sync object already exists")
 }
 
-/// Fábrica de provedores do app: resolve hosts SSH e tokens OAuth (guardados no banco cifrado).
+/// The app's provider factory: resolves SSH hosts and OAuth tokens (kept in the encrypted
+/// database).
 pub struct Providers {
     store: Store,
     ssh: Arc<dyn SshConnector>,
@@ -68,13 +69,13 @@ impl Providers {
         Self { store, ssh, oauth }
     }
 
-    /// Serviços com client id configurado nesta instalação.
+    /// Services with a client id configured in this installation.
     pub fn oauth_configured(&self) -> Vec<OAuthService> {
         self.oauth.configured()
     }
 
-    /// Autoriza no navegador do sistema e guarda o refresh token cifrado. `open_url` recebe o
-    /// endereço a abrir.
+    /// Authorizes in the system browser and stores the encrypted refresh token. `open_url` receives
+    /// the address to open.
     pub async fn authorize(
         &self,
         service: OAuthService,
@@ -87,7 +88,7 @@ impl Providers {
             .await
     }
 
-    /// Esquece o token salvo. O usuário ainda pode revogar o acesso na conta dele.
+    /// Forgets the saved token. The user can still revoke access in their account.
     pub async fn forget(&self, service: OAuthService) -> Result<()> {
         self.store.state_remove(token_key(service)).await
     }
@@ -148,7 +149,7 @@ impl ProviderFactory for Providers {
     }
 }
 
-/// Descrição para a interface, sem credenciais.
+/// Description for the UI, without credentials.
 pub(crate) fn describe(config: &SyncProviderConfig) -> String {
     let join = |name: &str, path: &str| match path.trim_matches('/') {
         "" => name.to_owned(),
@@ -158,7 +159,7 @@ pub(crate) fn describe(config: &SyncProviderConfig) -> String {
         SyncProviderConfig::Folder { path } => path.clone(),
         SyncProviderConfig::S3 { bucket, prefix, .. } => join(&format!("S3 · {bucket}"), prefix),
         SyncProviderConfig::WebDav { endpoint, root, .. } => {
-            // O endereço pode trazer usuário e senha embutidos.
+            // The address may carry an embedded user and password.
             let host = reqwest::Url::parse(endpoint)
                 .ok()
                 .and_then(|u| u.host_str().map(str::to_owned))

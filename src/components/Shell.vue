@@ -48,7 +48,7 @@ const run: Record<ActionId, () => unknown> = {
   lock: () => vault.lock(),
 };
 
-/** Em captura, para valer também quando o foco está no terminal ou no editor. */
+/** In the capture phase, so that it also works when the focus is in the terminal or the editor. */
 function onKey(e: KeyboardEvent) {
   if (!vault.ready || e.isComposing) return;
   if (e.target instanceof Element && e.target.closest("[data-capture-keys]")) return;

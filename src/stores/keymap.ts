@@ -4,8 +4,8 @@ import { keymapGet, keymapSet } from "@/ipc/commands";
 import { isMac, normalizeCombo } from "@/lib/combo";
 
 /**
- * Padrões com Shift nas ações de abas: Ctrl+letra pertence ao shell (Ctrl+W, Ctrl+D, Ctrl+T, Ctrl+B).
- * `Mod+K` é a exceção pedida pelo produto e pode ser trocada.
+ * Defaults with Shift for tab actions: Ctrl+letter belongs to the shell (Ctrl+W, Ctrl+D, Ctrl+T, Ctrl+B).
+ * `Mod+K` is the exception the product asked for and can be changed.
  */
 export const DEFAULT_KEYMAP = {
   palette: "Mod+K",
@@ -53,7 +53,7 @@ export const useKeymap = defineStore("keymap", () => {
     await keymapSet(next);
     overrides.value = next;
   }
-  /** Guarda só o que difere do padrão, para acompanhar mudanças futuras dos padrões. */
+  /** Stores only what differs from the default, to follow future changes to the defaults. */
   async function assign(action: ActionId, combo: string) {
     const next = { ...overrides.value };
     if (combo === defaultCombo(action)) delete next[action];

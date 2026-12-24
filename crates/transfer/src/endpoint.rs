@@ -1,4 +1,4 @@
-//! As mesmas operações de arquivo sobre o disco local e sobre uma sessão SFTP.
+//! The same file operations over the local disk and over an SFTP session.
 use crate::ftp::{Download, FtpClient, Upload};
 use crate::names::{self, Style, is_plain_name};
 use crate::sftp::{Handle, SftpClient, lock, spawned};
@@ -15,9 +15,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Pedidos simultâneos em operações de metadados.
+/// Concurrent requests in metadata operations.
 pub(crate) const META_PARALLEL: usize = 16;
-/// Acima disso a listagem é recusada, para um servidor hostil não esgotar a memória.
+/// Beyond this the listing is refused, so that a hostile server cannot exhaust memory.
 const MAX_ENTRIES: usize = 1_000_000;
 
 #[derive(Clone)]
@@ -36,7 +36,7 @@ pub(crate) struct Meta {
     pub owner: Option<(u32, u32)>,
 }
 
-/// Item de pasta. Em symlinks, tamanho, data e modo são os do destino.
+/// Folder item. For symlinks, size, date and mode are those of the target.
 #[derive(Debug, Clone)]
 pub(crate) struct Listed {
     pub entry: FileEntry,
@@ -44,7 +44,7 @@ pub(crate) struct Listed {
 }
 
 impl Listed {
-    /// Tipo depois de seguir o link; `None` se o link está quebrado.
+    /// Type after following the link; `None` if the link is broken.
     pub fn resolved(&self) -> Option<FileKind> {
         match self.entry.kind {
             FileKind::Symlink => self.target,
@@ -56,7 +56,7 @@ impl Listed {
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Attrs {
     pub mode: Option<u32>,
-    /// Milissegundos desde 1970.
+    /// Milliseconds since 1970.
     pub modified: Option<u64>,
     pub owner: Option<(u32, u32)>,
 }
@@ -93,7 +93,7 @@ pub(crate) fn path_text(path: &Path) -> String {
     }
 }
 
-/// Erro do sistema com o caminho, que a mensagem do sistema não traz.
+/// System error with the path, which the system message lacks.
 fn at(path: &str) -> impl Fn(io::Error) -> Error + '_ {
     move |e| {
         let mut err = Error::from(e);
@@ -142,7 +142,7 @@ fn remote_meta(a: &FileAttributes) -> Meta {
     let kind = match a.permissions.map(|p| p & 0o170_000) {
         Some(0o040_000) => FileKind::Dir,
         Some(0o120_000) => FileKind::Symlink,
-        // Servidor que não informa o tipo: supõe arquivo comum.
+        // Server that does not report the type: assume a regular file.
         Some(0o100_000 | 0) | None => FileKind::File,
         Some(_) => FileKind::Other,
     };
@@ -159,7 +159,7 @@ fn seconds(ms: u64) -> u32 {
     u32::try_from(ms / 1000).unwrap_or(u32::MAX)
 }
 
-/// Dono e grupo só aparecem no `longname`: "-rw-r--r--    1 deck     deck  ...".
+/// Owner and group only appear in `longname`: "-rw-r--r--    1 deck     deck  ...".
 fn longname_owner(longname: &str) -> (Option<String>, Option<String>) {
     let mut cols = longname.split_whitespace();
     let looks_like_ls = cols.next().is_some_and(|c| c.len() >= 10)
@@ -253,7 +253,7 @@ fn local_list(dir: &str) -> Result<Vec<Listed>> {
         let name = path_text(Path::new(&item.file_name()));
         match local_entry(&item.path(), name, &mut cache) {
             Ok(entry) => out.push(entry),
-            // Excluído entre a listagem e a leitura dos atributos.
+            // Deleted between the listing and reading its attributes.
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Err(e) => return Err(at(dir)(e)),
         }
@@ -263,7 +263,7 @@ fn local_list(dir: &str) -> Result<Vec<Listed>> {
 
 #[cfg(windows)]
 pub(crate) async fn list_drives() -> Vec<FileEntry> {
-    // Unidade de rede desconectada pode demorar minutos; ela fica de fora.
+    // A disconnected network drive can take minutes; it is left out.
     let probe = |letter: u8| async move {
         let path = format!("{}:\\", letter as char);
         let test = path.clone();
@@ -294,7 +294,7 @@ impl Endpoint {
         }
     }
 
-    /// Chave de comparação de nomes. Windows e macOS não distinguem maiúsculas.
+    /// Key for comparing names. Windows and macOS are case-insensitive.
     pub fn key(&self, name: &str) -> String {
         match self {
             Self::Local if cfg!(any(windows, target_os = "macos")) => name.to_lowercase(),
@@ -376,7 +376,7 @@ impl Endpoint {
         }
     }
 
-    /// Caminho absoluto. No Windows não resolve links, para não expor o prefixo `\\?\`.
+    /// Absolute path. On Windows links are not resolved, so as not to expose the `\\?\` prefix.
     pub async fn realpath(&self, path: &str) -> Result<String> {
         match self {
             Self::Local => {
@@ -404,7 +404,7 @@ impl Endpoint {
         }
     }
 
-    /// Destino final de um symlink, para gravar no arquivo apontado e não trocar o link.
+    /// Final target of a symlink, to write to the file it points to rather than replace the link.
     pub async fn follow(&self, path: &str) -> Result<String> {
         if let (Self::Local, true) = (self, cfg!(windows)) {
             let p = path.to_owned();
@@ -478,7 +478,8 @@ impl Endpoint {
                             format!("folder has too many items: {dir}"),
                         ));
                     }
-                    // Pasta grande: adianta os próximos lotes em vez de esperar um por um.
+                    // Large folder: request the next batches ahead instead of waiting for them one
+                    // by one.
                     while !eof && pending.len() < 4 {
                         pending.push(client.raw.readdir(handle.id.clone()));
                     }
@@ -491,7 +492,7 @@ impl Endpoint {
         self.resolve(out).await
     }
 
-    /// Para excluir: tudo o que há na pasta, sem seguir links.
+    /// For deleting: everything in the folder, without following links.
     pub async fn list_everything(&self, dir: &str) -> Result<Vec<Listed>> {
         match self {
             Self::Ftp(client) => {
@@ -502,7 +503,7 @@ impl Endpoint {
         }
     }
 
-    /// Completa os symlinks com o tipo, o tamanho e a data do destino.
+    /// Completes symlinks with the type, size and date of the target.
     async fn resolve(&self, mut out: Vec<Listed>) -> Result<Vec<Listed>> {
         let links: Vec<usize> = (0..out.len())
             .filter(|&i| out[i].entry.kind == FileKind::Symlink)
@@ -531,8 +532,8 @@ impl Endpoint {
         Ok(out)
     }
 
-    /// Nas listagens de alguns servidores FTP a data vem sem os segundos, ou só com o dia.
-    /// Onde isso muda uma decisão, busca a exata.
+    /// Some FTP servers list dates without seconds, or with only the day. Where that changes a
+    /// decision, fetch the exact one.
     pub async fn exact_times(&self, items: Vec<&mut FileEntry>) -> Result<()> {
         let Self::Ftp(client) = self else {
             return Ok(());
@@ -554,7 +555,7 @@ impl Endpoint {
         Ok(())
     }
 
-    /// Um arquivo incompleto pode ser continuado?
+    /// Can an incomplete file be continued?
     pub fn can_resume(&self) -> bool {
         match self {
             Self::Ftp(client) => client.can_resume(),
@@ -575,7 +576,7 @@ impl Endpoint {
             }
             Self::Ftp(c) => return c.mkdir(path).await,
         };
-        // O SFTP v3 não diz que o motivo foi já existir.
+        // SFTP v3 does not say that the reason was that it already exists.
         match result {
             Err(e) if e.code == ErrorCode::Io && self.try_lstat(path).await?.is_some() => {
                 Err(exists_error(path))
@@ -584,7 +585,7 @@ impl Endpoint {
         }
     }
 
-    /// Cria a pasta e as que faltam acima dela. Devolve `false` se já existia.
+    /// Creates the folder and any missing ones above it. Returns `false` if it already existed.
     pub async fn mkdir_all(&self, path: &str) -> Result<bool> {
         let mut missing = vec![path.to_owned()];
         while let Some(dir) = missing.last() {
@@ -611,7 +612,7 @@ impl Endpoint {
         Ok(false)
     }
 
-    /// Remove arquivo ou symlink (o próprio link).
+    /// Removes a file or symlink (the link itself).
     pub async fn remove_file(&self, path: &str) -> Result<()> {
         match self {
             Self::Local => {
@@ -619,7 +620,7 @@ impl Endpoint {
                 blocking(move || {
                     let file = local_path(&p);
                     let removed = std::fs::remove_file(&file);
-                    // No Windows, link para pasta e junção são removidos como pasta.
+                    // On Windows, folder links and junctions are removed as folders.
                     if cfg!(windows)
                         && removed.is_err()
                         && std::fs::symlink_metadata(&file).is_ok_and(|m| m.is_symlink())
@@ -638,7 +639,7 @@ impl Endpoint {
         }
     }
 
-    /// Só remove pasta vazia.
+    /// Only removes an empty folder.
     pub async fn remove_dir(&self, path: &str) -> Result<()> {
         match self {
             Self::Local => {
@@ -653,7 +654,7 @@ impl Endpoint {
         }
     }
 
-    /// Falha com `AlreadyExists` em vez de substituir.
+    /// Fails with `AlreadyExists` instead of replacing.
     pub async fn rename_new(&self, from: &str, to: &str) -> Result<()> {
         match self {
             Self::Local => {
@@ -673,8 +674,8 @@ impl Endpoint {
         }
     }
 
-    /// Substitui `to`. Nunca há um instante em que o conteúdo original se perca: ou a troca é
-    /// atômica, ou o original fica guardado com outro nome até a nova versão estar no lugar.
+    /// Replaces `to`. The original content is never lost at any instant: either the swap is atomic,
+    /// or the original is kept under another name until the new version is in place.
     pub async fn rename_replace(&self, from: &str, to: &str) -> Result<()> {
         let client = match self {
             Self::Local => {
@@ -684,7 +685,8 @@ impl Endpoint {
                 })
                 .await;
             }
-            // No Unix a troca é atômica. Servidor que recusa destino existente usa a cópia.
+            // On Unix the swap is atomic. A server that refuses an existing destination uses the
+            // backup.
             Self::Ftp(client) => {
                 return match client.rename(from, to).await {
                     Err(e) if !is_connection(&e) => self.replace_with_backup(from, to).await,
@@ -765,7 +767,8 @@ impl Endpoint {
         }
     }
 
-    /// Cria um arquivo que ainda não existe; não segue symlink plantado com o mesmo nome.
+    /// Creates a file that does not exist yet; does not follow a symlink planted under the same
+    /// name.
     pub async fn create_new(&self, path: &str, private: bool) -> Result<Writer> {
         let made = match self {
             Self::Local => {
@@ -798,7 +801,7 @@ impl Endpoint {
         }
     }
 
-    /// Abre um arquivo existente para gravação, esvaziando-o ou não.
+    /// Opens an existing file for writing, truncating it or not.
     pub async fn open_write(&self, path: &str, truncate: bool) -> Result<Writer> {
         match self {
             Self::Local => {
@@ -833,7 +836,7 @@ pub(crate) fn found<T>(result: Result<T>) -> Result<Option<T>> {
     }
 }
 
-/// O erro é da conexão, não do arquivo: não adianta seguir para o próximo.
+/// The error belongs to the connection, not the file: moving on to the next one is pointless.
 pub(crate) fn is_connection(e: &Error) -> bool {
     matches!(
         e.code,
@@ -850,14 +853,14 @@ pub(crate) fn is_connection(e: &Error) -> bool {
 fn local_rename_new(from: &str, to: &str) -> Result<()> {
     let (source, target) = (local_path(from), local_path(to));
     let meta = std::fs::symlink_metadata(&source).map_err(at(from))?;
-    // Trocar só maiúsculas/minúsculas no Windows ou macOS: o "existente" é o próprio arquivo.
+    // Changing only the case on Windows or macOS: the "existing" item is the file itself.
     let case_only = from != to && from.to_lowercase() == to.to_lowercase();
     if meta.is_file() && !case_only {
         let temp = tempfile::TempPath::try_from_path(&source).map_err(at(from))?;
         return match temp.persist_noclobber(&target) {
             Ok(()) => Ok(()),
             Err(e) => {
-                // Sem isto, descartar o erro apagaria o arquivo de origem.
+                // Without this, dropping the error would delete the source file.
                 let _ = e.path.keep();
                 if e.error.kind() == io::ErrorKind::AlreadyExists {
                     return Err(exists_error(to));
@@ -952,7 +955,7 @@ impl Reader {
         }
     }
 
-    /// Pedidos simultâneos que valem a pena. O FTP só lê em sequência.
+    /// Concurrent requests worth making. FTP only reads sequentially.
     pub fn parallel(&self) -> usize {
         match self {
             Self::Ftp(_) => 1,
@@ -981,7 +984,7 @@ impl Reader {
         }
     }
 
-    /// Lê `len` bytes; menos que isso só no fim do arquivo.
+    /// Reads `len` bytes; fewer only at the end of the file.
     pub async fn read(self, offset: u64, len: usize) -> Result<Vec<u8>> {
         match self {
             Self::Local(file, path) => {
@@ -993,7 +996,7 @@ impl Reader {
                             Ok(0) => break,
                             Ok(n) => filled += n,
                             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
-                            // O Windows sinaliza o fim do arquivo como erro 38.
+                            // Windows signals the end of the file as error 38.
                             Err(e) if cfg!(windows) && e.raw_os_error() == Some(38) => break,
                             Err(e) => return Err(at(&path)(e)),
                         }
@@ -1051,8 +1054,8 @@ impl Writer {
         }
     }
 
-    /// O pedido remoto entra na fila já na chamada, o que mantém a ordem; o futuro só espera a
-    /// confirmação.
+    /// The remote request is queued on the call itself, which keeps the order; the future only
+    /// waits for the acknowledgement.
     pub fn write(
         &self,
         offset: u64,
@@ -1117,7 +1120,8 @@ impl Writer {
         }
     }
 
-    /// Ajusta os atributos e fecha. Atributo que o servidor recusa não invalida o conteúdo.
+    /// Adjusts the attributes and closes. An attribute refused by the server does not invalidate
+    /// the content.
     pub async fn finish(self, attrs: Attrs, durable: bool) -> Result<()> {
         match self {
             Self::Local(file, path) => {
@@ -1147,7 +1151,7 @@ impl Writer {
                     let (client, id) = (client.clone(), id.clone());
                     async move { client.raw.fsetstat(id, sftp_attrs(attrs)).await }
                 };
-                // O dono vem antes do modo: chown apaga setuid/setgid.
+                // Owner comes before mode: chown clears setuid/setgid.
                 if let Some((uid, gid)) = attrs.owner {
                     let mine = remote_owner(&handle, &path).await?;
                     if mine != Some((uid, gid)) {
@@ -1172,7 +1176,7 @@ impl Writer {
                     ..attrs
                 };
                 if durable {
-                    // Sem suporte no servidor, segue: é só uma garantia a mais.
+                    // If the server does not support it, carry on: it is only an extra guarantee.
                     let _ = client.raw.fsync(handle.id.clone()).await;
                 }
                 let attributes = async {
@@ -1194,7 +1198,7 @@ impl Writer {
                         Err(_) => Ok(()),
                     }
                 };
-                // `join!` consulta na ordem: os dois pedidos saem juntos, atributos primeiro.
+                // `join!` polls in order: both requests go out together, attributes first.
                 let (attributes, close) = tokio::join!(biased; attributes, close);
                 attributes.and(close)
             }
@@ -1209,7 +1213,7 @@ async fn remote_owner(handle: &Arc<Handle>, path: &str) -> Result<Option<(u32, u
     Ok(meta.owner)
 }
 
-/// Evita que duas transferências gravem o mesmo destino ao mesmo tempo.
+/// Prevents two transfers from writing the same destination at the same time.
 #[derive(Default)]
 pub(crate) struct TargetLocks(Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>);
 
@@ -1244,7 +1248,7 @@ impl Drop for TargetGuard<'_> {
     }
 }
 
-/// Tarefa que não pode ser interrompida no meio, como a troca do arquivo final.
+/// Task that must not be interrupted halfway, such as the swap of the final file.
 pub(crate) async fn uninterrupted<T: Send + 'static>(
     work: impl Future<Output = Result<T>> + Send + 'static,
 ) -> Result<T> {
@@ -1285,19 +1289,22 @@ mod tests {
     async fn replace_with_backup_restores_on_failure() {
         let dir = tempfile::tempdir().unwrap();
         let path = |n: &str| path_text(&dir.path().join(n));
-        std::fs::write(dir.path().join("alvo"), "original").unwrap();
+        std::fs::write(dir.path().join("target"), "original").unwrap();
         let e = Endpoint::Local;
         assert!(
-            e.replace_with_backup(&path("sumiu"), &path("alvo"))
+            e.replace_with_backup(&path("gone"), &path("target"))
                 .await
                 .is_err()
         );
-        assert_eq!(std::fs::read(dir.path().join("alvo")).unwrap(), b"original");
-        std::fs::write(dir.path().join("novo"), "novo").unwrap();
-        e.replace_with_backup(&path("novo"), &path("alvo"))
+        assert_eq!(
+            std::fs::read(dir.path().join("target")).unwrap(),
+            b"original"
+        );
+        std::fs::write(dir.path().join("new"), "new").unwrap();
+        e.replace_with_backup(&path("new"), &path("target"))
             .await
             .unwrap();
-        assert_eq!(std::fs::read(dir.path().join("alvo")).unwrap(), b"novo");
+        assert_eq!(std::fs::read(dir.path().join("target")).unwrap(), b"new");
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 

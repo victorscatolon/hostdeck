@@ -23,16 +23,16 @@ const { t } = useI18n();
 
 const sections = computed<{ key: string; path: string[]; color: string | null; hosts: Host[] }[]>(() => {
   const forest = buildForest(entities.lists.group, filter.hosts);
-  // Favoritos primeiro dentro de cada grupo, sem duplicar cartões.
+  // Favourites first within each group, without duplicating cards.
   const sort = (h: Host[]) => [...h].sort((a, b) => Number(b.favorite) - Number(a.favorite));
   const groups = flatten(forest.roots)
     .filter((n) => n.items.length)
     .map((n) => ({ key: n.group.id, path: n.path, color: tagColor(n.group.color), hosts: sort(n.items) }));
   return forest.loose.length ? [...groups, { key: "", path: [], color: null, hosts: sort(forest.loose) }] : groups;
 });
-/** Bancos ligados a um host já aparecem no cartão dele. */
+/** Databases linked to a host already appear on its card. */
 const direct = computed(() => filter.databases.filter((d) => !d.hostId || !entities.hostById.has(d.hostId)));
-/** Só tags que filtram algo aqui; as de snippets ficam na tela deles. */
+/** Only tags that filter something here; those of snippets stay on their own screen. */
 const tags = computed(() => [...new Set([...entities.lists.host, ...entities.lists.dbConnection].flatMap((x) => x.tags))].sort((a, b) => a.localeCompare(b)));
 const empty = computed(() => entities.loaded && !entities.lists.host.length && !entities.lists.dbConnection.length);
 const importItems = computed(() => [

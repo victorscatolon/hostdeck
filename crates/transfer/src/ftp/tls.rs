@@ -1,5 +1,5 @@
-//! TLS do FTPS. O certificado é conferido depois do aperto de mão e antes das credenciais, para
-//! que um autoassinado possa ser aprovado pelo usuário, como a chave de um servidor SSH.
+//! TLS for FTPS. The certificate is checked after the handshake and before the credentials, so that
+//! a self-signed one can be approved by the user, like an SSH server key.
 use super::conn::Stream;
 use hostdeck_core::{Error, ErrorCode, Result};
 use sha2::{Digest, Sha256};
@@ -19,8 +19,8 @@ use tokio_rustls::rustls::{
     SignatureScheme,
 };
 
-/// Aceita qualquer certificado, mas confere que o servidor tem a chave dele. A decisão de
-/// confiar é de `PeerCertificate`.
+/// Accepts any certificate, but checks that the server holds its key. The trust decision belongs to
+/// `PeerCertificate`.
 #[derive(Debug)]
 struct Deferred(Arc<CryptoProvider>);
 
@@ -66,7 +66,7 @@ impl ServerCertVerifier for Deferred {
     }
 }
 
-/// Configuração de um servidor.
+/// Configuration for one server.
 #[derive(Clone)]
 pub struct TlsSettings {
     config: Arc<ClientConfig>,
@@ -75,9 +75,10 @@ pub struct TlsSettings {
 }
 
 impl TlsSettings {
-    /// O TLS 1.2 vem primeiro: nele a sessão pode ser retomada sem limite. No 1.3 cada retomada
-    /// gasta um tíquete, e envios não recebem novos; o servidor passaria a recusá-los.
-    // `ring` é obsoleto no rustls só por não ter algoritmos pós-quânticos; é o padrão do projeto.
+    /// TLS 1.2 comes first: there a session can be resumed without limit. In 1.3 each resumption
+    /// spends a ticket, and uploads do not receive new ones; the server would start refusing them.
+    // `ring` is deprecated in rustls only for lacking post-quantum algorithms; it is the project's
+    // default.
     #[allow(deprecated)]
     pub fn new(address: &str, v13: bool) -> Result<Self> {
         let internal = |e: &dyn std::fmt::Display| Error::internal(format!("TLS setup: {e}"));
@@ -103,8 +104,8 @@ impl TlsSettings {
         })
     }
 
-    /// Muitos servidores só aceitam no canal de dados a sessão TLS da própria conexão de
-    /// controle; um cache comum a várias conexões ofereceria a de outra.
+    /// Many servers only accept on the data channel the TLS session of its own control connection;
+    /// a cache shared by several connections would offer another one's.
     pub fn session(&self) -> Tls {
         let mut config = (*self.config).clone();
         config.resumption = Resumption::in_memory_sessions(8);
@@ -118,7 +119,7 @@ impl TlsSettings {
     }
 }
 
-/// TLS de uma conexão de controle e dos canais de dados dela.
+/// TLS of a control connection and its data channels.
 pub struct Tls {
     settings: TlsSettings,
     chain: Arc<Mutex<Vec<CertificateDer<'static>>>>,
@@ -136,7 +137,7 @@ impl Tls {
         if first.is_empty() {
             *first = chain.iter().map(|c| c.clone().into_owned()).collect();
         } else if first.first() != chain.first() {
-            // Outra máquina respondeu no canal de dados.
+            // Another machine answered on the data channel.
             return Err(Error::new(
                 ErrorCode::Network,
                 "the data channel presented a different certificate",
@@ -163,7 +164,7 @@ impl Tls {
     }
 }
 
-/// Protocolo sem versão em comum, sinalizado em `detail` para tentar a outra.
+/// No protocol version in common, flagged in `detail` so the other one is tried.
 pub const VERSION: &str = "tlsVersion";
 
 fn handshake_error(e: std::io::Error) -> Error {
@@ -186,8 +187,8 @@ fn handshake_error(e: std::io::Error) -> Error {
 }
 
 pub struct PeerCertificate {
-    /// Emitido por uma autoridade reconhecida, válido e para este endereço.
+    /// Issued by a recognised authority, valid and for this address.
     pub trusted: bool,
-    /// SHA-256 do certificado, como os navegadores e o OpenSSL mostram.
+    /// SHA-256 of the certificate, as shown by browsers and OpenSSL.
     pub fingerprint: String,
 }

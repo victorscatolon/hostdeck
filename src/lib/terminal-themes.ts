@@ -58,7 +58,7 @@ const contrast: ITheme = {
   brightWhite: "#ffffff",
 };
 
-/** "hostdeck" acompanha o tema do app; os outros são fixos. */
+/** "hostdeck" follows the app's theme; the others are fixed. */
 export const TERMINAL_THEMES = ["hostdeck", "dark", "light", "contrast"] as const;
 
 export function terminalTheme(name: string, appDark: boolean): ITheme {

@@ -2,6 +2,6 @@
 import type { JsonValue } from "./serde_json/JsonValue";
 
 /**
- * Layout opaco para o núcleo; a interface define e valida o formato.
+ * Layout opaque to the core; the UI defines and validates the format.
  */
 export type Workspace = { id: string, name: string, layout: JsonValue, updatedAt: number, };

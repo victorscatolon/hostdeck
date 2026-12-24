@@ -1,14 +1,14 @@
-//! Léxico mínimo dos três dialetos: só o que é preciso para dividir scripts e localizar palavras
-//! fora de textos e comentários com as mesmas regras do servidor.
+//! Minimal lexer for the three dialects: only what is needed to split scripts and locate words
+//! outside strings and comments with the same rules as the server.
 use hostdeck_core::model::DbDriver;
 
-/// Opções da sessão que mudam o léxico do servidor.
+/// Session options that change the server's lexing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Flavor {
     pub driver: DbDriver,
-    /// `\` escapa dentro de '...': MySQL sem NO_BACKSLASH_ESCAPES ou Postgres antigo.
+    /// `\` escapes inside '...': MySQL without NO_BACKSLASH_ESCAPES or old Postgres.
     pub backslash: bool,
-    /// MySQL com ANSI_QUOTES: "..." é identificador.
+    /// MySQL with ANSI_QUOTES: "..." is an identifier.
     pub ansi_quotes: bool,
 }
 
@@ -31,7 +31,7 @@ pub(crate) enum Kind {
     Dollar,
     Number,
     Punct,
-    /// Abertura/fechamento de `/*! ... */`, cujo conteúdo o MySQL executa.
+    /// Opening/closing of `/*! ... */`, whose content MySQL executes.
     ExecOpen,
     ExecClose,
 }
@@ -41,7 +41,7 @@ pub(crate) struct Token {
     pub kind: Kind,
     pub start: usize,
     pub end: usize,
-    /// Texto, identificador ou comentário que não foi fechado.
+    /// String, identifier or comment that was not closed.
     pub broken: bool,
 }
 
@@ -55,7 +55,7 @@ impl Token {
     pub fn is_punct(&self, src: &str, p: &str) -> bool {
         self.kind == Kind::Punct && self.text(src) == p
     }
-    /// Conteúdo de texto ou identificador citado, sem aspas nem escapes.
+    /// Content of a quoted string or identifier, without quotes or escapes.
     pub fn unquoted(&self, src: &str, flavor: Flavor) -> String {
         let raw = self.text(src);
         match self.kind {
@@ -112,7 +112,7 @@ pub(crate) struct Lexer<'a> {
     pos: usize,
     flavor: Flavor,
     in_exec: bool,
-    /// Delimitador do comando DELIMITER; interrompe palavras (`END$$`).
+    /// Delimiter of the DELIMITER command; it interrupts words (`END$$`).
     stop: Option<String>,
 }
 
@@ -139,7 +139,7 @@ impl<'a> Lexer<'a> {
         })
     }
 
-    /// Fim de uma sequência entre aspas aberta em `open`, e se foi fechada.
+    /// End of a quoted sequence opened at `open`, and whether it was closed.
     fn quoted(&self, open: usize, backslash: bool) -> (usize, bool) {
         let q = match self.at(open) {
             b'[' => b']',
@@ -152,7 +152,7 @@ impl<'a> Lexer<'a> {
             if b == b'\\' && backslash {
                 i += 2;
             } else if b == q {
-                // `]` não é duplicável no SQLite.
+                // `]` cannot be doubled in SQLite.
                 if q != b']' && self.at(i + 1) == q {
                     i += 2;
                 } else {
@@ -166,7 +166,7 @@ impl<'a> Lexer<'a> {
     }
 
     fn token(&mut self, kind: Kind, end: usize, broken: bool) -> Token {
-        // Um `\` final pode apontar para o meio de um caractere: avança até a fronteira.
+        // A final `\` may point into the middle of a character: advance to the boundary.
         let mut end = end.min(self.src.len());
         while !self.src.is_char_boundary(end) {
             end += 1;
@@ -181,7 +181,7 @@ impl<'a> Lexer<'a> {
         t
     }
 
-    /// Próximo token de código; comentários e espaços são pulados.
+    /// Next code token; comments and spaces are skipped.
     pub fn next_token(&mut self) -> Option<Token> {
         use DbDriver::{Mysql, Postgres, Sqlite};
         let driver = self.flavor.driver;
@@ -209,7 +209,7 @@ impl<'a> Lexer<'a> {
                 && (driver != Mysql || i + 2 >= self.src.len() || self.at(i + 2) <= b' '))
                 || (b == b'#' && driver == Mysql);
             if line {
-                // Postgres também encerra o comentário em CR.
+                // Postgres also ends the comment at CR.
                 let rest = &self.src.as_bytes()[i..];
                 let end = rest
                     .iter()
@@ -249,7 +249,7 @@ impl<'a> Lexer<'a> {
                         j += 1;
                     }
                 }
-                // O SQLite aceita comentário aberto até o fim; nos demais é erro do servidor.
+                // SQLite accepts a comment open until the end; in the others it is a server error.
                 if depth > 0 && driver != Sqlite {
                     let end = self.src.len();
                     return Some(self.token(Kind::Punct, end, true));
@@ -300,7 +300,7 @@ impl<'a> Lexer<'a> {
                     {
                         j += 1;
                     }
-                    // Prefixos colados ao texto: E'..', X'..', B'..', N'..', U&'..', U&"..".
+                    // Prefixes glued to the string: E'..', X'..', B'..', N'..', U&'..', U&"..".
                     let word = &self.src.as_bytes()[i..j];
                     let one = word.len() == 1;
                     if self.at(j) == b'\''
@@ -354,7 +354,8 @@ impl<'a> Lexer<'a> {
     }
 }
 
-/// Divide um script em instruções, uma por vez: a sessão pode mudar o `Flavor` no meio dele.
+/// Splits a script into statements, one at a time: the session may change the `Flavor` in the
+/// middle of it.
 #[derive(Clone)]
 pub(crate) struct Splitter<'a> {
     src: &'a str,
@@ -362,7 +363,7 @@ pub(crate) struct Splitter<'a> {
     delimiter: Option<String>,
 }
 
-/// Corpo com `;` internos: rotinas, triggers e eventos.
+/// Body with inner `;`: routines, triggers and events.
 #[derive(Default)]
 struct Compound {
     create: bool,
@@ -402,7 +403,7 @@ impl<'a> Splitter<'a> {
         true
     }
 
-    /// Instrução seguinte, sem o delimitador; `None` no fim do script.
+    /// Next statement, without the delimiter; `None` at the end of the script.
     pub fn next(&mut self, flavor: Flavor) -> Option<&'a str> {
         'statement: loop {
             let mut lexer = Lexer::new(self.src, flavor);
@@ -444,7 +445,8 @@ impl<'a> Splitter<'a> {
                     if words == 1 {
                         compound.create = is("CREATE");
                     } else if compound.create && !compound.routine {
-                        // A palavra-chave vem antes do nome do objeto (DEFINER, OR REPLACE, TEMP...).
+                        // The keyword comes before the object's name (DEFINER, OR REPLACE,
+                        // TEMP...).
                         compound.routine = words <= 12
                             && ["PROCEDURE", "FUNCTION", "TRIGGER", "EVENT", "PACKAGE"]
                                 .iter()
@@ -452,7 +454,7 @@ impl<'a> Splitter<'a> {
                     } else if compound.routine {
                         if is("BEGIN") {
                             let next = lexer.next_token();
-                            // No Postgres só `BEGIN ATOMIC` abre corpo.
+                            // In Postgres only `BEGIN ATOMIC` opens a body.
                             if flavor.driver != DbDriver::Postgres
                                 || next.is_some_and(|n| n.is_word(self.src, "ATOMIC"))
                             {
@@ -460,7 +462,7 @@ impl<'a> Splitter<'a> {
                             }
                             pending = next;
                         } else if is("CASE") && compound.depth > 0 {
-                            // `END CASE` já foi fechado pelo END.
+                            // `END CASE` was already closed by the END.
                             if !after_end {
                                 compound.depth += 1;
                             }
@@ -508,7 +510,7 @@ mod tests {
                 ["select 1", "select 2", "select 3"]
             );
             assert_eq!(
-                split(d, "  \n-- só comentário\n/* x */;"),
+                split(d, "  \n-- just a comment\n/* x */;"),
                 Vec::<&str>::new()
             );
             assert_eq!(
@@ -570,7 +572,7 @@ mod tests {
 
     #[test]
     fn comments_follow_dialect() {
-        // `--` sem espaço é subtração dupla no MySQL e comentário nos outros.
+        // `--` without a space is double subtraction in MySQL and a comment in the others.
         assert_eq!(split(Mysql, "select 1--1; select 2").len(), 2);
         assert_eq!(split(Postgres, "select 1--1; select 2").len(), 1);
         assert_eq!(split(Mysql, "select 1 # a;b\n; select 2").len(), 2);
@@ -594,7 +596,7 @@ mod tests {
             split(Postgres, "select $1; select a$b$c; select 2").len(),
             3
         );
-        assert_eq!(split(Postgres, "select $$ aberto; select 1").len(), 1);
+        assert_eq!(split(Postgres, "select $$ open; select 1").len(), 1);
     }
 
     #[test]

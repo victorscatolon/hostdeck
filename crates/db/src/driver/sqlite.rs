@@ -26,7 +26,7 @@ pub(crate) struct Sqlite(pub DbTarget);
 
 fn column(c: &SqliteColumn, first: Option<&SqliteRow>) -> ResultColumn {
     let mut name = c.type_info().name().to_owned();
-    // Expressão não tem tipo declarado: vale o da primeira linha.
+    // An expression has no declared type: that of the first row is used.
     if name == "NULL"
         && let Some(raw) = first.and_then(|r| r.try_get_raw(c.ordinal()).ok())
     {
@@ -54,16 +54,16 @@ fn real(v: f64) -> String {
         return if v > 0.0 { "Inf".into() } else { "-Inf".into() };
     }
     let mut t = float_text(v.to_string(), format!("{v:e}"), v.abs());
-    // Como o próprio SQLite, para distinguir de um INTEGER.
+    // Like SQLite itself, to tell it from an INTEGER.
     if !t.contains(['.', 'e']) {
         t.push_str(".0");
     }
     t
 }
 
-/// O tipo é de cada valor, não da coluna.
+/// The type belongs to each value, not to the column.
 fn read(raw: SqliteValueRef<'_>) -> Option<String> {
-    // Em um NULL, `type_info` devolve o tipo declarado e a leitura daria 0 ou vazio.
+    // On a NULL, `type_info` returns the declared type and reading it would give 0 or empty.
     if raw.is_null() {
         return None;
     }
@@ -137,7 +137,7 @@ fn plain(value: &str) -> String {
     quote_text(value, Flavor::new(DbDriver::Sqlite))
 }
 
-/// Abre um arquivo existente; usado também pelo dump.
+/// Opens an existing file; also used by the dump.
 pub(crate) async fn open(path: &Path, read_only: bool) -> DbResult<Opened> {
     if !path.is_file() {
         return Err(Error::new(
@@ -164,7 +164,7 @@ pub(crate) async fn open(path: &Path, read_only: bool) -> DbResult<Opened> {
         conn,
         interrupted: interrupted.clone(),
     };
-    // Um arquivo que não é banco só falha na primeira leitura.
+    // A file that is not a database only fails on the first read.
     scalar(&mut conn, "SELECT count(*) FROM sqlite_schema").await?;
     if read_only {
         exec(&mut conn, "PRAGMA query_only = ON").await?;
@@ -199,7 +199,7 @@ impl Driver for Sqlite {
     }
 
     fn read_only_guard(&self, _in_transaction: bool) -> &'static [&'static str] {
-        // O arquivo já foi aberto somente para leitura, o que nenhum PRAGMA desfaz.
+        // The file was already opened read-only, which no PRAGMA undoes.
         &["PRAGMA query_only = ON"]
     }
 
@@ -272,7 +272,7 @@ impl Driver for Sqlite {
         let filter = schema.map_or(String::new(), |s| {
             format!(" AND schema = {} COLLATE NOCASE", plain(s))
         });
-        // Sem esquema, a ordem de resolução do SQLite é temp, main e os anexados.
+        // Without a schema, SQLite resolves in the order temp, main and the attached ones.
         let found = rows(
             conn,
             &format!(

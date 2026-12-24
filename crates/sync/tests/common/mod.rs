@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
 
-/// Gerador determinístico: uma falha se reproduz pela semente.
+/// Deterministic generator: a failure can be reproduced from the seed.
 pub struct Rng(u64);
 impl Rng {
     pub fn new(seed: u64) -> Self {
@@ -28,7 +28,7 @@ impl Rng {
 
 type Hook = Box<dyn FnOnce() -> futures::future::BoxFuture<'static, ()> + Send>;
 
-/// Storage em memória compartilhado, com vários "locais" (um por caminho).
+/// Shared in-memory storage, with several "places" (one per path).
 #[derive(Default)]
 pub struct Cloud {
     pub places: Mutex<BTreeMap<String, BTreeMap<String, Vec<u8>>>>,
@@ -52,14 +52,14 @@ impl Cloud {
     }
 }
 
-/// Acesso de um dispositivo ao [`Cloud`], com falhas injetáveis.
+/// A device's access to the [`Cloud`], with injectable failures.
 pub struct Link {
     pub cloud: Arc<Cloud>,
     pub rng: Mutex<Rng>,
-    /// Chance de falha por operação, em %.
+    /// Chance of failure per operation, in %.
     pub fault_rate: AtomicU64,
     pub offline: AtomicBool,
-    /// Sinal da tentativa atual: uma "queda" cancela no meio da operação.
+    /// Signal of the current attempt: a "crash" cancels in the middle of the operation.
     pub crash: Mutex<CancellationToken>,
     pub before_get: Mutex<Option<Hook>>,
     pub written: Mutex<Vec<String>>,
@@ -270,7 +270,7 @@ impl Device {
             .unwrap()
     }
 
-    /// Encerra e abre de novo a partir do disco, como depois de uma queda.
+    /// Closes and reopens from disk, as after a crash.
     pub async fn restart(&mut self) {
         self.store.close().await;
         self.store = Self::open_store(self.dir.path(), &self.clock).await;
@@ -335,7 +335,7 @@ pub async fn assert_converged(devices: &[&Device]) {
             assert_eq!(
                 String::from_utf8_lossy(a),
                 String::from_utf8_lossy(b),
-                "{} e {} divergem",
+                "{} and {} diverge",
                 devices[0].name,
                 d.name
             );

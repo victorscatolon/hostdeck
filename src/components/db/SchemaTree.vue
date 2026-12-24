@@ -49,11 +49,12 @@ async function load(parent: Item | null) {
       node,
       depth: parent ? parent.depth + 1 : 0,
       parent,
-      // O caminho é opaco: o schema vem do ancestral. No MySQL, o banco faz esse papel.
+      // The path is opaque: the schema comes from the ancestor. In MySQL, the database plays that
+      // role.
       schema: node.kind === "schema" || (node.kind === "database" && props.driver === "mysql") ? node.name : (parent?.schema ?? null),
     }));
     branches.set(key, { loading: false, error: null, children });
-    // Um caminho só não merece um clique: abre sozinho.
+    // A single path does not deserve a click: it opens by itself.
     if (children.length === 1 && children[0].node.hasChildren && ["database", "schema"].includes(children[0].node.kind)) await toggle(children[0], true);
   } catch (e) {
     branches.set(key, { loading: false, error: toAppError(e), children: null });
@@ -102,7 +103,7 @@ const ICONS: Record<DbNodeKind, Component> = {
   columnFolder: Folder, indexFolder: Folder, keyFolder: Folder, column: Columns3, index: ListTree, key: Key, routine: Braces,
 };
 const FOLDERS = new Set<DbNodeKind>(["tableFolder", "viewFolder", "routineFolder", "columnFolder", "indexFolder", "keyFolder"]);
-/** Nomes das pastas são da interface, não do banco. */
+/** Folder names belong to the UI, not to the database. */
 const labelOf = (n: DbNode) => (FOLDERS.has(n.kind) ? t(`tree.${n.kind}`) : n.name);
 const isTable = (i: Item) => i.node.kind === "table" || i.node.kind === "view";
 const refOf = (i: Item): TableRef => ({ schema: i.schema, name: i.node.name });

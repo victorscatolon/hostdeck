@@ -1,109 +1,106 @@
-# Protocolo de sincronização (formato 1)
+# Synchronization protocol (format 1)
 
-Implementado em `crates/sync` (motor e provedores), `crates/store` (merge, outbox, cursores) e
-`crates/vault` (cifra). O provedor é só um depósito de objetos: não executa lógica nem precisa de lock.
+Implemented in `crates/sync` (engine and providers), `crates/store` (merge, outbox, cursors) and `crates/vault` (encryption).
+The provider is just a store of objects: it runs no logic and needs no lock.
 
-## Objetos
+## Objects
 
-Tudo fica em uma única pasta, sem subpastas. Os nomes só têm identificadores aleatórios (16 dígitos
-hexadecimais) e contadores.
+Everything lives in a single folder, without subfolders. The names only have random identifiers (16 hexadecimal digits) and
+counters.
 
-| Nome | Conteúdo |
+| Name | Content |
 |---|---|
-| `meta-<geração>-<id>` | Metadados do repositório (JSON em claro). Vale o maior nome que estiver inteiro |
-| `<época>-<stream>-l-<seq>` | Item do log: um lote de alterações |
-| `<época>-<stream>-s-<seq>-<id>-<parte>-<total>` | Snapshot do próprio log até `seq` |
-| `<época>-<stream>-i-<n>` | Nome, plataforma, id e última atividade do dispositivo |
-| `<época>-<stream>-r-<stream alvo>` | Marca: o stream alvo foi removido |
+| `meta-<generation>-<id>` | Repository metadata (plaintext JSON). The greatest intact name applies |
+| `<epoch>-<stream>-l-<seq>` | Log item: a batch of changes |
+| `<epoch>-<stream>-s-<seq>-<id>-<part>-<total>` | Snapshot of the stream's own log up to `seq` |
+| `<epoch>-<stream>-i-<n>` | Name, platform, id and last activity of the device |
+| `<epoch>-<stream>-r-<target stream>` | Mark: the target stream was removed |
 
-- **Época**: muda junto com a chave de sync e ao trocar de provedor.
-- **Stream**: prefixo em que só um dispositivo escreve. É novo a cada entrada no repositório. A única
-  exceção à regra é apagar o stream de um dispositivo removido.
+- **Epoch**: changes with the sync key and when switching providers.
+- **Stream**: a prefix only one device writes to. It is new every time a device joins the repository. The only exception to
+  the rule is deleting the stream of a removed device.
 
-### Formato binário
+### Binary format
 
-`"HDK" | versão | leitor mínimo | nonce (24) | texto cifrado e tag`
+`"HDK" | version | minimum reader | nonce (24) | ciphertext and tag`
 
-O conteúdo é JSON comprimido (zlib) e cifrado com XChaCha20-Poly1305 pela chave de sync. O cabeçalho e o
-**nome do objeto** são dados autenticados: um objeto não pode ser trocado por outro.
+The content is compressed JSON (zlib) encrypted with XChaCha20-Poly1305 with the sync key. The header and the **object name**
+are authenticated data: one object cannot be swapped for another.
 
-### Metadados e chave
+### Metadata and key
 
-A chave de sync é aleatória. Nos metadados ela aparece cifrada por uma chave auxiliar, que por sua vez
-está cifrada pela chave derivada da senha mestra (Argon2id; parâmetros e sal no próprio objeto). A chave
-de dados do cofre local nunca é publicada. Há ainda uma prova cifrada pela chave de sync, para quem já
-está dentro detectar metadados forjados.
+The sync key is random. In the metadata it appears encrypted with an auxiliary key, which in turn is encrypted with the key
+derived from the master password (Argon2id; parameters and salt in the object itself). The data key of the local vault is
+never published. There is also a proof encrypted with the sync key, so that whoever is already in can detect forged metadata.
 
-Quando a senha mestra muda, o próximo sync publica metadados novos e apaga os anteriores. Para entrar em
-outro dispositivo vale a senha do último que a publicou.
+When the master password changes, the next sync publishes new metadata and deletes the previous one. To join from another
+device, the password that counts is that of the last device that published it.
 
-## Alterações e merge
+## Changes and merge
 
-Cada alteração traz `kind`, `id`, os campos mudados (`valor`, instante HLC e vetor de versões do autor) e,
-se for o caso, um tombstone.
+Each change carries `kind`, `id`, the changed fields (`value`, HLC instant and the author's version vector) and, when it
+applies, a tombstone.
 
-- Por campo de primeiro nível vence o maior HLC `(ms, contador, dispositivo)`.
-- O registro existe se algum campo for mais novo que o tombstone. Nesse caso volta inteiro, porque os
-  campos antigos continuam guardados (cifrados) sob o tombstone. Segredos são exceção: o valor é apagado.
-- O merge é idempotente, comutativo e associativo.
-- O **vetor de versões** diz o que o autor já tinha visto. Se o vencedor não conhecia o perdedor e os
-  valores diferem, a versão perdedora vira um conflito local, restaurável. O vetor não influi em quem vence.
-- Relógio errado não impede a convergência. Um dispositivo adiantado vence edições concorrentes até que os
-  outros sincronizem com ele; daí em diante, os relógios deles passam a partir desse instante.
+- For each top-level field, the greatest HLC `(ms, counter, device)` wins.
+- The record exists if any field is newer than the tombstone. In that case it returns whole, because the old fields are still
+  kept (encrypted) under the tombstone. Secrets are an exception: the value is deleted.
+- The merge is idempotent, commutative and associative.
+- The **version vector** says what the author had already seen. If the winner did not know the loser and the values differ,
+  the losing version becomes a local, restorable conflict. The vector does not influence who wins.
+- A wrong clock does not prevent convergence. A device running ahead wins concurrent edits until the others sync with it; from
+  then on, their clocks start from that instant.
 
-## Uma sincronização
+## One synchronization
 
-1. Lista os objetos e confere os metadados. Época diferente, repositório movido ou remoção deste
-   dispositivo param aqui, sem escrever nada.
-2. Se alguém escreveu no próprio stream (banco copiado para outra máquina), adota identidade e stream novos.
-3. Publica senha trocada e dados do dispositivo (no máximo uma vez por hora).
-4. **Recebe** cada stream: snapshot, só se o log não alcançar o cursor, e log até a primeira lacuna. Os
-   dados e o cursor são gravados na mesma transação.
-5. **Envia** a outbox em lotes. Cada lote é cifrado e salvo no banco antes do envio, e a nova tentativa
-   manda os mesmos bytes. Se já houver algo no nome: igual conta como enviado, truncado é regravado e outro
-   conteúdo válido indica identidade duplicada.
-6. Termina remoções pendentes, apaga épocas antigas e, com 64 itens no log, compacta.
+1. Lists the objects and checks the metadata. A different epoch, a moved repository or the removal of this device stop here,
+   without writing anything.
+2. If someone wrote to our own stream (a database copied to another machine), takes on a new identity and stream.
+3. Publishes a changed password and the device data (at most once an hour).
+4. **Receives** each stream: the snapshot, only if the log does not reach the cursor, and the log up to the first gap. The
+   data and the cursor are written in the same transaction.
+5. **Sends** the outbox in batches. Each batch is encrypted and saved in the database before being sent, and a retry sends the
+   same bytes. If there is already something under the name: identical counts as sent, truncated is rewritten, and other valid
+   content indicates a duplicated identity.
+6. Finishes pending removals, deletes old epochs and, with 64 items in the log, compacts.
 
-Todo passo pode ser interrompido e repetido. Um objeto danificado bloqueia só o próprio stream; o resto
-sincroniza e o erro `Corrupted` aparece no fim.
+Every step can be interrupted and repeated. A damaged object only blocks its own stream; the rest syncs and the `Corrupted`
+error shows up at the end.
 
-## Compactação
+## Compaction
 
-O dono combina o que **ele** publicou em um snapshot e só depois apaga o log correspondente. Não depende do
-estado dos outros: quem ficou offline lê o snapshot no lugar dos itens que perdeu, e reaplicá-lo é
-inofensivo. Se os objetos sumirem no meio de uma leitura, o leitor refaz a lista. Snapshot incompleto ou
-danificado é ignorado.
+The owner combines what **it** published into a snapshot and only then deletes the corresponding log. It does not depend on
+the state of the others: whoever was offline reads the snapshot instead of the items it missed, and reapplying it is
+harmless. If objects vanish in the middle of a read, the reader redoes the listing. An incomplete or damaged snapshot is
+ignored.
 
-## Entrar, migrar, remover e trocar a chave
+## Joining, migrating, removing and rotating the key
 
-- **Entrar ou configurar**: zera cursores e outbox e enfileira todo o estado sincronizável. Reenviar é
-  inofensivo e garante que nada pendente se perca em nenhum dos casos abaixo.
-- **Migrar**: sincroniza com o provedor atual, cria o repositório no novo e marca o antigo como movido. Os
-  objetos antigos ficam lá, cifrados; apagá-los é decisão do usuário. Os outros dispositivos recebem
-  `syncMoved` e precisam entrar no novo endereço.
-- **Remover dispositivo**: grava a marca, republica no próprio stream o que o removido tinha publicado e
-  apaga os objetos dele. O removido recebe `syncDeviceRemoved`. Ele mantém o que já baixou **e a chave**.
-- **Trocar a chave**: salva a chave nova no banco, publica os metadados da nova época, reenvia o estado e
-  apaga a época antiga. Os outros recebem `syncKeyRotated` e entram de novo com a senha.
+- **Joining or setting up**: resets cursors and outbox and enqueues all the syncable state. Resending is harmless and
+  guarantees that nothing pending is lost in any of the cases below.
+- **Migrating**: syncs with the current provider, creates the repository at the new one and marks the old one as moved. The
+  old objects stay there, encrypted; deleting them is the user's decision. The other devices receive `syncMoved` and have to
+  join at the new address.
+- **Removing a device**: writes the mark, republishes in its own stream what the removed one had published and deletes its
+  objects. The removed one receives `syncDeviceRemoved`. It keeps what it already downloaded **and the key**.
+- **Rotating the key**: saves the new key in the database, publishes the metadata of the new epoch, resends the state and
+  deletes the old epoch. The others receive `syncKeyRotated` and join again with the password.
 
-## Versões
+## Versions
 
-- `leitor mínimo` só sobe quando a semântica muda. Um cliente que não o alcança para com `NewerFormat`, sem
-  mover cursores nem escrever.
-- Campos e tipos de registro desconhecidos são guardados, reenviados e compactados sem perda, inclusive
-  dentro de objetos aninhados.
-- Tipos de objeto desconhecidos são ignorados e nunca apagados.
+- `minimum reader` only goes up when the semantics change. A client below it stops with `NewerFormat`, without moving cursors
+  or writing.
+- Unknown fields and record types are stored, resent and compacted without loss, including inside nested objects.
+- Unknown object types are ignored and never deleted.
 
-## Segredos
+## Secrets
 
-Desligados por padrão; a opção é de cada dispositivo e controla o que ele **envia**. Ao ligar, os segredos
-existentes são enfileirados. Segredos recebidos são sempre aplicados. Desligar não apaga os já enviados:
-para isso, desligue em todos e troque a chave.
+Off by default; the option belongs to each device and controls what it **sends**. When turned on, the existing secrets are
+enqueued. Received secrets are always applied. Turning it off does not delete those already sent: for that, turn it off
+everywhere and rotate the key.
 
-`workspace`, `knownHost` e `syncConfig` nunca são enviados, e são recusados se chegarem.
+`workspace`, `knownHost` and `syncConfig` are never sent, and are refused if they arrive.
 
-## O que o provedor consegue ver
+## What the provider can see
 
-Quantidade e tamanho dos objetos, horários, número de dispositivos e as mudanças de época. Ele também pode
-apagar ou esconder objetos: uma lacuna no log detém aquele stream, mas a omissão dos itens mais recentes não
-é detectável.
+Number and size of the objects, times, number of devices and epoch changes. It can also delete or hide objects: a gap in the
+log holds that stream back, but the omission of the most recent items is not detectable.

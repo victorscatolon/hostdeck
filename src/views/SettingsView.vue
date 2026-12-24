@@ -33,7 +33,7 @@ const termThemes = computed(() => TERMINAL_THEMES.map((v) => ({ value: v, label:
 const swatch = computed(() => terminalTheme(p.value.terminalTheme, prefs.dark));
 type NumKey = { [K in keyof Preferences]: Preferences[K] extends number ? K : never }[keyof Preferences];
 const LIMITS: Record<NumKey, [number, number]> = { terminalFontSize: [8, 32], terminalScrollback: [0, 200000], transferParallelism: [1, 16], lockAfterMinutes: [0, 1440], clearClipboardSeconds: [0, 600], syncIntervalMinutes: [0, 1440], queryPageSize: [50, 10000] };
-/** Salva ao sair do campo, já dentro dos limites. */
+/** Saves on leaving the field, already within the limits. */
 function setNumber(key: NumKey, e: Event) {
   const input = e.target as HTMLInputElement;
   const [min, max] = LIMITS[key];

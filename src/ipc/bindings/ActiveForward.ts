@@ -3,6 +3,6 @@ import type { ForwardKind } from "./ForwardKind";
 
 export type ActiveForward = { id: string, hostId: string, name: string, kind: ForwardKind, bindAddress: string, 
 /**
- * Porta efetiva, já resolvida quando a configurada era 0.
+ * Effective port, already resolved when the configured one was 0.
  */
 bindPort: number, target: string | null, connections: number, bytesIn: number, bytesOut: number, error: string | null, };

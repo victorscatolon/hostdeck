@@ -1,4 +1,5 @@
-//! Conexão mínima com o OpenSSH de `docker/compose.yml`, por um proxy que simula latência e queda.
+//! Minimal connection to the OpenSSH of `docker/compose.yml`, through a proxy that simulates
+//! latency and drops.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use async_trait::async_trait;
 use hostdeck_core::files::*;
@@ -17,7 +18,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-/// `HOSTDECK_TEST_SSH` troca o endereço; ver docs/decisions/0034.
+/// `HOSTDECK_TEST_SSH` changes the address; see docs/decisions/0034.
 fn server() -> String {
     std::env::var("HOSTDECK_TEST_SSH").unwrap_or_else(|_| "127.0.0.1:42022".to_owned())
 }
@@ -40,7 +41,7 @@ fn net(e: russh::Error) -> Error {
 
 pub struct Ssh {
     handle: Handle<Accept>,
-    /// Comando no lugar do subsistema, para testar um servidor com menos recursos.
+    /// Command in place of the subsystem, to test a server with fewer features.
     command: Option<&'static str>,
 }
 
@@ -62,7 +63,7 @@ impl SshChannels for Ssh {
     }
 }
 
-/// Encaminha para o servidor com atraso em cada sentido; `cut` derruba as conexões abertas.
+/// Forwards to the server with a delay in each direction; `cut` drops the open connections.
 pub struct Proxy {
     pub port: u16,
     delay_ms: AtomicU64,
@@ -110,7 +111,7 @@ async fn forward(
     mut to: tokio::net::tcp::OwnedWriteHalf,
     delay: Duration,
 ) {
-    // O limite do canal equivale ao que caberia em trânsito em um enlace real.
+    // The channel limit matches what would fit in flight on a real link.
     let (tx, mut rx) = tokio::sync::mpsc::channel::<(Instant, Vec<u8>)>(1024);
     let read = async move {
         loop {
@@ -147,7 +148,8 @@ pub struct Provider {
     pub ftp: Option<Ftp>,
 }
 
-/// Host FTP: a conta, quem confere o certificado e o contêiner onde rodam os comandos do teste.
+/// FTP host: the account, who checks the certificate and the container where the test's commands
+/// run.
 pub struct Ftp {
     pub target: FtpTarget,
     pub delegate: Arc<dyn SshDelegate>,
@@ -195,7 +197,7 @@ impl RemoteProvider for Provider {
     }
 }
 
-/// `bash` no contêiner, lendo os comandos da entrada. No Windows, o Docker fica no WSL.
+/// `bash` in the container, reading the commands from its input. On Windows, Docker lives in WSL.
 fn docker_bash(container: &str, user: &str) -> tokio::process::Child {
     let mut docker = if cfg!(windows) {
         let mut wsl = tokio::process::Command::new("wsl");
@@ -211,7 +213,7 @@ fn docker_bash(container: &str, user: &str) -> tokio::process::Child {
     docker.spawn().unwrap()
 }
 
-/// Entrega o comando, espera terminar e devolve a saída.
+/// Delivers the command, waits for it to finish and returns the output.
 async fn docker_sh(mut bash: tokio::process::Child, command: &str) -> (bool, String) {
     let mut stdin = bash.stdin.take().unwrap();
     stdin.write_all(command.as_bytes()).await.unwrap();
@@ -222,8 +224,8 @@ async fn docker_sh(mut bash: tokio::process::Child, command: &str) -> (bool, Str
     (out.status.success(), text)
 }
 
-/// Derruba todas as conexões FTP do servidor, mas não quem as aceita. O processo já fica aberto,
-/// para que a queda aconteça na hora pedida.
+/// Drops all of the server's FTP connections, but not whoever accepts them. The process is already
+/// open, so that the drop happens exactly when requested.
 pub struct Killer(tokio::process::Child);
 
 impl Killer {
@@ -238,7 +240,7 @@ impl Killer {
     }
 }
 
-/// Provedor FTP sem pasta de teste no servidor.
+/// FTP provider without a test folder on the server.
 pub fn provider(ftp: Ftp) -> Arc<Provider> {
     Arc::new(Provider {
         port: 0,
@@ -249,7 +251,7 @@ pub fn provider(ftp: Ftp) -> Arc<Provider> {
     })
 }
 
-/// Pasta local e remota exclusivas do teste, removidas ao final.
+/// Local and remote folders exclusive to the test, removed at the end.
 pub struct Env {
     pub provider: Arc<Provider>,
     pub proxy: Arc<Proxy>,
@@ -304,7 +306,7 @@ impl Env {
         env
     }
 
-    /// Roda no servidor e devolve a saída.
+    /// Runs on the server and returns the output.
     pub async fn sh(&self, command: &str) -> String {
         if let Some(ftp) = &self.provider.ftp {
             let (ok, out) = docker_sh(docker_bash(ftp.container, "deck"), command).await;
@@ -342,7 +344,7 @@ impl Env {
         Killer(bash)
     }
 
-    /// Chamar no fim do teste; em caso de falha, a pasta remota fica para inspeção.
+    /// Call at the end of the test; on failure, the remote folder stays for inspection.
     pub async fn finish(self) {
         self.sh(&format!(
             "chmod -R u+rwX '{0}' && rm -rf '{0}'",
@@ -415,12 +417,12 @@ impl Env {
             if check(&info) {
                 return info;
             }
-            assert!(Instant::now() < limit, "tempo esgotado: {info:?}");
+            assert!(Instant::now() < limit, "timed out: {info:?}");
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
     }
 
-    /// Espera parar (concluída, falha, conflito...).
+    /// Waits for it to stop (completed, failed, conflict...).
     pub async fn settled(&self, id: &str) -> TransferInfo {
         self.until(id, |t| {
             !matches!(
@@ -446,7 +448,7 @@ impl Env {
     }
 }
 
-/// Conteúdo que não se repete, para um bloco trocado de lugar não passar despercebido.
+/// Content that does not repeat, so that a misplaced block does not go unnoticed.
 pub fn random(len: usize, seed: u64) -> Vec<u8> {
     let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
     let mut out = Vec::with_capacity(len + 8);

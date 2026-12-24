@@ -1,4 +1,4 @@
-//! O que o crate `sync` precisa do banco: outbox, cursores, merge remoto e estado próprio.
+//! What the `sync` crate needs from the database: outbox, cursors, remote merge and its own state.
 use hostdeck_core::Result;
 use hostdeck_core::model::EntityKind;
 use serde::{Serialize, de::DeserializeOwned};
@@ -11,10 +11,10 @@ use crate::{Store, StoreEvent, db, get_u64, to_i64};
 
 const AAD: &str = "state";
 
-/// Alterações prontas para envio, já combinadas por registro.
+/// Changes ready to send, already combined per record.
 pub struct OutboxBatch {
     pub changes: Vec<Change>,
-    /// Última linha incluída; devolva-a em [`Store::outbox_ack`].
+    /// Last row included; hand it back to [`Store::outbox_ack`].
     pub last: i64,
 }
 
@@ -47,7 +47,7 @@ impl Writer<'_> {
 }
 
 impl Store {
-    /// Valor cifrado de uso interno do sync (credenciais, chave, tokens).
+    /// Encrypted value for the sync's internal use (credentials, key, tokens).
     pub async fn state_get<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
         self.unlocked()?;
         let row = sqlx::query("SELECT data FROM state WHERE key = ?")
@@ -80,9 +80,9 @@ impl Store {
         Ok(())
     }
 
-    /// Passa a usar um repositório: zera cursores e outbox, grava `value` em `key` e enfileira
-    /// todo o estado sincronizável, tudo na mesma transação. Reenviar é inofensivo e garante que
-    /// nada feito antes (ou fora) dele se perca.
+    /// Starts using a repository: resets cursors and outbox, writes `value` to `key` and enqueues
+    /// all the syncable state, all in the same transaction. Resending is harmless and guarantees
+    /// that nothing done before (or outside) it is lost.
     pub async fn sync_attach<T: Serialize>(&self, key: &str, value: &T) -> Result<()> {
         let mut w = self.writer().await?;
         w.exec("DELETE FROM outbox").await?;
@@ -94,7 +94,7 @@ impl Store {
         w.commit().await
     }
 
-    /// Para de registrar pendências e esquece cursores e as chaves de estado indicadas.
+    /// Stops recording pending changes and forgets the cursors and the given state keys.
     pub async fn sync_detach(&self, keys: &[&str]) -> Result<()> {
         let mut w = self.writer().await?;
         w.exec("DELETE FROM outbox").await?;
@@ -115,8 +115,8 @@ impl Store {
         self.meta_flag("include_secrets").await
     }
 
-    /// Ao ligar, enfileira os segredos já existentes. Ao desligar, só para de enviar: o que já
-    /// está no provedor continua lá até a chave ser trocada.
+    /// When turned on, enqueues the secrets that already exist. When turned off, it only stops
+    /// sending: what is already at the provider stays there until the key is rotated.
     pub async fn set_include_secrets(&self, enabled: bool) -> Result<()> {
         let mut w = self.writer().await?;
         if w.include_secrets == enabled {
@@ -154,7 +154,7 @@ impl Store {
             .map_err(db)
     }
 
-    /// Próximas pendências, até cerca de `max_bytes` de JSON (sempre ao menos uma).
+    /// Next pending changes, up to about `max_bytes` of JSON (always at least one).
     pub async fn outbox_batch(&self, max_bytes: usize) -> Result<Option<OutboxBatch>> {
         let vault = self.unlocked()?;
         let mut changes: Vec<Change> = Vec::new();
@@ -193,7 +193,7 @@ impl Store {
         Ok((!changes.is_empty()).then_some(OutboxBatch { changes, last }))
     }
 
-    /// Enfileira alterações de terceiros para republicação, sem tocar nos registros.
+    /// Enqueues third-party changes for republication, without touching the records.
     pub async fn outbox_add(&self, changes: &[Change]) -> Result<()> {
         let mut w = self.writer().await?;
         for change in changes {
@@ -202,7 +202,8 @@ impl Store {
         w.commit().await
     }
 
-    /// Confirma o envio: remove as pendências até `last` e grava o novo estado, atomicamente.
+    /// Confirms the send: removes the pending changes up to `last` and writes the new state,
+    /// atomically.
     pub async fn outbox_ack<T: Serialize>(&self, last: i64, key: &str, value: &T) -> Result<()> {
         let mut w = self.writer().await?;
         sqlx::query("DELETE FROM outbox WHERE seq <= ?")
@@ -214,8 +215,8 @@ impl Store {
         w.commit().await
     }
 
-    /// Incorpora alterações remotas e avança o cursor do log de origem na mesma transação.
-    /// Idempotente e independente da ordem.
+    /// Incorporates remote changes and advances the cursor of the source log in the same
+    /// transaction. Idempotent and order-independent.
     pub async fn apply_remote(
         &self,
         changes: Vec<Change>,
@@ -249,7 +250,7 @@ impl Store {
             .collect()
     }
 
-    /// Tombstones locais, para a compactação não carregar segredos já excluídos.
+    /// Local tombstones, so that the compaction does not carry secrets already deleted.
     pub async fn tombstones(&self, kind: EntityKind) -> Result<Vec<Change>> {
         let mut w = self.writer().await?;
         Ok(w.load_all()
@@ -263,8 +264,8 @@ impl Store {
             .collect())
     }
 
-    /// Estado cru de todos os registros sincronizáveis, em ordem estável. Para diagnóstico e
-    /// para comparar réplicas.
+    /// Raw state of all syncable records, in a stable order. For diagnostics and for comparing
+    /// replicas.
     pub async fn sync_snapshot(&self) -> Result<Vec<Vec<u8>>> {
         let mut w = self.writer().await?;
         let mut all = w.load_all().await?;

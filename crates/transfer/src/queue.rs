@@ -1,4 +1,4 @@
-//! Fila de transferências.
+//! Transfer queue.
 use crate::copy::{CopyJob, Counters, Partials, Progress, WINDOW, budget};
 use crate::endpoint::{Attrs, Endpoint, META_PARALLEL, TargetLocks, is_connection};
 use crate::files::{Files, cancellable, free_name, style_of};
@@ -21,20 +21,20 @@ use tokio::sync::{Semaphore, watch};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-/// Intervalo mínimo entre atualizações de um assinante.
+/// Minimum interval between updates to a subscriber.
 const UPDATE_INTERVAL: Duration = Duration::from_millis(200);
-/// Arquivos abertos ao mesmo tempo dentro de uma pasta; todos dividem a mesma janela de memória.
+/// Files open at the same time within a folder; all share the same memory window.
 const FILES_PER_TASK: usize = 32;
 const LARGE_FILES_PER_TASK: usize = 2;
-/// Constante de tempo da média da velocidade.
+/// Time constant of the speed average.
 const SPEED_SECONDS: f64 = 3.0;
 const IDLE_RELEASE: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Copy)]
 pub struct TransferOptions {
-    /// Tarefas ao mesmo tempo (1 a 16).
+    /// Concurrent tasks (1 to 16).
     pub parallel: usize,
-    /// Novas tentativas automáticas após queda de conexão, zeradas a cada avanço.
+    /// Automatic retries after a connection drop, reset on every progress.
     pub auto_retries: u32,
 }
 
@@ -48,13 +48,13 @@ impl Default for TransferOptions {
 }
 
 enum Spec {
-    /// Arquivo ou pasta inteira.
+    /// A file or a whole folder.
     Path,
-    /// Itens escolhidos dentro das pastas.
+    /// Items chosen within the folders.
     Seeds(Vec<Seed>),
 }
 
-/// O que fazer quando a execução atual parar.
+/// What to do when the current run stops.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum After {
     Finish,
@@ -66,7 +66,7 @@ enum After {
 struct Data {
     state: TransferState,
     after: After,
-    /// Há uma execução (ou limpeza) em andamento, qualquer que seja o estado exibido.
+    /// A run (or cleanup) is in progress, whatever the displayed state.
     active: bool,
     token: CancellationToken,
     policy: OverwritePolicy,
@@ -103,7 +103,7 @@ impl Speed {
             return;
         }
         let instant = moved.saturating_sub(self.moved) as f64 / dt;
-        // Sem histórico, a primeira amostra vale inteira.
+        // Without history, the first sample counts in full.
         let weight = if self.rate == 0.0 {
             1.0
         } else {
@@ -156,7 +156,7 @@ impl Task {
         }
     }
 
-    /// Recalcula os totais a partir do plano; itens pulados não contam bytes.
+    /// Recomputes the totals from the plan; skipped items do not count bytes.
     fn recount(&self, plan: &Plan) {
         let (mut total, mut done, mut finished) = (0, 0, 0);
         for file in &plan.files {
@@ -208,14 +208,13 @@ struct Inner {
     changed: watch::Sender<u64>,
 }
 
-/// Fila de transferências. Clonar é barato. Os métodos precisam ser chamados dentro do runtime
-/// do Tokio.
+/// Transfer queue. Cloning is cheap. The methods must be called inside the Tokio runtime.
 #[derive(Clone)]
 pub struct TransferManager {
     inner: Arc<Inner>,
 }
 
-/// Assinatura da fila; ver [`TransferManager::subscribe`].
+/// Subscription to the queue; see [`TransferManager::subscribe`].
 pub struct TransferUpdates {
     inner: Weak<Inner>,
     changed: watch::Receiver<u64>,
@@ -224,8 +223,8 @@ pub struct TransferUpdates {
 }
 
 impl TransferUpdates {
-    /// Na primeira vez devolve a lista completa; depois espera e devolve só os itens alterados,
-    /// no máximo 5 vezes por segundo. `None` quando a fila deixa de existir.
+    /// The first time it returns the full list; then it waits and returns only the changed items,
+    /// at most 5 times per second. `None` when the queue ceases to exist.
     pub async fn next(&mut self) -> Option<Vec<TransferInfo>> {
         loop {
             if let Some(seen) = self.seen {
@@ -273,7 +272,7 @@ impl TransferManager {
         }
     }
 
-    /// Vale na hora; tarefas em andamento não são interrompidas ao diminuir.
+    /// Takes effect immediately; running tasks are not interrupted when it is lowered.
     pub fn set_parallel(&self, parallel: usize) {
         lock(&self.inner.state).parallel = parallel.clamp(1, 16);
         self.inner.schedule();
@@ -293,7 +292,7 @@ impl TransferManager {
         state.tasks.values().map(|t| t.info()).collect()
     }
 
-    /// Devolve um id por pedido, na ordem. Pedido inválido vira tarefa com falha.
+    /// Returns one id per request, in order. An invalid request becomes a failed task.
     pub fn enqueue(&self, requests: Vec<TransferRequest>) -> Vec<String> {
         let items = requests
             .into_iter()
@@ -364,7 +363,7 @@ impl TransferManager {
         ids
     }
 
-    /// Altera a tarefa com a fila travada e publica o resultado.
+    /// Changes the task with the queue locked and publishes the result.
     fn update(&self, id: &str, change: impl FnOnce(&mut State, u64, &Arc<Task>)) -> Result<()> {
         let task = {
             let mut state = lock(&self.inner.state);
@@ -382,7 +381,7 @@ impl TransferManager {
         Ok(())
     }
 
-    /// Para mantendo o parcial. Sem efeito se a tarefa não estiver na fila nem em andamento.
+    /// Stops, keeping the partial. No effect if the task is neither queued nor running.
     pub fn pause(&self, id: &str) -> Result<()> {
         self.update(id, |_, _, task| {
             let mut data = lock(&task.data);
@@ -408,7 +407,7 @@ impl TransferManager {
         })
     }
 
-    /// Repete o que falhou (ou foi cancelado), aproveitando o que já foi concluído.
+    /// Repeats what failed (or was cancelled), reusing what was already completed.
     pub fn retry(&self, id: &str) -> Result<()> {
         self.update(id, |state, seq, task| {
             let mut data = lock(&task.data);
@@ -423,7 +422,7 @@ impl TransferManager {
                         }
                     }
                 } else {
-                    // Pasta que não pôde ser lida: é preciso levantar tudo de novo.
+                    // Folder that could not be read: everything has to be surveyed again.
                     data.finished = done_targets(&plan);
                     data.plan = None;
                 }
@@ -433,7 +432,7 @@ impl TransferManager {
         })
     }
 
-    /// Para e apaga os parciais. Arquivos já concluídos permanecem.
+    /// Stops and deletes the partials. Files already completed remain.
     pub fn cancel(&self, id: &str) -> Result<()> {
         let mut clean = None;
         self.update(id, |_, _, task| {
@@ -464,8 +463,8 @@ impl TransferManager {
         Ok(())
     }
 
-    /// Responde ao conflito em `current_file`. Com `apply_to_all`, vale para os demais conflitos
-    /// da tarefa e das outras tarefas enfileiradas na mesma chamada.
+    /// Answers the conflict in `current_file`. With `apply_to_all`, it applies to the task's other
+    /// conflicts and to the other tasks enqueued in the same call.
     pub fn resolve(&self, id: &str, policy: OverwritePolicy, apply_to_all: bool) -> Result<()> {
         if policy == OverwritePolicy::Ask {
             return Err(Error::invalid("a decision is required"));
@@ -493,7 +492,7 @@ impl TransferManager {
         Ok(())
     }
 
-    /// Tira da lista o que terminou, com ou sem sucesso.
+    /// Removes from the list whatever finished, successfully or not.
     pub fn clear_finished(&self) {
         let removed: Vec<_> = {
             let mut state = lock(&self.inner.state);
@@ -530,7 +529,8 @@ impl TransferManager {
         }
     }
 
-    /// Para tudo mantendo os parciais, para que `Resume` os aproveite depois. Chamar ao encerrar.
+    /// Stops everything keeping the partials, so that `Resume` can use them later. Call on
+    /// shutdown.
     pub async fn shutdown(&self) {
         {
             let mut state = lock(&self.inner.state);
@@ -604,8 +604,8 @@ fn answer(state: &mut State, seq: u64, task: &Arc<Task>, policy: OverwritePolicy
     }
 }
 
-/// O nome final costuma ser o do arquivo no servidor, colado ao da pasta local pela interface. No
-/// Windows, `\` e `:` dentro dele mudariam o destino.
+/// The final name is usually the file's name on the server, joined to the local folder by the UI.
+/// On Windows, `\` and `:` inside it would change the destination.
 fn safe_target(source: &FileRef, target: &FileRef) -> String {
     if target.side == FileSide::Local && source.side != FileSide::Local {
         let name = style_of(&source.side).file_name(&source.path);
@@ -720,7 +720,7 @@ impl Inner {
         self.settle(&task, Some(result), true);
     }
 
-    /// Encerra a execução e define o estado seguinte.
+    /// Ends the run and sets the next state.
     fn settle(self: &Arc<Self>, task: &Arc<Task>, result: Option<Result<Outcome>>, slot: bool) {
         let idle = {
             let mut state = lock(&self.state);
@@ -814,7 +814,7 @@ impl Inner {
                 plan
             }
         };
-        // As perguntas vêm antes da cópia: quem enfileirou ainda está por perto para responder.
+        // Questions come before the copy: whoever enqueued it is still around to answer.
         if first_conflict(&plan).is_some() {
             return Ok(Outcome::Conflict);
         }
@@ -867,7 +867,7 @@ impl Inner {
     }
 }
 
-/// Estado final de uma execução completa, que pode ter itens com falha.
+/// Final state of a complete run, which may have failed items.
 fn finish(task: &Task, data: &mut Data) {
     data.current = None;
     let Some(plan) = data.plan.clone() else {
@@ -917,7 +917,7 @@ fn finish(task: &Task, data: &mut Data) {
         )
         .with_detail(list.join("\n"))
     });
-    // Nada mais será retomado: libera a memória do plano.
+    // Nothing else will be resumed: free the memory of the plan.
     data.plan = None;
     data.finished.clear();
     lock(&task.partials).clear();
@@ -932,7 +932,7 @@ struct Run<'a> {
     token: &'a CancellationToken,
     budget: Arc<Semaphore>,
     large: Semaphore,
-    /// Interrompe os demais arquivos quando a conexão cai.
+    /// Interrupts the other files when the connection drops.
     stop: CancellationToken,
 }
 
@@ -981,7 +981,7 @@ impl Run<'_> {
         let mut running = FuturesUnordered::new();
         let mut failure = None;
         loop {
-            // Depois de uma pausa ou queda, os próximos nem começam.
+            // After a pause or a drop, the next ones do not even start.
             while running.len() < FILES_PER_TASK
                 && !self.stop.is_cancelled()
                 && let Some(file) = waiting.next()
@@ -990,8 +990,8 @@ impl Run<'_> {
                     running.push(self.file(file));
                 }
             }
-            // Em caso de erro não abandona os demais: uma troca de arquivo já iniciada precisa ser
-            // registrada como concluída.
+            // On error the others are not abandoned: a file swap already started must be recorded
+            // as completed.
             match running.next().await {
                 Some(Err(e)) if failure.is_none() => {
                     failure = Some(e);
@@ -1008,7 +1008,7 @@ impl Run<'_> {
         }
     }
 
-    /// Só devolve erro se não adiantar seguir para o próximo arquivo.
+    /// Only returns an error if moving on to the next file is pointless.
     async fn file(&self, file: &FileItem) -> Result<()> {
         match self.copy(file).await {
             Err(e) if !is_connection(&e) => {
@@ -1042,7 +1042,7 @@ impl Run<'_> {
                 None => {
                     let wanted = lock(&file.slot).target.clone();
                     let path = cancellable(&self.stop, free_name(self.target, &wanted)).await?;
-                    // Fixa o nome: a retomada precisa cair no mesmo arquivo.
+                    // Pins the name: a resume must land on the same file.
                     let mut slot = lock(&file.slot);
                     slot.target = path.clone();
                     slot.rename = false;
@@ -1077,7 +1077,7 @@ impl Run<'_> {
             };
             match job.run().await {
                 Ok(copied) => {
-                    // A origem pode ter mudado de tamanho desde o levantamento.
+                    // The source may have changed size since the survey.
                     let total = &self.task.total_bytes;
                     total.fetch_add(copied.source.size, Ordering::Relaxed);
                     total.fetch_sub(file.size, Ordering::Relaxed);
@@ -1085,7 +1085,7 @@ impl Run<'_> {
                     self.task.done_files.fetch_add(1, Ordering::Relaxed);
                     return Ok(());
                 }
-                // Alguém criou o destino depois do levantamento.
+                // Someone created the destination after the survey.
                 Err(e) if e.code == ErrorCode::AlreadyExists && !replace => {
                     let policy = lock(&self.task.data).policy;
                     file.decide(policy, None);
@@ -1115,8 +1115,8 @@ impl Run<'_> {
         ))
     }
 
-    /// Modo e data das pastas criadas. Só no fim: gravar dentro delas mudaria a data, e uma pasta
-    /// somente leitura não aceitaria os arquivos.
+    /// Mode and date of the created folders. Only at the end: writing inside them would change the
+    /// date, and a read-only folder would not accept the files.
     async fn finish_dirs(&self) -> Result<()> {
         let failed = self
             .plan
@@ -1159,7 +1159,7 @@ impl Run<'_> {
     }
 }
 
-/// Atualiza velocidade e progresso enquanto houver tarefa rodando.
+/// Updates speed and progress while any task is running.
 async fn tick(inner: Weak<Inner>) {
     loop {
         tokio::time::sleep(UPDATE_INTERVAL).await;
@@ -1206,7 +1206,7 @@ mod tests {
         let mut speed = Speed::start(0, start);
         speed.sample(1_000_000, start + Duration::from_secs(1));
         assert_eq!(speed.rate as u64, 1_000_000);
-        // Uma parada breve reduz, mas não zera.
+        // A brief stall lowers it, but does not zero it.
         speed.sample(1_000_000, start + Duration::from_millis(1200));
         assert!(speed.rate > 900_000.0 && speed.rate < 1_000_000.0);
         assert_eq!(speed.eta(0), Some(0));
@@ -1223,11 +1223,11 @@ mod tests {
         };
         let target = FileRef {
             side: FileSide::Local,
-            path: "C:\\baixados\\..\\..\\evil:x".into(),
+            path: "C:\\downloaded\\..\\..\\evil:x".into(),
         };
         let safe = safe_target(&source, &target);
         if cfg!(windows) {
-            assert_eq!(safe, "C:\\baixados\\..%5C..%5Cevil%3Ax");
+            assert_eq!(safe, "C:\\downloaded\\..%5C..%5Cevil%3Ax");
             assert!(Style::Windows.check_target(&safe).is_ok());
         }
     }

@@ -38,7 +38,7 @@ fn host(name: &str, address: &str) -> Host {
     }
 }
 
-/// Edição vinda de outro dispositivo, que só conhece as próprias escritas.
+/// Edit coming from another device, which only knows its own writes.
 fn remote(kind: &str, id: &str, field: &str, value: serde_json::Value, ms: u64) -> Change {
     let mut c = Change::new(kind, id);
     c.fields.insert(
@@ -124,19 +124,22 @@ async fn nothing_readable_in_database_files() {
         .await
         .unwrap();
     store.set_include_secrets(true).await.unwrap();
-    let mut h = host("SERVIDOR-FINANCEIRO", "203.0.113.77");
+    let mut h = host("FINANCE-SERVER", "203.0.113.77");
     h.username = "ROOTUSER".into();
     let h = store.save(&h).await.unwrap();
-    store.secret_set(None, &pw("SENHA-SECRETA")).await.unwrap();
     store
-        .remember_host_key(&host_key("203.0.113.77", "ssh-ed25519 CHAVEPUBLICA"))
+        .secret_set(None, &pw("TOP-SECRET-PASSWORD"))
+        .await
+        .unwrap();
+    store
+        .remember_host_key(&host_key("203.0.113.77", "ssh-ed25519 PUBLICKEYDATA"))
         .await
         .unwrap();
     store
         .history_add(&QueryHistoryItem {
             id: "h".into(),
-            connection_id: "CONEXAO-LOCAL".into(),
-            sql: "SELECT TABELASIGILOSA".into(),
+            connection_id: "LOCAL-CONNECTION".into(),
+            sql: "SELECT CONFIDENTIALTABLE".into(),
             executed_at: 1,
             elapsed_ms: 1,
             rows: 1,
@@ -144,10 +147,10 @@ async fn nothing_readable_in_database_files() {
         })
         .await
         .unwrap();
-    // Um conflito também guarda conteúdo.
+    // A conflict also stores content.
     store
         .apply_remote(
-            vec![remote("host", &h.id, "name", json!("OUTRONOME"), 5)],
+            vec![remote("host", &h.id, "name", json!("ANOTHERNAME"), 5)],
             None,
         )
         .await
@@ -161,14 +164,14 @@ async fn nothing_readable_in_database_files() {
             let bytes = std::fs::read(&path).unwrap();
             total += bytes.len();
             for needle in [
-                "SERVIDOR-FINANCEIRO",
+                "FINANCE-SERVER",
                 "203.0.113.77",
                 "ROOTUSER",
-                "SENHA-SECRETA",
-                "CHAVEPUBLICA",
-                "CONEXAO-LOCAL",
-                "TABELASIGILOSA",
-                "OUTRONOME",
+                "TOP-SECRET-PASSWORD",
+                "PUBLICKEYDATA",
+                "LOCAL-CONNECTION",
+                "CONFIDENTIALTABLE",
+                "ANOTHERNAME",
                 "BUCKETNAME",
                 "master",
             ] {
@@ -176,17 +179,17 @@ async fn nothing_readable_in_database_files() {
                 for n in [needle.as_bytes(), &wide] {
                     assert!(
                         !bytes.windows(n.len()).any(|w| w == n),
-                        "{needle} legível em {path:?} ({when})"
+                        "{needle} readable in {path:?} ({when})"
                     );
                 }
             }
         }
         assert!(total > 4096);
     };
-    // Com o WAL ainda no disco, e depois de consolidado.
-    scan("aberto");
+    // With the WAL still on disk, and after the checkpoint.
+    scan("open");
     store.close().await;
-    scan("fechado");
+    scan("closed");
 }
 
 #[tokio::test]
@@ -241,7 +244,7 @@ async fn data_from_newer_versions_survives_rewriting() {
         )
         .await
         .unwrap();
-    // A variante desconhecida não esconde o host.
+    // The unknown variant does not hide the host.
     let mut h = store.get::<Host>("h1").await.unwrap();
     assert_eq!(h.environment, Environment::None);
     h.name = "renamed".into();
@@ -255,7 +258,7 @@ async fn data_from_newer_versions_survives_rewriting() {
     assert_eq!(raw["auth"]["futureAuth"], json!(true));
     assert_eq!(raw["auth"]["keyPath"], json!("~/.ssh/id"));
     assert_eq!(raw["name"], json!("renamed"));
-    // O tipo desconhecido também é reenviado a um repositório novo.
+    // The unknown type is also resent to a new repository.
     store.sync_attach("sync", &1).await.unwrap();
     let batch = store.outbox_batch(1 << 20).await.unwrap().unwrap();
     assert!(batch.changes.iter().any(|c| c.kind == "futureKind"));
@@ -283,7 +286,8 @@ async fn conflicts_are_listed_restored_and_dismissed() {
 
     store.restore_conflict(&list[0].id).await.unwrap();
     assert_eq!(store.get::<Host>("h1").await.unwrap().name, "local");
-    // A restauração conhecia o vencedor: não gera outro conflito, nem quando ele é reentregue.
+    // The restore knew the winner: it does not create another conflict, not even when the winner is
+    // redelivered.
     store.apply_remote(vec![theirs], None).await.unwrap();
     assert!(store.conflicts().await.unwrap().is_empty());
     assert!(store.restore_conflict(&list[0].id).await.is_err());
@@ -316,7 +320,8 @@ async fn edit_lost_to_deletion_can_be_restored() {
         )
         .await
         .unwrap();
-    // O endereço perdedor é o remoto, que quem excluiu nunca viu... mas o local era mais novo.
+    // The losing address is the remote one, which whoever deleted never saw... but the local one
+    // was newer.
     let list = store.conflicts().await.unwrap();
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].winning_value, json!(null));
@@ -385,7 +390,7 @@ async fn local_only_kinds_are_refused_from_remote() {
     let forged = remote("knownHost", "x", "keys", json!(["evil"]), FUTURE);
     let err = store.apply_remote(vec![forged], Some(("s", 3))).await;
     assert_eq!(err.unwrap_err().code, ErrorCode::Corrupted);
-    // A transação inteira volta atrás, inclusive o cursor.
+    // The whole transaction rolls back, including the cursor.
     assert!(store.cursors().await.unwrap().is_empty());
 }
 
@@ -407,7 +412,7 @@ async fn singletons_store_only_differences() {
     assert_eq!(store.preferences().await.unwrap(), custom);
     let batch = store.outbox_batch(1 << 20).await.unwrap().unwrap();
     assert_eq!(batch.changes[0].fields.len(), 1);
-    // De volta ao padrão precisa ser gravado, já que há um valor diferente guardado.
+    // Going back to the default has to be written, since a different value is stored.
     store
         .set_preferences(&Preferences::default())
         .await
@@ -500,12 +505,12 @@ async fn json_api_validates_kind_and_shape() {
 #[tokio::test]
 async fn history_searches_limits_and_clears() {
     let (_dir, store) = new_store().await;
-    // Mais que uma página de leitura.
+    // More than one page of reading.
     let total = 250;
     let item = |i: u32| QueryHistoryItem {
         id: i.to_string(),
         connection_id: if i.is_multiple_of(2) { "even" } else { "odd" }.into(),
-        sql: format!("SELECT {i} FROM Clientes"),
+        sql: format!("SELECT {i} FROM Customers"),
         executed_at: u64::from(i),
         elapsed_ms: 1,
         rows: 0,
@@ -518,7 +523,7 @@ async fn history_searches_limits_and_clears() {
     assert_eq!(all.len(), 250);
     assert_eq!(all[0].id, "249");
     let found = store
-        .history(Some("odd"), "select 7 from CLIENTES", 10)
+        .history(Some("odd"), "select 7 from CUSTOMERS", 10)
         .await
         .unwrap();
     assert_eq!(found.len(), 1);
@@ -610,7 +615,7 @@ async fn clock_stays_ahead_after_reopen_and_identity_reset() {
         .unwrap();
     let mut h = store.save(&host("a", "b")).await.unwrap();
     store.close().await;
-    // O relógio do sistema voltou muito no tempo.
+    // The system clock went far back in time.
     let store = Store::open_with_time(&path, || 5).await.unwrap();
     store.unlock(pw("m")).await.unwrap();
     h.name = "newer".into();
@@ -641,7 +646,7 @@ async fn backup_records_restore_deleted_and_keep_the_rest() {
     assert_eq!(a.secret_get(&secret).await.unwrap().expose(), "pw");
     assert_eq!(a.import_records(load()).await.unwrap(), 0);
 
-    // Em outro cofre as chaves de servidor continuam encontráveis.
+    // In another vault the server keys can still be found.
     let (_dir, b) = new_store().await;
     b.import_records(load()).await.unwrap();
     assert_eq!(b.known_host_keys("srv", 22).await.unwrap(), ["k1"]);
@@ -650,7 +655,7 @@ async fn backup_records_restore_deleted_and_keep_the_rest() {
 
 #[cfg(feature = "keychain")]
 #[tokio::test]
-#[ignore = "usa o chaveiro real do sistema"]
+#[ignore = "uses the real system keychain"]
 async fn keychain_unlock() {
     let (_dir, store) = new_store().await;
     store.set_keychain(true).await.unwrap();

@@ -1,4 +1,4 @@
-//! Camada fina entre a interface e o núcleo: comandos, eventos e ciclo de vida.
+//! Thin layer between the UI and the core: commands, events and lifecycle.
 mod clipboard;
 mod commands;
 mod delegate;
@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use tauri::{Manager, RunEvent};
 
-/// Tempo máximo para encerrar conexões e gravar o que falta ao sair.
+/// Maximum time to close connections and write what is pending on exit.
 const SHUTDOWN: Duration = Duration::from_secs(8);
 
 pub fn run() {
@@ -35,7 +35,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init());
-    // Sem chave pública e endereço (só o build de release os tem) o plugin não inicia.
+    // Without a public key and address (only the release build has them) the plugin does not start.
     if updates {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
@@ -72,12 +72,12 @@ pub fn run() {
     }
 }
 
-/// A visibilidade fica com a interface, que só mostra a janela com o tema aplicado.
+/// Visibility belongs to the UI, which only shows the window once the theme is applied.
 fn window_flags() -> tauri_plugin_window_state::StateFlags {
     tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE
 }
 
-/// `HOSTDECK_DATA_DIR` isola os dados em testes e em instalações portáteis.
+/// `HOSTDECK_DATA_DIR` isolates the data in tests and portable installations.
 fn data_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
     match std::env::var_os("HOSTDECK_DATA_DIR") {
         Some(dir) => Ok(dir.into()),
@@ -87,7 +87,7 @@ fn data_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
 
 fn init_log() {
     use tracing_subscriber::EnvFilter;
-    // O russh registra dados de assinatura em debug: o limite vale mesmo com RUST_LOG.
+    // russh logs signature data at debug level: the limit holds even with RUST_LOG.
     let filter = EnvFilter::try_from_env("HOSTDECK_LOG").unwrap_or_else(|_| EnvFilter::new("warn"));
     let filter = ["russh=warn", "russh_sftp=warn", "sqlx=warn"]
         .iter()

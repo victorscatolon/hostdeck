@@ -36,12 +36,12 @@ pub struct FileEntry {
     pub name: String,
     pub path: String,
     pub kind: FileKind,
-    /// Para symlinks: o destino é um diretório.
+    /// For symlinks: the target is a directory.
     pub target_is_dir: bool,
     pub size: u64,
-    /// Milissegundos desde 1970.
+    /// Milliseconds since 1970.
     pub modified: Option<u64>,
-    /// Bits POSIX (0o7777); ausente no Windows local.
+    /// POSIX bits (0o7777); absent on local Windows.
     pub mode: Option<u32>,
     pub owner: Option<String>,
     pub group: Option<String>,
@@ -52,13 +52,13 @@ pub struct FileEntry {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct DirListing {
-    /// Caminho absoluto resolvido.
+    /// Resolved absolute path.
     pub path: String,
     pub parent: Option<String>,
     pub entries: Vec<FileEntry>,
 }
 
-/// Identifica a versão aberta de um arquivo, para detectar alteração no servidor.
+/// Identifies the opened version of a file, to detect changes on the server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct FileVersion {
@@ -78,12 +78,12 @@ pub struct TextFile {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum OverwritePolicy {
-    /// A tarefa para em `Conflict` e espera a decisão.
+    /// The task stops in `Conflict` and waits for the decision.
     Ask,
     Overwrite,
     Skip,
     Rename,
-    /// Continua um envio parcial do mesmo arquivo.
+    /// Continues a partial upload of the same file.
     Resume,
 }
 
@@ -91,7 +91,7 @@ pub enum OverwritePolicy {
 #[ts(export)]
 pub struct TransferRequest {
     pub source: FileRef,
-    /// Caminho final completo, não a pasta.
+    /// Full final path, not the folder.
     pub target: FileRef,
     pub policy: OverwritePolicy,
 }
@@ -133,11 +133,11 @@ pub struct TransferInfo {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum SyncDirection {
-    /// Origem -> destino.
+    /// Source -> destination.
     Mirror,
-    /// Como `Mirror`, mas apaga no destino o que não existe na origem.
+    /// Like `Mirror`, but deletes at the destination what does not exist at the source.
     MirrorDelete,
-    /// Nos dois sentidos, vence o mais novo.
+    /// In both directions, the newest wins.
     Both,
 }
 
@@ -148,7 +148,7 @@ pub enum FolderAction {
     CopyToTarget,
     CopyToSource,
     DeleteInTarget,
-    /// Mesmo horário e tamanhos diferentes: o usuário decide.
+    /// Same time and different sizes: the user decides.
     Conflict,
 }
 
@@ -162,14 +162,14 @@ pub struct FolderChange {
     pub target: Option<FileEntry>,
 }
 
-/// Resultado de aplicar a prévia de sincronização de pastas.
+/// Result of applying the folder synchronization preview.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct FolderOutcome {
-    /// Ids das transferências criadas.
+    /// Ids of the transfers created.
     pub transfers: Vec<String>,
     pub deleted: u32,
-    /// Exclusões recusadas porque o item mudou depois da prévia ou falhou.
+    /// Deletions refused because the item changed after the preview, or that failed.
     pub kept: Vec<KeptFile>,
 }
 

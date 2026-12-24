@@ -48,7 +48,7 @@ const menuFor = (tab: Tab): MenuItem[] =>
         { label: t("tabs.closeOthers"), run: () => void tabs.closeOthers(tab.id) },
       ];
 
-/** Reordenar com ponteiro: o arrastar nativo não funciona na WebView2 com `onDragDropEvent` ligado. */
+/** Pointer reordering: native dragging does not work in WebView2 with `onDragDropEvent` on. */
 const dragging = ref<string | null>(null);
 function startDrag(e: PointerEvent, id: string) {
   if (e.button !== 0) return;

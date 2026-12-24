@@ -20,12 +20,12 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 const MAX_HOPS: usize = 16;
 
-/// Os dados protegidos continuam válidos mesmo se outra tarefa entrou em pânico com a trava.
+/// The protected data stays valid even if another task panicked holding the lock.
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Conexão vinda de um forward remoto, ainda não aceita.
+/// Connection coming from a remote forward, not yet accepted.
 pub(crate) struct Incoming {
     pub channel: Channel<Msg>,
     pub reply: ChannelOpenHandle,
@@ -33,7 +33,7 @@ pub(crate) struct Incoming {
 
 type Listeners = HashMap<u32, Vec<(String, mpsc::Sender<Incoming>)>>;
 
-/// Para onde vão as conexões que o servidor abre em portas encaminhadas por esta sessão.
+/// Where the connections the server opens on ports forwarded by this session go.
 #[derive(Default)]
 pub(crate) struct RemoteForwards(Mutex<Listeners>);
 
@@ -48,7 +48,7 @@ impl RemoteForwards {
     }
 }
 
-/// Registro de uma porta encaminhada; some ao ser descartado.
+/// Registration of a forwarded port; vanishes when dropped.
 pub(crate) struct Registration {
     forwards: Arc<RemoteForwards>,
     address: String,
@@ -76,7 +76,7 @@ pub(crate) struct ClientHandler {
     waiting: Arc<AtomicBool>,
     reason: Arc<Mutex<Option<String>>>,
     forwards: Arc<RemoteForwards>,
-    /// O russh descarta o handler quando a tarefa da sessão termina, antes de soltar os canais.
+    /// russh drops the handler when the session task ends, before releasing the channels.
     _closed: DropGuard,
 }
 
@@ -128,7 +128,8 @@ impl client::Handler for ClientHandler {
         reply: ChannelOpenHandle,
         _session: &mut client::Session,
     ) -> Result<(), HandlerError> {
-        // Sem destino, ou com a fila cheia, `reply` é descartado e o russh recusa o canal.
+        // Without a destination, or with the queue full, `reply` is dropped and russh refuses the
+        // channel.
         if let Some(tx) = self.forwards.find(connected_address, connected_port) {
             let _ = tx.try_send(Incoming { channel, reply });
         }
@@ -150,7 +151,7 @@ impl client::Handler for ClientHandler {
     }
 }
 
-/// Suspende o prazo do handshake enquanto a decisão está com o usuário ou com o agent.
+/// Suspends the handshake deadline while the decision is with the user or the agent.
 pub(crate) struct Waiting<'a>(&'a AtomicBool);
 
 impl<'a> Waiting<'a> {
@@ -189,10 +190,10 @@ async fn with_deadline<T>(
     }
 }
 
-/// Uma sessão SSH autenticada, com os saltos que a sustentam.
+/// An authenticated SSH session, with the jumps that support it.
 pub(crate) struct Session {
     handle: client::Handle<ClientHandler>,
-    /// Dispara quando a tarefa da sessão terminou, por qualquer motivo.
+    /// Fires when the session task has ended, for whatever reason.
     pub closed: CancellationToken,
     kill: CancellationToken,
     reason: Arc<Mutex<Option<String>>>,
@@ -227,7 +228,8 @@ async fn dial(address: &str, port: u16, limit: Duration) -> Result<TcpStream> {
                 .with_detail(e.to_string())
         })?
         .collect();
-    // Divide o prazo para que um endereço inalcançável (IPv6 sem rota) não consuma o dos outros.
+    // Splits the deadline so that an unreachable address (IPv6 without a route) does not consume
+    // that of the others.
     let each = limit / u32::try_from(addresses.len().max(1)).unwrap_or(1);
     let mut last = Error::new(ErrorCode::Network, format!("no address found for {host}"));
     for addr in addresses {
@@ -298,7 +300,7 @@ impl Session {
         config.keepalive_max = 3;
 
         let kill = CancellationToken::new();
-        // Se este future for abandonado, a tarefa que o russh já criou termina junto.
+        // If this future is abandoned, the task russh already created ends with it.
         let abandon = kill.clone().drop_guard();
         let closed = CancellationToken::new();
         let waiting = Arc::new(AtomicBool::new(false));
@@ -345,7 +347,8 @@ impl Session {
         e
     }
 
-    /// Encerra com aviso ao servidor e garante o fim da tarefa mesmo se a rede não responder.
+    /// Closes with a notice to the server and guarantees the end of the task even if the network
+    /// does not respond.
     pub async fn shutdown(&self) {
         let mut next = Some(self);
         while let Some(session) = next {
@@ -362,15 +365,15 @@ impl Session {
         }
     }
 
-    /// Ida e volta medida por um pedido respondido pelo próprio servidor SSH.
+    /// Round trip measured with a request answered by the SSH server itself.
     pub async fn ping(&self) -> Option<Duration> {
         let start = Instant::now();
         self.handle.send_ping().await.ok()?;
         (!self.is_closed()).then(|| start.elapsed())
     }
 
-    /// A abertura roda em tarefa própria: se quem pediu desistir, o canal confirmado depois é fechado
-    /// em vez de ficar aberto no servidor.
+    /// The opening runs in its own task: if the caller gives up, a channel confirmed later is
+    /// closed instead of staying open on the server.
     async fn open<F, Fut>(self: &Arc<Self>, open: F) -> Result<OpenChannel>
     where
         F: FnOnce(Arc<Self>) -> Fut + Send + 'static,
@@ -437,14 +440,15 @@ impl Session {
         }
     }
 
-    /// Pede ao servidor que escute em `address:port` (0 = ele escolhe) e devolve a porta efetiva.
+    /// Asks the server to listen on `address:port` (0 = it chooses) and returns the effective port.
     pub async fn listen(
         &self,
         address: &str,
         port: u16,
         tx: mpsc::Sender<Incoming>,
     ) -> Result<(u16, Registration)> {
-        // Registrar antes evita recusar uma conexão que chegue junto com a confirmação.
+        // Registering first avoids refusing a connection that arrives together with the
+        // confirmation.
         let early = (port != 0).then(|| self.register(address, port.into(), tx.clone()));
         let bound = tokio::time::timeout(
             Duration::from_secs(15),

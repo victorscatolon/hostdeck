@@ -20,7 +20,7 @@ const ui = useUi();
 const { t } = useI18n();
 const applyAll = ref(false);
 const MAX = 200;
-// Conflitos primeiro: são os que esperam o usuário.
+// Conflicts first: they are the ones waiting for the user.
 const shown = computed(() => {
   const rank = (x: TransferInfo) => (x.state === "conflict" ? 0 : x.state === "running" || x.state === "scanning" ? 1 : isLive(x) ? 2 : x.state === "failed" ? 3 : 4);
   return [...transfers.list].sort((a, b) => rank(a) - rank(b)).slice(0, MAX);

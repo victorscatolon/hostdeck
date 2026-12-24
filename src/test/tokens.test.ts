@@ -29,12 +29,12 @@ const shapes: [string, string[]][] = [
   ...["slate", "blue", "cyan", "green", "olive", "pink", "indigo"].map((c): [string, string[]] => [`tag-${c}`, ["bg", "panel", "raised"]]),
 ];
 
-describe.each([["claro", '[data-theme="light"]'], ["escuro", '[data-theme="dark"]']])("contraste AA no tema %s", (_, selector) => {
+describe.each([["light", '[data-theme="light"]'], ["dark", '[data-theme="dark"]']])("AA contrast in the %s theme", (_, selector) => {
   const c = theme(selector);
-  it.each(text.flatMap(([fg, bgs]) => bgs.map((bg) => [fg, bg] as const)))("texto %s sobre %s ≥ 4,5", (fg, bg) => {
+  it.each(text.flatMap(([fg, bgs]) => bgs.map((bg) => [fg, bg] as const)))("text %s over %s ≥ 4.5", (fg, bg) => {
     expect(ratio(c[fg], c[bg])).toBeGreaterThanOrEqual(4.5);
   });
-  it.each(shapes.flatMap(([fg, bgs]) => bgs.map((bg) => [fg, bg] as const)))("contorno %s sobre %s ≥ 3", (fg, bg) => {
+  it.each(shapes.flatMap(([fg, bgs]) => bgs.map((bg) => [fg, bg] as const)))("outline %s over %s ≥ 3", (fg, bg) => {
     expect(ratio(c[fg], c[bg])).toBeGreaterThanOrEqual(3);
   });
 });

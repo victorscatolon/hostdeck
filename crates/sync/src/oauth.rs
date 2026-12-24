@@ -1,4 +1,4 @@
-//! OAuth 2.0 com PKCE no navegador do sistema e retorno por loopback (RFC 8252).
+//! OAuth 2.0 with PKCE in the system browser and loopback redirect (RFC 8252).
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use futures::future::BoxFuture;
 use hostdeck_core::sync::OAuthService;
@@ -15,24 +15,24 @@ use tokio_util::sync::CancellationToken;
 
 use crate::provider::http;
 
-/// Tempo para o usuário concluir a autorização no navegador.
+/// Time for the user to complete the authorization in the browser.
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 
-/// Chamado sempre que o serviço troca o refresh token (o OneDrive troca a cada uso).
+/// Called whenever the service replaces the refresh token (OneDrive does so on every use).
 pub type TokenSaver = Arc<dyn Fn(Secret) -> BoxFuture<'static, Result<()>> + Send + Sync>;
 
-/// Registro do app em um serviço. Veja `docs/oauth-setup.md`.
+/// The app's registration with a service. See `docs/oauth-setup.md`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OAuthClient {
     pub client_id: String,
-    /// O Google exige um "segredo" também em apps instalados; ele não é confidencial.
+    /// Google requires a "secret" for installed apps too; it is not confidential.
     #[serde(default)]
     pub client_secret: Option<Secret>,
-    /// Porta fixa de retorno. O Dropbox só aceita endereços cadastrados com a porta exata.
+    /// Fixed redirect port. Dropbox only accepts registered addresses with the exact port.
     #[serde(default)]
     pub redirect_port: Option<u16>,
-    /// Substitui os endereços do serviço (testes e nuvens nacionais).
+    /// Replaces the service's addresses (tests and national clouds).
     #[serde(default)]
     pub endpoints: Option<Endpoints>,
 }
@@ -42,11 +42,11 @@ pub struct Endpoints {
     pub authorize: String,
     pub token: String,
     pub api: String,
-    /// Host de upload e download.
+    /// Upload and download host.
     pub content: String,
 }
 
-/// Configuração injetada pelo app. Serviço ausente fica indisponível.
+/// Configuration injected by the app. An absent service is unavailable.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct OAuthClients {
@@ -87,7 +87,7 @@ impl OAuthClients {
     }
 }
 
-/// Porta cadastrada no Dropbox quando a configuração não define outra.
+/// Port registered with Dropbox when the configuration does not set another.
 pub const DROPBOX_REDIRECT_PORT: u16 = 48653;
 
 struct Service {
@@ -114,7 +114,8 @@ fn service(kind: OAuthService) -> Service {
                 "https://www.googleapis.com",
             ),
             scope: "https://www.googleapis.com/auth/drive.file",
-            // Sem `prompt=consent` o Google só devolve refresh token na primeira autorização.
+            // Without `prompt=consent`, Google only returns a refresh token on the first
+            // authorization.
             extra: &[("access_type", "offline"), ("prompt", "consent")],
             redirect_host: "127.0.0.1",
             default_port: 0,
@@ -140,7 +141,7 @@ fn service(kind: OAuthService) -> Service {
             ),
             scope: "Files.ReadWrite.AppFolder offline_access",
             extra: &[],
-            // A Microsoft ignora a porta só para "localhost".
+            // Microsoft ignores the port only for "localhost".
             redirect_host: "localhost",
             default_port: 0,
         },
@@ -180,7 +181,7 @@ async fn request_token(
         .map_err(|e| http::network(&e))?;
     match response.status() {
         s if s.is_success() => http::json(response).await,
-        // Token revogado, vencido ou código inválido.
+        // Revoked or expired token, or invalid code.
         StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED => Err(expired()),
         s => Err(Error::new(
             ErrorCode::Network,
@@ -195,9 +196,9 @@ fn random_token() -> Result<Secret> {
     Ok(Secret::new(URL_SAFE_NO_PAD.encode(bytes)))
 }
 
-/// Executa a autorização completa e devolve o refresh token.
+/// Runs the complete authorization and returns the refresh token.
 ///
-/// `open_url` deve abrir o endereço no navegador do sistema, nunca em uma WebView do app.
+/// `open_url` must open the address in the system browser, never in one of the app's WebViews.
 pub async fn authorize(
     kind: OAuthService,
     client: &OAuthClient,
@@ -214,7 +215,7 @@ pub async fn authorize(
         )
     })?;
     let port = listener.local_addr()?.port();
-    // "localhost" pode resolver primeiro para IPv6; sem suporte a ele, o navegador usa o IPv4.
+    // "localhost" may resolve to IPv6 first; without support for it, the browser uses IPv4.
     let listener6 = TcpListener::bind(("::1", port)).await.ok();
     let redirect = format!("http://{}:{port}/callback", service.redirect_host);
 
@@ -261,8 +262,8 @@ pub async fn authorize(
     })
 }
 
-/// Atende o navegador até chegar o retorno com o `state` certo. Cada conexão roda à parte porque
-/// navegadores abrem conexões especulativas que nunca enviam nada.
+/// Serves the browser until the redirect with the right `state` arrives. Each connection runs
+/// separately because browsers open speculative connections that never send anything.
 async fn wait_for_code(v4: TcpListener, v6: Option<TcpListener>, state: &Secret) -> Result<Secret> {
     let (tx, mut rx) = mpsc::channel(4);
     let mut tasks = tokio::task::JoinSet::new();
@@ -275,7 +276,7 @@ async fn wait_for_code(v4: TcpListener, v6: Option<TcpListener>, state: &Secret)
         };
         let stream = tokio::select! {
             Some(result) = rx.recv() => {
-                // Deixa a página de conclusão terminar de ser enviada.
+                // Lets the completion page finish being sent.
                 return result;
             }
             r = v4.accept() => r?.0,
@@ -291,7 +292,7 @@ async fn wait_for_code(v4: TcpListener, v6: Option<TcpListener>, state: &Secret)
     }
 }
 
-/// `None` para pedidos que não são o retorno esperado (favicon, `state` errado).
+/// `None` for requests that are not the expected redirect (favicon, wrong `state`).
 async fn serve(mut stream: TcpStream, state: &Secret) -> Option<Result<Secret>> {
     let mut data = Vec::new();
     while !data.windows(4).any(|w| w == b"\r\n\r\n") {
@@ -323,11 +324,11 @@ async fn serve(mut stream: TcpStream, state: &Secret) -> Option<Result<Secret>> 
     let (status, text) = match &result {
         Some(Ok(_)) => (
             "200 OK",
-            "Autoriza&ccedil;&atilde;o conclu&iacute;da. Volte ao Hostdeck. / Done. Return to Hostdeck.",
+            "Authorization complete. You can return to Hostdeck.",
         ),
         Some(Err(_)) => (
             "200 OK",
-            "Autoriza&ccedil;&atilde;o negada. Volte ao Hostdeck. / Denied. Return to Hostdeck.",
+            "Authorization denied. You can return to Hostdeck.",
         ),
         None => ("404 Not Found", "Not found"),
     };
@@ -337,13 +338,14 @@ async fn serve(mut stream: TcpStream, state: &Secret) -> Option<Result<Secret>> 
          Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
-    // O código já foi recebido: falhar ao mostrar a página não invalida a autorização.
+    // The code has already been received: failing to show the page does not invalidate the
+    // authorization.
     let _ = stream.write_all(answer.as_bytes()).await;
     let _ = stream.shutdown().await;
     result
 }
 
-/// Token de acesso renovado sob demanda.
+/// Access token renewed on demand.
 pub struct OAuthSession {
     http: Client,
     client: OAuthClient,
@@ -389,7 +391,7 @@ impl OAuthSession {
     }
 
     pub(crate) async fn access_token(&self) -> Result<Secret> {
-        // A trava cobre a renovação: pedidos simultâneos não gastam o mesmo refresh token.
+        // The lock covers the renewal: concurrent requests do not spend the same refresh token.
         let mut tokens = self.tokens.lock().await;
         if let Some((token, until)) = &tokens.access
             && Instant::now() < *until
@@ -408,13 +410,13 @@ impl OAuthSession {
             tokens.refresh = new.clone();
             (self.save)(new).await?;
         }
-        // Renova um minuto antes de vencer.
+        // Renews one minute before expiry.
         let life = Duration::from_secs(answer.expires_in.unwrap_or(3600).saturating_sub(60));
         tokens.access = Some((answer.access_token.clone(), Instant::now() + life));
         Ok(answer.access_token)
     }
 
-    /// Descarta o token recusado, se ainda for o atual.
+    /// Discards the refused token, if it is still the current one.
     pub(crate) async fn invalidate(&self, token: &Secret) {
         let mut tokens = self.tokens.lock().await;
         if tokens.access.as_ref().is_some_and(|(t, _)| t == token) {

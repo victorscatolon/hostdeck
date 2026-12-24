@@ -1,4 +1,4 @@
-//! Comandos chamados pela interface. O contrato está em `src/ipc/commands.ts`.
+//! Commands called by the UI. The contract is in `src/ipc/commands.ts`.
 mod db;
 mod entities;
 mod files;
@@ -27,7 +27,7 @@ fn updates_enabled(app: App<'_>) -> bool {
     app.updates
 }
 
-/// Leva o progresso de uma tarefa do núcleo ao canal da interface.
+/// Carries the progress of a core task to the UI's channel.
 fn progress(channel: Channel<JobProgress>) -> mpsc::Sender<JobProgress> {
     let (tx, mut rx) = mpsc::channel(8);
     tauri::async_runtime::spawn(async move {
@@ -40,7 +40,7 @@ fn progress(channel: Channel<JobProgress>) -> mpsc::Sender<JobProgress> {
     tx
 }
 
-/// Trabalho bloqueante (diálogos do sistema, processos) fora das threads assíncronas.
+/// Blocking work (system dialogs, processes) outside the async threads.
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tokio::task::spawn_blocking(f)
         .await
@@ -153,7 +153,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
 mod tests {
     use std::collections::BTreeSet;
 
-    /// Todo comando do contrato TypeScript existe aqui, e vice-versa.
+    /// Every command in the TypeScript contract exists here, and vice versa.
     #[test]
     fn contract_and_handler_match() {
         let contract = include_str!("../../../src/ipc/commands.ts");
@@ -175,7 +175,7 @@ mod tests {
             .collect();
         assert!(
             wanted.len() > 80,
-            "leitura do contrato falhou: {}",
+            "reading the contract failed: {}",
             wanted.len()
         );
         assert_eq!(wanted, have);

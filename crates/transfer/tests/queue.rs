@@ -1,4 +1,4 @@
-//! Fila de transferências contra o OpenSSH real.
+//! Transfer queue against the real OpenSSH.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
@@ -17,27 +17,27 @@ fn options(parallel: usize, auto_retries: u32) -> TransferOptions {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn big_file_both_ways() {
     let env = Env::new().await;
     let data = random(BIG, 1);
     let hash = sha(&data);
-    env.put("grande.bin", &data);
+    env.put("big.bin", &data);
     drop(data);
     let size = BIG as u64;
 
     let start = Instant::now();
-    env.copy(env.l("grande.bin"), env.r("a.bin")).await;
-    println!("envio 200 MB: {:.0} MiB/s", mbps(size, start.elapsed()));
+    env.copy(env.l("big.bin"), env.r("a.bin")).await;
+    println!("upload 200 MB: {:.0} MiB/s", mbps(size, start.elapsed()));
     assert_eq!(env.remote_sha("a.bin").await, hash);
 
     let start = Instant::now();
-    env.copy(env.r("a.bin"), env.l("volta.bin")).await;
+    env.copy(env.r("a.bin"), env.l("back.bin")).await;
     println!("download 200 MB: {:.0} MiB/s", mbps(size, start.elapsed()));
-    assert_eq!(sha_file(&env.path("volta.bin")), hash);
+    assert_eq!(sha_file(&env.path("back.bin")), hash);
 
-    // A data de modificação viaja junto.
-    let local = std::fs::metadata(env.path("grande.bin"))
+    // The modification date travels along.
+    let local = std::fs::metadata(env.path("big.bin"))
         .unwrap()
         .modified()
         .unwrap();
@@ -50,10 +50,10 @@ async fn big_file_both_ways() {
     env.finish().await;
 }
 
-/// No Windows, o encaminhamento de localhost do WSL trava com tráfego intenso nos dois sentidos;
-/// ver docs/decisions/0034.
+/// On Windows, WSL's localhost forwarding hangs under heavy traffic in both directions; see
+/// docs/decisions/0034.
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn big_file_between_servers() {
     let env = Env::new().await;
     let size = BIG as u64;
@@ -66,7 +66,7 @@ async fn big_file_between_servers() {
     let start = Instant::now();
     env.copy(env.r("a.bin"), env.r("b.bin")).await;
     println!(
-        "remoto->remoto 200 MB: {:.0} MiB/s",
+        "remote->remote 200 MB: {:.0} MiB/s",
         mbps(size, start.elapsed())
     );
     assert_eq!(env.remote_sha("b.bin").await, hash);
@@ -74,9 +74,9 @@ async fn big_file_between_servers() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn throughput_with_latency() {
-    // 25 ms em cada sentido: 50 ms de ida e volta.
+    // 25 ms each way: 50 ms round trip.
     let env = Env::with(None, 25, options(3, 0)).await;
     let size = 64 * 1024 * 1024;
     let data = random(size, 2);
@@ -84,7 +84,7 @@ async fn throughput_with_latency() {
     let start = Instant::now();
     env.copy(env.l("a"), env.r("a")).await;
     println!(
-        "envio, 50 ms: {:.1} MiB/s",
+        "upload, 50 ms: {:.1} MiB/s",
         mbps(size as u64, start.elapsed())
     );
     assert_eq!(env.remote_sha("a").await, sha(&data));
@@ -97,58 +97,55 @@ async fn throughput_with_latency() {
     assert!(env.get("b") == data);
 
     for i in 0..500 {
-        env.put(&format!("p/{}/f{i}", i % 10), format!("arquivo {i}"));
+        env.put(&format!("p/{}/f{i}", i % 10), format!("file {i}"));
     }
     let start = Instant::now();
     env.copy(env.l("p"), env.r("p")).await;
     println!(
-        "envio de 500 pequenos, 50 ms: {:.1} s",
+        "upload of 500 small files, 50 ms: {:.1} s",
         start.elapsed().as_secs_f64()
     );
     let start = Instant::now();
     env.copy(env.r("p"), env.l("q")).await;
     println!(
-        "download de 500 pequenos, 50 ms: {:.1} s",
+        "download of 500 small files, 50 ms: {:.1} s",
         start.elapsed().as_secs_f64()
     );
-    assert_eq!(env.get("q/3/f13"), b"arquivo 13");
+    assert_eq!(env.get("q/3/f13"), b"file 13");
     env.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn thousands_of_small_files() {
     let env = Env::new().await;
     const COUNT: usize = 5000;
     for i in 0..COUNT {
-        let name = format!("muitos/d{}/sub {}/arquivo {i} é.txt", i % 25, i % 4);
-        env.put(&name, format!("conteúdo {i}").repeat(i % 50));
+        let name = format!("many/d{}/sub {}/file {i} é.txt", i % 25, i % 4);
+        env.put(&name, format!("content {i}").repeat(i % 50));
     }
     let start = Instant::now();
-    let info = env.copy(env.l("muitos"), env.r("muitos")).await;
+    let info = env.copy(env.l("many"), env.r("many")).await;
     println!(
-        "envio de {COUNT} arquivos: {:.1} s",
+        "upload of {COUNT} files: {:.1} s",
         start.elapsed().as_secs_f64()
     );
     assert_eq!(info.total_files as usize, COUNT);
     let start = Instant::now();
-    env.copy(env.r("muitos"), env.l("volta")).await;
+    env.copy(env.r("many"), env.l("back")).await;
     println!(
-        "download de {COUNT} arquivos: {:.1} s",
+        "download of {COUNT} files: {:.1} s",
         start.elapsed().as_secs_f64()
     );
     for i in 0..COUNT {
-        let name = format!("d{}/sub {}/arquivo {i} é.txt", i % 25, i % 4);
-        let expected = format!("conteúdo {i}").repeat(i % 50).into_bytes();
-        assert!(env.get(&format!("volta/{name}")) == expected, "{name}");
+        let name = format!("d{}/sub {}/file {i} é.txt", i % 25, i % 4);
+        let expected = format!("content {i}").repeat(i % 50).into_bytes();
+        assert!(env.get(&format!("back/{name}")) == expected, "{name}");
     }
     let start = Instant::now();
-    env.files
-        .delete(&[env.r("muitos")], &NEVER())
-        .await
-        .unwrap();
+    env.files.delete(&[env.r("many")], &NEVER()).await.unwrap();
     println!(
-        "exclusão de {COUNT} arquivos: {:.1} s",
+        "deletion of {COUNT} files: {:.1} s",
         start.elapsed().as_secs_f64()
     );
     assert!(env.remote_names().await.is_empty());
@@ -156,18 +153,18 @@ async fn thousands_of_small_files() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn dropped_connection_resumes_and_keeps_the_original() {
     let env = Env::with(None, 5, options(2, 0)).await;
     let data = random(120 * 1024 * 1024, 4);
-    env.put("novo.bin", &data);
-    env.sh(&format!("printf original > '{}/alvo.bin'", env.remote))
+    env.put("new.bin", &data);
+    env.sh(&format!("printf original > '{}/target.bin'", env.remote))
         .await;
     let half = 40 * 1024 * 1024;
 
     let id = env.start(
-        env.l("novo.bin"),
-        env.r("alvo.bin"),
+        env.l("new.bin"),
+        env.r("target.bin"),
         OverwritePolicy::Overwrite,
     );
     env.until(&id, |t| t.done_bytes > half).await;
@@ -176,7 +173,7 @@ async fn dropped_connection_resumes_and_keeps_the_original() {
     assert_eq!(info.state, TransferState::Failed, "{info:?}");
     assert_eq!(info.error.unwrap().code, ErrorCode::Network);
     assert_eq!(
-        env.sh(&format!("cat '{}/alvo.bin'", env.remote)).await,
+        env.sh(&format!("cat '{}/target.bin'", env.remote)).await,
         "original"
     );
     env.manager.retry(&id).unwrap();
@@ -187,15 +184,15 @@ async fn dropped_connection_resumes_and_keeps_the_original() {
         .await;
     assert!(resumed.done_bytes > half / 2, "{resumed:?}");
     assert_eq!(env.settled(&id).await.state, TransferState::Done);
-    assert_eq!(env.remote_sha("alvo.bin").await, sha(&data));
+    assert_eq!(env.remote_sha("target.bin").await, sha(&data));
 
-    // No outro sentido, com nova tarefa em `Resume`, como após reabrir o app.
-    let id = env.start(env.r("alvo.bin"), env.l("volta"), OverwritePolicy::Ask);
+    // In the other direction, with a new task in `Resume`, as after reopening the app.
+    let id = env.start(env.r("target.bin"), env.l("back"), OverwritePolicy::Ask);
     env.until(&id, |t| t.done_bytes > half).await;
     env.proxy.cut();
     assert_eq!(env.settled(&id).await.state, TransferState::Failed);
-    assert!(!env.path("volta").exists());
-    let id = env.start(env.r("alvo.bin"), env.l("volta"), OverwritePolicy::Resume);
+    assert!(!env.path("back").exists());
+    let id = env.start(env.r("target.bin"), env.l("back"), OverwritePolicy::Resume);
     let first = env
         .until(&id, |t| {
             t.state == TransferState::Running && t.done_bytes > 0
@@ -203,13 +200,13 @@ async fn dropped_connection_resumes_and_keeps_the_original() {
         .await;
     assert!(first.done_bytes > half / 2, "{first:?}");
     assert_eq!(env.settled(&id).await.state, TransferState::Done);
-    assert!(env.get("volta") == data);
-    assert_eq!(env.remote_names().await, ["alvo.bin"]);
+    assert!(env.get("back") == data);
+    assert_eq!(env.remote_names().await, ["target.bin"]);
     env.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn reconnects_alone_in_the_middle_of_a_folder() {
     let env = Env::with(None, 5, options(2, 3)).await;
     for i in 0..1500 {
@@ -233,7 +230,7 @@ async fn reconnects_alone_in_the_middle_of_a_folder() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn pause_resume_cancel() {
     let env = Env::with(None, 5, options(1, 0)).await;
     let data = random(100 * 1024 * 1024, 5);
@@ -258,7 +255,7 @@ async fn pause_resume_cancel() {
     assert_eq!(info.state, TransferState::Done);
     assert_eq!(env.remote_sha("a").await, sha(&data));
 
-    // Pausar e retomar em seguida, sem esperar.
+    // Pause and resume right away, without waiting.
     let id = env.start(env.r("a"), env.l("v"), OverwritePolicy::Ask);
     for _ in 0..5 {
         tokio::time::sleep(Duration::from_millis(60)).await;
@@ -276,7 +273,7 @@ async fn pause_resume_cancel() {
     assert_eq!(env.remote_names().await, ["a", "c"]);
     assert_eq!(env.sh(&format!("cat '{}/c'", env.remote)).await, "original");
 
-    // As atualizações acumuladas chegam juntas e respeitam o intervalo.
+    // Accumulated updates arrive together and respect the interval.
     let first = updates.next().await.unwrap();
     assert_eq!(first.len(), 4);
     env.manager.retry(&id).unwrap();
@@ -293,7 +290,7 @@ async fn pause_resume_cancel() {
     };
     assert_eq!(last.done_bytes, last.total_bytes);
     let limit = start.elapsed().as_millis() / 200 + 2;
-    assert!(count <= limit, "{count} atualizações, limite {limit}");
+    assert!(count <= limit, "{count} updates, limit {limit}");
     assert_eq!(env.remote_sha("c").await, sha(&data));
     env.manager.clear_finished();
     assert!(env.manager.list().is_empty());
@@ -301,14 +298,14 @@ async fn pause_resume_cancel() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn conflicts() {
     let env = Env::new().await;
-    for name in ["p/a.txt", "p/b.txt", "p/c.txt", "p/novo.txt"] {
+    for name in ["p/a.txt", "p/b.txt", "p/c.txt", "p/new.txt"] {
         env.put(name, "local");
     }
     let reset = format!(
-        "cd '{0}' && rm -rf p && mkdir p && cd p && for f in a b c; do echo remoto > $f.txt; done",
+        "cd '{0}' && rm -rf p && mkdir p && cd p && for f in a b c; do echo remote > $f.txt; done",
         env.remote
     );
     let dump = format!("cd '{}/p' && ls && cat a.txt b.txt c.txt", env.remote);
@@ -335,10 +332,10 @@ async fn conflicts() {
     assert_eq!(info.done_bytes, info.total_bytes);
     assert_eq!(
         env.sh(&dump).await,
-        "a.txt\nb.txt\nc (2).txt\nc.txt\nnovo.txt\nlocalremoto\nremoto"
+        "a.txt\nb.txt\nc (2).txt\nc.txt\nnew.txt\nlocalremote\nremote"
     );
 
-    // Várias tarefas da mesma chamada respondem juntas.
+    // Several tasks from the same call answer together.
     env.sh(&reset).await;
     let requests = ["a.txt", "b.txt", "c.txt"].map(|n| TransferRequest {
         source: env.l(&format!("p/{n}")),
@@ -356,7 +353,7 @@ async fn conflicts() {
     }
     let id = env.start(env.l("p/a.txt"), env.r("p/a.txt"), OverwritePolicy::Skip);
     assert_eq!(env.settled(&id).await.state, TransferState::Skipped);
-    // Mesma chamada repetida para o mesmo destino: a segunda não pode sobrescrever calada.
+    // Same call repeated for the same destination: the second must not overwrite silently.
     let twice = TransferRequest {
         source: env.l("p/a.txt"),
         target: env.r("dup"),
@@ -372,36 +369,36 @@ async fn conflicts() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn permissions_links_and_failures() {
     let env = Env::new().await;
     env.sh(&format!(
-        "cd '{}' && mkdir -p o/ro o/fechada && echo x > o/ro/f && chmod 750 o/ro/f && \
-         chmod 555 o/ro && echo s > o/segredo && chmod 600 o/segredo && ln -s segredo o/link && \
-         ln -s /etc o/etc && touch -d '2021-02-03 04:05:06' o/segredo o/ro && \
-         mkfifo o/fifo && echo n > o/nao && chmod 000 o/nao",
+        "cd '{}' && mkdir -p o/ro o/closed && echo x > o/ro/f && chmod 750 o/ro/f && \
+         chmod 555 o/ro && echo s > o/secret && chmod 600 o/secret && ln -s secret o/link && \
+         ln -s /etc o/etc && touch -d '2021-02-03 04:05:06' o/secret o/ro && \
+         mkfifo o/fifo && echo n > o/no && chmod 000 o/no",
         env.remote
     ))
     .await;
     let id = env.start(env.r("o"), env.r("d"), OverwritePolicy::Ask);
     let info = env.settled(&id).await;
-    // O ilegível falha sozinho; o resto é copiado.
+    // The unreadable one fails alone; the rest is copied.
     assert_eq!(info.state, TransferState::Failed);
     let error = info.error.unwrap();
     assert_eq!(error.code, ErrorCode::PermissionDenied);
-    assert_eq!(error.detail.as_deref(), Some("nao"));
-    env.sh(&format!("chmod 644 '{}/o/nao'", env.remote)).await;
+    assert_eq!(error.detail.as_deref(), Some("no"));
+    env.sh(&format!("chmod 644 '{}/o/no'", env.remote)).await;
     env.manager.retry(&id).unwrap();
     let info = env.settled(&id).await;
     assert_eq!(info.state, TransferState::Done, "{info:?}");
     assert_eq!(
         info.error.unwrap().detail.as_deref(),
         Some("etc\nfifo"),
-        "avisa o que não copiou"
+        "reports what was not copied"
     );
     let stat = env
         .sh(&format!(
-            "cd '{}/d' && stat -c '%a %F' ro ro/f segredo link && stat -c %y ro segredo && ls",
+            "cd '{}/d' && stat -c '%a %F' ro ro/f secret link && stat -c %y ro secret && ls",
             env.remote
         ))
         .await;
@@ -420,20 +417,20 @@ async fn permissions_links_and_failures() {
             .iter()
             .all(|l| l.starts_with("2021-02-03 04:05:06"))
     );
-    assert_eq!(&lines[6..], ["fechada", "link", "nao", "ro", "segredo"]);
+    assert_eq!(&lines[6..], ["closed", "link", "no", "ro", "secret"]);
 
-    // Destino sem permissão: erro claro, sem nova tentativa automática.
+    // Destination without permission: clear error, no automatic retry.
     env.put("x", "x");
     let mut target = env.r("");
-    target.path = "/etc/hostdeck-teste".into();
+    target.path = "/etc/hostdeck-test".into();
     let id = env.start(env.l("x"), target, OverwritePolicy::Ask);
     let info = env.settled(&id).await;
     assert_eq!(info.error.unwrap().code, ErrorCode::PermissionDenied);
-    // Pasta para dentro dela mesma.
+    // Folder into itself.
     let id = env.start(env.r("o"), env.r("o/ro/x"), OverwritePolicy::Ask);
     let info = env.settled(&id).await;
     assert_eq!(info.error.unwrap().code, ErrorCode::InvalidInput);
-    // Arquivo existente em pasta sem escrita: grava direto e mantém o modo.
+    // Existing file in a folder without write permission: write directly and keep the mode.
     let id = env.start(env.l("x"), env.r("o/ro/f"), OverwritePolicy::Overwrite);
     assert_eq!(env.settled(&id).await.state, TransferState::Done);
     let check = format!("cat '{0}/o/ro/f'; stat -c ' %a' '{0}/o/ro/f'", env.remote);
@@ -442,41 +439,48 @@ async fn permissions_links_and_failures() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn hostile_and_odd_names() {
     let env = Env::new().await;
     env.sh(&format!(
-        "cd '{}' && mkdir o && cd o && echo 1 > '..\\..\\fuga.txt' && echo 2 > 'C:\\fuga2.txt' && \
-         echo 3 > 'nul' && echo 4 > 'a:b' && echo 5 > 'fim.' && echo 6 > A.txt && \
-         echo 7 > a.txt && echo 8 > 'aspas \" e ação.txt' && mkdir '..\\pasta' && \
-         echo 9 > '..\\pasta/x'",
+        "cd '{}' && mkdir o && cd o && echo 1 > '..\\..\\escape.txt' && echo 2 > 'C:\\escape2.txt' && \
+         echo 3 > 'nul' && echo 4 > 'a:b' && echo 5 > 'end.' && echo 6 > A.txt && \
+         echo 7 > a.txt && echo 8 > 'quotes \" and ação.txt' && mkdir '..\\folder' && \
+         echo 9 > '..\\folder/x'",
         env.remote
     ))
     .await;
-    env.copy(env.r("o"), env.l("baixados/o")).await;
+    env.copy(env.r("o"), env.l("downloaded/o")).await;
     let count = |dir: &str| std::fs::read_dir(env.path(dir)).unwrap().count();
-    assert_eq!(count(""), 1, "nada fora da pasta");
-    assert_eq!(count("baixados"), 1);
-    assert_eq!(count("baixados/o"), 9);
+    assert_eq!(count(""), 1, "nothing outside the folder");
+    assert_eq!(count("downloaded"), 1);
+    assert_eq!(count("downloaded/o"), 9);
     if cfg!(windows) {
-        assert_eq!(env.get("baixados/o/..%5C..%5Cfuga.txt"), b"1\n");
-        assert_eq!(env.get("baixados/o/a%3Ab"), b"4\n");
-        assert_eq!(env.get("baixados/o/..%5Cpasta/x"), b"9\n");
-        let pair = [env.get("baixados/o/A.txt"), env.get("baixados/o/a (2).txt")];
+        assert_eq!(env.get("downloaded/o/..%5C..%5Cescape.txt"), b"1\n");
+        assert_eq!(env.get("downloaded/o/a%3Ab"), b"4\n");
+        assert_eq!(env.get("downloaded/o/..%5Cfolder/x"), b"9\n");
+        let pair = [
+            env.get("downloaded/o/A.txt"),
+            env.get("downloaded/o/a (2).txt"),
+        ];
         assert_eq!(pair, [b"6\n", b"7\n"]);
 
-        // Item único, com o destino montado pela interface a partir do nome do servidor.
-        let mut target = env.l("baixados");
-        target.path.push_str("\\..\\..\\fuga.txt");
-        let info = env.copy(env.r("o/..\\..\\fuga.txt"), target).await;
-        assert!(info.target.path.ends_with("baixados\\..%5C..%5Cfuga.txt"));
+        // Single item, with the destination built by the UI from the server's name.
+        let mut target = env.l("downloaded");
+        target.path.push_str("\\..\\..\\escape.txt");
+        let info = env.copy(env.r("o/..\\..\\escape.txt"), target).await;
+        assert!(
+            info.target
+                .path
+                .ends_with("downloaded\\..%5C..%5Cescape.txt")
+        );
         assert_eq!(count(""), 1);
     }
     env.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn parallelism_changes_at_runtime() {
     let env = Env::with(None, 5, options(1, 0)).await;
     env.put("a", random(40 * 1024 * 1024, 9));
@@ -510,7 +514,7 @@ async fn parallelism_changes_at_runtime() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "requer docker/compose.yml"]
+#[ignore = "requires docker/compose.yml"]
 async fn shutdown_keeps_partials_for_the_next_run() {
     let env = Env::with(None, 5, options(2, 0)).await;
     let data = random(60 * 1024 * 1024, 7);
@@ -545,7 +549,10 @@ async fn shutdown_keeps_partials_for_the_next_run() {
         }
         assert!(item.error.is_none(), "{item:?}");
     }
-    assert!(first > 15 * 1024 * 1024, "recomeçou do zero: {first}");
+    assert!(
+        first > 15 * 1024 * 1024,
+        "started over from scratch: {first}"
+    );
     assert_eq!(env.remote_sha("a").await, sha(&data));
     assert_eq!(env.remote_names().await, ["a"]);
     env.finish().await;

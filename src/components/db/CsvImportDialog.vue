@@ -31,7 +31,7 @@ const delimiter = ref("");
 const hasHeader = ref(true);
 const nullText = ref("");
 const useNull = ref(true);
-/** Coluna da tabela por coluna do CSV; "" ignora. */
+/** Table column per CSV column; "" ignores it. */
 const mapping = ref<string[]>([]);
 const delimiters = computed(() => [{ value: "", label: t("csv.auto") }, { value: ",", label: t("csv.comma") }, { value: ";", label: t("csv.semicolon") }, { value: "\t", label: t("csv.tab") }, { value: "|", label: t("csv.pipe") }]);
 const targets = computed(() => [{ value: "", label: t("csv.ignore") }, ...props.columns.map((c) => ({ value: c, label: c }))]);

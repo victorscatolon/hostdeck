@@ -3,10 +3,11 @@ use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// Copia segredos sem passar pela interface e os apaga depois, se ainda forem o conteúdo atual.
+/// Copies secrets without going through the UI and clears them later, if they are still the current
+/// content.
 #[derive(Default)]
 pub struct SecretClipboard {
-    // No Linux o conteúdo some quando o objeto é descartado, por isso ele fica aqui.
+    // On Linux the content vanishes when the object is dropped, which is why it stays here.
     inner: Mutex<Option<(arboard::Clipboard, Secret)>>,
 }
 
@@ -35,7 +36,7 @@ impl SecretClipboard {
         self.clear(None);
     }
 
-    /// Com `only`, não mexe em um segredo copiado depois, que tem o próprio prazo.
+    /// With `only`, does not touch a secret copied later, which has its own deadline.
     fn clear(&self, only: Option<&Secret>) {
         let mut inner = lock(&self.inner);
         if inner
@@ -52,7 +53,7 @@ impl SecretClipboard {
     }
 }
 
-/// Fora do histórico da área de transferência e da nuvem, onde o sistema permite.
+/// Out of the clipboard history and the cloud, where the system allows it.
 fn write(clipboard: &mut arboard::Clipboard, text: &str) -> Result<(), arboard::Error> {
     let set = clipboard.set();
     #[cfg(windows)]

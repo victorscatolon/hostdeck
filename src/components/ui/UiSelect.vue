@@ -7,7 +7,7 @@ import type { SelectOption } from "./types";
 defineOptions({ inheritAttrs: false });
 const model = defineModel<string>({ required: true });
 const props = defineProps<{ options: SelectOption[]; id?: string; label?: string; placeholder?: string; disabled?: boolean; quiet?: boolean }>();
-// O Reka reserva a string vazia para "sem valor".
+// Reka reserves the empty string for "no value".
 const EMPTY = "\u0000";
 const inner = computed({ get: () => model.value || EMPTY, set: (v) => (model.value = v === EMPTY ? "" : v) });
 const current = computed(() => props.options.find((o) => o.value === model.value)?.label);

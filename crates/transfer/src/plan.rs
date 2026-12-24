@@ -1,4 +1,4 @@
-//! Levantamento do que uma tarefa vai copiar.
+//! Survey of what a task will copy.
 use crate::endpoint::{Endpoint, Meta, found, is_connection};
 use crate::names::{local_name, numbered};
 use crate::sftp::lock;
@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, AtomicU64};
 
-/// Diferença de data aceita entre sistemas de arquivos (FAT guarda de 2 em 2 s).
+/// Date difference tolerated between file systems (FAT stores in 2 s steps).
 pub(crate) const TIME_TOLERANCE_MS: u64 = 2_000;
 
 #[derive(Debug, Clone)]
@@ -33,7 +33,7 @@ pub(crate) struct Slot {
 #[derive(Debug)]
 pub(crate) struct FileItem {
     pub source: String,
-    /// Caminho relativo à origem, para exibição.
+    /// Path relative to the source, for display.
     pub label: String,
     pub size: u64,
     pub modified: Option<u64>,
@@ -57,17 +57,17 @@ pub(crate) struct DirItem {
 
 #[derive(Debug, Default)]
 pub(crate) struct Plan {
-    /// Das mais rasas às mais fundas.
+    /// Shallowest first.
     pub dirs: Vec<DirItem>,
     pub files: Vec<FileItem>,
-    /// Pastas que não puderam ser lidas ou criadas.
+    /// Folders that could not be read or created.
     pub dir_errors: Mutex<Vec<(String, Error)>>,
-    /// Links para pasta e arquivos especiais, que não são copiados.
+    /// Links to folders and special files, which are not copied.
     pub ignored: Vec<String>,
     pub single: bool,
 }
 
-/// Item já decidido fora da fila, como na sincronização de pastas.
+/// Item already decided outside the queue, as in folder synchronization.
 #[derive(Debug, Clone)]
 pub(crate) struct Seed {
     pub source: FileEntry,
@@ -111,7 +111,7 @@ impl FileItem {
         lock(&self.slot).status = status;
     }
 
-    /// Aplica a decisão sobre um destino que já existe.
+    /// Applies the decision about a destination that already exists.
     pub fn decide(&self, policy: OverwritePolicy, existing: Option<(u64, Option<u64>)>) {
         let mut slot = lock(&self.slot);
         slot.status = Status::Pending;
@@ -138,7 +138,7 @@ pub(crate) struct Scan<'a> {
     pub source: &'a Endpoint,
     pub target: &'a Endpoint,
     pub policy: OverwritePolicy,
-    /// Destinos já concluídos por esta tarefa em uma execução anterior.
+    /// Destinations already completed by this task in a previous run.
     pub finished: &'a HashSet<String>,
 }
 
@@ -257,7 +257,7 @@ impl Scan<'_> {
                 .map(|l| (self.target.key(&l.entry.name), l))
                 .collect();
             if self.policy == OverwritePolicy::Resume && !present.is_empty() {
-                // A data decide o que já está pronto.
+                // The date decides what is already done.
                 let common = items.iter_mut().map(|i| &mut i.entry);
                 let common = common.filter(|e| present.contains_key(&self.target.key(&e.name)));
                 self.source.exact_times(common.collect()).await?;
@@ -313,8 +313,8 @@ impl Scan<'_> {
     }
 }
 
-/// Nome no destino. Dois nomes do servidor que o disco local não distingue ("A" e "a") não podem
-/// cair no mesmo arquivo.
+/// Name at the destination. Two server names the local disk cannot tell apart ("A" and "a") must
+/// not land on the same file.
 fn unique(target: &Endpoint, name: &str, used: &mut HashSet<String>) -> String {
     let name = match target {
         Endpoint::Local => local_name(name),
@@ -333,7 +333,7 @@ fn unique(target: &Endpoint, name: &str, used: &mut HashSet<String>) -> String {
     }
 }
 
-/// Plano a partir de itens já escolhidos.
+/// Plan from items already chosen.
 pub(crate) fn from_seeds(
     target: &Endpoint,
     seeds: &[Seed],

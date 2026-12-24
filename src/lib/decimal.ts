@@ -1,11 +1,11 @@
 /**
- * Comparação exata de números em texto. BIGINT e DECIMAL nunca passam por `Number`:
- * o valor vira sinal, posição da vírgula e dígitos significativos.
+ * Exact comparison of numbers in text. BIGINT and DECIMAL never go through `Number`:
+ * the value becomes sign, position of the decimal point and significant digits.
  */
 export interface NumKey {
-  /** -2 = -Infinity, 2 = Infinity, 3 = NaN (o PostgreSQL ordena NaN por último). */
+  /** -2 = -Infinity, 2 = Infinity, 3 = NaN (PostgreSQL sorts NaN last). */
   s: -2 | -1 | 0 | 1 | 2 | 3;
-  /** Quantidade de dígitos antes da vírgula, com o expoente já aplicado. */
+  /** Number of digits before the decimal point, with the exponent already applied. */
   e: number;
   d: string;
 }
@@ -28,7 +28,7 @@ export function parseNum(text: string): NumKey | null {
   let end = all.length;
   while (end > start && all[end - 1] === "0") end--;
   if (start === end) return { s: 0, e: 0, d: "" };
-  // O expoente é um deslocamento pequeno (até 9 dígitos), não o valor em si.
+  // The exponent is a small shift (up to 9 digits), not the value itself.
   const exp = m[4] ? Number.parseInt(m[4], 10) : 0;
   return { s: m[1] === "-" ? -1 : 1, e: int.length - start + exp, d: all.slice(start, end) };
 }
@@ -36,7 +36,7 @@ export function parseNum(text: string): NumKey | null {
 export function compareNumKeys(a: NumKey, b: NumKey): number {
   if (a.s !== b.s) return a.s < b.s ? -1 : 1;
   if (a.s === 0 || a.s === 2 || a.s === -2 || a.s === 3) return 0;
-  // Sem zeros à esquerda nem à direita, a ordem lexicográfica dos dígitos é a numérica.
+  // Without leading or trailing zeros, the lexicographic order of the digits is the numeric one.
   const mag = a.e !== b.e ? (a.e < b.e ? -1 : 1) : a.d === b.d ? 0 : a.d < b.d ? -1 : 1;
   return a.s === 1 ? mag : mag === 0 ? 0 : -mag;
 }

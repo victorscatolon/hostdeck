@@ -31,7 +31,7 @@ export const useTransfers = defineStore("transfers", () => {
       next.set(u.id, u);
     }
     items.value = next;
-    // Um conflito espera decisão: a fila precisa aparecer sozinha.
+    // A conflict waits for a decision: the queue must appear by itself.
     if (conflict) useUi().dockOpen = true;
     for (const f of finished) for (const l of listeners) l(f);
   }
@@ -46,7 +46,7 @@ export const useTransfers = defineStore("transfers", () => {
       throw e;
     }
   }
-  /** Avisa quando uma transferência termina (para atualizar a pasta de destino). */
+  /** Tells when a transfer ends (to refresh the destination folder). */
   function onDone(listener: Listener) {
     listeners.add(listener);
     return () => listeners.delete(listener);

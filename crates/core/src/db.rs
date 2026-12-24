@@ -3,14 +3,14 @@ use crate::model::{DbDriver, TlsMode};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// Destino já resolvido; com túnel, `address`/`port` apontam para o listener local.
+/// Destination already resolved; with a tunnel, `address`/`port` point to the local listener.
 #[derive(Debug, Clone)]
 pub struct DbTarget {
     pub connection_id: String,
     pub driver: DbDriver,
     pub address: String,
     pub port: u16,
-    /// Nome real do servidor, para o TLS quando há túnel.
+    /// Real server name, for TLS when there is a tunnel.
     pub server_name: Option<String>,
     pub username: String,
     pub password: Option<Secret>,
@@ -41,7 +41,7 @@ pub enum DbNodeKind {
     Routine,
 }
 
-/// `path` identifica o nó de forma opaca; a interface o devolve para pedir os filhos.
+/// `path` identifies the node opaquely; the UI sends it back to request the children.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -49,7 +49,7 @@ pub struct DbNode {
     pub path: Vec<String>,
     pub name: String,
     pub kind: DbNodeKind,
-    /// Tipo da coluna, colunas do índice, referência da chave etc.
+    /// Column type, index columns, key reference etc.
     pub detail: Option<String>,
     pub has_children: bool,
 }
@@ -61,7 +61,7 @@ pub struct TableRef {
     pub name: String,
 }
 
-/// Esquema resumido para o autocomplete.
+/// Condensed schema for autocomplete.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CompletionTable {
@@ -81,7 +81,7 @@ pub enum CellKind {
     Boolean,
     DateTime,
     Json,
-    /// Células em hexadecimal, com prefixo 0x.
+    /// Cells in hexadecimal, with a 0x prefix.
     Binary,
     Other,
 }
@@ -95,14 +95,14 @@ pub struct ResultColumn {
     pub kind: CellKind,
 }
 
-/// Valores sempre em texto exato (`null` = NULL): BIGINT e DECIMAL nunca viram número JS.
+/// Values always as exact text (`null` = NULL): BIGINT and DECIMAL never become a JS number.
 pub type Row = Vec<Option<String>>;
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", tag = "type")]
 #[ts(export)]
 pub enum QueryEvent {
-    /// Início de cada instrução do script.
+    /// Start of each statement in the script.
     #[serde(rename_all = "camelCase")]
     Statement {
         index: u32,
@@ -119,7 +119,7 @@ pub enum QueryEvent {
         index: u32,
         rows: Vec<Row>,
     },
-    /// A página encheu; continua com `db_fetch_more`.
+    /// The page is full; continue with `db_fetch_more`.
     #[serde(rename_all = "camelCase")]
     PageEnd {
         index: u32,
@@ -139,7 +139,7 @@ pub enum QueryEvent {
     Finished,
 }
 
-/// Presente só quando o resultado vem de uma tabela com chave primária ou única não nula.
+/// Present only when the result comes from a table with a primary or non-null unique key.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -179,7 +179,7 @@ pub enum DangerKind {
     DeleteWithoutWhere,
     Drop,
     Truncate,
-    /// Não foi possível analisar: tratado como perigoso em produção.
+    /// Could not be analysed: treated as dangerous in production.
     Unparsed,
 }
 
@@ -188,7 +188,7 @@ pub enum DangerKind {
 pub struct Danger {
     pub kind: DangerKind,
     pub statement: String,
-    /// Texto que o usuário precisa digitar para confirmar.
+    /// Text the user must type to confirm.
     pub confirm: String,
 }
 
@@ -209,9 +209,9 @@ pub struct CsvImport {
     pub table: TableRef,
     pub delimiter: String,
     pub has_header: bool,
-    /// Coluna da tabela para cada coluna do CSV; `null` ignora.
+    /// Table column for each CSV column; `null` ignores it.
     pub mapping: Vec<Option<String>>,
-    /// Texto que representa NULL.
+    /// Text that represents NULL.
     pub null_text: Option<String>,
 }
 

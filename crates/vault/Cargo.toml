@@ -9,7 +9,7 @@ publish = false
 workspace = true
 
 [features]
-# Desbloqueio pelo chaveiro do sistema. Fora do padrão para o crate compilar em mobile.
+# Unlocking through the system keychain. Off by default so that the crate compiles on mobile.
 keychain = ["dep:keyring"]
 
 [dependencies]

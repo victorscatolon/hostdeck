@@ -1,5 +1,5 @@
-//! Contrato interno dos bancos SQL. A camada de sessão só conhece estas traits; um banco que não
-//! fala SQL implementa diretamente a trait pública `DbSession`.
+//! Internal contract of SQL databases. The session layer only knows these traits; a database that
+//! does not speak SQL implements the public `DbSession` trait directly.
 pub(crate) mod mysql;
 pub(crate) mod postgres;
 pub(crate) mod sqlite;
@@ -17,10 +17,10 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 pub(crate) enum Item {
-    /// Primeira linha de um conjunto de resultados, com o cabeçalho.
+    /// First row of a result set, with the header.
     First(Vec<ResultColumn>, Row),
     Row(Row),
-    /// Fim de um conjunto (ou de uma instrução sem linhas), com as linhas afetadas.
+    /// End of a set (or of a statement without rows), with the affected rows.
     Done(u64),
 }
 
@@ -28,21 +28,21 @@ pub(crate) type ItemStream<'a> = BoxStream<'a, DbResult<Item>>;
 
 #[async_trait]
 pub(crate) trait Conn: Send {
-    /// Executa uma instrução em streaming. `pure` indica um SELECT sem efeitos, que pode ser
-    /// preparado antes para escolher o protocolo que preserva os valores.
+    /// Runs a statement in streaming. `pure` indicates a SELECT without effects, which can be
+    /// prepared first to choose the protocol that preserves the values.
     fn stream<'a>(&'a mut self, sql: &str, pure: bool) -> ItemStream<'a>;
-    /// Cabeçalho de um resultado sem linhas; vazio se a instrução não devolve colunas.
+    /// Header of a result without rows; empty if the statement returns no columns.
     async fn describe(&mut self, sql: &str) -> DbResult<Vec<ResultColumn>>;
     async fn ping(&mut self) -> DbResult<()>;
     async fn close(self: Box<Self>);
 }
 
-/// Como interromper o que a conexão está executando.
+/// How to interrupt what the connection is running.
 #[derive(Debug, Clone)]
 pub(crate) enum Interrupt {
-    /// SQL a executar em outra conexão.
+    /// SQL to run on another connection.
     Sql(String),
-    /// Bandeira lida pelo progress handler do SQLite.
+    /// Flag read by SQLite's progress handler.
     Flag(Arc<AtomicBool>),
 }
 
@@ -62,13 +62,13 @@ pub(crate) struct TableInfo {
     pub schema: Option<String>,
     pub name: String,
     pub columns: Vec<ColumnInfo>,
-    /// Chave primária ou única não nula; vazio se não houver.
+    /// Primary or non-null unique key; empty if there is none.
     pub key: Vec<String>,
-    /// Falso em engines sem rollback (MyISAM).
+    /// False on engines without rollback (MyISAM).
     pub transactional: bool,
 }
 
-/// Listagens da árvore. Cada consulta devolve `(nome, detalhe)`.
+/// Tree listings. Each query returns `(name, detail)`.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Listing {
     Schemas,
@@ -82,7 +82,7 @@ pub(crate) enum Listing {
 
 pub(crate) struct ExplainPlan {
     pub sql: String,
-    /// Executa a instrução: precisa de transação desfeita.
+    /// Runs the statement: needs a transaction that is rolled back.
     pub executes: bool,
 }
 
@@ -90,13 +90,13 @@ pub(crate) struct ExplainPlan {
 pub(crate) trait Driver: Send + Sync {
     fn kind(&self) -> DbDriver;
     async fn connect(&self) -> DbResult<Opened>;
-    /// Opções da sessão que mudam o léxico; relidas quando o usuário mexe nelas.
+    /// Session options that change the lexing; reread when the user touches them.
     async fn flavor(&self, conn: &mut dyn Conn) -> DbResult<Flavor>;
     async fn version(&self, conn: &mut dyn Conn) -> DbResult<String>;
-    /// Reafirma o modo somente leitura antes de cada instrução.
+    /// Reasserts read-only mode before each statement.
     fn read_only_guard(&self, in_transaction: bool) -> &'static [&'static str];
     fn listing_sql(&self, what: Listing, schema: &str, table: &str) -> Option<String>;
-    /// Linhas `(esquema, tabela, coluna)`, ordenadas.
+    /// Rows `(schema, table, column)`, sorted.
     fn completion_sql(&self) -> &'static str;
     async fn ddl(&self, conn: &mut dyn Conn, schema: Option<&str>, name: &str) -> DbResult<String>;
     async fn table_info(
@@ -111,7 +111,7 @@ pub(crate) trait Driver: Send + Sync {
         pure: bool,
         version: &str,
     ) -> Result<ExplainPlan, Error>;
-    /// Nomes de tipos que o protocolo só identifica por número.
+    /// Names of types the protocol only identifies by number.
     async fn resolve_types(
         &self,
         _conn: &mut dyn Conn,
@@ -129,7 +129,7 @@ pub(crate) fn driver_for(target: DbTarget) -> Arc<dyn Driver> {
     }
 }
 
-/// Lê um resultado pequeno (catálogo) por inteiro.
+/// Reads a small (catalog) result in full.
 pub(crate) async fn rows(conn: &mut dyn Conn, sql: &str) -> DbResult<Vec<Row>> {
     let mut out = Vec::new();
     let mut stream = conn.stream(sql, false);
@@ -169,14 +169,14 @@ pub(crate) async fn scalar(conn: &mut dyn Conn, sql: &str) -> DbResult<String> {
         .map_or(String::new(), |r| cell(r, 0).to_owned()))
 }
 
-/// Monta `TableInfo` a partir das linhas `T`, `C` e `K` que MySQL e Postgres devolvem juntas.
+/// Builds `TableInfo` from the `T`, `C` and `K` rows that MySQL and Postgres return together.
 pub(crate) fn table_from_rows(rows: &[Row], driver: DbDriver) -> Option<TableInfo> {
     let of = |tag: &'static str| rows.iter().filter(move |r| cell(r, 0) == tag);
     let table = of("T").next()?;
     let position = |r: &&Row| cell(r, 5).parse::<u32>().unwrap_or(0);
     let mut columns: Vec<&Row> = of("C").collect();
     columns.sort_by_key(position);
-    // K: (índice, coluna, não nula, primária, posição)
+    // K: (index, column, not null, primary, position)
     let mut names: Vec<(bool, &str)> = of("K").map(|r| (cell(r, 4) != "1", cell(r, 1))).collect();
     names.sort_unstable();
     names.dedup();
@@ -215,7 +215,7 @@ const FOLDERS: [(&str, DbNodeKind, Listing); 6] = [
     ("keys", DbNodeKind::KeyFolder, Listing::Keys),
 ];
 
-/// Filhos de um nó: `[esquema, pasta, objeto, pasta]`.
+/// Children of a node: `[schema, folder, object, folder]`.
 pub(crate) async fn children(
     driver: &dyn Driver,
     conn: &mut dyn Conn,
@@ -311,12 +311,13 @@ pub(crate) async fn completion(
     Ok(out)
 }
 
-/// Texto do servidor; bytes que não são UTF-8 aparecem em hexadecimal em vez de derrubar a query.
+/// Text from the server; bytes that are not UTF-8 are shown in hexadecimal instead of failing the
+/// query.
 pub(crate) fn text(bytes: &[u8]) -> String {
     std::str::from_utf8(bytes).map_or_else(|_| crate::dialect::hex(bytes), str::to_owned)
 }
 
-/// Confere a configuração de TLS e devolve o nome a verificar no certificado.
+/// Checks the TLS configuration and returns the name to verify in the certificate.
 pub(crate) fn tls_name(target: &DbTarget) -> Result<&str, Error> {
     let name = target
         .server_name
@@ -324,7 +325,7 @@ pub(crate) fn tls_name(target: &DbTarget) -> Result<&str, Error> {
         .filter(|n| !n.is_empty())
         .unwrap_or(&target.address);
     if target.tls == TlsMode::VerifyCa && target.ca_cert_path.is_none() {
-        // Sem CA própria, qualquer certificado público seria aceito para qualquer nome.
+        // Without a custom CA, any public certificate would be accepted for any name.
         return Err(Error::invalid(
             "TLS mode \"verify CA\" needs a CA certificate file; use \"verify full\" for certificates from a public CA",
         ));
@@ -338,8 +339,8 @@ pub(crate) fn tls_name(target: &DbTarget) -> Result<&str, Error> {
             format!("CA certificate not found: {ca}"),
         ));
     }
-    // Só no modo completo o nome é verificado; nos demais um nome que não cabe no SNI não pode
-    // impedir a conexão.
+    // The name is only verified in full mode; in the others, a name that does not fit in SNI must
+    // not prevent the connection.
     let valid = name
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || b".-_:".contains(&b));

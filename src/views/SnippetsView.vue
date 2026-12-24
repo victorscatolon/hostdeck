@@ -22,7 +22,7 @@ const ui = useUi();
 const search = ref("");
 const list = computed(() => entities.lists.snippet.filter((s) => !search.value.trim() || score(search.value, [s.name, s.description, ...s.tags].join(" ")) > 0));
 const terminals = computed(() => tabs.tabs.flatMap((x) => leaves(x.root)).filter((l) => l.pane.kind === "terminal"));
-/** Cola no terminal escolhido sem executar: a colagem passa pelo mesmo aviso de várias linhas. */
+/** Pastes into the chosen terminal without running: the paste goes through the same multi-line warning. */
 async function insert(s: Snippet, leafId: string) {
   const values: Record<string, string> = {};
   for (const v of snippetVars(s.body)) {

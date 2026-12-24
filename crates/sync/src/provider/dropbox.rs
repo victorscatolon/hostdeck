@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use super::{SyncProvider, http};
 use crate::oauth::OAuthSession;
 
-/// Dropbox com acesso do tipo "App folder": caminhos relativos à pasta do app.
+/// Dropbox with "App folder" access: paths relative to the app's folder.
 pub struct Dropbox {
     session: OAuthSession,
     root: String,
@@ -44,8 +44,8 @@ impl Dropbox {
     }
 }
 
-/// O Dropbox responde 409 a qualquer erro da rota. Nas chamadas em que só "não encontrado" é
-/// possível na prática, traduz para isso.
+/// Dropbox answers 409 to any route error. In the calls where only "not found" is possible in
+/// practice, translate it to that.
 fn missing(mut e: hostdeck_core::Error) -> hostdeck_core::Error {
     if e.code == ErrorCode::AlreadyExists {
         e.code = ErrorCode::NotFound;
@@ -53,7 +53,7 @@ fn missing(mut e: hostdeck_core::Error) -> hostdeck_core::Error {
     e
 }
 
-/// Argumento em cabeçalho HTTP precisa ser ASCII.
+/// An argument in an HTTP header must be ASCII.
 fn header_json(v: &Value) -> String {
     v.to_string()
         .chars()

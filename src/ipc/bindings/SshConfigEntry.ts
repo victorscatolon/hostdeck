@@ -2,10 +2,10 @@
 
 export type SshConfigEntry = { alias: string, hostName: string, port: number, user: string | null, identityFile: string | null, 
 /**
- * Aliases ou user@host:port, na ordem.
+ * Aliases or user@host:port, in order.
  */
 proxyJump: Array<string>, 
 /**
- * Diretivas lidas mas não aplicadas, para avisar o usuário.
+ * Directives read but not applied, to warn the user.
  */
 ignored: Array<string>, };

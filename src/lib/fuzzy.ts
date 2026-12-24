@@ -1,6 +1,6 @@
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** Pontua `query` como subsequência de `text`; 0 = não casa. Todos os termos precisam casar. */
+/** Scores `query` as a subsequence of `text`; 0 = no match. All terms must match. */
 export function score(query: string, text: string): number {
   const t = fold(text);
   let total = 1;
@@ -19,7 +19,7 @@ export function score(query: string, text: string): number {
       if (pos >= 0) gaps += next - pos - 1;
       pos = next;
     }
-    // Letras muito espalhadas não são uma correspondência útil.
+    // Letters that are too spread out are not a useful match.
     if (gaps > term.length * 3) return 0;
     total += Math.max(1, 40 - gaps);
   }

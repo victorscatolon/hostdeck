@@ -17,7 +17,7 @@ pub(crate) fn random<const N: usize>() -> Result<[u8; N]> {
     Ok(out)
 }
 
-/// Chave de 256 bits para XChaCha20-Poly1305. Apagada da memória ao sair de escopo.
+/// 256-bit key for XChaCha20-Poly1305. Wiped from memory when it goes out of scope.
 #[derive(Clone)]
 pub struct SymmetricKey(Zeroizing<[u8; 32]>);
 
@@ -44,12 +44,12 @@ impl SymmetricKey {
         Ok(key)
     }
 
-    /// Bytes crus: só para guardar a chave dentro de outro conteúdo já cifrado.
+    /// Raw bytes: only for keeping the key inside other content that is already encrypted.
     pub fn expose(&self) -> &[u8] {
         self.0.as_ref()
     }
 
-    /// `nonce || texto cifrado || tag`, com nonce aleatório por chamada.
+    /// `nonce || ciphertext || tag`, with a random nonce per call.
     pub fn seal(&self, aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>> {
         let nonce: [u8; NONCE_LEN] = random()?;
         let sealed = self
@@ -68,7 +68,7 @@ impl SymmetricKey {
         Ok(out)
     }
 
-    /// Falha com `Corrupted` se a chave, o conteúdo ou o `aad` não baterem.
+    /// Fails with `Corrupted` if the key, the content or the `aad` do not match.
     pub fn open(&self, aad: &[u8], sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
         if sealed.len() < NONCE_LEN + TAG_LEN {
             return Err(corrupted());
@@ -89,9 +89,9 @@ impl SymmetricKey {
         SymmetricKey::from_slice(&self.open(aad, &sealed.0)?)
     }
 
-    /// Identificador opaco e estável: igual para a mesma entrada, sem revelar o conteúdo.
+    /// Opaque and stable identifier: equal for the same input, without revealing the content.
     pub fn blind_id(&self, domain: &str, value: &str) -> Result<String> {
-        // Subchave própria: a chave de cifra nunca é usada diretamente em outro algoritmo.
+        // A subkey of its own: the encryption key is never used directly in another algorithm.
         let sub = Zeroizing::new(hmac(self.expose(), &[b"hostdeck/blind-id/v1"])?);
         let mac = hmac(sub.as_ref(), &[domain.as_bytes(), &[0], value.as_bytes()])?;
         Ok(mac[..16].iter().map(|b| format!("{b:02x}")).collect())
@@ -119,7 +119,7 @@ fn corrupted() -> Error {
     )
 }
 
-/// Chave cifrada por outra; em JSON vira base64.
+/// Key encrypted by another; in JSON it becomes base64.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SealedKey(pub(crate) Vec<u8>);
 
@@ -138,7 +138,7 @@ impl<'de> Deserialize<'de> for SealedKey {
     }
 }
 
-/// Custo do Argon2id.
+/// Cost of Argon2id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KdfParams {
@@ -148,7 +148,7 @@ pub struct KdfParams {
 }
 
 impl Default for KdfParams {
-    /// 64 MiB, 3 passadas: segunda recomendação da RFC 9106, viável também em celulares.
+    /// 64 MiB, 3 passes: RFC 9106's second recommendation, feasible on phones too.
     fn default() -> Self {
         Self {
             memory_kib: 64 * 1024,
@@ -159,16 +159,16 @@ impl Default for KdfParams {
 }
 
 impl KdfParams {
-    /// Custo mínimo. Só para testes automatizados.
+    /// Minimum cost. Only for automated tests.
     pub const INSECURE_FAST: Self = Self {
         memory_kib: 8,
         iterations: 1,
         parallelism: 1,
     };
 
-    /// Bloqueante e cara de propósito: rode fora das threads assíncronas.
+    /// Blocking and expensive on purpose: run it outside the async threads.
     pub(crate) fn derive(&self, password: &Secret, salt: &[u8]) -> Result<SymmetricKey> {
-        // O cabeçalho pode vir do storage: sem teto, ele poderia esgotar a memória.
+        // The header may come from the storage: without a ceiling, it could exhaust the memory.
         if self.memory_kib > 1024 * 1024 || self.iterations > 64 || self.parallelism > 64 {
             return Err(Error::new(
                 ErrorCode::Corrupted,
@@ -237,7 +237,7 @@ mod tests {
         );
     }
 
-    /// Vetor Argon2id da implementação de referência (t=2, m=256 KiB, p=1).
+    /// Argon2id vector from the reference implementation (t=2, m=256 KiB, p=1).
     #[test]
     fn argon2id_matches_reference_vector() {
         let p = KdfParams {
