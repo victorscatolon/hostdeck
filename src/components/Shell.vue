@@ -84,13 +84,14 @@ onBeforeUnmount(() => removeEventListener("keydown", onKey, { capture: true }));
   <div class="grid h-full grid-cols-[44px_auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]">
     <NavRail />
     <Sidebar v-if="ui.sidebarMode === 'hosts'" v-show="ui.sidebarOpen" class="col-start-2 row-start-1" />
-    <NotesSidebar v-if="ui.sidebarMode === 'notes'" v-show="ui.sidebarOpen" class="col-start-2 row-start-1" />
+    <!-- Not just hidden while the vault is locked: they have names and text of the notes. -->
+    <NotesSidebar v-if="vault.ready && ui.sidebarMode === 'notes'" v-show="ui.sidebarOpen" class="col-start-2 row-start-1" />
     <div class="col-start-3 flex min-h-0 flex-col">
       <TabBar />
       <PaneArea />
       <TransferDock v-if="ui.dockOpen" />
     </div>
     <StatusBar class="col-span-3" />
-    <CommandPalette v-if="ui.paletteOpen" :key="ui.paletteScope" />
+    <CommandPalette v-if="vault.ready && ui.paletteOpen" :key="ui.paletteScope" />
   </div>
 </template>

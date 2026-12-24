@@ -2,6 +2,7 @@
 import { WidgetType, type EditorView } from "@codemirror/view";
 import { defineComponent, h, render, type Component, type PropType } from "vue";
 import { provideNote, type NoteContext } from "../context";
+import { onNotesLock } from "../../lock";
 import { liveHost } from "./host";
 
 /** A widget has no parent component, so it provides the note again. */
@@ -25,7 +26,19 @@ export interface WidgetOptions {
   height?: number;
 }
 const observers = new WeakMap<HTMLElement, ResizeObserver>();
-const heights = new Map<string, number>();
+/** By a hash: the key of a widget is text of the note. */
+const heights = new Map<number, number>();
+onNotesLock(() => heights.clear());
+export const rememberedHeights = () => [...heights.keys()];
+function hash(text: string): number {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  return (b >>> 0) * 0x200000 + (a >>> 11);
+}
 const MAX_HEIGHTS = 500;
 
 export class VueWidget extends WidgetType {
@@ -38,7 +51,7 @@ export class VueWidget extends WidgetType {
     return other.o.component === this.o.component && other.key === this.key;
   }
   override get estimatedHeight() {
-    return heights.get(this.key) ?? this.o.height ?? -1;
+    return heights.get(hash(this.key)) ?? this.o.height ?? -1;
   }
   override ignoreEvent() {
     return !this.o.passive;
@@ -65,7 +78,7 @@ export class VueWidget extends WidgetType {
         last = height;
         if (this.o.block && height) {
           if (heights.size >= MAX_HEIGHTS) heights.clear();
-          heights.set(this.key, height);
+          heights.set(hash(this.key), height);
         }
       });
       observer.observe(dom);

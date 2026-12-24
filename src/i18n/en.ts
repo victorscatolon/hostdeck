@@ -155,7 +155,7 @@ export default {
     externalUploaded: "{name} uploaded to the server", externalRemoteChanged: "{name} changed on the server and wasn't uploaded", externalFailed: "{name} wasn't uploaded", externalAction: "Your local copy is still in the external editor. Open the file again to compare.", externalOverwrite: "Replace on server",
   },
   cm: { Find: "Find", Replace: "Replace", next: "next", previous: "previous", all: "all", match_case: "match case", regexp: "regex", by_word: "whole word", replace: "replace", replace_all: "replace all", close: "close", Go_to_line: "Go to line", go: "go" },
-  runSql: { menu: "Run on a database", title: "Run {name}", body: "Choose where to run it. Dangerous statements still ask for confirmation.", open: "Just open", run: "Open and run" },
+  runSql: { text: "Commands to run", menu: "Run on a database", title: "Run {name}", body: "Choose where to run it. Dangerous statements still ask for confirmation.", open: "Just open", run: "Open and run" },
   db: {
     new: "New database", edit: "Edit database", driverLabel: "Type", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite" }, file: "Database file", connectBy: "Connect through", direct: "Direct connection", tunnelHint: "The address below is seen from the server. The tunnel opens by itself.",
     database: "Initial database", tlsLabel: "TLS", tls: { disabled: "Off", preferred: "Prefer", required: "Require, without checking the certificate", verifyCa: "Require and check the authority", verifyFull: "Require and check authority and name" },

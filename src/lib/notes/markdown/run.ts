@@ -2,7 +2,19 @@
 import { t } from "@/i18n";
 import { newSnippet } from "@/lib/defaults";
 import { useUi } from "@/stores/ui";
+import { onNotesLock } from "../lock";
+
+/** Dialogs live outside the panes: with the text of a note, they close when the vault locks. */
+const shown = new WeakSet<object>();
+onNotesLock(() => {
+  const ui = useUi();
+  for (const d of ui.dialogs) if (shown.has(d.props)) ui.close(d.id);
+});
+const ours = <T extends object>(props: T): T => {
+  shown.add(props);
+  return props;
+};
 
 export const runShellBlock = (code: string, from: string) =>
-  useUi().open("runSnippet", { snippet: { ...newSnippet(), name: t("notes.editor.runFrom", { name: from }), body: code.trimEnd() }, hostIds: [] });
-export const runSqlBlock = (code: string, from: string) => useUi().open("pickDatabase", { sql: { name: from, text: code.trimEnd() } });
+  useUi().open("runSnippet", ours({ snippet: { ...newSnippet(), name: t("notes.editor.runFrom", { name: from }), body: code.trimEnd() }, hostIds: [] }));
+export const runSqlBlock = (code: string, from: string) => useUi().open("pickDatabase", ours({ sql: { name: from, text: code.trimEnd() } }));

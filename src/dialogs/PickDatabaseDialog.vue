@@ -22,7 +22,8 @@ const { busy, error, submit } = useSubmit();
 const hostId = props.file?.side.type === "remote" ? props.file.side.hostId : null;
 const name = props.file ? baseName(props.file.path) : (props.sql?.name ?? "");
 const options = computed(() => [...entities.lists.dbConnection].sort((a, b) => Number(b.hostId === hostId) - Number(a.hostId === hostId)));
-const chosen = ref<string>(options.value[0]?.id ?? "");
+// The text of a note may come from someone else: where it runs is never chosen for the user.
+const chosen = ref<string>(props.sql && options.value.length > 1 ? "" : (options.value[0]?.id ?? ""));
 const subtitle = (d: DbConnection) => [t(`db.driver.${d.driver}`), d.hostId && t("db.via", { host: entities.hostById.get(d.hostId)?.name ?? "" })].filter(Boolean).join(" ");
 const go = (autoRun: boolean) =>
   submit(async () => {
@@ -33,6 +34,7 @@ const go = (autoRun: boolean) =>
 </script>
 <template>
   <UiDialog :title="t('runSql.title', { name })" :description="t('runSql.body')" :width="480" @close="emit('close')">
+    <pre v-if="sql" tabindex="0" role="region" :aria-label="t('runSql.text')" class="selectable mb-3 max-h-44 overflow-auto whitespace-pre-wrap rounded-md border border-line bg-raised px-3 py-2 font-mono text-xs [overflow-wrap:anywhere]">{{ sql.text }}</pre>
     <UiEmpty v-if="!options.length" small :title="t('db.none')" :body="t('db.noneBody')" />
     <div v-else role="radiogroup" :aria-label="t('sidebar.databases')" class="max-h-[46vh] overflow-y-auto rounded-md border border-line">
       <label v-for="d in options" :key="d.id" class="flex items-center gap-2.5 border-b border-line px-3 py-2 last:border-0" :class="chosen === d.id && 'bg-accent-soft'">

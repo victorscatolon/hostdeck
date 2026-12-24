@@ -25,7 +25,7 @@ function inspect() {
   inspector.value = !inspector.value;
   localStorage.setItem(INSPECTOR, inspector.value ? "1" : "0");
 }
-onBeforeUnmount(useTabs().register(props.leafId, { canClose: () => mayCloseNote(props.pane.noteId), inspect }));
+onBeforeUnmount(useTabs().register(props.leafId, { canClose: (closing) => mayCloseNote(props.pane.noteId, closing), inspect }));
 </script>
 <template>
   <!-- With the vault locked nothing keeps the text on the screen or in an editor's history. -->

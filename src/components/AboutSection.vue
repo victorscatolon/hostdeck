@@ -5,8 +5,8 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 import { onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { updatesEnabled } from "@/ipc/commands";
+import { mayLeaveApp } from "@/lib/notes/actions";
 import { useSubmit } from "@/lib/use-form";
-import { useTabs } from "@/stores/tabs";
 import UiError from "./ui/UiError.vue";
 import UiProgress from "./ui/UiProgress.vue";
 import UiSpinner from "./ui/UiSpinner.vue";
@@ -27,6 +27,8 @@ const look = () =>
   });
 const install = () =>
   submit(async () => {
+    // On Windows the installer ends the app.
+    if (!(await mayLeaveApp())) return;
     progress.value = { done: 0, total: 0 };
     try {
       await update.value?.downloadAndInstall((e) => {
@@ -40,7 +42,7 @@ const install = () =>
   });
 const restart = () =>
   submit(async () => {
-    if (await useTabs().mayCloseAll()) await relaunch();
+    if (await mayLeaveApp()) await relaunch();
   });
 onMounted(async () => {
   [version.value, enabled.value] = await Promise.all([getVersion(), updatesEnabled()]);

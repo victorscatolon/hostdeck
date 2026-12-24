@@ -17,6 +17,7 @@ vi.mock("@/ipc/commands", async (original) => ({
 }));
 import { i18n } from "@/i18n";
 import MarkdownView from "@/components/notes/editor/MarkdownView.vue";
+import { forgetNotes } from "@/lib/notes/lock";
 import { useNotes } from "@/stores/notes";
 import { useUi } from "@/stores/ui";
 
@@ -100,6 +101,9 @@ describe("reading", () => {
     for (const b of buttons) await b.trigger("click");
     expect(ui.dialogs.map((d) => d.name)).toEqual(["runSnippet", "pickDatabase"]);
     expect(ui.dialogs[0].props).toMatchObject({ snippet: { body: "rm -rf x" }, hostIds: [] });
+    ui.open("pickDatabase", { sql: { name: "x", text: "y" } });
+    forgetNotes();
+    expect(ui.dialogs).toHaveLength(1);
   });
   it("reports the position of a toggled task", async () => {
     const w = await view("x\r\n\r\n- [ ] a", { tasks: true });

@@ -20,7 +20,7 @@ const list = computed(() => parsed.value?.list(notes.notebooks.find((n) => n.id 
       <dd>
         <template v-if="Array.isArray(p.value)"><template v-for="(v, i) in p.value" :key="i"><TagLink v-if="p.kind === 'tags'" :tag="v.replace(/^#/, '')" /><span v-else class="md-pill"><PropertyText :text="v" /></span></template></template>
         <input v-else-if="p.kind === 'checkbox'" type="checkbox" class="md-check" :checked="p.value === true" disabled :aria-label="p.name" />
-        <PropertyText v-else :text="p.value === null ? '' : String(p.value)" />
+        <PropertyText v-else :text="p.text" />
       </dd>
     </template>
   </dl>

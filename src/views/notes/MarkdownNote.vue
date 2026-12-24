@@ -28,6 +28,7 @@ import { modeExtensions, modeSlot, noteExtensions } from "@/lib/notes/markdown/l
 import { followLink, isMod } from "@/lib/notes/markdown/open";
 import { useLinkResolver } from "@/lib/notes/markdown/resolver";
 import { countWords, normalizeEol, sectionOf, stripFrontmatter } from "@/lib/notes/markdown/scan";
+import { templateEdit } from "@/lib/notes/template-edit";
 import { useNotes } from "@/stores/notes";
 import { useTabs, type NoteAnchor } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
@@ -190,6 +191,21 @@ function insert(value: string) {
   view.dispatch(view.state.replaceSelection(value), { annotations: isolateHistory.of("full"), userEvent: "input.paste", scrollIntoView: true });
   void nextTick(() => view?.focus());
 }
+/** Properties and text in one change, so that a single undo takes both back. */
+function insertFilled(template: string) {
+  if (!view) return;
+  if (mode.value === "read") setMode(lastEdit);
+  const { main } = view.state.selection;
+  const { head, headEnd, content, from } = templateEdit(view.state.doc.toString(), normalizeEol(template), main.from);
+  view.dispatch({
+    changes: [{ from: 0, to: headEnd, insert: head }, { from, to: Math.max(main.to, from), insert: content }],
+    selection: { anchor: head.length + from - headEnd + content.length },
+    annotations: isolateHistory.of("full"),
+    userEvent: "input.paste",
+    scrollIntoView: true,
+  });
+  void nextTick(() => view?.focus());
+}
 function insertAt(value: string, x: number, y: number) {
   const at = mode.value === "read" ? null : view?.posAtCoords({ x, y });
   if (view && at !== null && at !== undefined) view.dispatch({ selection: { anchor: at } });
@@ -272,11 +288,17 @@ function closePreview(refocus: boolean) {
   if (refocus) before?.focus();
 }
 
-const focus = () => (mode.value === "read" ? root.value?.querySelector<HTMLElement>("[data-note-scroll]")?.focus({ preventScroll: true }) : view?.focus());
+/** Asked a frame after the tab opens: a field of the properties may already be receiving text. */
+const focus = () => {
+  if (document.activeElement?.matches("input, textarea") && root.value?.contains(document.activeElement)) return;
+  if (mode.value === "read") root.value?.querySelector<HTMLElement>("[data-note-scroll]")?.focus({ preventScroll: true });
+  else view?.focus();
+};
 const cleanup: (() => unknown)[] = [
   tabs.register(props.leafId, {
     focus,
     insert,
+    template: insertFilled,
     find: () => {
       // Searching needs the editor, which also draws what the reading mode shows.
       if (mode.value === "read") setMode("live");

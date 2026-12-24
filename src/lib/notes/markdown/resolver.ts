@@ -3,6 +3,7 @@ import { getCurrentScope, onScopeDispose, shallowReactive, watch } from "vue";
 import type { NoteTarget } from "@/ipc/bindings/NoteTarget";
 import { notesResolve } from "@/ipc/commands";
 import { useNotes } from "@/stores/notes";
+import { onNotesLock } from "../lock";
 
 export interface LinkResolver {
   /** `undefined` until the core answers; `null` when the destination does not exist. Reactive. */
@@ -31,6 +32,10 @@ class Resolver implements LinkResolver {
     this.listeners.add(run);
     return () => this.listeners.delete(run);
   }
+  forget() {
+    this.found.clear();
+    this.wanted.clear();
+  }
   refresh() {
     for (const target of this.found.keys()) this.wanted.add(target);
     this.schedule();
@@ -47,6 +52,8 @@ class Resolver implements LinkResolver {
       const answers = await notesResolve(this.notebookId, this.from, targets);
       let changed = false;
       targets.forEach((t, i) => {
+        // Forgotten while the answer was on its way.
+        if (!this.wanted.has(t)) return;
         this.wanted.delete(t);
         const answer = answers[i] ?? null;
         if (this.found.has(t) && JSON.stringify(this.found.get(t)) === JSON.stringify(answer)) return;
@@ -62,6 +69,7 @@ class Resolver implements LinkResolver {
 }
 
 const live = new Map<string, Resolver>();
+onNotesLock(() => live.forEach((r) => r.forget()));
 
 /** Must be called in a `setup` or in an effect scope. */
 export function useLinkResolver(notebookId: string, from: string | null): LinkResolver {

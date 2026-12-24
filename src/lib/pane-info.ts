@@ -57,7 +57,7 @@ export function paneInfo(pane: PaneSpec): PaneInfo {
     case "note": {
       const note = useNotes().noteById.get(pane.noteId);
       const folder = note?.path.split("/").slice(0, -1).join(" / ") ?? "";
-      return { ...base, icon: note ? NOTE_ICONS[note.format] : FileText, title: note?.name ?? t("notes.shell.missing"), subtitle: folder };
+      return { ...base, icon: note ? NOTE_ICONS[note.format] : FileText, title: note?.name ?? (useNotes().loaded ? t("notes.shell.missing") : ""), subtitle: folder };
     }
     case "noteGraph":
       return { ...base, icon: Waypoints, title: t("notes.shell.graph"), subtitle: (pane.noteId && useNotes().noteById.get(pane.noteId)?.name) ?? "" };

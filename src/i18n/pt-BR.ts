@@ -154,7 +154,7 @@ export default {
     externalUploaded: "{name} enviado ao servidor", externalRemoteChanged: "{name} mudou no servidor e não foi enviado", externalFailed: "{name} não foi enviado", externalAction: "Sua cópia local continua no editor externo. Abra o arquivo de novo para comparar.", externalOverwrite: "Substituir no servidor",
   },
   cm: { Find: "Localizar", Replace: "Substituir", next: "próxima", previous: "anterior", all: "todas", match_case: "maiúsculas", regexp: "regex", by_word: "palavra inteira", replace: "substituir", replace_all: "substituir todas", close: "fechar", Go_to_line: "Ir para a linha", go: "ir" },
-  runSql: { menu: "Executar em um banco", title: "Executar {name}", body: "Escolha onde executar. Comandos perigosos ainda pedem confirmação.", open: "Só abrir", run: "Abrir e executar" },
+  runSql: { text: "Comandos a executar", menu: "Executar em um banco", title: "Executar {name}", body: "Escolha onde executar. Comandos perigosos ainda pedem confirmação.", open: "Só abrir", run: "Abrir e executar" },
   db: {
     new: "Novo banco", edit: "Editar banco", driverLabel: "Tipo", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite" }, file: "Arquivo do banco", connectBy: "Conectar por", direct: "Conexão direta", tunnelHint: "O endereço abaixo é visto a partir do servidor. O túnel abre sozinho.",
     database: "Banco inicial", tlsLabel: "TLS", tls: { disabled: "Desligado", preferred: "Preferir", required: "Exigir, sem validar o certificado", verifyCa: "Exigir e validar a autoridade", verifyFull: "Exigir e validar autoridade e nome" },

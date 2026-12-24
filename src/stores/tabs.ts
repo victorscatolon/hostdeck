@@ -28,12 +28,15 @@ export interface Tab {
 export type TerminalPanelTab = "snippets" | "history" | "themes";
 export interface PaneHooks {
   snapshot?: () => PaneSpec;
-  canClose?: () => boolean | Promise<boolean>;
+  /** Receives the panes that close together with this one, itself included. */
+  canClose?: (closing: readonly string[]) => boolean | Promise<boolean>;
   find?: () => void;
   /** Receives the focus when the pane becomes the active one. */
   focus?: () => void;
-  /** Writes to the shell (snippet) or at the cursor of a note (template). */
+  /** Writes to the shell (snippet) or at the cursor of a note. */
   insert?: (text: string) => void;
+  /** Markdown notes only: inserts a filled template, joining its properties with those of the note. */
+  template?: (text: string) => void;
   /** Terminals only: opens the side panel on a tab, or closes it when it is already there. */
   panel?: (tab: TerminalPanelTab) => void;
   /** Notes only: scrolls to a line (from 1) or to a `#heading` or `#^block`, and puts the cursor there. */
@@ -123,7 +126,7 @@ export const useTabs = defineStore("tabs", () => {
       const guard = hooks.get(id)?.canClose;
       if (!guard) continue;
       focusLeaf(id);
-      if (!(await guard())) return false;
+      if (!(await guard(ids))) return false;
     }
     return true;
   };

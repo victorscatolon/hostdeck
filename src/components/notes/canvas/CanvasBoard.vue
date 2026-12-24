@@ -638,7 +638,8 @@ onBeforeUnmount(() => {
   resized?.disconnect();
   for (const stop of off) stop();
 });
-defineExpose({ focus: () => root.value?.focus({ preventScroll: true }) });
+// Asked a frame after the tab opens: by then a card may already be receiving text.
+defineExpose({ focus: () => editing.value === null && root.value?.focus({ preventScroll: true }) });
 </script>
 <template>
   <UiContextMenu :items="menu">

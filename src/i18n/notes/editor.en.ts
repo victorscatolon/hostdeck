@@ -46,6 +46,7 @@ export default {
     duplicate: "This note already has a property called {name}.",
     source: "Edit as YAML",
     form: "Edit as form",
+    sourceOnly: "This property can only be changed as YAML.",
     invalid: "The properties aren't valid YAML. Fix the text to edit them as a form.",
     complex: "Nested data: edit it in the YAML.",
     kind: { text: "Text", list: "List", number: "Number", checkbox: "Checkbox", date: "Date", datetime: "Date and time", tags: "Tags" },

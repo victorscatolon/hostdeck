@@ -12,6 +12,7 @@ import { formatMoment } from "../../dates";
 import { entityLink } from "../links";
 import { headingKey, scanNote } from "../scan";
 import { ancestor } from "./commands";
+import { onNotesLock } from "../../lock";
 import { liveHost } from "./host";
 
 const LITERAL = /^(FencedCode|CodeBlock|InlineCode|Frontmatter|InlineMath|BlockMath|NoteComment|NoteCommentBlock|HTMLBlock|URL)$/;
@@ -91,6 +92,7 @@ async function links(context: CompletionContext): Promise<CompletionResult | nul
 const headingText = (text: string) => (headingKey(text) === text.toLowerCase() ? text : text.replace(/[#|^:%[\]\\]/g, " ").replace(/\s+/g, " ").trim());
 
 let tags: { version: number; notebookId: string; options: Completion[] } | undefined;
+onNotesLock(() => (cached = tags = undefined));
 async function tagNames(context: CompletionContext): Promise<CompletionResult | null> {
   const m = context.matchBefore(/(?:^|\s)#[^\s#[\]]*$/);
   if (!m) return null;

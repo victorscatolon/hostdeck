@@ -108,6 +108,7 @@ class Doc {
   /** What is in the vault, merged with what was typed since the last save. */
   private take(got: NoteDoc) {
     this.meta.value = got.meta;
+    report(got.meta);
     this.error.value = null;
     if (!this.loaded) {
       this.loaded = true;
@@ -164,7 +165,10 @@ class Doc {
           const saved = await noteSave(this.id, text, this.revision);
           this.adopt(text, saved.revision);
           this.error.value = null;
-          if (this.meta.value) this.meta.value = { ...this.meta.value, updatedAt: saved.updatedAt };
+          const { updatedAt } = saved;
+          const stamp: NoteStamp = { id: this.id, updatedAt, size: new Blob([text]).size };
+          if (this.meta.value) this.meta.value = { ...this.meta.value, ...stamp };
+          report(stamp);
           this.settle();
           return true;
         } catch (e) {
@@ -186,6 +190,16 @@ class Doc {
     } while (this.pending);
     return true;
   }
+  /** Back to what is in the vault. */
+  discard() {
+    if (!this.pending) return;
+    const theirs = this.theirs.value;
+    if (theirs !== null) this.adopt(theirs, this.theirRevision);
+    this.body.value = this.base;
+    this.error.value = null;
+    this.notify();
+    this.settle();
+  }
   async resolve(keep: "mine" | "theirs") {
     const theirs = this.theirs.value;
     if (theirs === null) return;
@@ -198,6 +212,12 @@ class Doc {
     await this.flush();
   }
 }
+
+/** What a write changes in the data of a note. */
+export type NoteStamp = Pick<NoteMeta, "id" | "updatedAt" | "size">;
+let report: (stamp: NoteStamp) => void = () => undefined;
+/** The core does not announce a new date or size: the store learns them here. */
+export const onNoteStamp = (apply: typeof report) => void (report = apply);
 
 const docs = new Map<string, Doc>();
 let locked = false;
@@ -258,25 +278,26 @@ export const unsavedNotes = () => [...docs.values()].filter((d) => d.pending).ma
 
 /** Saves one note, if it is open. `false` if it could not. */
 export const flushNote = async (id: string) => (await docs.get(id)?.flush()) ?? true;
-/** Panes that show the note. */
-export const noteUsers = (id: string) => docs.get(id)?.users ?? 0;
 /** Gives up the text that could not be saved. */
 export function discardNote(id: string) {
   const doc = docs.get(id);
   if (!doc) return;
-  doc.stop();
-  docs.delete(id);
+  doc.discard();
+  forget(doc);
 }
 
-/** Handler of `notes:changed`. `ids` null means everything. */
-export function noteDocsChanged(ids: readonly string[] | null) {
+/** Handler of `notes:changed`. `ids` null means everything. Returns the notes that are not open. */
+export function noteDocsChanged(ids: readonly string[] | null): string[] {
   for (const d of docs.values()) if (!ids || ids.includes(d.id)) void d.pull();
+  return ids?.filter((id) => !docs.has(id)) ?? [];
 }
 /** A rename or a move changes the data of the note, not its text. */
 export function noteMetaChanged(find: (id: string) => NoteMeta | undefined) {
   for (const d of docs.values()) {
     const meta = find(d.id);
-    if (meta && d.meta.value) d.meta.value = meta;
+    const own = d.meta.value;
+    // A list read before the last save has an older date.
+    if (meta && own) d.meta.value = own.updatedAt > meta.updatedAt ? { ...meta, updatedAt: own.updatedAt, size: own.size } : meta;
   }
 }
 

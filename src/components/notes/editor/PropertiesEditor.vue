@@ -21,7 +21,7 @@ const props = defineProps<{
   /** The YAML is on the screen below. */
   asText: boolean;
 }>();
-const emit = defineEmits<{ edit: [change: (p: Properties) => void]; source: [on: boolean]; leave: [] }>();
+const emit = defineEmits<{ edit: [change: (p: Properties) => boolean]; source: [on: boolean]; leave: [] }>();
 const { t } = useI18n();
 const { notebookId } = useNoteContext();
 const notes = useNotes();
@@ -157,7 +157,7 @@ const isLink = (p: Property) => typeof p.value === "string" && /^(\[\[.+\]\]|htt
         </template>
         <input v-else-if="p.kind === 'date' || p.kind === 'datetime'" data-value :type="p.kind === 'date' ? 'date' : 'datetime-local'" class="md-props-input" :value="p.kind === 'datetime' ? String(p.value ?? '').replace(' ', 'T') : p.value" :aria-label="t('notes.editor.props.value', { name: p.name })" @change="setText(p, $event)" />
         <template v-else>
-          <input data-value class="md-props-input" :inputmode="p.kind === 'number' ? 'decimal' : undefined" :value="p.value" :list="p.kind === 'text' ? `${uid}-values` : undefined" :aria-label="t('notes.editor.props.value', { name: p.name })" @focus="p.kind === 'text' && suggest(p)" @change="setText(p, $event)" />
+          <input data-value class="md-props-input" :inputmode="p.kind === 'number' ? 'decimal' : undefined" :value="p.text" :list="p.kind === 'text' ? `${uid}-values` : undefined" :aria-label="t('notes.editor.props.value', { name: p.name })" @focus="p.kind === 'text' && suggest(p)" @change="setText(p, $event)" />
           <span v-if="isLink(p)" class="shrink-0 text-xs"><PropertyText :text="String(p.value)" /></span>
         </template>
       </div>

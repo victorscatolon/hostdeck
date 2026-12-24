@@ -1,8 +1,9 @@
 /**
- * The parts of a `.base` file that the visual editor changes. The YAML document itself is edited, so
- * comments, order and everything the editor does not know stay.
+ * The parts of a `.base` file that the visual editor changes. Only the text of what changes is
+ * written, so comments, order, numbers and everything the editor does not know stay.
  */
-import { isMap, isScalar, isSeq, parseDocument, YAMLMap, type Document, type YAMLSeq } from "yaml";
+import { isMap, isScalar, isSeq, type Document, type Pair, type YAMLMap } from "yaml";
+import { eolOf, pairOf, pairsOf, parseMap, removeIn, renameIn, rootOf, setIn, setItems, type Item, type Style } from "@/lib/notes/yaml";
 
 export const OPERATORS = ["is", "isNot", "contains", "containsNot", "startsWith", "gt", "gte", "lt", "lte", "isEmpty", "isNotEmpty", "hasTag", "hasNotTag", "inFolder", "notInFolder"] as const;
 export type Operator = (typeof OPERATORS)[number];
@@ -125,50 +126,55 @@ function textOf(node: unknown): string | null {
   return typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : null;
 }
 
+/** `null` when the YAML is not valid or the views are not a list. */
+function parseBase(text: string): Document | null {
+  const doc = parseMap(text);
+  const views = doc && rootOf(doc)?.get("views", true);
+  return views && !(isScalar(views) && views.value === null) && !(isSeq(views) && views.items.every((v) => isMap(v))) ? null : doc;
+}
+
 export class BaseFile {
-  private constructor(private readonly doc: Document, private readonly source: string) {}
+  private constructor(private doc: Document, private text: string) {}
 
   /** `null` when the YAML is not valid: then only the source can be edited. */
   static parse(source: string): BaseFile | null {
-    try {
-      const doc = parseDocument(source);
-      if (doc.errors.length || (doc.contents !== null && !isMap(doc.contents))) return null;
-      const views = isMap(doc.contents) ? doc.contents.get("views", true) : null;
-      if (views && !(isScalar(views) && views.value === null) && !(isSeq(views) && views.items.every((v) => isMap(v)))) return null;
-      return new BaseFile(doc, source);
-    } catch {
-      return null;
-    }
+    const doc = parseBase(source);
+    return doc && new BaseFile(doc, source);
   }
   toString(): string {
-    const dash = /^( *)\S[^\n]*:[ \t]*\r?\n( *)- /m.exec(this.source);
-    const step = /^( +)\S/m.exec(this.source)?.[1].length ?? 2;
-    const text = this.doc.toString({ lineWidth: 0, indentSeq: !dash || dash[2].length > dash[1].length, indent: Math.min(8, Math.max(2, step)), flowCollectionPadding: /[[{] \S/.test(this.source) });
-    return this.source.includes("\r\n") ? text.replaceAll("\n", "\r\n") : text;
+    return this.text;
   }
-
-  private get root(): YAMLMap {
-    const { contents } = this.doc;
-    if (isMap(contents)) {
-      if (!contents.items.length) contents.flow = false;
-      return contents;
+  private get style(): Style {
+    const dash = /^( *)\S[^\n]*:[ \t]*\r?\n( *)- /m.exec(this.text);
+    return { eol: eolOf(this.text), step: Math.min(8, Math.max(2, /^( +)\S/m.exec(this.text)?.[1].length ?? 2)), tight: !!dash && dash[2].length <= dash[1].length };
+  }
+  /** An edit that would leave something invalid is not made. */
+  private apply(edit: () => string) {
+    try {
+      const text = edit();
+      const doc = parseBase(text);
+      if (doc) [this.doc, this.text] = [doc, text];
+    } catch {
+      // Something has no position in the text: it stays as it is.
     }
-    const created = new YAMLMap(this.doc.schema);
-    this.doc.contents = created;
-    return created;
   }
-  private seq(): YAMLSeq<YAMLMap> {
-    const views = this.root.get("views", true);
-    if (isSeq(views)) return views as YAMLSeq<YAMLMap>;
-    const created = this.doc.createNode([]) as unknown as YAMLSeq<YAMLMap>;
-    this.root.set("views", created);
-    return created;
+  private get root(): YAMLMap | null {
+    return rootOf(this.doc);
+  }
+  private set(holder: () => YAMLMap | null, field: string, value: unknown, first = false) {
+    this.apply(() => setIn(this.text, holder(), field, value, this.style, first));
+  }
+  private remove(holder: YAMLMap | null, field: string) {
+    const pair = pairOf(holder, field);
+    if (pair) this.apply(() => removeIn(this.text, holder!, pair));
+  }
+  private items(holder: YAMLMap, pair: Pair, items: Item[]) {
+    this.apply(() => setItems(this.text, holder, pair, items, this.style));
   }
   /** Without views in the file there is one, implied; changing it writes it. */
-  private view(at: number): YAMLMap {
-    const views = this.seq();
-    if (!views.items.length) this.addView("table", "Table");
-    return views.items[at] ?? views.items[0];
+  private view(at: number): YAMLMap | null {
+    if (!this.views.length) this.addView("table", "Table");
+    return this.readView(at) ?? this.readView(0);
   }
   private readView(at: number): YAMLMap | null {
     const views = isMap(this.doc.contents) ? this.doc.contents.get("views", true) : null;
@@ -184,15 +190,19 @@ export class BaseFile {
     return isMap(map) ? map.items.map((p) => textOf(p.key) ?? "").filter(Boolean) : [];
   }
   addView(kind: string, name: string) {
-    this.seq().add(this.doc.createNode({ type: kind, name }));
+    const pair = pairOf(this.root, "views");
+    const value = { type: kind, name };
+    if (pair && isSeq(pair.value)) this.items(this.root!, pair, [...pair.value.items.map((_, keep) => ({ keep })), { value }]);
+    else this.set(() => this.root, "views", [value]);
   }
   removeView(at: number) {
-    this.seq().delete(at);
+    const pair = pairOf(this.root, "views");
+    if (pair && isSeq(pair.value)) this.items(this.root!, pair, pair.value.items.flatMap((_, keep) => (keep === at ? [] : [{ keep }])));
   }
   setView(at: number, field: "name" | "type" | "image", value: string | null) {
     const view = this.view(at);
-    if (value) view.set(field, value);
-    else view.delete(field);
+    if (value) this.set(() => view, field, value);
+    else this.remove(view, field);
   }
   image(at: number): string | null {
     const id = textOf(this.readView(at)?.get("image", true));
@@ -222,29 +232,24 @@ export class BaseFile {
   }
   setGroup(at: number, key: SortKey | null) {
     const view = this.view(at);
-    if (key) view.set("groupBy", this.doc.createNode(writeKey(key)));
-    else view.delete("groupBy");
+    if (key) this.set(() => view, "groupBy", writeKey(key));
+    else this.remove(view, "groupBy");
   }
   private readKey(node: unknown): SortKey | null {
     const property = isMap(node) ? textOf(node.get("property", true) ?? node.get("column", true)) : textOf(node);
     if (!property) return null;
     return { property: columnId(property), desc: isMap(node) && textOf(node.get("direction", true))?.toUpperCase() === "DESC" };
   }
-  /** Items that stay keep their node, with its comments and quotes. */
-  private setList<T>(map: YAMLMap, field: string, values: T[], keyOf: (node: unknown) => string, keyOfValue: (v: T) => string, write: (v: T) => unknown) {
-    if (!values.length) return void map.delete(field);
-    const old = map.get(field, true);
-    const kept = isSeq(old) ? [...old.items] : [];
-    const items = values.map((v) => {
-      const i = kept.findIndex((node) => keyOf(node) === keyOfValue(v));
-      return i < 0 ? this.doc.createNode(write(v)) : kept.splice(i, 1)[0];
-    });
-    if (isSeq(old)) old.items = items;
-    else {
-      const seq = this.doc.createNode([]) as unknown as YAMLSeq;
-      seq.items = items;
-      map.set(field, seq);
-    }
+  /** Items that stay keep their lines, with their comments and quotes. */
+  private setList<T>(map: YAMLMap | null, field: string, values: T[], keyOf: (node: unknown) => string, keyOfValue: (v: T) => string, write: (v: T) => unknown) {
+    if (!values.length) return this.remove(map, field);
+    const pair = pairOf(map, field);
+    if (!pair || !isSeq(pair.value)) return this.set(() => map, field, values.map(write));
+    const left = pair.value.items.map((node, i) => ({ i, key: keyOf(node) }));
+    this.items(map!, pair, values.map((v) => {
+      const at = left.findIndex((x) => x.key === keyOfValue(v));
+      return at < 0 ? { value: write(v) } : { keep: left.splice(at, 1)[0].i };
+    }));
   }
 
   /** Of the whole base (`null`) or of a view. */
@@ -272,33 +277,32 @@ export class BaseFile {
     return [null, []];
   }
   setFilters(at: number | null, mode: "and" | "or", conditions: Condition[]) {
-    const holder = at === null ? this.root : this.view(at);
-    const old = holder.get("filters", true);
+    const holder = () => (at === null ? this.root : this.view(at));
+    const map = holder();
+    const own = pairOf(map, "filters");
+    const old = own?.value;
     const [oldMode, oldItems] = this.readGroup(old);
     if (oldMode === null) return;
-    if (!conditions.length) return void holder.delete("filters");
-    const kept = oldItems.map((node) => ({ node, text: textOf(node) }));
-    const items = conditions.map((c) => {
-      if (c.kind === "nested") return oldItems[c.at];
+    if (!conditions.length) return this.remove(map, "filters");
+    const left = oldItems.map((node, i) => ({ i, text: textOf(node) }));
+    const items = conditions.map((c): Item => {
+      if (c.kind === "nested") return { keep: c.at };
       const text = writeCondition(c);
       // The same condition written in another way (spaces, quotes) is not a change.
-      const i = kept.findIndex((k) => k.text !== null && (k.text === text || writeCondition(parseCondition(k.text)) === text));
-      return i < 0 ? this.doc.createNode(text) : kept.splice(i, 1)[0].node;
+      const i = left.findIndex((k) => k.text !== null && (k.text === text || writeCondition(parseCondition(k.text)) === text));
+      return i < 0 ? { value: text } : { keep: left.splice(i, 1)[0].i };
     });
-    const pair = isMap(old) && old.items.length === 1 ? old.items[0] : null;
-    if (pair && isSeq(pair.value)) {
-      if (oldMode !== mode) pair.key = this.doc.createNode(mode);
-      pair.value.items = items;
-      return;
+    if (own && isSeq(old) && mode === "and") return this.items(map!, own, items);
+    const group = isMap(old) ? pairsOf(old).at(0) : undefined;
+    if (isMap(old) && group && isSeq(group.value)) {
+      this.items(old, group, items);
+      if (oldMode === mode) return;
+      const next = pairOf(holder(), "filters")!.value as YAMLMap;
+      return this.apply(() => renameIn(this.text, next, pairsOf(next)[0], mode));
     }
-    const seq = this.doc.createNode([]) as unknown as YAMLSeq;
-    seq.items = items;
-    const group = this.doc.createNode({}) as unknown as YAMLMap;
-    group.flow = false;
-    group.set(this.doc.createNode(mode), seq);
+    const values = items.map((x) => ("keep" in x ? (oldItems[x.keep] as { toJSON(): unknown }).toJSON() : "value" in x ? x.value : x.raw));
     // Before the views, where Obsidian puts it.
-    if (at === null && !holder.has("filters")) holder.items.unshift(this.doc.createPair("filters", group));
-    else holder.set("filters", group);
+    this.set(holder, "filters", { [mode]: values }, at === null);
   }
 }
 const writeKey = (k: SortKey) => ({ property: shortId(k.property), direction: k.desc ? "DESC" : "ASC" });

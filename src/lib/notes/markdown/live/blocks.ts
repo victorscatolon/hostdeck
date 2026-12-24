@@ -11,6 +11,8 @@ import type { Component } from "vue";
 import LiveBlock from "@/components/notes/editor/LiveBlock.vue";
 import LiveTable from "@/components/notes/editor/LiveTable.vue";
 import PropertiesEditor from "@/components/notes/editor/PropertiesEditor.vue";
+import { t } from "@/i18n";
+import { useUi } from "@/stores/ui";
 import { isDrawn } from "../blocks";
 import { innerYaml, Properties, wrapYaml } from "../properties";
 import { codeText } from "../render";
@@ -25,21 +27,33 @@ const select = (view: EditorView, at: number) => {
   view.focus();
   view.dispatch({ selection: { anchor: Math.min(at, view.state.doc.length) }, scrollIntoView: true, userEvent: "select" });
 };
-export function editProperties(view: EditorView, change: (p: Properties) => void) {
+/** Writes only what changed between the `---` lines. `false` when only the source can make the change. */
+export function editProperties(view: EditorView, change: (p: Properties) => boolean): boolean {
   const end = propertiesEnd(view.state);
-  const parsed = Properties.parse(end < 0 ? "" : innerYaml(view.state.sliceDoc(0, end)));
-  if (!parsed) return;
-  change(parsed);
+  const source = end < 0 ? "" : view.state.sliceDoc(0, end);
+  const old = innerYaml(source);
+  const parsed = Properties.parse(old);
+  if (!parsed || !change(parsed)) return false;
   const yaml = parsed.toString();
-  const bom = view.state.sliceDoc(0, 1) === "\ufeff" ? "\ufeff" : "";
-  const insert = yaml ? bom + wrapYaml(yaml) : "";
   if (end < 0) {
-    if (insert) view.dispatch({ changes: { from: 0, insert: `${insert}\n` }, userEvent: "input.properties" });
-    return;
+    const bom = view.state.sliceDoc(0, 1) === "\ufeff" ? 1 : 0;
+    if (yaml) view.dispatch({ changes: { from: bom, insert: `${wrapYaml(yaml)}\n` }, userEvent: "input.properties" });
+    return true;
   }
-  const to = insert ? end : Math.min(end + 1, view.state.doc.length);
-  view.dispatch({ changes: { from: 0, to, insert }, userEvent: "input.properties" });
+  if (!yaml) {
+    view.dispatch({ changes: { from: 0, to: Math.min(end + 1, view.state.doc.length) }, userEvent: "input.properties" });
+    return true;
+  }
+  const start = /^\ufeff?---[ \t]*\n?/.exec(source)![0].length;
+  const [before, after] = [closed(old), closed(yaml)];
+  let from = 0;
+  while (from < before.length && before[from] === after[from]) from++;
+  let tail = 0;
+  while (tail < Math.min(before.length, after.length) - from && before.at(-1 - tail) === after.at(-1 - tail)) tail++;
+  if (before !== after) view.dispatch({ changes: { from: start + from, to: start + before.length - tail, insert: after.slice(from, after.length - tail) }, userEvent: "input.properties" });
+  return true;
 }
+const closed = (yaml: string) => (yaml && !yaml.endsWith("\n") ? `${yaml}\n` : yaml);
 /** End of the properties, or -1. */
 export function propertiesEnd(state: EditorState): number {
   const first = syntaxTree(state).topNode.firstChild;
@@ -55,7 +69,9 @@ function properties(state: EditorState, to: number): Range<Decoration> | null {
     props: { source, valid, asText },
     block: true,
     actions: (view) => ({
-      onEdit: (change: (p: Properties) => void) => editProperties(view, change),
+      onEdit: (change: (p: Properties) => boolean) => {
+        if (!editProperties(view, change)) useUi().info(t("notes.editor.props.sourceOnly"));
+      },
       onSource: (on: boolean) => {
         view.dispatch({ effects: showYaml.of(on) });
         if (on) select(view, Math.min(4, view.state.doc.length));

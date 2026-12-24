@@ -1,5 +1,6 @@
 /** Actions on notes, shared by the side bar, the palette, the panes and the links. They show their own errors. */
 import { t } from "@/i18n";
+import type { NoteFolder } from "@/ipc/bindings/NoteFolder";
 import type { NoteFormat } from "@/ipc/bindings/NoteFormat";
 import type { NoteItemRef } from "@/ipc/bindings/NoteItemRef";
 import type { NoteMeta } from "@/ipc/bindings/NoteMeta";
@@ -13,8 +14,9 @@ import { useTabs, type NoteAnchor } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 import { useVault } from "@/stores/vault";
 import { formatMoment } from "./dates";
-import { discardNote, flushNote, flushNoteDocs, noteUsers, openNoteDoc, unsavedNotes } from "./doc";
-import { fillTemplate, mergeProperties, splitProperties } from "./templates";
+import { discardNote, flushNote, flushNoteDocs, openNoteDoc, unsavedNotes } from "./doc";
+import { templateEdit } from "./template-edit";
+import { fillTemplate } from "./templates";
 
 export interface OpenNoteOptions {
   split?: SplitDir;
@@ -44,15 +46,15 @@ export const NOTE_NAME_INVALID = /[\\/:*?"<>|#^[\]]/;
 export const cleanName = (name: string) =>
   name
     .replace(new RegExp(NOTE_NAME_INVALID, "g"), "-")
-    .replace(/^\.+/, "")
-    .trim();
+    // The core refuses a dot or a space at either end.
+    .replace(/^[.\s]+|[.\s]+$/g, "");
 
 // Panes
 
-const paneOf = (match: (pane: PaneSpec) => boolean): Leaf | undefined =>
+const paneOf = (match: (pane: PaneSpec, leafId: string) => boolean): Leaf | undefined =>
   useTabs()
     .tabs.flatMap((x) => leaves(x.root))
-    .find((l) => match(l.pane));
+    .find((l) => match(l.pane, l.id));
 
 /** Waits for a pane that was just opened to be able to jump. */
 async function revealIn(leafId: string, noteId: string, target: NoteAnchor) {
@@ -86,7 +88,7 @@ export const openNote = safely(async (id: string, options: OpenNoteOptions = {})
     if (reuse?.pane.kind === "note") {
       leafId = reuse.id;
       shown = reuse.pane.noteId === id;
-      if (!shown && !(await mayCloseNote(reuse.pane.noteId))) return undefined;
+      if (!shown && !(await mayCloseNote(reuse.pane.noteId, [leafId]))) return undefined;
       const now = tabs.hooks.get(leafId)?.snapshot?.() ?? reuse.pane;
       if (!shown || mode) tabs.setPane(leafId, { ...pane, mode: mode ?? (now.kind === "note" ? now.mode : undefined) });
       tabs.focusLeaf(leafId, true);
@@ -137,11 +139,11 @@ export function openGraph(noteId: string | null = null, split?: SplitDir) {
   else useTabs().open({ kind: "noteGraph", notebookId, noteId }, split);
 }
 
-/** Saves before the pane goes away. Asks when the text would be lost. */
-export async function mayCloseNote(id: string): Promise<boolean> {
+/** Saves before the panes `closing` go away. Asks when the text would be lost. */
+export async function mayCloseNote(id: string, closing: readonly string[] = []): Promise<boolean> {
   if (await flushNote(id)) return true;
   // Another pane still has the text; with the vault locked it stays in memory.
-  if (noteUsers(id) > 1 || !useVault().ready) return true;
+  if (!useVault().ready || paneOf((p, leafId) => p.kind === "note" && p.noteId === id && !closing.includes(leafId))) return true;
   return askDiscard(unsavedNotes().filter((n) => n.id === id));
 }
 async function askDiscard(unsaved: { id: string; name: string }[]) {
@@ -156,8 +158,9 @@ async function askDiscard(unsaved: { id: string; name: string }[]) {
   if (ok) for (const n of unsaved) discardNote(n.id);
   return ok;
 }
-/** Before closing the window. */
-export async function mayLeaveNotes(): Promise<boolean> {
+/** Before the app closes, restarts or gives way to the updater. */
+export const mayLeaveApp = async () => (!useVault().ready || (await useTabs().mayCloseAll())) && (await mayLeaveNotes());
+async function mayLeaveNotes(): Promise<boolean> {
   if (await flushNoteDocs()) return true;
   if (useVault().ready) return askDiscard(unsavedNotes());
   useUi().toast("error", t("notes.shell.unsaved.title"), t("notes.shell.unsaved.locked"), undefined, { label: t("notes.shell.unsaved.closeAnyway"), run: closeWindow });
@@ -262,9 +265,37 @@ export function linkDestination(target: string, fromFolder: string): { folder: s
   return { folder: out.filter(Boolean).join("/"), name, format: ext === "canvas" || ext === "base" ? ext : "markdown" };
 }
 
+/** The link with a path made only of names that a note can have. */
+export function cleanTarget(target: string): string {
+  const at = target.indexOf("#");
+  const path = (at < 0 ? target : target.slice(0, at)).trim().replace(/\\/g, "/");
+  return path.split("/").map((p) => (/^\.{0,2}$/.test(p) ? p : cleanName(p))).join("/") + (at < 0 ? "" : target.slice(at));
+}
+
+/** Creates the note of a link whose text cannot be a name, and corrects the link: otherwise it would never find the note. */
+async function createRenamed(fromId: string | null, target: string, run: () => Promise<NoteMeta>): Promise<NoteMeta | undefined> {
+  const open = !!fromId && useNotes().noteById.get(fromId)?.format === "markdown" && !!paneOf((p) => p.kind === "note" && p.noteId === fromId);
+  const doc = open ? openNoteDoc(fromId) : null;
+  try {
+    const { relink } = await import("./relink");
+    if (!doc || ["loading", "conflict"].includes(doc.status.value) || relink(doc.body.value, target, "x") === null) {
+      useUi().toast("error", t("notes.shell.invalidName"), t("notes.shell.invalidNameAction"));
+      return undefined;
+    }
+    const meta = await run();
+    const next = relink(doc.body.value, target, await ipc.notesLinkText(fromId, { type: "note", id: meta.id }));
+    if (next !== null) doc.set(next, doc);
+    return meta;
+  } finally {
+    doc?.release();
+  }
+}
+
 /** Follows a link as written in the note `fromId`. A note that does not exist is created. */
 export const openLink = safely(async (notebookId: string, fromId: string | null, target: string, options: OpenNoteOptions = {}) => {
-  const [found] = await ipc.notesResolve(notebookId, fromId, [target]);
+  const clean = cleanTarget(target);
+  const valid = clean === target.trim();
+  const found = (await ipc.notesResolve(notebookId, fromId, valid ? [target] : [target, clean])).find(Boolean);
   if (found) {
     await openItem(found.item, { ...options, subpath: found.subpath });
     return;
@@ -273,9 +304,12 @@ export const openLink = safely(async (notebookId: string, fromId: string | null,
   const from = fromId ? useNotes().noteById.get(fromId) : undefined;
   const to = linkDestination(target, folderPath(from?.folderId ?? null));
   if (!to) return;
-  const folder = await ipc.noteFolderEnsure(notebookId, to.folder);
-  const meta = await create(notebookId, folder?.id ?? null, to.name, to.format);
-  await openNote(meta.id, options);
+  const make = async () => {
+    const folder = await ipc.noteFolderEnsure(notebookId, to.folder);
+    return create(notebookId, folder?.id ?? null, to.name, to.format);
+  };
+  const meta = valid ? await make() : await createRenamed(fromId, target, make);
+  if (meta) await openNote(meta.id, options);
 });
 
 const notesIn = (notebookId: string) => (useNotes().trees.get(notebookId)?.notes ?? []).filter((n) => n.trashedAt === null);
@@ -365,13 +399,14 @@ export const insertTemplate = safely(async () => {
   const doc = openNoteDoc(note.id);
   try {
     await doc.flush();
-    const { content } = splitProperties(text);
-    const insert = useTabs().hooks.get(leafId)?.insert;
-    const merged = mergeProperties(doc.body.value, text);
-    if (insert) {
-      doc.set(merged, doc);
-      insert(content);
-    } else doc.set(merged && !merged.endsWith("\n") ? `${merged}\n${content}` : merged + content, doc);
+    const insert = useTabs().hooks.get(leafId)?.template;
+    if (insert) insert(text);
+    else {
+      const body = doc.body.value;
+      const { head, headEnd, content } = templateEdit(body, text, body.length);
+      const rest = body.slice(headEnd);
+      doc.set(head + rest + (rest && !rest.endsWith("\n") ? "\n" : "") + content, doc);
+    }
   } finally {
     doc.release();
   }
@@ -380,21 +415,27 @@ export const insertTemplate = safely(async () => {
 // Organising
 
 const refsKey = (i: NoteItemRef) => `${i.type}:${i.id}`;
+/** The folders of the list and those inside them, however deep. */
+function subfolders(items: NoteItemRef[]): NoteFolder[] {
+  const { folderById } = useNotes();
+  const chosen = new Set(items.flatMap((i) => (i.type === "folder" ? [i.id] : [])));
+  if (!chosen.size) return [];
+  return [...folderById.values()].filter((folder) => {
+    const seen = new Set<string>();
+    for (let f: NoteFolder | undefined = folder; f && !seen.has(f.id); f = f.parentId ? folderById.get(f.parentId) : undefined) {
+      if (chosen.has(f.id)) return true;
+      seen.add(f.id);
+    }
+    return false;
+  });
+}
 /** Notes and attachments inside the folders of the list, plus the items themselves. */
 function contents(items: NoteItemRef[]) {
   const notes = useNotes();
-  const folders = new Set(items.flatMap((i) => (i.type === "folder" ? [i.id] : [])));
-  const inside = (folderId: string | null) => {
-    const seen = new Set<string>();
-    for (let f = folderId; f && !seen.has(f); f = notes.folderById.get(f)?.parentId ?? null) {
-      if (folders.has(f)) return true;
-      seen.add(f);
-    }
-    return false;
-  };
+  const folders = new Set(subfolders(items).map((f) => f.id));
   const chosen = new Set(items.map(refsKey));
   const of = <T extends { id: string; folderId: string | null; trashedAt: number | null }>(list: Iterable<T>, type: "note" | "file") =>
-    [...list].filter((x) => x.trashedAt === null && (chosen.has(`${type}:${x.id}`) || inside(x.folderId))).map((x) => ({ ref: { type, id: x.id }, folderId: x.folderId }));
+    [...list].filter((x) => x.trashedAt === null && (chosen.has(`${type}:${x.id}`) || (x.folderId !== null && folders.has(x.folderId)))).map((x) => ({ ref: { type, id: x.id }, folderId: x.folderId }));
   return [...of(notes.noteById.values(), "note"), ...of(notes.fileById.values(), "file")];
 }
 
@@ -404,8 +445,9 @@ export const trashItems = safely(async (items: NoteItemRef[]) => {
   const ui = useUi();
   const first = items[0].type === "folder" ? notes.folderById.get(items[0].id) : items[0].type === "note" ? notes.noteById.get(items[0].id) : notes.fileById.get(items[0].id);
   if (!first) return;
-  // The folders are deleted, so undoing has to create them again: remember the paths.
-  const moved = contents(items).map((x) => ({ ref: x.ref, folderId: x.folderId, path: folderPath(x.folderId) }));
+  // The folders are deleted, so undoing has to create them again: remember the paths, parents first.
+  const moved = contents(items);
+  const folders = subfolders(items).map((f) => ({ id: f.id, path: folderPath(f.id) })).sort((a, b) => a.path.split("/").length - b.path.split("/").length);
   await flushNoteDocs();
   await ipc.notesTrash(items);
   const gone = new Set(moved.map((x) => x.ref.id));
@@ -413,13 +455,15 @@ export const trashItems = safely(async (items: NoteItemRef[]) => {
   ui.toast("info", items.length === 1 ? t("notes.shell.trashed", { name: first.name }) : t("notes.shell.trashedMany", { n: items.length }), undefined, undefined, {
     label: t("notes.shell.undo"),
     run: async () => {
-      await ipc.notesRestore(moved.map((x) => x.ref));
-      const byPath = new Map<string, NoteItemRef[]>();
-      for (const x of moved) if (x.folderId && !notes.folderById.has(x.folderId)) byPath.set(x.path, [...(byPath.get(x.path) ?? []), x.ref]);
-      for (const [path, refs] of byPath) {
-        const folder = await ipc.noteFolderEnsure(first.notebookId, path);
-        if (folder) await ipc.notesMove(refs, folder.id);
+      const again = new Map<string, string | null>();
+      for (const f of folders) again.set(f.id, (await ipc.noteFolderEnsure(first.notebookId, f.path))?.id ?? null);
+      // `null`, for what was in a folder that still exists, is that folder.
+      const groups = new Map<string | null, NoteItemRef[]>();
+      for (const x of moved) {
+        const to = (x.folderId && again.get(x.folderId)) || null;
+        groups.set(to, [...(groups.get(to) ?? []), x.ref]);
       }
+      for (const [to, refs] of groups) await ipc.notesRestore(refs, to);
     },
   });
 });

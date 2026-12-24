@@ -131,14 +131,16 @@ export function notesMock({ emit, fail, job, cancelled, locked }: Host) {
     }
     return out.join("/");
   };
-  const lookup = (notebookId: string, from: Entry | undefined, written: string): Entry | undefined => {
-    let path = written.trim();
+  const decoded = (path: string) => {
     try {
-      if (path.includes("%")) path = decodeURIComponent(path);
+      return decodeURIComponent(path);
     } catch {
       // A literal percent sign.
+      return path;
     }
-    path = fold(path.replace(/\.md$/i, ""));
+  };
+  const lookup = (notebookId: string, from: Entry | undefined, written: string): Entry | undefined => {
+    let path = fold(decoded(written.trim()).replace(/\.md$/i, ""));
     if (!path) return from;
     const index = indexOf(notebookId);
     const here = from ? fold(folderOf(from.full)) : "";
@@ -183,9 +185,16 @@ export function notesMock({ emit, fail, job, cancelled, locked }: Host) {
   };
 
   // Changes
-  const setBody = (n: Note, body: string) => {
-    const last = state.versions.filter((v) => v.noteId === n.id).at(-1);
-    if (n.body && (!last || Date.now() - last.at > 300_000)) state.versions.push({ id: newId("v"), noteId: n.id, at: n.updatedAt, body: n.body });
+  /** As the core does: without `force`, one version every five minutes, and a hundred at most. */
+  const keepVersion = (n: Note, force: boolean) => {
+    const own = state.versions.filter((v) => v.noteId === n.id);
+    const last = own.at(-1);
+    if (!n.body || (!force && last && Date.now() - last.at < 300_000)) return;
+    state.versions.push({ id: newId("v"), noteId: n.id, at: Date.now(), body: n.body });
+    if (own.length >= 100) state.versions = state.versions.filter((v) => v !== own[0]);
+  };
+  const setBody = (n: Note, body: string, force = false) => {
+    keepVersion(n, force);
     const before = metaOf(n);
     n.body = body;
     n.updatedAt = Date.now();
@@ -208,12 +217,12 @@ export function notesMock({ emit, fail, job, cancelled, locked }: Host) {
         const target = entries[i] && index.byId.get(entries[i].id);
         if (!target || !old) continue;
         const withExt = target.type === "note" && noteOf(target.id).format === "markdown" ? `${target.full}.md` : target.full;
-        if (link.kind === "canvas" ? old === withExt : now[i]?.id === target.id && fold(baseOf(old).replace(/\.md$/i, "")) === fold(baseOf(target.full))) continue;
+        if (link.kind === "canvas" ? old === withExt : now[i]?.id === target.id && fold(baseOf(decoded(old)).replace(/\.md$/i, "")) === fold(baseOf(target.full))) continue;
         const text = link.kind === "canvas" ? JSON.stringify(withExt).slice(1, -1) : link.kind === "markdown" ? encodeURI(withExt) : linkText(notebookId, n.id, target.id);
         body = body.slice(0, link.at) + text + body.slice(link.at + old.length);
       }
       if (body === n.body) continue;
-      setBody(n, body);
+      setBody(n, body, true);
       rewritten.push(n.id);
     }
     changed([notebookId], rewritten);
@@ -393,7 +402,7 @@ export function notesMock({ emit, fail, job, cancelled, locked }: Host) {
     for (const [path, format, body] of vaultNotes) {
       const old = existing(notebookId, path, format);
       const action = old ? act(old, body) : "keepBoth";
-      if (old && action === "replace") setBody(old, body);
+      if (old && action === "replace") setBody(old, body, true);
       else if (action === "keepBoth") createNote(notebookId, ensureFolder(notebookId, folderOf(path))?.id ?? null, baseOf(path), format, body);
       else {
         report.skipped++;
@@ -490,10 +499,12 @@ export function notesMock({ emit, fail, job, cancelled, locked }: Host) {
     },
     notes_restore: (a) => {
       const trees: string[] = [];
+      if (a.folderId) folderById(a.folderId);
       for (const i of a.items as NoteItemRef[]) {
         if (i.type === "folder") continue;
         const x = i.type === "file" ? fileOf(i.id) : noteOf(i.id);
-        if (!state.folders.some((f) => f.id === x.folderId)) x.folderId = null;
+        if (a.folderId) x.folderId = a.folderId;
+        else if (!state.folders.some((f) => f.id === x.folderId)) x.folderId = null;
         x.name = freeName(i.type, x.notebookId, x.folderId, x.name, "format" in x ? x.format : undefined, x.id);
         x.trashedAt = null;
         trees.push(x.notebookId);
@@ -586,6 +597,7 @@ export function notesMock({ emit, fail, job, cancelled, locked }: Host) {
       if (pending.has(fileOf(a.id).contentId)) fail("notFound", "", "contentPending");
     },
     note_versions: (a) => state.versions.filter((v) => v.noteId === a.id).map((v) => ({ id: v.id, at: v.at, size: v.body.length })).toSorted((x, y) => y.at - x.at),
+    note_version_keep: (a) => keepVersion(noteOf(a.id), true),
     note_version: (a) => (state.versions.find((v) => v.id === a.versionId) ?? fail("notFound")).body,
     obsidian_vaults: () => (params.has("noimport") ? [] : [{ name: "Work vault", path: "C:\\Users\\alex\\Documents\\Work vault" }, { name: "Home", path: "D:\\Notes\\Home" }]),
     obsidian_preview: async (a): Promise<ObsidianPreview> => {

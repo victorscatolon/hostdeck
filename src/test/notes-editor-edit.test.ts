@@ -111,8 +111,9 @@ describe("properties", () => {
     expect(edit(() => undefined)).toBe(SOURCE);
     expect(edit((p) => p.set("zeta", 2))).toBe(SOURCE.replace("zeta: 1", "zeta: 2"));
     expect(edit((p) => p.set("tags", ["a", "c"]))).toBe(SOURCE.replace("- b", "- c"));
+    expect(edit((p) => p.set("tags", []))).toBe(SOURCE.replace("tags:\n  - a # keep\n  - b", "tags: []"));
     expect(edit((p) => p.rename("alpha", "beta"))).toBe(SOURCE.replace("alpha", "beta"));
-    expect(edit((p) => p.remove("alpha"))).not.toContain("alpha");
+    expect(edit((p) => p.remove("alpha"))).toBe(SOURCE.replace('alpha: "quoted"\n', ""));
     expect(edit((p) => p.set("new", "x: y"))).toBe(SOURCE.replace(/---$/, 'new: "x: y"\n---'));
   });
   it("types the values, and the declared type only counts when it fits", () => {

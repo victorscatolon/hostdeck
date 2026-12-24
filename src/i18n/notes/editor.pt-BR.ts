@@ -46,6 +46,7 @@ export default {
     duplicate: "Esta nota já tem uma propriedade chamada {name}.",
     source: "Editar como YAML",
     form: "Editar como formulário",
+    sourceOnly: "Esta propriedade só pode ser alterada como YAML.",
     invalid: "As propriedades não são um YAML válido. Corrija o texto para editá-las como formulário.",
     complex: "Dados aninhados: edite no YAML.",
     kind: { text: "Texto", list: "Lista", number: "Número", checkbox: "Caixa de seleção", date: "Data", datetime: "Data e hora", tags: "Tags" },

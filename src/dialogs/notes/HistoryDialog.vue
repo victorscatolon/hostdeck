@@ -8,7 +8,7 @@ import UiEmpty from "@/components/ui/UiEmpty.vue";
 import UiError from "@/components/ui/UiError.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
 import type { NoteVersion } from "@/ipc/bindings/NoteVersion";
-import { noteVersion, noteVersions } from "@/ipc/commands";
+import { noteVersion, noteVersionKeep, noteVersions } from "@/ipc/commands";
 import { formatBytes, formatDate } from "@/lib/format";
 import { openNoteDoc } from "@/lib/notes/doc";
 import { useSubmit } from "@/lib/use-form";
@@ -51,6 +51,14 @@ watch(chosen, async (id) => {
 const restore = () =>
   submit(async () => {
     if (text.value === null) return;
+    let kept: string;
+    do {
+      kept = doc.body.value;
+      // Both sides are in conflict when it does not save and there is no error.
+      if (!(await doc.flush())) throw Object.assign(new Error(), doc.error.value ?? { code: "remoteChanged" });
+      // The core only keeps a version every few minutes: without this the current text would be lost.
+      await noteVersionKeep(props.noteId);
+    } while (doc.body.value !== kept);
     doc.set(text.value, doc);
     // If it could not be saved, the pane of the note says why.
     if (await doc.flush()) ui.ok(t("notes.shell.history.restored"));

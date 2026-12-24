@@ -221,12 +221,18 @@ const flows = {
     const settled = (test) => p.waitForFunction(([i, t]) => new Function("d", `return ${t}`)(JSON.parse(globalThis.__mock.notes.get(i).body)), [id, test], { timeout: 8000 }).catch(async () => assert.fail(`${test}: ${await noteBody(p, id)}`));
     const area = await board.boundingBox();
     await p.mouse.dblclick(area.x + 200, area.y + 200);
+    // The focus a tab asks for on opening may arrive when the card is already being edited.
+    await p.evaluate(() => {
+      const tabs = document.querySelector("#app").__vue_app__.config.globalProperties.$pinia._s.get("tabs");
+      tabs.focusLeaf(tabs.activeLeaf.id, true);
+      return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    });
     await p.keyboard.type("First card");
     await p.keyboard.press("Escape");
     await p.mouse.dblclick(area.x + 600, area.y + 420);
     await p.keyboard.type("Second card");
     await p.keyboard.press("Escape");
-    await settled("d.nodes.length === 2 && d.nodes[1].text === 'Second card'");
+    await settled("d.nodes.map((n) => n.text).join() === 'First card,Second card'");
     const start = (await doc()).nodes[0];
     const card = await p.locator(`[data-node="${start.id}"]`).first().boundingBox();
     await p.mouse.move(card.x + 60, card.y + card.height - 12);

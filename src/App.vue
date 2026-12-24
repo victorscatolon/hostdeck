@@ -2,8 +2,9 @@
 import { ConfigProvider } from "reka-ui";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { bindCoreEvents } from "./lib/events";
-import { mayLeaveNotes } from "./lib/notes/actions";
+import { mayLeaveApp } from "./lib/notes/actions";
 import { lockNoteDocs, unlockNoteDocs } from "./lib/notes/doc";
+import { forgetNotes } from "./lib/notes/lock";
 import { guardClose } from "./lib/window";
 import { useConnections } from "./stores/connections";
 import { useEntities } from "./stores/entities";
@@ -12,7 +13,6 @@ import { useKeymap } from "./stores/keymap";
 import { useNotes } from "./stores/notes";
 import { usePrefs } from "./stores/prefs";
 import { useSync } from "./stores/sync";
-import { useTabs } from "./stores/tabs";
 import { useTransfers } from "./stores/transfers";
 import { useUi } from "./stores/ui";
 import { useVault } from "./stores/vault";
@@ -48,6 +48,7 @@ watch(() => vault.ready, (ready) => ready && void start(), { immediate: true });
 watch(() => vault.ready, (ready) => {
   if (ready) return unlockNoteDocs();
   lockNoteDocs();
+  forgetNotes();
   ui.paletteOpen = false;
 }, { flush: "sync" });
 
@@ -64,7 +65,7 @@ onMounted(async () => {
   addEventListener("dragover", noDrop);
   addEventListener("drop", noDrop);
   off = await bindCoreEvents();
-  await guardClose(async () => (!vault.ready || (await useTabs().mayCloseAll())) && (await mayLeaveNotes()));
+  await guardClose(mayLeaveApp);
   await vault.refresh();
 });
 onBeforeUnmount(() => {
