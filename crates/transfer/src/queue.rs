@@ -580,6 +580,17 @@ fn answer(state: &mut State, seq: u64, task: &Arc<Task>, policy: OverwritePolicy
     if all && data.policy == OverwritePolicy::Ask {
         data.policy = policy;
     }
+    decide(state, seq, task, &mut data, policy, all);
+}
+
+fn decide(
+    state: &mut State,
+    seq: u64,
+    task: &Task,
+    data: &mut Data,
+    policy: OverwritePolicy,
+    all: bool,
+) {
     if data.state != TransferState::Conflict {
         return;
     }
@@ -599,7 +610,7 @@ fn answer(state: &mut State, seq: u64, task: &Arc<Task>, policy: OverwritePolicy
         Some(next) => data.current = Some(next.label.clone()),
         None => {
             data.current = None;
-            requeue(state, seq, &mut data);
+            requeue(state, seq, data);
         }
     }
 }
@@ -755,6 +766,12 @@ impl Inner {
                         .as_deref()
                         .and_then(first_conflict)
                         .map(|f| f.label.clone());
+                    // "Apply to all" may have been answered while this task was still checking the
+                    // target under the previous policy.
+                    let policy = data.policy;
+                    if let (Some(seq), true) = (seq, policy != OverwritePolicy::Ask) {
+                        decide(&mut state, seq, task, &mut data, policy, true);
+                    }
                 }
                 (Some(Err(e)), _) => {
                     data.state = TransferState::Failed;
