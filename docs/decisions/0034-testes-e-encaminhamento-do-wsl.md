@@ -10,3 +10,8 @@ endereço usado pelos testes de `hostdeck-transfer`.
 
 **Consequência.** `big_file_between_servers` deve rodar dentro do WSL ou com essa variável. Testes de outros crates
 com muito tráfego nos dois sentidos podem sofrer o mesmo.
+
+**Se a porta travar.** O `wslrelay` pode ficar preso em uma porta até com o contêiner recriado: conecta de dentro do WSL e
+expira no Windows. Publique o SSH em outra porta, sem encerrar o relay, que serve a todo o WSL:
+`HOSTDECK_SSH_PORT=42024 docker compose up -d --no-deps ssh`, e use `HOSTDECK_TEST_SSH_PORT=42024` nos testes de `hostdeck-db`
+ou `HOSTDECK_TEST_SSH=127.0.0.1:42024` nos de `hostdeck-transfer`.
