@@ -86,7 +86,7 @@ with `pnpm dev:mock` running in another terminal (it uses Chrome).
 - One subject per pull request, with tests for what changed.
 - Add what users will notice to `Unreleased` in [CHANGELOG.md](CHANGELOG.md).
 - UI text goes in both languages, English and Brazilian Portuguese.
-- Say why a new dependency is needed.
+- Say why a new dependency is needed. Its licence must be compatible with MIT, and `pnpm notices` must find its text.
 - For a UI change, include a screenshot with sample data (`pnpm dev:mock`).
 
 ## Releases
