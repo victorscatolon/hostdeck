@@ -4,6 +4,7 @@
 //! `VaultLocked`.
 mod backup;
 mod change;
+mod command_history;
 mod conflicts;
 mod entities;
 mod history;
@@ -15,6 +16,7 @@ mod writer;
 
 pub use backup::PlainRecord;
 pub use change::{Cell, Change, Lost, Seen, Tombstone};
+pub use command_history::COMMAND_HISTORY_LIMIT;
 pub use history::HISTORY_LIMIT;
 pub use sync_config::SavedSyncConfig;
 pub use sync_state::OutboxBatch;

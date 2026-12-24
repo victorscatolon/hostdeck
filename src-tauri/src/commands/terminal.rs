@@ -1,7 +1,7 @@
 use super::App;
-use crate::state::{AppState, lock};
+use crate::state::{AppState, lock, now_ms};
 use hostdeck_core::model::Host;
-use hostdeck_core::ssh::TerminalSize;
+use hostdeck_core::ssh::{CommandHistoryItem, TerminalSize};
 use hostdeck_core::{Result, new_id};
 use hostdeck_ssh::{
     LocalTerminalOptions, TerminalOptions, TerminalOutput, TerminalReceiver, open_local_terminal,
@@ -110,4 +110,62 @@ pub fn terminal_ack(app: App<'_>, id: String, bytes: usize) {
 #[tauri::command]
 pub fn terminal_close(app: App<'_>, id: String) {
     lock(&app.terminals).remove(&id);
+}
+
+/// Which terminals a history command is about.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", tag = "type")]
+pub enum HistoryScope {
+    All,
+    Local,
+    #[serde(rename_all = "camelCase")]
+    Host {
+        host_id: String,
+    },
+}
+
+impl HistoryScope {
+    fn filter(&self) -> Option<Option<&str>> {
+        match self {
+            Self::All => None,
+            Self::Local => Some(None),
+            Self::Host { host_id } => Some(Some(host_id)),
+        }
+    }
+}
+
+/// Does nothing with the history turned off or the vault locked: the terminal goes on either way.
+#[tauri::command]
+pub async fn terminal_history_add(
+    app: App<'_>,
+    host_id: Option<String>,
+    command: String,
+) -> Result<()> {
+    if !app.store.is_unlocked() || !app.store.preferences().await?.terminal_history {
+        return Ok(());
+    }
+    let item = CommandHistoryItem {
+        id: String::new(),
+        host_id,
+        command,
+        executed_at: now_ms(),
+    };
+    app.store.command_history_add(&item).await
+}
+
+#[tauri::command]
+pub async fn terminal_history(
+    app: App<'_>,
+    scope: HistoryScope,
+    search: String,
+    limit: u32,
+) -> Result<Vec<CommandHistoryItem>> {
+    app.store
+        .command_history(scope.filter(), &search, limit)
+        .await
+}
+
+#[tauri::command]
+pub async fn terminal_history_clear(app: App<'_>, scope: HistoryScope) -> Result<()> {
+    app.store.command_history_clear(scope.filter()).await
 }

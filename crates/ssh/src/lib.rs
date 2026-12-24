@@ -8,6 +8,7 @@ mod exec;
 mod forward;
 mod hostkey;
 mod manager;
+mod os;
 mod session;
 mod shell;
 mod socks;
@@ -18,6 +19,7 @@ pub use config::{parse_ssh_config, read_ssh_config};
 pub use exec::{ExecOptions, ExecOutput, exec_collect};
 pub use forward::LocalTunnel;
 pub use manager::{SshConnection, SshManager, SshOptions};
+pub use os::detect_os;
 pub use shell::shell_quote;
 #[cfg(feature = "local-terminal")]
 pub use terminal::local::{LocalTerminalOptions, open_local_terminal};

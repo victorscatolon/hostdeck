@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import BrandIcon from "@/components/BrandIcon.vue";
 import EnvBadge from "@/components/EnvBadge.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
 import UiEmpty from "@/components/ui/UiEmpty.vue";
@@ -35,6 +36,7 @@ const go = (autoRun: boolean) =>
     <div v-else role="radiogroup" :aria-label="t('sidebar.databases')" class="max-h-[46vh] overflow-y-auto rounded-md border border-line">
       <label v-for="d in options" :key="d.id" class="flex items-center gap-2.5 border-b border-line px-3 py-2 last:border-0" :class="chosen === d.id && 'bg-accent-soft'">
         <input v-model="chosen" type="radio" name="db" :value="d.id" class="accent-(--accent)" />
+        <BrandIcon :driver="d.driver" :size="24" />
         <span class="min-w-0 flex-1"><span class="block truncate font-medium">{{ d.name }}</span><span class="block truncate text-xs text-muted">{{ subtitle(d) }}</span></span>
         <EnvBadge :env="entities.dbEnv(d.id)" />
       </label>

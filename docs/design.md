@@ -44,7 +44,8 @@ IBM Plex Sans in the UI and JetBrains Mono for code, addresses and paths. Both a
 - Radii: 3 px on badges, 5 px on controls, 8 px on dialogs. 4 px step.
 - Heights: 28 px on controls, 24 to 28 px on list rows, 34 px on tab and tool bars, 26 px on the status bar.
 - Separation by line and tone. The shadow (`--shadow`) only exists in menus and dialogs. No cards inside cards, no glass
-  effects or decorative gradients, and no emojis as icons (the icons are Lucide).
+  effects or decorative gradients, and no emojis as icons. The icons are Lucide; the only exception are
+  the logos of operating systems and databases, on a tile of the brand's colour (`BrandIcon.vue`).
 
 ## Behaviour
 

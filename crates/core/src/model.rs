@@ -118,6 +118,17 @@ pub struct Group {
     pub parent_id: Option<String>,
     pub color: Option<String>,
     pub sort: f64,
+    pub scope: GroupScope,
+}
+
+/// Hosts and databases have separate trees of groups.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum GroupScope {
+    #[default]
+    Host,
+    Database,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -144,6 +155,8 @@ pub struct Host {
     pub auto_reconnect: bool,
     pub startup_command: Option<String>,
     pub notes: String,
+    /// System detected on connecting: the `ID` of `/etc/os-release` or "macos", "windows"...
+    pub os: Option<String>,
 }
 
 /// FTP hosts only have files: no terminal, tunnels or jumps.
@@ -239,6 +252,7 @@ pub struct DbConnection {
     pub driver: DbDriver,
     /// SSH host of the tunnel. With it, `address` is resolved from the server.
     pub host_id: Option<String>,
+    pub group_id: Option<String>,
     pub address: String,
     pub port: u16,
     pub username: String,
@@ -328,6 +342,8 @@ pub struct Preferences {
     pub terminal_font_size: f64,
     pub terminal_theme: String,
     pub terminal_scrollback: u32,
+    /// Keeps the commands typed in the terminals, encrypted and only on this device.
+    pub terminal_history: bool,
     pub transfer_parallelism: u32,
     pub lock_after_minutes: u32,
     pub clear_clipboard_seconds: u32,
@@ -346,6 +362,7 @@ impl Default for Preferences {
             terminal_font_size: 13.0,
             terminal_theme: "hostdeck".into(),
             terminal_scrollback: 10_000,
+            terminal_history: true,
             transfer_parallelism: 3,
             lock_after_minutes: 15,
             clear_clipboard_seconds: 30,

@@ -24,6 +24,8 @@ export const DEFAULT_KEYMAP = {
   paneUp: "Mod+Alt+Up",
   paneDown: "Mod+Alt+Down",
   find: "Mod+Shift+F",
+  terminalSnippets: "Mod+Shift+S",
+  terminalHistory: "Mod+Shift+Y",
   toggleTransfers: "Mod+Shift+J",
   openSettings: "Mod+,",
   lock: "Mod+Shift+X",
