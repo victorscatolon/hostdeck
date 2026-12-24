@@ -16,3 +16,5 @@ export const guardClose = (mayClose: () => Promise<boolean>) =>
   });
 /** Taskbar or dock signal, until the window gets the focus. */
 export const askAttention = () => getCurrentWindow().requestUserAttention(UserAttentionType.Informational);
+/** Closes without asking anyone. */
+export const closeWindow = () => getCurrentWindow().destroy();

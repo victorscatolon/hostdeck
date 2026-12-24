@@ -8,7 +8,7 @@ import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutt
 import { tags as h } from "@lezer/highlight";
 import { t } from "@/i18n";
 
-const theme = EditorView.theme({
+export const theme = EditorView.theme({
   "&": { height: "100%", backgroundColor: "var(--bg)", color: "var(--text)", fontSize: "13px" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.55" },
@@ -47,7 +47,7 @@ export const editorLook: Extension = [syntaxHighlighting(highlight), theme];
 
 /** Texts of CodeMirror's search panel, which do not go through vue-i18n. */
 const PHRASES = ["Find", "Replace", "next", "previous", "all", "match case", "regexp", "by word", "replace", "replace all", "close", "Go to line", "go"] as const;
-const phrases = () => EditorState.phrases.of(Object.fromEntries(PHRASES.map((p) => [p, t(`cm.${p.replaceAll(" ", "_")}`)])));
+export const phrases = () => EditorState.phrases.of(Object.fromEntries(PHRASES.map((p) => [p, t(`cm.${p.replaceAll(" ", "_")}`)])));
 
 export const baseExtensions = (): Extension[] => [
   lineNumbers(),

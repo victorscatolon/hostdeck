@@ -32,6 +32,30 @@ import type { Host } from "./bindings/Host";
 import type { HostKeyInfo } from "./bindings/HostKeyInfo";
 import type { Identity } from "./bindings/Identity";
 import type { JobProgress } from "./bindings/JobProgress";
+import type { BaseResult } from "./bindings/BaseResult";
+import type { Notebook } from "./bindings/Notebook";
+import type { NoteAnchors } from "./bindings/NoteAnchors";
+import type { NoteDoc } from "./bindings/NoteDoc";
+import type { NoteFile } from "./bindings/NoteFile";
+import type { NoteFolder } from "./bindings/NoteFolder";
+import type { NoteFormat } from "./bindings/NoteFormat";
+import type { NoteGraph } from "./bindings/NoteGraph";
+import type { NoteGraphOptions } from "./bindings/NoteGraphOptions";
+import type { NoteItemRef } from "./bindings/NoteItemRef";
+import type { NoteLinks } from "./bindings/NoteLinks";
+import type { NoteMatches } from "./bindings/NoteMatches";
+import type { NoteMeta } from "./bindings/NoteMeta";
+import type { NoteProperty } from "./bindings/NoteProperty";
+import type { NoteSaved } from "./bindings/NoteSaved";
+import type { NotesChanged } from "./bindings/NotesChanged";
+import type { NotesTree } from "./bindings/NotesTree";
+import type { NoteTag } from "./bindings/NoteTag";
+import type { NoteTarget } from "./bindings/NoteTarget";
+import type { NoteVersion } from "./bindings/NoteVersion";
+import type { ObsidianImport } from "./bindings/ObsidianImport";
+import type { ObsidianPreview } from "./bindings/ObsidianPreview";
+import type { ObsidianReport } from "./bindings/ObsidianReport";
+import type { ObsidianVault } from "./bindings/ObsidianVault";
 import type { OAuthService } from "./bindings/OAuthService";
 import type { OverwritePolicy } from "./bindings/OverwritePolicy";
 import type { PasswordOptions } from "./bindings/PasswordOptions";
@@ -85,6 +109,8 @@ export interface AppEvents {
   "ssh:auth-prompt": { requestId: string; prompt: AuthPrompt };
   "forwards:changed": ActiveForward[];
   "sync:status": SyncStatus;
+  /** Already in the index. With every field empty, reload everything. */
+  "notes:changed": NotesChanged;
   /** File open in an external editor: uploaded, or changed on the server in the meantime. */
   "files:external-edit": { file: FileRef; status: "uploaded" | "remoteChanged" | "failed"; message: string | null };
 }
@@ -319,6 +345,75 @@ export const dbRestore = (
   opId: string,
   onProgress: (p: JobProgress) => void,
 ) => invoke<void>("db_restore", { connectionId, path, confirmation, opId, channel: channel(onProgress) });
+
+// Notes
+export const notebookList = () => invoke<Notebook[]>("notebook_list");
+/** An empty id creates. */
+export const notebookSave = (value: Notebook) => invoke<Notebook>("notebook_save", { value });
+/** Permanent, with everything in it. */
+export const notebookDelete = (id: string) => invoke<void>("notebook_delete", { id });
+export const notesTree = (notebookId: string) => invoke<NotesTree>("notes_tree", { notebookId });
+export const noteGet = (id: string) => invoke<NoteDoc>("note_get", { id });
+/** A name already in use in the folder gets a number. */
+export const noteCreate = (notebookId: string, folderId: string | null, name: string, format: NoteFormat, body: string) =>
+  invoke<NoteDoc>("note_create", { notebookId, folderId, name, format, body });
+/** Fails with `remoteChanged` if the text is no longer that of `revision`. */
+export const noteSave = (id: string, body: string, revision: string) => invoke<NoteSaved>("note_save", { id, body, revision });
+/** Creates the missing folders of a path such as `Daily/2026`. `null` is the root. */
+export const noteFolderEnsure = (notebookId: string, path: string) => invoke<NoteFolder | null>("note_folder_ensure", { notebookId, path });
+/** Returns how many notes had links rewritten. */
+export const notesRename = (item: NoteItemRef, name: string, updateLinks: boolean) => invoke<number>("notes_rename", { item, name, updateLinks });
+export const notesMove = (items: NoteItemRef[], folderId: string | null) => invoke<number>("notes_move", { items, folderId });
+export const notesTrash = (items: NoteItemRef[]) => invoke<void>("notes_trash", { items });
+/** To `folderId`; with `null`, to where each one was, or to the root if that folder is gone. */
+export const notesRestore = (items: NoteItemRef[], folderId: string | null = null) => invoke<void>("notes_restore", { items, folderId });
+/** Permanently deletes items of the trash. */
+export const notesPurge = (items: NoteItemRef[]) => invoke<void>("notes_purge", { items });
+export const noteLinks = (id: string) => invoke<NoteLinks>("note_links", { id });
+/** Mentions of the name or of an alias that are not links. */
+export const noteUnlinked = (id: string) => invoke<NoteMatches[]>("note_unlinked", { id });
+export const noteAnchors = (id: string) => invoke<NoteAnchors>("note_anchors", { id });
+/** Targets as `path#subpath`, without the alias. One answer per target. */
+export const notesResolve = (notebookId: string, from: string | null, targets: string[]) =>
+  invoke<(NoteTarget | null)[]>("notes_resolve", { notebookId, from, targets });
+/** Shortest text for a `[[link]]` to the item. */
+export const notesLinkText = (from: string | null, item: NoteItemRef) => invoke<string>("notes_link_text", { from, item });
+export const notesTags = (notebookId: string) => invoke<NoteTag[]>("notes_tags", { notebookId });
+export const notesProperties = (notebookId: string) => invoke<NoteProperty[]>("notes_properties", { notebookId });
+export const notesPropertyValues = (notebookId: string, name: string) => invoke<string[]>("notes_property_values", { notebookId, name });
+/** Obsidian's search syntax. `null` searches every notebook. */
+export const notesSearch = (notebookId: string | null, query: string, limit: number) =>
+  invoke<NoteMatches[]>("notes_search", { notebookId, query, limit });
+export const notesGraph = (notebookId: string, options: NoteGraphOptions) => invoke<NoteGraph>("notes_graph", { notebookId, options });
+/** Notes with a `hostdeck://host/<id>` or `hostdeck://database/<id>` link. */
+export const notesForEntity = (kind: "host" | "database", id: string) => invoke<NoteMeta[]>("notes_for_entity", { kind, id });
+/** `source` is the YAML of the base; `view` null is the first; `context` is the note that shows it. */
+export const notesBaseQuery = (notebookId: string, source: string, view: string | null, context: string | null) =>
+  invoke<BaseResult>("notes_base_query", { notebookId, source, view, context, offsetMinutes: -new Date().getTimezoneOffset() });
+export const noteFileAdd = (notebookId: string, folderId: string | null, name: string, data: Uint8Array) =>
+  invoke<NoteFile>("note_file_add", data, {
+    headers: { "x-notebook": encodeURIComponent(notebookId), "x-name": encodeURIComponent(name), ...(folderId ? { "x-folder": encodeURIComponent(folderId) } : {}) },
+  });
+/** Attaches a file from the disk. */
+export const noteFileAddPath = (notebookId: string, folderId: string | null, path: string) =>
+  invoke<NoteFile>("note_file_add_path", { notebookId, folderId, path });
+/** `notFound` with detail `contentPending` when the content has not been synced yet. */
+export const noteFileRead = (id: string) => invoke<ArrayBuffer>("note_file_read", { id });
+/** Writes a decrypted copy to the disk. */
+export const noteFileExport = (id: string, path: string) => invoke<void>("note_file_export", { id, path });
+export const noteVersions = (id: string) => invoke<NoteVersion[]>("note_versions", { id });
+export const noteVersion = (versionId: string) => invoke<string>("note_version", { versionId });
+/** Keeps the current text in the history, before replacing it. */
+export const noteVersionKeep = (id: string) => invoke<void>("note_version_keep", { id });
+/** Vaults registered in the Obsidian of this computer. */
+export const obsidianVaults = () => invoke<ObsidianVault[]>("obsidian_vaults");
+export const obsidianPreview = (path: string, notebookId: string | null, opId: string) =>
+  invoke<ObsidianPreview>("obsidian_preview", { path, notebookId, opId });
+export const obsidianImport = (options: ObsidianImport, opId: string, onProgress: (p: JobProgress) => void) =>
+  invoke<ObsidianReport>("obsidian_import", { options, opId, channel: channel(onProgress) });
+/** To a new or empty folder, which Obsidian can open. */
+export const notesExport = (notebookId: string, path: string, opId: string, onProgress: (p: JobProgress) => void) =>
+  invoke<ObsidianReport>("notes_export", { notebookId, path, opId, channel: channel(onProgress) });
 
 // Sync
 export const syncStatus = () => invoke<SyncStatus>("sync_status");

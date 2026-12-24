@@ -1,3 +1,4 @@
+import notes from "./notes/index.en";
 import type { Messages } from "./index";
 
 export default {
@@ -10,6 +11,7 @@ export default {
     selectAll: "Select all", tags: "Tags", unfavorite: "Remove from favorites",
   },
   nav: { label: "Navigation", deck: "Deck", terminals: "Terminal", tunnels: "Tunnels", snippets: "Snippets", credentials: "Keys", identities: "Identities", sync: "Sync", settings: "Preferences" },
+  notes,
   actions: {
     terminalSnippets: "Snippets in the terminal", terminalHistory: "Command history in the terminal",
     palette: "Command palette", toggleSidebar: "Show or hide sidebar", focusSearch: "Search hosts and databases", openDeck: "Go to deck",
@@ -17,6 +19,8 @@ export default {
     nextTab: "Next tab", previousTab: "Previous tab", paneLeft: "Focus pane on the left", paneRight: "Focus pane on the right", paneUp: "Focus pane above",
     paneDown: "Focus pane below", find: "Find in pane", toggleTransfers: "Show or hide transfers", openSettings: "Open preferences",
     terminals: "Go to Terminal", reopenTab: "Reopen closed tab", blockPrevious: "Previous command in the terminal", blockNext: "Next command in the terminal", copyOutput: "Copy the output of the command", bookmarkBlock: "Bookmark the command", toggleInput: "Input editor in the terminal", syncInput: "Type in every terminal of the tab",
+    newNote: "New note", quickNote: "Search notes by name", dailyNote: "Today's daily note", noteGraph: "Notes graph", toggleNoteMode: "Switch note between editing and reading",
+    toggleInspector: "Show or hide note details", searchNotes: "Search the text of the notes",
     lock: "Lock vault", goTo: "Go to {name}",
   },
   colors: { none: "No color", slate: "Slate", blue: "Blue", cyan: "Cyan", green: "Green", olive: "Olive", pink: "Pink", indigo: "Indigo" },
@@ -152,7 +156,7 @@ export default {
   tabs: { label: "Tabs", new: "New tab", close: "Close tab", closeNamed: "Close {name}", closeOthers: "Close other tabs", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down", resize: "Resize panes", done: "A command finished", failed: "A command failed" },
   palette: {
     placeholder: "Search hosts, databases, keys, snippets and actions", nothing: "Nothing for “{text}”.",
-    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action" },
+    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note" },
   },
   workspaces: {
     title: "Workspaces", body: "Keep the current set of tabs and panes to come back to later.", saveCurrent: "Save current tabs", namePlaceholder: "Workspace name", nothingOpen: "Open a terminal, files or a database to have something to save.",
@@ -193,7 +197,7 @@ export default {
     externalUploaded: "{name} uploaded to the server", externalRemoteChanged: "{name} changed on the server and wasn't uploaded", externalFailed: "{name} wasn't uploaded", externalAction: "Your local copy is still in the external editor. Open the file again to compare.", externalOverwrite: "Replace on server",
   },
   cm: { Find: "Find", Replace: "Replace", next: "next", previous: "previous", all: "all", match_case: "match case", regexp: "regex", by_word: "whole word", replace: "replace", replace_all: "replace all", close: "close", Go_to_line: "Go to line", go: "go" },
-  runSql: { menu: "Run on a database", title: "Run {name}", body: "Choose where to run it. Dangerous statements still ask for confirmation.", open: "Just open", run: "Open and run" },
+  runSql: { text: "Commands to run", menu: "Run on a database", title: "Run {name}", body: "Choose where to run it. Dangerous statements still ask for confirmation.", open: "Just open", run: "Open and run" },
   db: {
     new: "New database", edit: "Edit database", driverLabel: "Type", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite", sqlserver: "SQL Server", oracle: "Oracle", clickhouse: "ClickHouse", mongodb: "MongoDB", redis: "Redis" }, file: "Database file", connectBy: "Connect through", direct: "Direct connection", tunnelHint: "The address below is seen from the server. The tunnel opens by itself.",
     database: "Initial database", service: "Service name", number: "Database number", numberInvalid: "Use a number, such as 0", mongoHint: "Also accepts mongodb:// and mongodb+srv:// addresses.", tlsLabel: "TLS", tls: { disabled: "Off", preferred: "Prefer", required: "Require, without checking the certificate", verifyCa: "Require and check the authority", verifyFull: "Require and check authority and name" },

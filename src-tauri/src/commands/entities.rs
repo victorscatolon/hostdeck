@@ -9,7 +9,12 @@ use std::time::Duration;
 fn editable(kind: &str) -> Result<EntityKind> {
     use EntityKind as K;
     match EntityKind::parse(kind) {
-        Some(k) if !matches!(k, K::Secret | K::KnownHost | K::SyncConfig | K::Setting) => Ok(k),
+        Some(k)
+            if !k.is_note()
+                && !matches!(k, K::Secret | K::KnownHost | K::SyncConfig | K::Setting) =>
+        {
+            Ok(k)
+        }
         _ => Err(Error::invalid(format!("kind not allowed: {kind}"))),
     }
 }

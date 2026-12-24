@@ -1,0 +1,68 @@
+{
+  "aliases": [
+    "First",
+    "Second one"
+  ],
+  "blocks": [],
+  "headings": [
+    {
+      "level": 1,
+      "line": 18,
+      "text": "Body"
+    },
+    {
+      "level": 2,
+      "line": 23,
+      "text": "tags: not properties"
+    }
+  ],
+  "links": [
+    {
+      "embed": false,
+      "line": 20,
+      "raw": "[[Body link]]",
+      "target": "Body link"
+    }
+  ],
+  "propertyLinks": [
+    {
+      "embed": false,
+      "line": 9,
+      "raw": "[[Parent]]",
+      "target": "Parent"
+    },
+    {
+      "embed": false,
+      "line": 11,
+      "raw": "[[Folder/Child#Sec|alias]]",
+      "target": "Folder/Child#Sec"
+    },
+    {
+      "embed": false,
+      "line": 12,
+      "raw": "[[It''s here]]",
+      "target": "It's here"
+    },
+    {
+      "embed": false,
+      "line": 14,
+      "raw": "[[Bare]]",
+      "target": "Bare"
+    },
+    {
+      "embed": false,
+      "line": 16,
+      "raw": "[[Inside]]",
+      "target": "Inside"
+    }
+  ],
+  "propertyTags": [
+    "project",
+    "hash",
+    "nested/tag"
+  ],
+  "tags": [
+    "body"
+  ],
+  "tasks": []
+}

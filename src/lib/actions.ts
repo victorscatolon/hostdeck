@@ -6,6 +6,7 @@ import {
   Copy,
   Database,
   Folder,
+  NotebookText,
   Pencil,
   Plus,
   SquareTerminal,
@@ -187,6 +188,7 @@ export function hostMenu(host: Host): MenuItem[] {
     { label: t("host.files"), icon: Folder, run: () => openFiles(host.id) },
     ...dbs.map((d) => ({ label: d.name, icon: Database, run: () => openDatabase(d.id) })),
     ...(ssh ? [{ label: t("host.addDatabase"), icon: Plus, run: () => newDbForHost(host) }] : []),
+    { label: t("notes.shell.title"), icon: NotebookText, run: () => ui.open("entityNotes", { kind: "host", entity: host }) },
     { separator: true },
     { label: t("common.edit"), icon: Pencil, run: () => ui.open("host", { value: host }) },
     {
@@ -219,6 +221,7 @@ export function databaseMenu(db: DbConnection): MenuItem[] {
   return [
     { label: t("db.open"), icon: Database, run: () => openDatabase(db.id) },
     { label: t("db.openBeside"), icon: Columns2, disabled: !canSplit(), run: () => openDatabase(db.id, "row") },
+    { label: t("notes.shell.title"), icon: NotebookText, run: () => ui.open("entityNotes", { kind: "database", entity: db }) },
     ...(ENGINES[db.driver].dump
       ? [
           { separator: true },

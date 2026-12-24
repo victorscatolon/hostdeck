@@ -9,7 +9,7 @@ import { saveWithSecrets, secretDraft } from "@/lib/secrets";
 import { restoreSession } from "@/lib/session-restore";
 import { TerminalSession } from "@/lib/terminal-session";
 import { useEntities } from "@/stores/entities";
-import { useKeymap } from "@/stores/keymap";
+import { ACTIONS, defaultCombo, useKeymap } from "@/stores/keymap";
 import { usePrefs } from "@/stores/prefs";
 import { DECK_TAB, useTabs } from "@/stores/tabs";
 import { useTerminals } from "@/stores/terminals";
@@ -139,6 +139,23 @@ describe("preferences and shortcuts", () => {
     expect(keymap.conflictOf("lock")).toBe("palette");
     await keymap.assign("lock", "Mod+Shift+X");
     expect(sent("keymap_set").at(-1)).toEqual({ value: {} });
+  });
+  it("a default never wins over a combo the user assigned", async () => {
+    const keymap = useKeymap();
+    // One action on each side of the other in the list.
+    for (const [mine, theirs] of [["palette", "lock"], ["lock", "palette"]] as const) {
+      await keymap.reset();
+      const combo = keymap.combos[theirs];
+      await keymap.assign(mine, combo);
+      expect(keymap.actionFor.get(combo)).toBe(mine);
+    }
+  });
+});
+
+describe("default shortcuts", () => {
+  it("are not repeated", () => {
+    const combos = ACTIONS.map(defaultCombo).filter(Boolean);
+    expect(combos.filter((c, i) => combos.indexOf(c) !== i)).toEqual([]);
   });
 });
 

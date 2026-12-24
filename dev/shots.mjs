@@ -33,6 +33,21 @@ const database = async (p, sql = "SELECT * FROM public.orders;") => {
   await p.locator("canvas").first().waitFor();
 };
 
+const notebook = async (p) => {
+  await rail(p, "Notes");
+  await p.getByRole("treeitem", { name: "Welcome", exact: true }).waitFor();
+};
+const note = async (p, name) => {
+  await notebook(p);
+  await p.keyboard.press("Control+Shift+O");
+  const dialog = p.getByRole("dialog");
+  await dialog.locator("input").first().fill(name);
+  await dialog.getByRole("option", { name }).first().waitFor();
+  await p.keyboard.press("Enter");
+  await dialog.waitFor({ state: "detached" });
+  await p.waitForTimeout(600);
+};
+
 const openDb = async (p, name) => {
   await p.locator("aside").getByText(name, { exact: true }).dblclick();
   await p.locator(".cm-content").first().waitFor();
@@ -103,6 +118,40 @@ const scenes = [
     await p.keyboard.press("Control+A");
     await p.keyboard.type("SELECT * FROM broken;");
     await p.keyboard.press("Control+Enter");
+  }],
+  ["notes-dark", "dark", 1440, 900, "", (p) => note(p, "Database primary")],
+  ["notes-light", "light", 1440, 900, "", (p) => note(p, "Web servers")],
+  ["notes-reading", "light", 1280, 900, "", async (p) => {
+    await note(p, "Markdown examples");
+    await p.locator(".cm-content").first().waitFor();
+    await p.keyboard.press("Control+Shift+R");
+  }],
+  ["notes-canvas", "dark", 1440, 900, "", (p) => note(p, "Infrastructure map")],
+  ["notes-graph", "dark", 1280, 800, "", async (p) => {
+    await notebook(p);
+    await p.keyboard.press("Control+Alt+G");
+    await p.waitForTimeout(1500);
+  }],
+  ["notes-base", "light", 1280, 800, "", async (p) => {
+    await notebook(p);
+    await p.getByRole("treeitem", { name: "Runbooks", exact: true }).last().click();
+  }],
+  ["notes-search", "dark", 1280, 800, "", async (p) => {
+    await notebook(p);
+    await p.keyboard.press("Control+Shift+P");
+    await p.getByRole("textbox", { name: "Search in the notes" }).fill("tag:runbook nginx");
+  }],
+  ["notes-pt", "light", 1280, 800, "locale=pt-BR", async (p) => {
+    await rail(p, "Notas");
+    await p.getByRole("treeitem", { name: "Welcome", exact: true }).click();
+  }],
+  ["notes-empty", "light", 1280, 800, "empty", (p) => rail(p, "Notes")],
+  ["notes-import", "light", 1280, 900, "", async (p) => {
+    await notebook(p);
+    await p.getByRole("button", { name: "Notebook: Infrastructure" }).click();
+    await p.getByRole("menuitem", { name: "Import from Obsidian" }).click();
+    await p.getByRole("dialog").getByLabel("Vault", { exact: true }).click();
+    await p.getByRole("option", { name: /Work vault/ }).click();
   }],
   ["tunnels", "dark", 1280, 800, "", (p) => rail(p, /tunnels/i)],
   ["snippets", "light", 1280, 800, "", (p) => rail(p, /snippets/i)],

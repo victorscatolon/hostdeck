@@ -1,0 +1,15 @@
+{
+	"nodes":[
+		{"id":"group-prod","type":"group","x":-60,"y":-80,"width":860,"height":460,"color":"4","label":"Production"},
+		{"id":"node-web","type":"file","file":"Web servers.md","x":0,"y":0,"width":320,"height":300},
+		{"id":"node-db","type":"file","file":"Database primary.md","x":440,"y":0,"width":320,"height":300,"color":"5"},
+		{"id":"node-bastion","type":"text","text":"## Entry\nEverything goes through the [[Bastion]].","x":-460,"y":40,"width":280,"height":160,"color":"1"},
+		{"id":"node-monitoring","type":"file","file":"Monitoring.md","subpath":"#Alerts","x":200,"y":480,"width":320,"height":240},
+		{"id":"node-docs","type":"link","url":"https://nginx.org/en/docs/","x":-460,"y":480,"width":280,"height":120}
+	],
+	"edges":[
+		{"id":"edge-1","fromNode":"node-bastion","fromSide":"right","toNode":"node-web","toSide":"left","label":"SSH"},
+		{"id":"edge-2","fromNode":"node-web","fromSide":"right","toNode":"node-db","toSide":"left","color":"3","label":"5432"},
+		{"id":"edge-3","fromNode":"node-monitoring","fromSide":"top","toNode":"node-web","toSide":"bottom"}
+	]
+}

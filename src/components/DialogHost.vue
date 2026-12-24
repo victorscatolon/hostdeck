@@ -32,6 +32,13 @@ const DIALOGS: Record<DialogName, Component> = {
   dumpRestore: defineAsyncComponent(() => import("@/dialogs/DumpRestoreDialog.vue")),
   workspaces: defineAsyncComponent(() => import("@/dialogs/WorkspacesDialog.vue")),
   update: defineAsyncComponent(() => import("@/dialogs/UpdateDialog.vue")),
+  obsidianImport: defineAsyncComponent(() => import("@/dialogs/notes/ObsidianImportDialog.vue")),
+  notesExport: defineAsyncComponent(() => import("@/dialogs/notes/NotesExportDialog.vue")),
+  notesPick: defineAsyncComponent(() => import("@/dialogs/notes/PickDialog.vue")),
+  noteLinksUpdate: defineAsyncComponent(() => import("@/dialogs/notes/LinksUpdateDialog.vue")),
+  noteHistory: defineAsyncComponent(() => import("@/dialogs/notes/HistoryDialog.vue")),
+  entityNotes: defineAsyncComponent(() => import("@/dialogs/notes/EntityNotesDialog.vue")),
+  notebook: defineAsyncComponent(() => import("@/dialogs/notes/NotebookDialog.vue")),
 };
 </script>
 <template>

@@ -6,15 +6,18 @@ import { globalShortcutSet } from "./ipc/commands";
 import { displayCombo } from "./lib/combo";
 import { toAppError } from "./lib/errors";
 import { bindCoreEvents } from "./lib/events";
+import { mayLeaveApp } from "./lib/notes/actions";
+import { lockNoteDocs, unlockNoteDocs } from "./lib/notes/doc";
+import { forgetNotes } from "./lib/notes/lock";
 import { followSession, restoreSession, saveSession } from "./lib/session-restore";
 import { guardClose } from "./lib/window";
 import { useConnections } from "./stores/connections";
 import { useEntities } from "./stores/entities";
 import { useForwards } from "./stores/forwards";
 import { useKeymap } from "./stores/keymap";
+import { useNotes } from "./stores/notes";
 import { usePrefs } from "./stores/prefs";
 import { useSync } from "./stores/sync";
-import { useTabs } from "./stores/tabs";
 import { useTerminals } from "./stores/terminals";
 import { useTransfers } from "./stores/transfers";
 import { useUi } from "./stores/ui";
@@ -37,6 +40,7 @@ async function start() {
   const results = await Promise.allSettled([
     entities.loadAll(),
     prefs.load(),
+    useNotes().load(),
     useKeymap().load(),
     useConnections().load(),
     useForwards().load(),
@@ -55,9 +59,13 @@ async function start() {
   void useUpdates().start().catch(ui.fail);
 }
 watch(() => vault.ready, (ready) => ready && void start(), { immediate: true });
+// Synchronous, so that the texts are forgotten before the panes that show them unmount.
 watch(() => vault.ready, (ready) => {
-  if (!ready) ui.paletteOpen = false;
-});
+  if (ready) return unlockNoteDocs();
+  lockNoteDocs();
+  forgetNotes();
+  ui.paletteOpen = false;
+}, { flush: "sync" });
 
 watch(
   () => (started.value ? prefs.value.globalShortcut : null),
@@ -82,8 +90,7 @@ onMounted(async () => {
   addEventListener("drop", noDrop);
   off = await bindCoreEvents();
   await guardClose(async () => {
-    if (!vault.ready) return true;
-    if (!(await useTabs().mayCloseAll())) return false;
+    if (!(await mayLeaveApp())) return false;
     // A failure here must not keep the window open.
     await saveSession().catch(() => undefined);
     return true;

@@ -138,6 +138,16 @@ node dev/e2e.mjs target/release/hostdeck.exe ^local   # only the local terminals
 It uses a disposable data folder. `KEEP=1` leaves the app open at the end and `TRACE=file.json` records the grid scrolling, to
 open in Perfetto. CI does not run it. Never distribute that build.
 
+`dev/e2e-notes.mjs` does the same for the notes and needs no service. It imports a small vault that it creates, edits, locks,
+syncs two devices through a folder and restores a backup:
+
+```
+pnpm tauri build --no-bundle --config dev/e2e-notes.conf.json
+node dev/e2e-notes.mjs target/release/hostdeck.exe
+```
+
+Its build has its own identifier, so it can run with the installed app open. `SHOTS_DIR=folder` saves a picture of each step.
+
 ## Conventions
 
 **Rust**

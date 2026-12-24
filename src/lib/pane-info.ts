@@ -1,9 +1,10 @@
-import { ArrowLeftRight, Database, FileText, Folder, KeyRound, KeySquare, LayoutGrid, Network, RefreshCw, ScrollText, Settings, SquareTerminal } from "@lucide/vue";
+import { ArrowLeftRight, Database, FileText, Folder, KeyRound, KeySquare, LayoutGrid, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { t } from "@/i18n";
 import type { Environment } from "@/ipc/bindings/Environment";
 import type { FileSide } from "@/ipc/bindings/FileSide";
 import { useEntities } from "@/stores/entities";
+import { useNotes } from "@/stores/notes";
 import { useTerminals } from "@/stores/terminals";
 import { hostAddress } from "./host";
 import type { PaneSpec } from "./layout";
@@ -20,6 +21,7 @@ export interface PaneInfo {
 export const sideName = (side: FileSide) =>
   side.type === "local" ? t("files.local") : (useEntities().hostById.get(side.hostId)?.name ?? t("host.missing"));
 
+const NOTE_ICONS = { markdown: NotebookText, canvas: Shapes, base: Table2 };
 const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, tunnels: Network, snippets: ScrollText, credentials: KeySquare, identities: KeyRound, sync: RefreshCw, settings: Settings };
 
 /** With the id of the pane, a local terminal shows the folder it is in. */
@@ -59,6 +61,17 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
       const { side, path } = pane.file;
       const hostId = side.type === "remote" ? side.hostId : null;
       return { icon: FileText, title: baseName(path), subtitle: `${sideName(side)}:${path}`, env: entities.hostEnv(hostId), hostId };
+    }
+    case "note": {
+      const note = useNotes().noteById.get(pane.noteId);
+      const folder = note?.path.split("/").slice(0, -1).join(" / ") ?? "";
+      return { ...base, icon: note ? NOTE_ICONS[note.format] : FileText, title: note?.name ?? (useNotes().loaded ? t("notes.shell.missing") : ""), subtitle: folder };
+    }
+    case "noteGraph":
+      return { ...base, icon: Waypoints, title: t("notes.shell.graph"), subtitle: (pane.noteId && useNotes().noteById.get(pane.noteId)?.name) ?? "" };
+    case "noteFile": {
+      const file = useNotes().fileById.get(pane.fileId);
+      return { ...base, icon: Paperclip, title: file?.name ?? t("notes.shell.missing") };
     }
     case "database": {
       const db = entities.dbById.get(pane.connectionId);

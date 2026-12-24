@@ -12,6 +12,7 @@
     "core:window:allow-set-theme",
     "core:window:allow-request-user-attention",
     "core:app:allow-version",
+    "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text",
     "dialog:allow-open",
     "dialog:allow-save",
@@ -19,6 +20,6 @@
     "updater:allow-download",
     "updater:allow-install",
     "process:allow-restart",
-    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://*" }, { "url": "http://*" }] }
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://*" }, { "url": "http://*" }, { "url": "mailto:*" }] }
   ]
 }

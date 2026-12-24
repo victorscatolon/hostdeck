@@ -24,7 +24,8 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/transfer` | Local, SFTP and FTP/FTPS files, transfer queue, folder comparison, external editing | core |
 | `crates/db` | MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, ClickHouse, MongoDB and Redis: sessions, SQL analysis, editing, export, import, dump | core |
 | `crates/sync` | Sync engine, scheduler, storage providers, OAuth, backup file | core, vault, store |
-| `crates/import` | Reads WinSCP sessions, DBeaver connections, `.env` files and Bitwarden and 1Password exports into the store | core, vault, store |
+| `crates/import` | Reads WinSCP sessions, DBeaver connections, `.env` files, Bitwarden and 1Password exports and Obsidian vaults into the store; writes a notebook to a folder | core, vault, store, notes |
+| `crates/notes` | Notes: in-memory index, links and renaming, search, graph, bases and canvas | core, store |
 | `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
 | `src` | Vue interface | the IPC contract |
 | `dev` | IPC simulator and browser tests, outside the production bundle | `src` |
@@ -89,10 +90,18 @@ always travel as text, so that `BIGINT` and `DECIMAL` keep their precision. See 
 [0040](decisions/0040-session-and-connections.md), [0041](decisions/0041-suspended-pages.md) and
 [0042](decisions/0042-values-as-text.md).
 
+**Notes.** A note is a record like the others, with the original text in it. Unlocking builds an index in the background
+(names, links, tags, properties and text), which stays only in memory. The editor holds the open text and saves it after a
+pause, telling the core which revision it started from; if the note changed meanwhile, on this device or through sync, the
+editor merges both and asks only when they touch the same lines. Changes go out as `notes:changed`, with the ids affected.
+Attachments are encrypted apart from the records, in parts, and the WebView receives them as bytes. See ADRs
+[0070](decisions/0070-notes-in-the-vault.md), [0071](decisions/0071-attachments-outside-the-records.md) and
+[0072](decisions/0072-markdown-in-the-editor-and-the-core.md).
+
 **Sync.** The scheduler runs on startup, on unlocking, a few seconds after a change, at an interval and on request. The engine
 receives, merges and sends through a `SyncProvider`. See [sync-protocol.md](sync-protocol.md).
 
-**Locking.** Locking the vault wipes the data key and hides the interface, but does not close open terminals, database
+**Locking.** Locking the vault wipes the data key, drops the index of the notes and hides the interface, but does not close open terminals, database
 sessions or transfers. See [security.md](security.md#limitations).
 
 ## Where to add things
@@ -117,6 +126,10 @@ field: use `#[serde(default)]`, on the struct or on the field. Records from othe
 **A database.** Extend `DbDriver` and implement the `Driver` and `Conn` traits in `crates/db/src/driver/`. Say how its scripts
 are split in `lexer.rs` and which commands are dangerous in `analyze.rs`. In the interface, add it to `src/lib/engines.ts`,
 `query-language.ts` and `brands.ts`. See [ADR 0063](decisions/0063-more-database-engines.md).
+
+**Markdown syntax for notes.** The editor and the reading view use the Lezer extensions in `src/lib/notes/markdown/`; the
+index uses `crates/notes/src/parse.rs`. Add a case to `crates/notes/tests/fixtures/`, which both sides test against. A block
+with its own component goes in `src/lib/notes/markdown/blocks.ts`.
 
 **A sync provider.** Implement `SyncProvider` (create, read, list, delete) in `crates/sync/src/provider/`, add a variant to
 `SyncProviderConfig` and to `SavedSyncConfig` in `crates/store`, and a form in `src/components/SyncProviderForm.vue`. Never

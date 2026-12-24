@@ -60,6 +60,13 @@ pub(crate) enum Part {
     Info(u64),
     /// The given stream was removed by this one.
     Removed(String),
+    /// Piece of the content of an attachment. Its bytes are not JSON nor compressed.
+    Blob {
+        /// 32 digits: the content id in the record of the attachment.
+        id: String,
+        index: u32,
+        total: u32,
+    },
 }
 
 impl std::fmt::Display for Name {
@@ -82,6 +89,9 @@ impl std::fmt::Display for Name {
                     } => write!(f, "s-{seq:012}-{id}-{index:05}-{total:05}"),
                     Part::Info(n) => write!(f, "i-{n:012}"),
                     Part::Removed(target) => write!(f, "r-{target}"),
+                    Part::Blob { id, index, total } => {
+                        write!(f, "b-{id}-{index:05}-{total:05}")
+                    }
                 }
             }
         }
@@ -92,9 +102,10 @@ impl Name {
     /// `None` for foreign files and for object types this version does not know.
     pub(crate) fn parse(name: &str) -> Option<Self> {
         let parts: Vec<&str> = name.split('-').collect();
-        let id = |s: &str| {
-            (s.len() == 16 && s.bytes().all(|b| b.is_ascii_hexdigit())).then(|| s.to_owned())
+        let hex = |s: &str, len: usize| {
+            (s.len() == len && s.bytes().all(|b| b.is_ascii_hexdigit())).then(|| s.to_owned())
         };
+        let id = |s: &str| hex(s, 16);
         let parsed = match parts.as_slice() {
             ["meta", generation, i] => Self::Meta {
                 generation: generation.parse().ok()?,
@@ -113,6 +124,17 @@ impl Name {
                     },
                     ["i", n] => Part::Info(n.parse().ok()?),
                     ["r", target] => Part::Removed(id(target)?),
+                    ["b", i, index, total] => {
+                        let (index, total) = (index.parse().ok()?, total.parse().ok()?);
+                        if index >= total {
+                            return None;
+                        }
+                        Part::Blob {
+                            id: hex(i, 32)?,
+                            index,
+                            total,
+                        }
+                    }
                     _ => return None,
                 },
             },
@@ -144,13 +166,27 @@ fn object_aad(header: &[u8], name: &str) -> Vec<u8> {
 
 /// The name goes in as authenticated data: the provider cannot swap one object for another.
 pub(crate) fn seal<T: Serialize>(key: &SymmetricKey, name: &str, value: &T) -> Result<Vec<u8>> {
-    let header = [MAGIC[0], MAGIC[1], MAGIC[2], FORMAT, 1];
     let plain = Zeroizing::new(serde_json::to_vec(value)?);
-    let sealed = key.seal(&object_aad(&header, name), &deflate(&plain)?)?;
+    seal_bytes(key, name, &deflate(&plain)?)
+}
+
+/// For the pieces of attachments; everything else goes through [`seal`].
+pub(crate) fn seal_bytes(key: &SymmetricKey, name: &str, plain: &[u8]) -> Result<Vec<u8>> {
+    let header = [MAGIC[0], MAGIC[1], MAGIC[2], FORMAT, 1];
+    let sealed = key.seal(&object_aad(&header, name), plain)?;
     Ok([&header[..], &sealed].concat())
 }
 
 pub(crate) fn open<T: DeserializeOwned>(key: &SymmetricKey, name: &str, data: &[u8]) -> Result<T> {
+    serde_json::from_slice(&inflate(&open_bytes(key, name, data)?)?)
+        .map_err(|_| corrupted("content"))
+}
+
+pub(crate) fn open_bytes(
+    key: &SymmetricKey,
+    name: &str,
+    data: &[u8],
+) -> Result<Zeroizing<Vec<u8>>> {
     if data.len() < HEADER_LEN || !data.starts_with(MAGIC) {
         return Err(corrupted("header"));
     }
@@ -158,10 +194,8 @@ pub(crate) fn open<T: DeserializeOwned>(key: &SymmetricKey, name: &str, data: &[
     if header[4] > READER {
         return Err(newer());
     }
-    let plain = key
-        .open(&object_aad(header, name), sealed)
-        .map_err(|_| corrupted("authentication"))?;
-    serde_json::from_slice(&inflate(&plain)?).map_err(|_| corrupted("content"))
+    key.open(&object_aad(header, name), sealed)
+        .map_err(|_| corrupted("authentication"))
 }
 
 /// Content of a log item or of a snapshot part.
@@ -295,6 +329,11 @@ mod tests {
             }),
             object(Part::Info(1)),
             object(Part::Removed("0123456789abcdef".into())),
+            object(Part::Blob {
+                id: "0123456789abcdef0123456789abcdef".into(),
+                index: 1,
+                total: 2,
+            }),
         ] {
             assert_eq!(Name::parse(&name.to_string()), Some(name));
         }
@@ -304,6 +343,8 @@ mod tests {
             "meta-1-0011223344556677",
             "00112233445566aa-ffeeddccbbaa9988-l-7",
             "00112233445566aa-ffeeddccbbaa9988-z-000000000007",
+            "00112233445566aa-ffeeddccbbaa9988-b-0123456789abcdef-00000-00001",
+            "00112233445566aa-ffeeddccbbaa9988-b-0123456789abcdef0123456789abcdef-00002-00002",
         ] {
             assert_eq!(Name::parse(bad), None, "{bad}");
         }
@@ -334,6 +375,20 @@ mod tests {
             open::<String>(&key, "a", &newer).unwrap_err().code,
             ErrorCode::NewerFormat
         );
+    }
+
+    /// What a version without attachments relies on: a type letter it does not know, and a header
+    /// it would accept.
+    #[test]
+    fn attachments_do_not_raise_the_minimum_reader() {
+        let key = SymmetricKey::random().unwrap();
+        let name =
+            "00112233445566aa-ffeeddccbbaa9988-b-0123456789abcdef0123456789abcdef-00000-00001";
+        assert!(!["l", "s", "i", "r"].contains(&name.split('-').nth(2).unwrap()));
+        let data = seal_bytes(&key, name, b"\x00\xff").unwrap();
+        assert_eq!(&data[..5], b"HDK\x01\x01");
+        assert_eq!(&open_bytes(&key, name, &data).unwrap()[..], b"\x00\xff");
+        assert!(open_bytes(&key, "other", &data).is_err());
     }
 
     #[test]
