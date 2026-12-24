@@ -25,10 +25,12 @@ pub enum EntityKind {
     KnownHost,
     /// Local: configuration (with credentials) of the sync provider.
     SyncConfig,
+    /// Token, API key or password kept on its own, not tied to a host.
+    Credential,
 }
 
 impl EntityKind {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Group,
         Self::Host,
         Self::Identity,
@@ -41,6 +43,7 @@ impl EntityKind {
         Self::Workspace,
         Self::KnownHost,
         Self::SyncConfig,
+        Self::Credential,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -57,6 +60,7 @@ impl EntityKind {
             Self::Workspace => "workspace",
             Self::KnownHost => "knownHost",
             Self::SyncConfig => "syncConfig",
+            Self::Credential => "credential",
         }
     }
 
@@ -95,7 +99,8 @@ entity!(
     Snippet,
     SavedQuery,
     Forward,
-    Workspace
+    Workspace,
+    Credential
 );
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -121,7 +126,8 @@ pub struct Group {
     pub scope: GroupScope,
 }
 
-/// Hosts and databases have separate trees of groups.
+/// Hosts, databases and credentials have separate trees of groups. Those of the credentials are the
+/// projects.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -129,6 +135,7 @@ pub enum GroupScope {
     #[default]
     Host,
     Database,
+    Credential,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -279,6 +286,120 @@ pub struct Snippet {
     pub body: String,
     pub description: String,
     pub tags: Vec<String>,
+    /// Variables filled with a credential, by name.
+    pub credentials: BTreeMap<String, CredentialRef>,
+}
+
+/// A secret value of a credential.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct CredentialRef {
+    pub credential_id: String,
+    /// `None` is the main value.
+    pub field_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CredentialKind {
+    #[default]
+    Token,
+    ApiKey,
+    Password,
+    /// Private key or certificate.
+    PrivateKey,
+    Other,
+}
+
+/// Only the values behind the `*secret_id` are secret; the rest is searchable and reaches the UI.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Credential {
+    pub id: String,
+    pub name: String,
+    pub kind: CredentialKind,
+    pub username: String,
+    pub url: String,
+    /// Project, a group of the `Credential` scope.
+    pub group_id: Option<String>,
+    pub tags: Vec<String>,
+    pub favorite: bool,
+    pub notes: String,
+    pub secret_id: Option<String>,
+    pub fields: Vec<CredentialField>,
+    /// Base32 key or `otpauth://` address.
+    pub totp_secret_id: Option<String>,
+    /// Last valid day, as `YYYY-MM-DD`.
+    pub expires_at: Option<String>,
+}
+
+impl Credential {
+    pub fn secret_ids(&self) -> impl Iterator<Item = &str> {
+        self.secret_id
+            .iter()
+            .chain(self.fields.iter().filter_map(|f| f.secret_id.as_ref()))
+            .chain(&self.totp_secret_id)
+            .map(String::as_str)
+    }
+
+    /// Id of the secret behind the main value or one of the extra fields.
+    pub fn value_id(&self, field_id: Option<&str>) -> Option<&str> {
+        match field_id {
+            None => self.secret_id.as_deref(),
+            Some(id) => self
+                .fields
+                .iter()
+                .find(|f| f.id == id)?
+                .secret_id
+                .as_deref(),
+        }
+    }
+}
+
+/// Extra secret of a credential, such as a recovery code.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct CredentialField {
+    pub id: String,
+    pub label: String,
+    pub secret_id: Option<String>,
+}
+
+/// One-time code of the moment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TotpCode {
+    pub code: String,
+    pub period_secs: u32,
+    pub remaining_secs: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PasswordOptions {
+    pub length: u32,
+    pub lowercase: bool,
+    pub uppercase: bool,
+    pub digits: bool,
+    pub symbols: bool,
+    /// Leaves out characters that look alike, such as `l`, `1`, `O` and `0`.
+    pub avoid_ambiguous: bool,
+}
+
+/// Snippet to run: the plain values come from the UI and the credentials are read in the core.
+#[derive(Debug, Clone, Default, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct SnippetCall {
+    pub body: String,
+    pub values: BTreeMap<String, String>,
+    pub credentials: BTreeMap<String, CredentialRef>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]

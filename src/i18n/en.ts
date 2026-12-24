@@ -9,7 +9,7 @@ export default {
     name: "Name", optional: "optional", removeItem: "Remove {name}", retry: "Try again", save: "Save",
     selectAll: "Select all", tags: "Tags", unfavorite: "Remove from favorites",
   },
-  nav: { label: "Navigation", deck: "Deck", tunnels: "Tunnels", snippets: "Snippets", identities: "Identities", sync: "Sync", settings: "Preferences" },
+  nav: { label: "Navigation", deck: "Deck", tunnels: "Tunnels", snippets: "Snippets", credentials: "Keys", identities: "Identities", sync: "Sync", settings: "Preferences" },
   actions: {
     terminalSnippets: "Snippets in the terminal", terminalHistory: "Command history in the terminal",
     palette: "Command palette", toggleSidebar: "Show or hide sidebar", focusSearch: "Search hosts and databases", openDeck: "Go to deck",
@@ -58,6 +58,26 @@ export default {
     disconnect: "Disconnect", disconnectTitle: "Disconnect from {name}?", disconnectBody: "Anything open on this host, such as terminals, transfers and tunnels, will stop.",
     deleteTitle: "Delete {name}?", deleteAffected: "These items use the host and will stop connecting:",
   },
+  credential: {
+    new: "New key", edit: "Edit key", empty: "No keys", emptyBody: "Keep tokens, API keys and passwords here, separated by project, and copy them when you need them. The values stay encrypted.",
+    all: "All", search: "Search keys", everywhere: "Search all projects", elsewhere: "Show {n} from other projects | Show {n} from other projects", noneHere: "No keys here yet",
+    kind: "Type", kinds: { token: "Token", apiKey: "API key", password: "Password", privateKey: "Private key", other: "Other" }, url: "Address", value: "Value", noValue: "No value",
+    copyShort: "Copy value", copyValue: "Copy the value of {name}", showNamed: "Show {name}", hideNamed: "Hide {name}", copyUsername: "Copy the user of {name}", usernameCopied: "User copied", openUrl: "Open the address of {name} in the browser", editNamed: "Edit {name}", deleteNamed: "Delete {name}",
+    fields: "Other secrets", fieldsHint: "Recovery codes, a second key or anything else that has to stay hidden.", fieldNumber: "Secret {n}", addField: "Add secret",
+    totp: "One-time code", showTotp: "Show the one-time code of {name}", hideTotp: "Hide the one-time code of {name}", copyTotp: "Copy the one-time code of {name}", totpLeft: "{n} second left | {n} seconds left",
+    totpKey: "One-time code key (2FA)", totpHint: "The text key the site shows beside the QR code, or an otpauth:// address.", totpInvalid: "This isn't a valid key. Paste the Base32 text or the whole otpauth:// address.",
+    expiresAt: "Last valid day", expired: "Expired on {date}", expiresIn: "Expires in {n} day | Expires in {n} days", expiresToday: "Expires today", validUntil: "Valid until {date}",
+    notesHint: "Notes are shown in the list and searched. Put anything secret in the other secrets.", favorite: "Favorite", favoriteHint: "Shown first in the list.",
+    deleteTitle: "Delete {name}?", deleteBody: "Its values are deleted too. This can't be undone.", deleteUsed: "Its values are deleted too. These snippets use it and will ask for the value instead:",
+  },
+  project: {
+    label: "Project", list: "Projects", none: "No project", new: "New project", edit: "Edit project", delete: "Delete project", newSub: "New subproject", newKey: "New key in this project",
+    deleteTitle: "Delete project {name}?", deleteBody: "Its keys and subprojects move up one level. No key is deleted.",
+  },
+  generator: {
+    title: "Generate password", length: "Length", lengthInvalid: "From {min} to {max}.", lowercase: "Lowercase", uppercase: "Uppercase", digits: "Digits", symbols: "Symbols", avoidAmbiguous: "Avoid look-alikes (l, 1, O, 0)",
+    noSets: "Choose at least one type of character.", use: "Use this password", again: "Generate another",
+  },
   group: {
     scope: "For", newDb: "New database in this group", deleteBodyDb: "Its databases and subgroups move up one level. No database is deleted.",
     new: "New group", edit: "Edit group", parent: "Inside", none: "No group", newHost: "New host in this group", newSub: "New subgroup",
@@ -70,7 +90,7 @@ export default {
     method: { agent: "SSH agent", privateKey: "Private key", password: "Password", keyboardInteractive: "Interactive (2FA)" },
     moveUp: "Move {name} up", moveDown: "Move {name} down",
   },
-  secret: { stored: "Stored in the vault", reveal: "Show", hide: "Hide", copy: "Copy", replace: "Replace", remove: "Remove from vault", copied: "Copied", willClear: "The clipboard will be cleared in {s} s." },
+  secret: { stored: "Stored in the vault", reveal: "Show", hide: "Hide", copy: "Copy", replace: "Replace", remove: "Remove from vault", copied: "Copied", willClear: "The clipboard will be cleared in {s} s.", missing: "This value isn't on this device", missingBody: "The sync doesn't send passwords and keys unless you ask. Turn on “Sync passwords and private keys” on the device that has it, or edit this entry and fill in the value." },
   identity: {
     new: "New identity", edit: "Edit identity", hint: "A user and credentials that several hosts can share.", body: "A user with its credentials, shared by several hosts. Change it here and they all follow.",
     empty: "No identities", emptyBody: "Create one when the same user and key work on more than one host.", usedBy: "{n} host | {n} hosts",
@@ -85,9 +105,16 @@ export default {
     title: "Import from {name}", action: "Import", pick: "Choose file", missing: "{name} was not found on this computer", empty: "Nothing to import in this file",
     selected: "{n} of {total} selected", exists: "already added", via: "via {hosts}", ignored: "Not imported: {list}", unsupported: "Hostdeck does not support {kind}",
     unreadable: "The password is protected by a master password and will not be imported", run: "Import {n} item | Import {n} items", done: "Imported: {list}",
-    hosts: "{n} host | {n} hosts", databases: "{n} database | {n} databases",
+    hosts: "{n} host | {n} hosts", databases: "{n} database | {n} databases", credentials: "{n} key | {n} keys",
+    choose: "Choose the file to import", project: "Import into the project", password: "File password", passwordHint: "The one set when exporting from {name}.", open: "Open",
+    plainTitle: "Delete the exported file", plainBody: "It still has every password in plain text, and Hostdeck does not delete it. Empty the recycle bin too, and remove any copies.",
+    plainEnv: "The file still has the values in plain text. If you no longer need it, delete it.",
+    parts: { attachments: "attachments", passkeys: "passkeys", passwordHistory: "password history", linkedItems: "links to other items", document: "documents", unclosedQuotes: "a value with unclosed quotes", notUtf8: "a value that is not UTF-8" },
     winscp: { name: "WinSCP", body: "Brings SFTP, SCP, FTP and FTPS sessions with their folders, tunnels and saved passwords, which go straight to the vault. Each session's starting folders are left out.", missing: "Choose a WinSCP.ini. To create one, open WinSCP and use Tools, Export/Backup Configuration." },
     dbeaver: { name: "DBeaver", body: "Brings MySQL, MariaDB, PostgreSQL and SQLite connections with their SSH tunnels and saved passwords, which go straight to the vault.", missing: "Choose data-sources.json, found in the project's .dbeaver folder." },
+    dotenv: { name: ".env", body: "Brings each variable as a key. The values go straight to the vault. References such as ${'{'}OTHER{'}'} are kept as they are.", missing: "Any .env file, such as .env.local." },
+    bitwarden: { name: "Bitwarden", body: "Brings logins, notes, SSH keys and cards, with the folders as projects. The secrets go straight to the vault.", missing: "In Bitwarden, export the vault as .json, or as .json (Encrypted) with the Password protected type.", restricted: "This export only opens in the Bitwarden account that made it", restrictedBody: "Export again as .json, or as .json (Encrypted) with the Password protected type." },
+    onepassword: { name: "1Password", body: "Brings logins, notes, API credentials, SSH keys and cards, with the vaults as projects. The secrets go straight to the vault.", missing: "In the 1Password app for computers, export the account in the 1PUX format." },
   },
   hostKey: {
     newTitle: "First connection to this server", newBody: "Check that the fingerprint belongs to the server before trusting it.", certificate: "certificate",
@@ -99,7 +126,9 @@ export default {
   },
   authPrompt: { title: "{name} asks for verification", body: "Answer to finish signing in.", send: "Send" },
   terminal: {
-    panel: "Snippets, history and themes", insertNamed: "Insert {name}", runNamed: "Run {name}", noSnippetsBody: "Keep a command you repeat and send it from here.",
+    keys: "Keys", keysSearch: "Search keys", keysEmpty: "No keys with a value", keysEmptyBody: "Keep a token or password in Keys and paste it from here.", keysHint: "Pasted without Enter. If the shell shows it, its own history on the server may keep it.", pasteNamed: "Paste {name}",
+    linesTitle: "Not pasted: it has several lines", linesBody: "This program would run each line as soon as it arrived.",
+    panel: "Snippets, keys, history and themes", insertNamed: "Insert {name}", runNamed: "Run {name}", noSnippetsBody: "Keep a command you repeat and send it from here.",
     themes: "Themes", themeCurrent: "In use", themeHint: "Applies to every terminal.",
     history: "History", historyHere: "Here", historyAll: "All terminals", historySearch: "Search commands", historyEmpty: "No commands yet", historyEmptyBody: "Commands you send show up here. What isn't echoed, such as passwords, is never kept.", historyOff: "The history is off", historyOffBody: "Turn it on in the preferences to keep the commands you send.",
     historyClear: "Clear history", historyClearTitle: "Clear the command history?", historyClearHere: "Commands sent on {name} will be erased.", historyClearAll: "Commands from every terminal will be erased.",
@@ -109,8 +138,8 @@ export default {
   },
   tabs: { label: "Tabs", new: "New tab", close: "Close tab", closeNamed: "Close {name}", closeOthers: "Close other tabs", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down", resize: "Resize panes" },
   palette: {
-    placeholder: "Search hosts, databases, snippets and actions", nothing: "Nothing for “{text}”.",
-    type: { host: "host", database: "database", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action" },
+    placeholder: "Search hosts, databases, keys, snippets and actions", nothing: "Nothing for “{text}”.",
+    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action" },
   },
   workspaces: {
     title: "Workspaces", body: "Keep the current set of tabs and panes to come back to later.", saveCurrent: "Save current tabs", namePlaceholder: "Workspace name", nothingOpen: "Open a terminal, files or a database to have something to save.",
@@ -207,6 +236,7 @@ export default {
     autoStart: "Start with the app", autoStartHint: "Opens as soon as the vault is unlocked.", anyPort: "any", automatic: "opened by the app", copyAddress: "Copy address", connections: "{n} connection | {n} connections", stopped: "Stopped", start: "Start", stop: "Stop", deleteTitle: "Delete tunnel {name}?",
   },
   snippet: {
+    askValue: "Ask when using", valueOf: "Value of {name}", keysHint: "The key goes in already quoted. While the command runs, other users of the server may see it in the process list.", usesKeys: "Filled with saved keys:",
     new: "New snippet", edit: "Edit snippet", pageBody: "Ready-made commands, with variables, for one or many hosts.", empty: "No snippets", emptyBody: "Keep a command you repeat and run it on many hosts at once.", search: "Search snippets",
     description: "Description", body: "Command", varsHint: "Use {a} for a variable and {b} to give it an initial value.", variables: "Variables", insert: "Insert in terminal", run: "Run", deleteTitle: "Delete {name}?",
     targets: "Hosts: {n} selected | Hosts: {n} selected", filterHosts: "Filter hosts", review: "Review", command: "Final command", missing: "Empty variables: {names}", willRun: "Will run on {n} host | Will run on {n} hosts",
@@ -239,7 +269,7 @@ export default {
   },
   field: {
     name: "name", address: "address", port: "port", groupId: "group", parentId: "parent group", tags: "tags", color: "color", favorite: "favorite", environment: "environment", identityId: "identity", username: "user", auth: "authentication", jumpHostIds: "jump hosts", keepaliveSecs: "keepalive", autoReconnect: "reconnection", startupCommand: "startup command",
-    notes: "notes", driver: "type", hostId: "host", database: "initial database", tls: "TLS", readOnly: "read-only", body: "command", description: "description", sql: "SQL", value: "value",
+    notes: "notes", driver: "type", hostId: "host", database: "initial database", tls: "TLS", readOnly: "read-only", body: "command", description: "description", sql: "SQL", value: "value", kind: "type", url: "address", expiresAt: "last valid day", fields: "other secrets",
   },
   errors: {
     vaultLocked: { title: "The vault is locked", action: "Unlock it with the master password and try again." },

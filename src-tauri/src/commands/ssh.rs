@@ -1,8 +1,9 @@
 use super::{App, entities};
 use crate::resolve::local_user;
 use futures::StreamExt;
-use hostdeck_core::model::{AuthConfig, AuthMethodKind, Forward, Host};
+use hostdeck_core::model::{AuthConfig, AuthMethodKind, Forward, Host, SnippetCall};
 use hostdeck_core::ssh::{ActiveForward, ConnectionInfo, SshConfigEntry};
+use hostdeck_core::template::Shell;
 use hostdeck_core::{Error, Result, Secret};
 use hostdeck_ssh::{ExecOptions, exec_collect, read_ssh_config};
 use serde::Serialize;
@@ -175,14 +176,15 @@ pub struct SnippetResult {
 #[tauri::command]
 pub async fn snippet_run(
     app: App<'_>,
-    command: String,
+    call: SnippetCall,
     host_ids: Vec<String>,
     op_id: String,
     channel: Channel<SnippetResult>,
 ) -> Result<()> {
     app.require_unlocked()?;
+    let filled = super::credentials::fill(&app, &call, Shell::Posix).await?;
     let op = app.begin(&op_id);
-    let (app, command, cancel) = (&app, &command, &op.cancel);
+    let (app, filled, cancel) = (&app, &filled, &op.cancel);
     let mut runs = futures::stream::iter(host_ids)
         .map(|host_id| async move {
             let run = async {
@@ -191,7 +193,7 @@ pub async fn snippet_run(
                     timeout: SNIPPET_TIMEOUT,
                     ..Default::default()
                 };
-                exec_collect(&connection, command, options, cancel).await
+                exec_collect(&connection, filled.text.expose(), options, cancel).await
             };
             let done = tokio::select! {
                 biased;
@@ -202,8 +204,8 @@ pub async fn snippet_run(
                 Ok(o) => SnippetResult {
                     host_id,
                     exit_code: o.exit_code,
-                    stdout: text(o.stdout, o.truncated),
-                    stderr: String::from_utf8_lossy(&o.stderr).into_owned(),
+                    stdout: filled.mask(text(o.stdout, o.truncated)),
+                    stderr: filled.mask(String::from_utf8_lossy(&o.stderr).into_owned()),
                     error: None,
                 },
                 Err(e) => SnippetResult {

@@ -23,6 +23,7 @@ export class CommandTracker {
   /** Row and column where typing began. */
   #start: { marker: IMarker; column: number } | null = null;
   #multiline = false;
+  #hidden = false;
   #sent: { start: { marker: IMarker; column: number }; end: IMarker; multiline: boolean } | null = null;
 
   constructor(term: Terminal, found: (command: string) => void) {
@@ -48,12 +49,19 @@ export class CommandTracker {
     const start = this.#start;
     const end = this.#term.registerMarker(0);
     this.#start = null;
-    if (single && start) this.#sent = { start, end, multiline: this.#multiline };
+    const hidden = this.#hidden;
+    this.#hidden = false;
+    if (single && start && !hidden) this.#sent = { start, end, multiline: this.#multiline };
     this.#multiline = false;
   }
 
+  /** The line being typed got a secret: it stays out of the history. */
+  hide() {
+    this.#hidden = true;
+  }
   /** Forgets the line being typed. */
   reset() {
+    this.#hidden = false;
     this.#start = null;
     this.#sent = null;
     this.#multiline = false;

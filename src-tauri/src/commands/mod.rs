@@ -1,4 +1,5 @@
 //! Commands called by the UI. The contract is in `src/ipc/commands.ts`.
+mod credentials;
 mod db;
 mod entities;
 mod files;
@@ -67,6 +68,10 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         entities::secret_reveal,
         entities::secret_copy,
         entities::secret_delete,
+        credentials::credential_totp,
+        credentials::credential_totp_copy,
+        credentials::credential_totp_check,
+        credentials::password_generate,
         entities::preferences_get,
         entities::preferences_set,
         entities::keymap_get,
@@ -89,6 +94,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         terminal::terminal_resize,
         terminal::terminal_ack,
         terminal::terminal_close,
+        terminal::terminal_paste_secret,
+        terminal::terminal_send_snippet,
         terminal::terminal_history_add,
         terminal::terminal_history,
         terminal::terminal_history_clear,

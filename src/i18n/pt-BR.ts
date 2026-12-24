@@ -8,7 +8,7 @@ export default {
     name: "Nome", optional: "opcional", removeItem: "Remover {name}", retry: "Tentar de novo", save: "Salvar",
     selectAll: "Selecionar tudo", tags: "Tags", unfavorite: "Tirar dos favoritos",
   },
-  nav: { label: "Navegação", deck: "Deck", tunnels: "Túneis", snippets: "Snippets", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
+  nav: { label: "Navegação", deck: "Deck", tunnels: "Túneis", snippets: "Snippets", credentials: "Chaves", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
   actions: {
     terminalSnippets: "Snippets no terminal", terminalHistory: "Histórico de comandos no terminal",
     palette: "Paleta de comandos", toggleSidebar: "Mostrar ou ocultar a barra lateral", focusSearch: "Buscar hosts e bancos", openDeck: "Ir para o deck",
@@ -57,6 +57,26 @@ export default {
     disconnect: "Desconectar", disconnectTitle: "Desconectar de {name}?", disconnectBody: "O que estiver aberto neste host, como terminais, transferências e túneis, será interrompido.",
     deleteTitle: "Excluir {name}?", deleteAffected: "Estes itens usam o host e deixarão de conectar:",
   },
+  credential: {
+    new: "Nova chave", edit: "Editar chave", empty: "Nenhuma chave", emptyBody: "Guarde aqui tokens, chaves de API e senhas, separados por projeto, e copie quando precisar. Os valores ficam cifrados.",
+    all: "Todas", search: "Buscar chaves", everywhere: "Buscar em todos os projetos", elsewhere: "Mostrar {n} de outros projetos | Mostrar {n} de outros projetos", noneHere: "Nenhuma chave aqui ainda",
+    kind: "Tipo", kinds: { token: "Token", apiKey: "Chave de API", password: "Senha", privateKey: "Chave privada", other: "Outro" }, url: "Endereço", value: "Valor", noValue: "Sem valor",
+    copyShort: "Copiar valor", copyValue: "Copiar o valor de {name}", showNamed: "Mostrar {name}", hideNamed: "Ocultar {name}", copyUsername: "Copiar o usuário de {name}", usernameCopied: "Usuário copiado", openUrl: "Abrir o endereço de {name} no navegador", editNamed: "Editar {name}", deleteNamed: "Excluir {name}",
+    fields: "Outros segredos", fieldsHint: "Códigos de recuperação, uma segunda chave ou o que mais precisar ficar oculto.", fieldNumber: "Segredo {n}", addField: "Adicionar segredo",
+    totp: "Código temporário", showTotp: "Mostrar o código temporário de {name}", hideTotp: "Ocultar o código temporário de {name}", copyTotp: "Copiar o código temporário de {name}", totpLeft: "Falta {n} segundo | Faltam {n} segundos",
+    totpKey: "Chave do código temporário (2FA)", totpHint: "A chave em texto que o site mostra junto do QR code, ou um endereço otpauth://.", totpInvalid: "Esta chave não é válida. Cole o texto em Base32 ou o endereço otpauth:// inteiro.",
+    expiresAt: "Último dia de validade", expired: "Venceu em {date}", expiresIn: "Vence em {n} dia | Vence em {n} dias", expiresToday: "Vence hoje", validUntil: "Válida até {date}",
+    notesHint: "As anotações aparecem na lista e entram na busca. O que for secreto vai em outros segredos.", favorite: "Favorita", favoriteHint: "Aparece primeiro na lista.",
+    deleteTitle: "Excluir {name}?", deleteBody: "Os valores dela também são excluídos. Esta ação não pode ser desfeita.", deleteUsed: "Os valores dela também são excluídos. Estes snippets a usam e passarão a perguntar o valor:",
+  },
+  project: {
+    label: "Projeto", list: "Projetos", none: "Sem projeto", new: "Novo projeto", edit: "Editar projeto", delete: "Excluir projeto", newSub: "Novo subprojeto", newKey: "Nova chave neste projeto",
+    deleteTitle: "Excluir o projeto {name}?", deleteBody: "As chaves e subprojetos dele sobem um nível. Nenhuma chave é excluída.",
+  },
+  generator: {
+    title: "Gerar senha", length: "Tamanho", lengthInvalid: "De {min} a {max}.", lowercase: "Minúsculas", uppercase: "Maiúsculas", digits: "Números", symbols: "Símbolos", avoidAmbiguous: "Evitar parecidos (l, 1, O, 0)",
+    noSets: "Escolha ao menos um tipo de caractere.", use: "Usar esta senha", again: "Gerar outra",
+  },
   group: {
     scope: "Para", newDb: "Novo banco neste grupo", deleteBodyDb: "Os bancos e subgrupos dele sobem um nível. Nenhum banco é excluído.",
     new: "Novo grupo", edit: "Editar grupo", parent: "Dentro de", none: "Nenhum grupo", newHost: "Novo host neste grupo", newSub: "Novo subgrupo",
@@ -69,7 +89,7 @@ export default {
     method: { agent: "Agente SSH", privateKey: "Chave privada", password: "Senha", keyboardInteractive: "Interativo (2FA)" },
     moveUp: "Subir {name}", moveDown: "Descer {name}",
   },
-  secret: { stored: "Salva no cofre", reveal: "Mostrar", hide: "Ocultar", copy: "Copiar", replace: "Substituir", remove: "Remover do cofre", copied: "Copiada", willClear: "A área de transferência será limpa em {s} s." },
+  secret: { stored: "Salva no cofre", reveal: "Mostrar", hide: "Ocultar", copy: "Copiar", replace: "Substituir", remove: "Remover do cofre", copied: "Copiada", willClear: "A área de transferência será limpa em {s} s.", missing: "Este valor não está neste dispositivo", missingBody: "A sincronização só envia senhas e chaves se você pedir. Ligue “Sincronizar senhas e chaves privadas” no dispositivo que tem o valor, ou edite este item e preencha-o." },
   identity: {
     new: "Nova identidade", edit: "Editar identidade", hint: "Usuário e credenciais que vários hosts podem compartilhar.", body: "Um usuário com suas credenciais, usado por vários hosts. Mude aqui e todos acompanham.",
     empty: "Nenhuma identidade", emptyBody: "Crie uma quando o mesmo usuário e chave servirem a mais de um host.", usedBy: "{n} host | {n} hosts",
@@ -84,9 +104,16 @@ export default {
     title: "Importar do {name}", action: "Importar", pick: "Escolher arquivo", missing: "{name} não encontrado neste computador", empty: "Nada para importar neste arquivo",
     selected: "{n} de {total} selecionados", exists: "já cadastrado", via: "via {hosts}", ignored: "Não importado: {list}", unsupported: "O Hostdeck não atende {kind}",
     unreadable: "A senha está protegida por uma senha mestra e não será importada", run: "Importar {n} item | Importar {n} itens", done: "Importado: {list}",
-    hosts: "{n} host | {n} hosts", databases: "{n} banco | {n} bancos",
+    hosts: "{n} host | {n} hosts", databases: "{n} banco | {n} bancos", credentials: "{n} chave | {n} chaves",
+    choose: "Escolha o arquivo para importar", project: "Importar para o projeto", password: "Senha do arquivo", passwordHint: "A que foi definida ao exportar do {name}.", open: "Abrir",
+    plainTitle: "Apague o arquivo exportado", plainBody: "Ele ainda tem todas as senhas em texto puro, e o Hostdeck não o apaga. Esvazie também a lixeira e remova as cópias.",
+    plainEnv: "O arquivo ainda tem os valores em texto puro. Se não precisar mais dele, apague.",
+    parts: { attachments: "anexos", passkeys: "chaves de acesso", passwordHistory: "histórico de senhas", linkedItems: "ligações com outros itens", document: "documentos", unclosedQuotes: "um valor com aspas não fechadas", notUtf8: "um valor que não é UTF-8" },
     winscp: { name: "WinSCP", body: "Traz as sessões SFTP, SCP, FTP e FTPS com pastas, túneis e senhas salvas, que vão direto para o cofre. As pastas iniciais de cada sessão não vêm.", missing: "Escolha um WinSCP.ini. Para gerar um, abra o WinSCP e use Ferramentas, Exportar/Fazer backup da configuração." },
     dbeaver: { name: "DBeaver", body: "Traz as conexões MySQL, MariaDB, PostgreSQL e SQLite com túneis SSH e senhas salvas, que vão direto para o cofre.", missing: "Escolha o data-sources.json, que fica na pasta .dbeaver do projeto." },
+    dotenv: { name: ".env", body: "Traz cada variável como uma chave. Os valores vão direto para o cofre. Referências como ${'{'}OUTRA{'}'} ficam como estão.", missing: "Qualquer arquivo .env, como .env.local." },
+    bitwarden: { name: "Bitwarden", body: "Traz logins, notas, chaves SSH e cartões, com as pastas como projetos. Os segredos vão direto para o cofre.", missing: "No Bitwarden, exporte o cofre como .json, ou como .json (Criptografado) com o tipo protegido por senha.", restricted: "Esta exportação só abre na conta do Bitwarden que a criou", restrictedBody: "Exporte de novo como .json, ou como .json (Criptografado) com o tipo protegido por senha." },
+    onepassword: { name: "1Password", body: "Traz logins, notas, credenciais de API, chaves SSH e cartões, com os cofres como projetos. Os segredos vão direto para o cofre.", missing: "No aplicativo do 1Password para computador, exporte a conta no formato 1PUX." },
   },
   hostKey: {
     newTitle: "Primeira conexão com este servidor", newBody: "Confira se a impressão digital é a do servidor antes de confiar nele.", certificate: "certificado",
@@ -98,7 +125,9 @@ export default {
   },
   authPrompt: { title: "{name} pede uma verificação", body: "Responda para concluir a autenticação.", send: "Enviar" },
   terminal: {
-    panel: "Snippets, histórico e temas", insertNamed: "Inserir {name}", runNamed: "Executar {name}", noSnippetsBody: "Guarde um comando que você repete e envie por aqui.",
+    keys: "Chaves", keysSearch: "Buscar chaves", keysEmpty: "Nenhuma chave com valor", keysEmptyBody: "Guarde um token ou senha em Chaves e cole daqui.", keysHint: "Cola sem Enter. Se o shell mostrar o valor, o histórico dele no servidor pode guardá-lo.", pasteNamed: "Colar {name}",
+    linesTitle: "Não foi colado: tem várias linhas", linesBody: "Este programa executaria cada linha assim que chegasse.",
+    panel: "Snippets, chaves, histórico e temas", insertNamed: "Inserir {name}", runNamed: "Executar {name}", noSnippetsBody: "Guarde um comando que você repete e envie por aqui.",
     themes: "Temas", themeCurrent: "Em uso", themeHint: "Vale para todos os terminais.",
     history: "Histórico", historyHere: "Aqui", historyAll: "Todos os terminais", historySearch: "Buscar comandos", historyEmpty: "Nenhum comando ainda", historyEmptyBody: "Os comandos enviados aparecem aqui. O que não é ecoado, como senhas, nunca é guardado.", historyOff: "O histórico está desligado", historyOffBody: "Ligue nas preferências para guardar os comandos enviados.",
     historyClear: "Limpar histórico", historyClearTitle: "Limpar o histórico de comandos?", historyClearHere: "Os comandos enviados em {name} serão apagados.", historyClearAll: "Os comandos de todos os terminais serão apagados.",
@@ -108,8 +137,8 @@ export default {
   },
   tabs: { label: "Abas", new: "Nova aba", close: "Fechar aba", closeNamed: "Fechar {name}", closeOthers: "Fechar as outras abas", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo", resize: "Redimensionar painéis" },
   palette: {
-    placeholder: "Buscar hosts, bancos, snippets e ações", nothing: "Nada para “{text}”.",
-    type: { host: "host", database: "banco", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação" },
+    placeholder: "Buscar hosts, bancos, chaves, snippets e ações", nothing: "Nada para “{text}”.",
+    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação" },
   },
   workspaces: {
     title: "Workspaces", body: "Guarde o conjunto de abas e painéis abertos para voltar a ele depois.", saveCurrent: "Salvar abas atuais", namePlaceholder: "Nome do workspace", nothingOpen: "Abra um terminal, arquivos ou banco para ter o que salvar.",
@@ -206,6 +235,7 @@ export default {
     autoStart: "Iniciar com o app", autoStartHint: "Abre assim que o cofre for desbloqueado.", anyPort: "livre", automatic: "aberto pelo app", copyAddress: "Copiar endereço", connections: "{n} conexão | {n} conexões", stopped: "Parado", start: "Iniciar", stop: "Parar", deleteTitle: "Excluir o túnel {name}?",
   },
   snippet: {
+    askValue: "Perguntar ao usar", valueOf: "Valor de {name}", keysHint: "A chave entra já entre aspas. Enquanto o comando roda, outros usuários do servidor podem vê-la na lista de processos.", usesKeys: "Preenchido com chaves salvas:",
     new: "Novo snippet", edit: "Editar snippet", pageBody: "Comandos prontos, com variáveis, para um ou vários hosts.", empty: "Nenhum snippet", emptyBody: "Guarde um comando que você repete e execute em vários hosts de uma vez.", search: "Buscar snippets",
     description: "Descrição", body: "Comando", varsHint: "Use {a} para uma variável e {b} para dar um valor inicial.", variables: "Variáveis", insert: "Inserir no terminal", run: "Executar", deleteTitle: "Excluir {name}?",
     targets: "Hosts: {n} selecionado | Hosts: {n} selecionados", filterHosts: "Filtrar hosts", review: "Revisar", command: "Comando final", missing: "Variáveis em branco: {names}", willRun: "Será executado em {n} host | Será executado em {n} hosts",
@@ -238,7 +268,7 @@ export default {
   },
   field: {
     name: "nome", address: "endereço", port: "porta", groupId: "grupo", parentId: "grupo pai", tags: "tags", color: "cor", favorite: "favorito", environment: "ambiente", identityId: "identidade", username: "usuário", auth: "autenticação", jumpHostIds: "hosts de salto", keepaliveSecs: "keepalive", autoReconnect: "reconexão", startupCommand: "comando inicial",
-    notes: "anotações", driver: "tipo", hostId: "host", database: "banco inicial", tls: "TLS", readOnly: "somente leitura", body: "comando", description: "descrição", sql: "SQL", value: "valor",
+    notes: "anotações", driver: "tipo", hostId: "host", database: "banco inicial", tls: "TLS", readOnly: "somente leitura", body: "comando", description: "descrição", sql: "SQL", value: "valor", kind: "tipo", url: "endereço", expiresAt: "último dia de validade", fields: "outros segredos",
   },
   errors: {
     vaultLocked: { title: "O cofre está bloqueado", action: "Desbloqueie com a senha mestra e tente de novo." },

@@ -5,24 +5,26 @@ import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
 import UiEmpty from "@/components/ui/UiEmpty.vue";
 import type { Snippet } from "@/ipc/bindings/Snippet";
-import { snippetText } from "@/lib/actions";
+import { snippetInput } from "@/lib/actions";
 import { newSnippet } from "@/lib/defaults";
 import { score } from "@/lib/fuzzy";
 import { useEntities } from "@/stores/entities";
+import type { TerminalDelivery } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 
 defineProps<{ disabled: boolean }>();
-const emit = defineEmits<{ insert: [text: string]; run: [text: string] }>();
+const emit = defineEmits<{ insert: [text: string]; run: [text: string]; deliver: [item: TerminalDelivery] }>();
 const { t } = useI18n();
 const entities = useEntities();
 const ui = useUi();
 const search = ref("");
 const list = computed(() => entities.lists.snippet.filter((s) => !search.value.trim() || score(search.value, [s.name, s.description, s.body, ...s.tags].join(" ")) > 0));
 async function send(s: Snippet, how: "insert" | "run") {
-  const text = await snippetText(s);
-  if (text === null) return;
-  if (how === "run") emit("run", text);
-  else emit("insert", text);
+  const input = await snippetInput(s);
+  if (!input) return;
+  if ("call" in input) emit("deliver", { type: "snippet", call: input.call, submit: how === "run" });
+  else if (how === "run") emit("run", input.text);
+  else emit("insert", input.text);
 }
 </script>
 <template>

@@ -37,6 +37,11 @@ Details: [ADR 0010](decisions/0010-key-hierarchy.md).
 
 - Passwords, keys and passphrases are separate records. A host or a database only refers to them by id.
 - In Rust they use the `Secret` type, which is wiped from memory when dropped, prints as `***` and cannot be serialized.
+- A credential keeps its name, user, address, tags and notes as ordinary fields: encrypted on disk, but shown and searched in the
+  interface. Only its values are secrets. See [ADR 0080](decisions/0080-credentials.md).
+- One-time codes are computed in the core; the interface gets the code, not the key.
+- A secret pasted into a terminal or used in a snippet goes from the core to the session, quoted for the shell. A command that
+  contains a saved secret is not kept in the history. See [ADR 0081](decisions/0081-secrets-in-a-shell.md).
 - `secret_reveal` is the only command that returns a saved secret, and the UI calls it when the user clicks to show it. The
   recovery kit is returned once, because it is not stored. The generic entity commands refuse secrets, accepted server keys
   and the sync configuration.
@@ -104,6 +109,9 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
   keychain unlocking on, the vault is only as safe as the system session.
 - **Locking does not disconnect.** It wipes the data key and hides the interface. Open terminals, database sessions, tunnels
   and transfers go on, and their credentials may still be in memory for reconnecting.
+- **A secret in a shell is out of the vault.** It may stay on the screen, in the shell's own history and, while a command runs, in
+  the server's process list. Very short values and plain lower-case words are not recognised by the command history.
+- **A password and its one-time code in the same vault are a single factor** for whoever opens the vault.
 - **Memory wiping is partial.** What is typed or revealed also exists as JavaScript strings, which cannot be wiped, and
   libraries may keep copies.
 - **An old password still opens an old copy.** The data key does not change with the password, so someone with an old copy of
@@ -113,7 +121,7 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
   characters and does not measure strength.
 - **The provider can withhold data.** It can delete or hide objects, and omitting the newest ones is not detectable.
 - **Joined devices are trusted.** One of them can change a host's address or its startup command for the others.
-- **Files outside the vault are not encrypted**: exports, dumps, downloads and remote files open in an external editor. The
+- **Files outside the vault are not encrypted**: exports, including those of a password manager after importing them, dumps, downloads and remote files open in an external editor. The
   latter sit in `external-edit` in the data folder until the app closes, or longer if a change could not be uploaded.
 - **The recovery kit, when copied, is not cleared from the clipboard.** Only secrets copied from the vault are.
 - **Tunnels have no authentication of their own.** Any process on the computer can use an open tunnel's local port,

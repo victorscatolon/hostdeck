@@ -1,4 +1,5 @@
 import type { AuthConfig } from "@/ipc/bindings/AuthConfig";
+import type { Credential } from "@/ipc/bindings/Credential";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import type { DbDriver } from "@/ipc/bindings/DbDriver";
 import type { Forward } from "@/ipc/bindings/Forward";
@@ -78,7 +79,22 @@ export const newForward = (): Forward => ({
   targetPort: 80,
   autoStart: false,
 });
-export const newSnippet = (): Snippet => ({ id: "", name: "", body: "", description: "", tags: [] });
+export const newSnippet = (): Snippet => ({ id: "", name: "", body: "", description: "", tags: [], credentials: {} });
+export const newCredential = (groupId: string | null = null): Credential => ({
+  id: "",
+  name: "",
+  kind: "token",
+  username: "",
+  url: "",
+  groupId,
+  tags: [],
+  favorite: false,
+  notes: "",
+  secretId: null,
+  fields: [],
+  totpSecretId: null,
+  expiresAt: null,
+});
 
 /** Values used before the vault opens; the same as the core's. */
 export const defaultPreferences = (): Preferences => ({

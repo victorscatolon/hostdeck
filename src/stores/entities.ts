@@ -13,6 +13,7 @@ const KINDS: readonly EditableKind[] = [
   "savedQuery",
   "forward",
   "workspace",
+  "credential",
 ];
 type Lists = { [K in EditableKind]: EntityMap[K][] };
 
@@ -29,6 +30,7 @@ export const useEntities = defineStore("entities", () => {
     savedQuery: [],
     forward: [],
     workspace: [],
+    credential: [],
   });
   const loaded = ref(false);
 
@@ -56,6 +58,7 @@ export const useEntities = defineStore("entities", () => {
 
   const hostById = computed(() => new Map(lists.host.map((h) => [h.id, h])));
   const dbById = computed(() => new Map(lists.dbConnection.map((d) => [d.id, d])));
+  const credentialById = computed(() => new Map(lists.credential.map((c) => [c.id, c])));
   const identityById = computed(() => new Map(lists.identity.map((i) => [i.id, i])));
   const dbsByHost = computed(() => {
     const map = new Map<string, EntityMap["dbConnection"][]>();
@@ -86,6 +89,7 @@ export const useEntities = defineStore("entities", () => {
     remove,
     hostById,
     dbById,
+    credentialById,
     identityById,
     dbsByHost,
     allTags,

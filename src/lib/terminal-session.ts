@@ -19,6 +19,7 @@ export class TerminalSession {
   #unacked = 0;
   #ackTimer: ReturnType<typeof setTimeout> | undefined;
   #input = "";
+  #queue: ((id: string) => Promise<void>)[] = [];
   #sending = false;
   #size: TerminalSize;
   readonly #sink: Sink;
@@ -64,14 +65,22 @@ export class TerminalSession {
     this.#input += data;
     void this.#pump();
   }
+  /** Something the core writes by itself, after what was already typed. Its failure does not end the session. */
+  deliver(send: (id: string) => Promise<void>): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.#queue.push((id) => send(id).then(resolve, reject));
+      void this.#pump();
+    });
+  }
   async #pump() {
     if (this.#sending || !this.#id || this.#closed) return;
     this.#sending = true;
     try {
-      while (this.#input && !this.#closed) {
+      while ((this.#input || this.#queue.length) && !this.#closed) {
         const data = this.#input;
         this.#input = "";
-        await ipc.terminalWrite(this.#id, data);
+        if (data) await ipc.terminalWrite(this.#id, data);
+        await this.#queue.shift()?.(this.#id);
       }
     } catch (e) {
       this.#input = "";

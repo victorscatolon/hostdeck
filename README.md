@@ -10,7 +10,9 @@ once and open terminal, files and databases from it. A database only reachable f
 - **Databases:** MySQL/MariaDB, PostgreSQL and SQLite, with transactional editing, export, import, EXPLAIN and dump/restore.
 - **Security:** data encrypted with a master password (Argon2id, XChaCha20-Poly1305), a changed server key is blocked,
   typed confirmation for destructive database commands.
-- **Import:** `~/.ssh/config`, WinSCP sessions and DBeaver connections, with passwords and tunnels.
+- **Keys:** tokens, API keys and passwords by project, with search, one-time codes and a password generator.
+- **Import:** `~/.ssh/config`, WinSCP sessions and DBeaver connections, with passwords and tunnels; keys from `.env`, Bitwarden
+  and 1Password.
 - **Optional sync**, end-to-end encrypted: local folder, S3, WebDAV, SFTP, Google Drive, Dropbox and OneDrive.
 
 The UI is available in English and Brazilian Portuguese. The images use sample data.

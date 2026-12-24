@@ -6,7 +6,7 @@ import IconButton from "@/components/ui/IconButton.vue";
 import UiEmpty from "@/components/ui/UiEmpty.vue";
 import ViewPage from "@/components/ViewPage.vue";
 import type { Snippet } from "@/ipc/bindings/Snippet";
-import { snippetText } from "@/lib/actions";
+import { snippetInput } from "@/lib/actions";
 import { newSnippet } from "@/lib/defaults";
 import { score } from "@/lib/fuzzy";
 import { leaves } from "@/lib/layout";
@@ -24,10 +24,11 @@ const list = computed(() => entities.lists.snippet.filter((s) => !search.value.t
 const terminals = computed(() => tabs.tabs.flatMap((x) => leaves(x.root)).filter((l) => l.pane.kind === "terminal"));
 /** Pastes into the chosen terminal without running: the paste goes through the same multi-line warning. */
 async function insert(s: Snippet, leafId: string) {
-  const text = await snippetText(s);
-  if (text === null) return;
+  const input = await snippetInput(s);
+  if (!input) return;
   tabs.focusLeaf(leafId);
-  tabs.hooks.get(leafId)?.insert?.(text);
+  if ("call" in input) tabs.hooks.get(leafId)?.deliver?.({ type: "snippet", call: input.call, submit: false });
+  else tabs.hooks.get(leafId)?.insert?.(input.text);
 }
 const insertItems = (s: Snippet) => terminals.value.map((l) => ({ label: paneInfo(l.pane).title, icon: SquareTerminal, run: () => void insert(s, l.id) }));
 async function remove(s: Snippet) {

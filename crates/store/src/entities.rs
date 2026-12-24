@@ -1,6 +1,6 @@
 use hostdeck_core::model::{
-    DbConnection, Entity, EntityKind, Forward, Group, Host, Identity, Keymap, Preferences,
-    SavedQuery, Snippet, Workspace,
+    Credential, DbConnection, Entity, EntityKind, Forward, Group, Host, Identity, Keymap,
+    Preferences, SavedQuery, Snippet, Workspace,
 };
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use serde::{Serialize, de::DeserializeOwned};
@@ -76,6 +76,10 @@ macro_rules! editable {
             }
             EntityKind::Workspace => {
                 type $t = Workspace;
+                $body
+            }
+            EntityKind::Credential => {
+                type $t = Credential;
                 $body
             }
             EntityKind::Setting
@@ -180,6 +184,9 @@ impl Store {
     }
 
     pub async fn delete_json(&self, kind: EntityKind, id: &str) -> Result<()> {
+        if kind == EntityKind::Credential {
+            return self.delete_credential(id).await;
+        }
         editable!(kind, T => self.delete::<T>(id).await)
     }
 
