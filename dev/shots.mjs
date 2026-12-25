@@ -73,6 +73,12 @@ const request = async (p, name) => {
   await dialog.waitFor({ state: "detached" });
   await p.waitForTimeout(700);
 };
+const dashboard = async (p) => {
+  await rail(p, "Dashboards");
+  await p.getByText("Shop production").first().click();
+  await p.locator("canvas").nth(1).waitFor();
+  await p.getByRole("article", { name: "Orders today" }).getByText("3,182").waitFor();
+};
 const send = async (p) => {
   await p.getByRole("button", { name: /^(Send|Enviar)$/ }).click();
   await p.waitForTimeout(900);
@@ -313,8 +319,7 @@ const scenes = [
   }],
   ["api-import", "light", 1280, 900, "", async (p) => {
     await rail(p, "APIs");
-    await p.getByRole("button", { name: "Import or open" }).click();
-    await p.getByRole("menuitem", { name: "Import APIs" }).click();
+    await p.getByRole("button", { name: "Import", exact: true }).click();
     await p.getByRole("button", { name: "Choose files" }).click();
     await p.getByRole("checkbox").first().waitFor();
   }],
@@ -324,6 +329,16 @@ const scenes = [
     await p.getByRole("log").getByText("POST /orders").first().waitFor();
     // The use of CPU needs two readings.
     await p.waitForTimeout(3200);
+  }],
+  ["dashboards", "light", 1280, 800, "", (p) => rail(p, "Dashboards")],
+  ["dashboard-dark", "dark", 1440, 900, "", dashboard],
+  ["dashboard-light", "light", 1440, 900, "", dashboard],
+  ["keys-dark", "dark", 1280, 800, "", (p) => rail(p, "Keys")],
+  ["keys-light", "light", 1280, 800, "", (p) => rail(p, "Keys")],
+  ["remote-desktop-form", "dark", 1280, 900, "", async (p) => {
+    await p.locator("aside").getByText("office-pc", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: /^edit/i }).click();
+    await p.getByRole("dialog").waitFor();
   }],
   ["api-environments", "dark", 1280, 800, "", async (p) => {
     await rail(p, "APIs");

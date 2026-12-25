@@ -23,6 +23,7 @@
     "notices": "node dev/notices.mjs",
     "check:bundle": "node dev/check-bundle.mjs",
     "shots": "node dev/shots.mjs",
+    "tour": "node dev/tour.mjs",
     "smoke": "node dev/smoke.mjs",
     "measure": "node dev/measure.mjs"
   },
