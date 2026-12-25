@@ -30,12 +30,13 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/script` | The process that runs JavaScript, the `pm` object and its limits | core |
 | `crates/formats` | Reads and writes Postman, OpenAPI, Swagger, Insomnia, OpenCollection, HAR, `.http` files and cURL; code for other languages. No I/O, except for Postman v3 folders | core |
 | `crates/api` | API client: index, variables, sending, runner, history, linked folders | core, store, http, script, formats |
+| `crates/containers` | Docker and Podman: finding them, containers, logs, images, volumes and networks | core |
 | `crates/observe` | Observability: connectors for other tools, host metrics over SSH, shared queries, dashboard files, tools for agents | core |
 | `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
 | `src` | Vue interface | the IPC contract |
 | `dev` | IPC simulator and browser tests, outside the production bundle | `src` |
 
-`transfer`, `db`, `sync`, `http` and `observe` do not depend on `ssh`. They use the `SshChannels` trait from `crates/core/src/ssh.rs` (open a
+`transfer`, `db`, `sync`, `http`, `observe` and `containers` do not depend on `ssh`. They use the `SshChannels` trait from `crates/core/src/ssh.rs` (open a
 subsystem, open a TCP stream, run a command), which `ssh` implements. Decisions only the user can make, such as accepting a
 new server key or answering a 2FA prompt, go through the `SshDelegate` trait, implemented in `src-tauri/src/delegate.rs`.
 
@@ -94,6 +95,11 @@ statements and for read-only mode, then streams rows until the page is full; `db
 always travel as text, so that `BIGINT` and `DECIMAL` keep their precision. See ADRs
 [0040](decisions/0040-session-and-connections.md), [0041](decisions/0041-suspended-pages.md) and
 [0042](decisions/0042-values-as-text.md).
+
+**Containers.** `src-tauri/src/containers.rs` keeps the engines found on this computer, in WSL and in the hosts, and gives each one
+its way in. `Engine` speaks the API of Docker over it. A page on screen holds one `container_watch`, which sends the list whenever
+the engine tells of a change. See ADRs [0110](decisions/0110-containers-through-the-docker-api.md) and
+[0111](decisions/0111-finding-the-container-engines.md).
 
 **Notes.** A note is a record like the others, with the original text in it. Unlocking builds an index in the background
 (names, links, tags, properties and text), which stays only in memory. The editor holds the open text and saves it after a

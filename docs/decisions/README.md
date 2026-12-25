@@ -120,6 +120,14 @@ and limits are those of the moment of the decision.
 | [0103](0103-shared-queries.md) | Queries shared in the core, refresh driven by the interface |
 | [0104](0104-tools-for-agents.md) | Observability tools for AI agents, without a server |
 
+## Containers
+
+| ADR | Decision |
+|---|---|
+| [0110](0110-containers-through-the-docker-api.md) | Containers through the API of Docker |
+| [0111](0111-finding-the-container-engines.md) | Finding the container engines |
+| [0112](0112-cleaning-what-is-not-used.md) | Cleaning what is not used, item by item |
+
 ## Adding one
 
 Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A
