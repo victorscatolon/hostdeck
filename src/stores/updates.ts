@@ -1,9 +1,8 @@
-import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 import { t } from "@/i18n";
-import { updatePrepare, updatesEnabled } from "@/ipc/commands";
+import { updatePrepare, updateRestart, updatesEnabled } from "@/ipc/commands";
 import { mayLeaveNotes } from "@/lib/notes/actions";
 import { useSubmit } from "@/lib/use-form";
 import { useConnections } from "./connections";
@@ -79,9 +78,9 @@ export const useUpdates = defineStore("updates", () => {
       if (await updatePrepare()) state.value = "restart";
       await update.value?.install();
       state.value = "restart";
-      await relaunch();
+      await updateRestart();
     });
-  const restart = () => submit(relaunch);
+  const restart = () => submit(updateRestart);
 
   return { enabled, state, update, version, pending, progress, busy, error, start, automatic, look, download, install, restart };
 });

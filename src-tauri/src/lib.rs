@@ -10,6 +10,7 @@ mod global_shortcut;
 mod local;
 mod observe;
 mod pasted;
+mod relaunch;
 mod resolve;
 mod state;
 
@@ -39,7 +40,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(global_shortcut::plugin())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_process::init())
         .register_uri_scheme_protocol(api_preview::SCHEME, |context, request| {
             api_preview::serve(&context, &request)
         })

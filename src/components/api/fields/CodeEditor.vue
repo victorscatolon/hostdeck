@@ -8,6 +8,7 @@ import type { ApiVisibleVariable } from "@/ipc/bindings/ApiVisibleVariable";
 import { completeVariable, editorLanguage, variableCompletion, variableSupport, type EditorLanguage, type VariableSource } from "@/lib/api/editor";
 import { completePm, type PmStage } from "@/lib/api/pm-completion";
 import { baseExtensions } from "@/lib/codemirror";
+import { jsonAt } from "@/lib/json-at";
 import { useEntities } from "@/stores/entities";
 
 const props = defineProps<{
@@ -80,6 +81,13 @@ watch(() => props.wrap, (on) => view?.dispatch({ effects: wrapping.reconfigure(o
 watch(() => props.variables, () => view?.dispatch({}));
 
 defineExpose({
+  /** What is under the pointer: the selected text, and the line when it is JSON. */
+  at(x: number, y: number) {
+    const pos = view?.posAtCoords({ x, y }, false);
+    if (!view || pos === undefined) return null;
+    const { from, to } = view.state.selection.main;
+    return { selected: from < to && pos >= from && pos <= to ? view.state.sliceDoc(from, to) : "", line: view.state.doc.lineAt(pos).text.trim(), json: jsonAt(view.state, pos) };
+  },
   focus: () => view?.focus(),
   find: () => view && openSearchPanel(view),
   /** From 1. */

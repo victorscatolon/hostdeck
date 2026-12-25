@@ -4,13 +4,13 @@ import type { RemoteDesktop } from "@/ipc/bindings/RemoteDesktop";
 import type { TerminalConnection } from "@/ipc/bindings/TerminalConnection";
 import { DESKTOP_PORT, newTerminalConnection } from "./defaults";
 
-export type RemoteItem = { id: string; name: string; groupId: string | null; favorite: boolean } & (
+export type RemoteItem = { id: string; name: string; groupId: string | null; sort: number; favorite: boolean } & (
   | { kind: "desktop"; value: RemoteDesktop }
   | { kind: "connection"; value: TerminalConnection }
 );
 
 export function remoteItems(desktops: RemoteDesktop[], connections: TerminalConnection[]): RemoteItem[] {
-  const common = ({ id, name, groupId, favorite }: RemoteDesktop | TerminalConnection) => ({ id, name, groupId, favorite });
+  const common = ({ id, name, groupId, sort, favorite }: RemoteDesktop | TerminalConnection) => ({ id, name, groupId, sort, favorite });
   return [
     ...desktops.map((value): RemoteItem => ({ ...common(value), kind: "desktop", value })),
     ...connections.map((value): RemoteItem => ({ ...common(value), kind: "connection", value })),

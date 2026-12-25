@@ -10,7 +10,11 @@ export type RemoteDesktop = { id: string, name: string, protocol: DesktopProtoco
 /**
  * SSH host of the tunnel. With it, `address` is resolved from the server.
  */
-hostId: string | null, groupId: string | null, address: string, 
+hostId: string | null, groupId: string | null, 
+/**
+ * Order chosen by hand within the group. 0 is none: after the others, by name.
+ */
+sort: number, address: string, 
 /**
  * 0 is the default port of the protocol.
  */

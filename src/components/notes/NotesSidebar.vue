@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import { displayCombo } from "@/lib/combo";
 import { tagColor } from "@/lib/defaults";
 import { activeNote, deleteNotebook, newNotebook } from "@/lib/notes/actions";
+import { vTip } from "@/lib/tooltip";
 import { useKeymap } from "@/stores/keymap";
 import { useNotes } from "@/stores/notes";
 import { useUi } from "@/stores/ui";
@@ -95,12 +96,12 @@ function startResize(e: PointerEvent) {
         <button
           v-for="x in TABS"
           :key="x.id"
+          v-tip="{ text: t(`notes.shell.tab.${x.id}`), combo: x.id === 'search' ? displayCombo(keymap.combos.searchNotes) : undefined }"
           type="button"
           role="tab"
           :aria-selected="notes.tab === x.id"
           :tabindex="notes.tab === x.id ? 0 : -1"
           :aria-label="t(`notes.shell.tab.${x.id}`)"
-          :title="x.id === 'search' ? `${t('notes.shell.tab.search')} (${displayCombo(keymap.combos.searchNotes)})` : t(`notes.shell.tab.${x.id}`)"
           class="-mb-px grid h-7 flex-1 place-items-center border-b-2 focus-visible:-outline-offset-2"
           :class="notes.tab === x.id ? 'border-accent text-text' : 'border-transparent text-muted hover:text-text'"
           @click="notes.tab = x.id"

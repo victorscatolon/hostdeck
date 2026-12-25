@@ -6,6 +6,7 @@ import { openFiles, openLocalTerminal, profileMenu } from "@/lib/actions";
 import { displayCombo } from "@/lib/combo";
 import { findLeaf, leaves } from "@/lib/layout";
 import { paneInfo } from "@/lib/pane-info";
+import { vTip } from "@/lib/tooltip";
 import { useKeymap } from "@/stores/keymap";
 import { DECK_TAB, useTabs, type Tab } from "@/stores/tabs";
 import { useTerminals } from "@/stores/terminals";
@@ -108,11 +109,11 @@ async function onKey(e: KeyboardEvent, id: string) {
     <div ref="strip" role="tablist" :aria-label="$t('tabs.label')" :aria-orientation="vertical ? 'vertical' : 'horizontal'" class="flex min-h-0 min-w-0 [scrollbar-width:none]" :class="vertical ? 'flex-col overflow-y-auto' : 'overflow-x-auto'" @wheel.passive="strip && !vertical && (strip.scrollLeft += $event.deltaY)">
       <UiContextMenu v-for="v in views" :key="v.tab.id" :items="menuFor(v.tab)">
         <div
+          v-tip="{ text: v.title, detail: v.subtitle || undefined, side: vertical ? 'right' : 'bottom' }"
           role="tab"
           :aria-selected="v.tab.id === tabs.activeId"
           :aria-label="v.production ? `${v.title}, ${$t('env.production')}` : v.title"
           :tabindex="v.tab.id === tabs.activeId ? 0 : -1"
-          :title="v.subtitle || v.title"
           class="group relative flex shrink-0 items-center gap-1.5 border-line pl-3 focus-visible:-outline-offset-2"
           :class="[
             v.tab.id === tabs.activeId ? 'bg-bg text-text' : 'text-muted hover:bg-hover',
@@ -136,11 +137,11 @@ async function onKey(e: KeyboardEvent, id: string) {
           <span v-if="v.branch && !vertical" class="flex min-w-0 shrink-[99] items-center gap-0.5 text-2xs text-faint"><GitBranch :size="11" class="shrink-0" aria-hidden="true" /><span class="truncate">{{ v.branch }}</span></span>
           <span
             v-if="v.attention || v.running"
+            v-tip="t(v.attention === 'failed' ? 'tabs.failed' : v.attention ? 'tabs.done' : 'blocks.running')"
             role="img"
             class="size-1.5 shrink-0 rounded-full"
             :class="v.attention === 'failed' ? 'bg-danger' : v.attention ? 'bg-accent' : 'border border-accent'"
             :aria-label="t(v.attention === 'failed' ? 'tabs.failed' : v.attention ? 'tabs.done' : 'blocks.running')"
-            :title="t(v.attention === 'failed' ? 'tabs.failed' : v.attention ? 'tabs.done' : 'blocks.running')"
           />
           <span v-if="v.count > 1" class="rounded-sm bg-hover px-1 text-2xs tabular-nums">{{ v.count }}</span>
           <button
@@ -158,7 +159,7 @@ async function onKey(e: KeyboardEvent, id: string) {
       </UiContextMenu>
     </div>
     <UiMenu :items="addItems">
-      <button type="button" class="icon-btn mx-1 self-center" :class="vertical && 'my-1'" :aria-label="$t('tabs.new')" :title="$t('tabs.new')"><Plus :size="15" aria-hidden="true" /></button>
+      <button v-tip="$t('tabs.new')" type="button" class="icon-btn mx-1 self-center" :class="vertical && 'my-1'" :aria-label="$t('tabs.new')"><Plus :size="15" aria-hidden="true" /></button>
     </UiMenu>
     <div class="flex-1" />
     <button type="button" class="btn btn-quiet h-[26px]! self-center text-muted" :class="vertical ? 'my-1' : 'mr-1'" @click="ui.open('workspaces', {})">

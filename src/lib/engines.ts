@@ -46,5 +46,13 @@ export function splitCredentials(address: string): { address: string; username: 
     }
   };
   const [user, ...rest] = m[2].split(":");
-  return { address: m[1] + m[3], username: decode(user), password: decode(rest.join(":")) };
+  const password = decode(rest.join(":"));
+  // Atlas gives the address with "<db_password>" in the place of the password.
+  return { address: m[1] + m[3], username: decode(user), password: /^<.*>$/.test(password) ? "" : password };
+}
+export const isMongoUri = (address: string) => /^mongodb(\+srv)?:\/\/[^/?\s]+(\/\S*|\?\S*)?$/.test(address.trim());
+/** Server, port and database of a connection string without credentials. `null` when it needs more than that. */
+export function mongoServer(uri: string): { address: string; port: number; database: string } | null {
+  const m = /^mongodb:\/\/(\[[^\]]+\]|[^/?,:]+)(?::(\d+))?(?:\/([^?]*))?(?:\?.*)?$/.exec(uri.trim());
+  return m && { address: m[1].replace(/^\[|\]$/g, ""), port: Number(m[2] ?? 27017), database: m[3] ?? "" };
 }

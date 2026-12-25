@@ -1,6 +1,6 @@
 //! Recognises a file by its content; the name only breaks ties.
 use crate::common::{MAX_FILES, MAX_FOLDER_BYTES, unsupported};
-use crate::{Input, MAX_FILE, yaml};
+use crate::{Input, MAX_FILE, environment, yaml};
 use hostdeck_core::api::ApiFormat;
 use hostdeck_core::{Error, Result};
 use serde_json::Value;
@@ -112,6 +112,12 @@ impl Source {
             return Ok(ApiFormat::Bruno);
         }
         let json = text.starts_with(['{', '[']);
+        if !json
+            && (environment::is_dotenv(&self.name)
+                || (self.name.is_empty() && environment::looks_like_dotenv(text)))
+        {
+            return Ok(ApiFormat::Dotenv);
+        }
         if !json && (matches!(ext.as_str(), "http" | "rest") || looks_like_http(text)) {
             return Ok(ApiFormat::HttpFile);
         }
@@ -126,9 +132,12 @@ impl Source {
         // The files of version 3 have no other mark.
         let name = self.name.to_ascii_lowercase();
         let globals = name.ends_with(".globals.yaml") || name.ends_with(".globals.yml");
-        let format = match of_value(&value)? {
-            ApiFormat::PostmanEnvironment if globals => ApiFormat::PostmanGlobals,
-            format => format,
+        let format = match environment::of_value(&name, &value) {
+            Some(format) => format,
+            None => match of_value(&value)? {
+                ApiFormat::PostmanEnvironment if globals => ApiFormat::PostmanGlobals,
+                format => format,
+            },
         };
         self.value = Some(value);
         Ok(format)

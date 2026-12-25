@@ -246,6 +246,8 @@ pub struct Host {
     pub address: String,
     pub port: u16,
     pub group_id: Option<String>,
+    /// Order chosen by hand within the group. 0 is none: after the others, by name.
+    pub sort: f64,
     pub tags: Vec<String>,
     pub color: Option<String>,
     pub favorite: bool,
@@ -381,6 +383,8 @@ pub struct DbConnection {
     /// SSH host of the tunnel. With it, `address` is resolved from the server.
     pub host_id: Option<String>,
     pub group_id: Option<String>,
+    /// Order chosen by hand within the group. 0 is none: after the others, by name.
+    pub sort: f64,
     pub address: String,
     pub port: u16,
     pub username: String,
@@ -427,6 +431,8 @@ pub struct RemoteDesktop {
     /// SSH host of the tunnel. With it, `address` is resolved from the server.
     pub host_id: Option<String>,
     pub group_id: Option<String>,
+    /// Order chosen by hand within the group. 0 is none: after the others, by name.
+    pub sort: f64,
     pub address: String,
     /// 0 is the default port of the protocol.
     pub port: u16,
@@ -455,6 +461,7 @@ impl Default for RemoteDesktop {
             protocol: DesktopProtocol::default(),
             host_id: None,
             group_id: None,
+            sort: 0.0,
             address: String::new(),
             port: 0,
             username: String::new(),
@@ -513,6 +520,8 @@ pub struct TerminalConnection {
     /// SSH host of the tunnel, only for Telnet.
     pub host_id: Option<String>,
     pub group_id: Option<String>,
+    /// Order chosen by hand within the group. 0 is none: after the others, by name.
+    pub sort: f64,
     /// Only for Telnet. The serial port has a different name on each computer, so it is kept in the
     /// local state and never syncs.
     pub address: String,
@@ -538,6 +547,7 @@ impl Default for TerminalConnection {
             kind: TerminalConnectionKind::default(),
             host_id: None,
             group_id: None,
+            sort: 0.0,
             address: String::new(),
             port: 23,
             baud_rate: 115_200,

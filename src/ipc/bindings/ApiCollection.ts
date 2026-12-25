@@ -11,7 +11,11 @@ export type ApiCollection = { id: string, name: string,
 /**
  * Markdown.
  */
-description: string, groupId: string | null, color: string | null, favorite: boolean, 
+description: string, groupId: string | null, 
+/**
+ * Order chosen by hand within the group. 0 is none: after the others, by name.
+ */
+sort: number, color: string | null, favorite: boolean, 
 /**
  * Production marks the whole collection, whatever the environment chosen.
  */

@@ -3,7 +3,11 @@ import type { AuthConfig } from "./AuthConfig";
 import type { Environment } from "./Environment";
 import type { HostProtocol } from "./HostProtocol";
 
-export type Host = { id: string, name: string, protocol: HostProtocol, address: string, port: number, groupId: string | null, tags: Array<string>, color: string | null, favorite: boolean, environment: Environment, 
+export type Host = { id: string, name: string, protocol: HostProtocol, address: string, port: number, groupId: string | null, 
+/**
+ * Order chosen by hand within the group. 0 is none: after the others, by name.
+ */
+sort: number, tags: Array<string>, color: string | null, favorite: boolean, environment: Environment, 
 /**
  * Reusable identity; when absent, the host's `username` + `auth` apply.
  */

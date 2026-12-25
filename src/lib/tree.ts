@@ -1,5 +1,6 @@
 import type { Group } from "@/ipc/bindings/Group";
 import type { GroupScope } from "@/ipc/bindings/GroupScope";
+import { byOrder, bySort } from "./order";
 
 export interface GroupNode<T> {
   group: Group;
@@ -18,12 +19,13 @@ export interface Forest<T> {
 /**
  * Builds the group tree. The sync merges `parentId` per field, so two devices can
  * create a cycle: the group that would close the cycle becomes a root, and nothing vanishes.
+ * Inside a group, what was ordered by hand comes first; the rest keeps the order of `items`.
  */
-export function buildForest<T extends { groupId: string | null }>(groups: Group[], items: T[]): Forest<T> {
+export function buildForest<T extends { groupId: string | null; sort?: number }>(groups: Group[], items: T[]): Forest<T> {
   const byId = new Map(groups.map((g) => [g.id, g]));
   const byParent = new Map<string | null, Group[]>();
   const settled = new Set<string>();
-  for (const g of [...groups].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))) {
+  for (const g of [...groups].sort(byOrder)) {
     let parent = g.parentId && byId.has(g.parentId) ? g.parentId : null;
     const seen = new Set([g.id]);
     for (let p = parent; p !== null && !settled.has(p); p = byId.get(p)?.parentId ?? null) {
@@ -38,7 +40,7 @@ export function buildForest<T extends { groupId: string | null }>(groups: Group[
   }
   const itemsOf = new Map<string, T[]>();
   const loose: T[] = [];
-  for (const item of items) {
+  for (const item of [...items].sort(bySort)) {
     if (item.groupId && byId.has(item.groupId)) itemsOf.set(item.groupId, [...(itemsOf.get(item.groupId) ?? []), item]);
     else loose.push(item);
   }

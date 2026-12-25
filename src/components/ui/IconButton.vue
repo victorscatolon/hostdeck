@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { Component } from "vue";
-defineProps<{ icon: Component; label: string; combo?: string; size?: number; on?: boolean }>();
+import { vTip, type TipSide } from "@/lib/tooltip";
+defineProps<{ icon: Component; label: string; combo?: string; size?: number; on?: boolean; side?: TipSide }>();
 </script>
 <template>
-  <button type="button" class="icon-btn" :aria-label="label" :title="combo ? `${label} (${combo})` : label" :data-on="on">
+  <button v-tip="{ text: label, combo, side }" type="button" class="icon-btn" :aria-label="label" :data-on="on">
     <component :is="icon" :size="size ?? 15" :stroke-width="1.75" aria-hidden="true" />
   </button>
 </template>

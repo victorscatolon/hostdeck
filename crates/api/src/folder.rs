@@ -122,6 +122,7 @@ pub fn own_fields(
         group_id,
         color: from.color.clone(),
         favorite: from.favorite,
+        sort: from.sort,
         environment: from.environment,
         host_id: from.host_id.clone(),
         settings: from.settings.clone(),

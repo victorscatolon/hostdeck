@@ -1,6 +1,7 @@
 import { Activity, ArrowLeftRight, Braces, ChartLine, Container, Database, FileText, Folder, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Monitor, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { t } from "@/i18n";
+import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import type { Environment } from "@/ipc/bindings/Environment";
 import type { FileSide } from "@/ipc/bindings/FileSide";
 import { useApi } from "@/stores/api";
@@ -104,7 +105,7 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
       return {
         icon: Database,
         title: db?.name ?? t("db.missing"),
-        subtitle: db ? dbAddress(db.driver === "sqlite" ? (db.filePath ?? "") : `${db.address}:${db.port}`, host?.name) : "",
+        subtitle: db ? dbAddress(dbTarget(db), host?.name) : "",
         env: entities.dbEnv(pane.connectionId),
         hostId: db?.hostId ?? null,
       };
@@ -139,4 +140,6 @@ function remoteInfo(item: { hostId: string | null; environment: Environment } | 
   const hostId = item?.hostId ?? null;
   return { subtitle: dbAddress(address, hostId ? hostById.get(hostId)?.name : undefined), env: envThrough(item), hostId };
 }
+/** A connection string has its own ports. */
+export const dbTarget = (db: DbConnection) => (db.driver === "sqlite" ? (db.filePath ?? "") : db.address.includes("://") ? db.address : `${db.address}:${db.port}`);
 export const dbAddress = (address: string, via?: string) => (via ? `${address} ${t("db.via", { host: via })}` : address);

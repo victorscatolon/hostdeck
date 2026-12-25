@@ -10,6 +10,10 @@ export type TerminalConnection = { id: string, name: string, kind: TerminalConne
  */
 hostId: string | null, groupId: string | null, 
 /**
+ * Order chosen by hand within the group. 0 is none: after the others, by name.
+ */
+sort: number, 
+/**
  * Only for Telnet. The serial port has a different name on each computer, so it is kept in the
  * local state and never syncs.
  */

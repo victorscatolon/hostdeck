@@ -8,7 +8,7 @@ import type { ApiValue } from "./ApiValue";
  */
 export type ApiLinkLocal = { 
 /**
- * Only its host, proxy, certificates, settings, colour, environment and favourite.
+ * Only its host, proxy, certificates, settings, colour, environment, favourite and order.
  */
 collection: ApiCollection, 
 /**

@@ -5,7 +5,7 @@ import type { FileEntry } from "@/ipc/bindings/FileEntry";
 import type { Group } from "@/ipc/bindings/Group";
 import { comboFromEvent, displayCombo, isValidCombo, normalizeCombo } from "@/lib/combo";
 import { compareNumText } from "@/lib/decimal";
-import { splitCredentials } from "@/lib/engines";
+import { isMongoUri, mongoServer, splitCredentials } from "@/lib/engines";
 import { toAppError } from "@/lib/errors";
 import { arrange } from "@/lib/file-list";
 import { score } from "@/lib/fuzzy";
@@ -181,6 +181,16 @@ it("the password leaves the MongoDB address", () => {
   expect(splitCredentials("mongodb+srv://ana:p%40ss:1@cluster.example.net/shop?x=1")).toEqual({ address: "mongodb+srv://cluster.example.net/shop?x=1", username: "ana", password: "p@ss:1" });
   expect(splitCredentials("mongodb://h/a@b")).toBeNull();
   expect(splitCredentials("db.example.com")).toBeNull();
+  // The place Atlas leaves for the password is not one.
+  expect(splitCredentials("mongodb+srv://ana:<db_password>@c.example.net/")).toMatchObject({ username: "ana", password: "" });
+});
+
+it("recognises a MongoDB connection string and what fits in the other fields", () => {
+  for (const uri of ["mongodb://h", "mongodb://a:1,b:2/shop?replicaSet=rs", "mongodb+srv://c.example.net/?retryWrites=true"]) expect(isMongoUri(uri), uri).toBe(true);
+  for (const uri of ["", "h:27017", "mongodb://", "mongodb:///shop", "postgres://h", "mongodb://h/a b"]) expect(isMongoUri(uri), uri).toBe(false);
+  expect(mongoServer("mongodb://db.local:27018/shop?tls=true")).toEqual({ address: "db.local", port: 27018, database: "shop" });
+  expect(mongoServer("mongodb://[::1]")).toEqual({ address: "::1", port: 27017, database: "" });
+  for (const uri of ["mongodb+srv://c.example.net", "mongodb://a,b/shop"]) expect(mongoServer(uri), uri).toBeNull();
 });
 
 it("any rejection becomes an AppError", () => {

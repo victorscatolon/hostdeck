@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Braces, ChevronRight, Database, FileInput, Folder, FolderGit2, FolderPlus, Plus, Search, Server, SquareTerminal, TriangleAlert, X } from "@lucide/vue";
+import { ArrowDownAZ, Braces, ChevronRight, Database, FileInput, Folder, FolderGit2, FolderPlus, Plus, Search, Server, SquareTerminal, TriangleAlert, X } from "@lucide/vue";
 import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { ApiCollection } from "@/ipc/bindings/ApiCollection";
@@ -8,10 +8,13 @@ import type { Group } from "@/ipc/bindings/Group";
 import type { GroupScope } from "@/ipc/bindings/GroupScope";
 import type { Host } from "@/ipc/bindings/Host";
 import { databaseMenu, deleteGroup, hostMenu, newRemoteItems, openDatabase, openFiles, openHost, openRemote, openTerminal, remoteMenu } from "@/lib/actions";
-import { collectionMenu, importApis, newCollection, openApi, openLinkedFolder, saveCollection } from "@/lib/api/collections/actions";
+import { collectionMenu, importApis, newCollection, openApi, openLinkedFolder } from "@/lib/api/collections/actions";
 import { newDb, newGroup, newHost, tagColor } from "@/lib/defaults";
 import { hostAddress, isSsh } from "@/lib/host";
+import { dbTarget } from "@/lib/pane-info";
 import { remoteAddress, remoteIcon, type RemoteItem } from "@/lib/remote";
+import { hasOrder, moveBy, moveTo, placeOver, sortByName, type Place } from "@/lib/sidebar-order";
+import { vTip, type Tip } from "@/lib/tooltip";
 import { buildForest, prune, scopedGroups, type GroupNode } from "@/lib/tree";
 import { useApi } from "@/stores/api";
 import { useConnections } from "@/stores/connections";
@@ -127,12 +130,21 @@ function onKey(e: KeyboardEvent, row: Row) {
     Enter: () => activate(row),
     " ": () => activate(row),
   };
+  if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+    e.preventDefault();
+    return void step(row, e.key === "ArrowUp" ? -1 : 1);
+  }
   const action = actions[e.key];
   if (!action || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   action();
 }
 function menuFor(row: Row): MenuItem[] {
+  const own = ownMenu(row);
+  const sort = sortItem(row);
+  return sort.length ? [...own, { separator: true }, ...sort] : own;
+}
+function ownMenu(row: Row): MenuItem[] {
   if (row.type === "host") return hostMenu(row.host);
   if (row.type === "db") return databaseMenu(row.db);
   if (row.type === "remote") return remoteMenu(row.item);
@@ -186,30 +198,80 @@ const addItems = computed<MenuItem[]>(() => [
   { label: t("import.action"), icon: FileInput, run: () => ui.open("import", { areas: ["hosts", "databases", "apis"] }) },
 ]);
 
-/** Collection being taken to a group, and the row under the pointer that accepts it. Pointer events: WebView2 blocks the native drag. */
-const dragged = ref<string | null>(null);
-const target = ref<string | null>(null);
+const RANK = { section: "", group: "", host: "host", db: "database", remote: "remote", api: "api" } as const;
+/** What the row is for the order. `id` is `null` in a section. */
+function subject(row: Row): { id: string | null; scope: GroupScope; group: boolean; parentId: string | null } {
+  const parentId = row.parent?.startsWith("g:") ? row.parent.slice(2) : null;
+  if (row.type === "section") return { id: null, scope: row.scope, group: true, parentId: null };
+  if (row.type === "group") return { id: row.group.id, scope: row.group.scope, group: true, parentId };
+  return { id: row.key.slice(2), scope: RANK[row.type], group: false, parentId };
+}
+function sortItem(row: Row): MenuItem[] {
+  const { id, scope, group } = subject(row);
+  return group && hasOrder(scope, id) ? [{ label: t("sidebar.sortByName"), icon: ArrowDownAZ, run: () => void sortByName(scope, id) }] : [];
+}
+/** The focus follows the row to its new place. */
+async function step(row: Row, by: 1 | -1) {
+  const { id, scope, group, parentId } = subject(row);
+  if (!id || filter.active) return;
+  await moveBy({ id, scope, group }, parentId, by);
+  await focusRow(row.key);
+}
+
+/** Row being dragged and where it would go. Pointer events: WebView2 blocks the native drag. */
+const dragged = ref<{ key: string; label: string; x: number; y: number } | null>(null);
+const target = ref<{ key: string; place: Place } | null>(null);
+const labelOf = (row: Row) => (row.type === "group" ? row.group.name : row.type === "host" ? row.host.name : row.type === "db" ? row.db.name : row.type === "remote" ? row.item.name : row.type === "api" ? row.collection.name : row.label);
+const EDGE = 24;
 function startDrag(e: PointerEvent, row: Row) {
-  if (row.type !== "api" || e.button !== 0) return;
+  const { id, scope, group } = subject(row);
+  if (!id || e.button !== 0 || (e.target instanceof Element && e.target.closest("button"))) return;
+  const moving = { id, scope, group };
   const { clientX: x0, clientY: y0 } = e;
-  const { collection } = row;
-  const over = (m: PointerEvent): Row | undefined => {
-    const key = document.elementFromPoint(m.clientX, m.clientY)?.closest<HTMLElement>("[data-key]")?.dataset.key;
-    const at = rows.value.find((r) => r.key === key);
-    const into = at?.type === "api" ? rows.value.find((r) => r.key === at.parent) : at;
-    return (into?.type === "group" && into.group.scope === "api") || (into?.type === "section" && into.scope === "api") ? into : undefined;
+  let at = { x: x0, y: y0 };
+  let frame = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let lingering: string | null = null;
+  const hover = () => {
+    const el = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>("[data-key]");
+    const over = el && tree.value?.contains(el) ? rows.value.find((r) => r.key === el.dataset.key) : undefined;
+    const box = el?.getBoundingClientRect();
+    const place = over && box ? placeOver(moving, { ...subject(over), at: (at.y - box.top) / box.height }, entities.lists.group) : null;
+    target.value = over && place ? { key: over.key, place } : null;
+    // Stopping over a closed group opens it.
+    const closed = place?.where === "into" && over && "open" in over && !over.open ? over.key : null;
+    if (closed === lingering) return;
+    lingering = closed;
+    clearTimeout(timer);
+    if (closed) timer = setTimeout(() => toggle(closed, true), 700);
+  };
+  const scroll = () => {
+    const box = tree.value?.getBoundingClientRect();
+    const by = !box || at.x < box.left || at.x > box.right ? 0 : at.y < box.top + EDGE ? -7 : at.y > box.bottom - EDGE ? 7 : 0;
+    if (by) {
+      tree.value!.scrollTop += by;
+      hover();
+    }
+    frame = requestAnimationFrame(scroll);
   };
   const move = (m: PointerEvent) => {
-    if (!dragged.value && Math.hypot(m.clientX - x0, m.clientY - y0) < 6) return;
-    dragged.value = collection.id;
-    target.value = over(m)?.key ?? null;
+    at = { x: m.clientX, y: m.clientY };
+    if (!dragged.value) {
+      if (Math.hypot(at.x - x0, at.y - y0) < 6) return;
+      frame = requestAnimationFrame(scroll);
+    }
+    dragged.value = { key: row.key, label: labelOf(row), ...at };
+    hover();
   };
-  const up = (m: PointerEvent) => {
-    const into = dragged.value ? over(m) : undefined;
+  const up = () => {
+    const place = target.value?.place;
+    const active = !!dragged.value;
     end();
-    if (!into) return;
-    const groupId = into.type === "group" ? into.group.id : null;
-    if (groupId !== collection.groupId) void saveCollection({ ...collection, groupId });
+    if (!active) return;
+    // The click that ends the drag must not open or close the group under the pointer.
+    addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => removeEventListener("click", swallow, { capture: true }), 0);
+    if (place) void moveTo(moving, place);
   };
   const key = (k: KeyboardEvent) => {
     if (k.key !== "Escape" || !dragged.value) return;
@@ -217,6 +279,8 @@ function startDrag(e: PointerEvent, row: Row) {
     end();
   };
   function end() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
     dragged.value = target.value = null;
     removeEventListener("pointermove", move);
     removeEventListener("pointerup", up);
@@ -227,6 +291,21 @@ function startDrag(e: PointerEvent, row: Row) {
   addEventListener("pointerup", up);
   addEventListener("pointercancel", end);
   addEventListener("keydown", key, { capture: true });
+}
+const swallow = (e: Event) => {
+  e.stopPropagation();
+  e.preventDefault();
+};
+const isTarget = (row: Row, where: Place["where"]) => target.value?.key === row.key && target.value.place.where === where;
+
+/** At the side of the bar, not to cover the rows below. */
+function tipOf(row: Row): Tip | null {
+  const tip = (text: string, detail?: string | null): Tip => ({ text, detail: detail || undefined, side: "right" });
+  if (row.type === "host") return tip(row.host.name, hostAddress(row.host, entities.userOf(row.host)));
+  if (row.type === "db") return tip(row.db.name, dbTarget(row.db));
+  if (row.type === "remote") return tip(row.item.name, remoteAddress(row.item));
+  if (row.type === "api") return tip(row.collection.name, row.collection.link?.path);
+  return row.type === "group" ? tip(row.group.name) : null;
 }
 
 function setWidth(px: number) {
@@ -251,19 +330,21 @@ function startResize(e: PointerEvent) {
         <button v-if="filter.text" type="button" class="icon-btn absolute right-0.5 top-px" :aria-label="$t('common.clear')" @click="filter.text = ''"><X :size="13" aria-hidden="true" /></button>
       </div>
       <UiMenu :items="addItems" align="end">
-        <button type="button" class="icon-btn" :aria-label="$t('common.add')" :title="$t('common.add')"><Plus :size="16" aria-hidden="true" /></button>
+        <button v-tip="$t('common.add')" type="button" class="icon-btn" :aria-label="$t('common.add')"><Plus :size="16" aria-hidden="true" /></button>
       </UiMenu>
     </div>
     <div ref="tree" role="tree" class="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3" :aria-label="$t('sidebar.label')">
       <UiContextMenu v-for="row in rows" :key="row.key" :items="menuFor(row)">
         <div
+          v-tip="tipOf(row)"
           role="treeitem"
           :data-key="row.key"
           :aria-level="row.depth + 1"
           :aria-expanded="'open' in row ? row.open : undefined"
           :tabindex="row.key === tabStop ? 0 : -1"
-          class="group flex h-[26px] items-center gap-1.5 rounded-sm pr-1 hover:bg-hover focus-visible:-outline-offset-2"
-          :class="[row.type === 'section' && 'mt-2 text-xs font-semibold text-muted first:mt-0', row.key === target && 'bg-accent-soft', row.type === 'api' && row.collection.id === dragged && 'opacity-50']"
+          data-keep-keys="Alt+Up Alt+Down"
+          class="group relative flex h-[26px] items-center gap-1.5 rounded-sm pr-1 hover:bg-hover focus-visible:-outline-offset-2"
+          :class="[row.type === 'section' && 'mt-2 text-xs font-semibold text-muted first:mt-0', isTarget(row, 'into') && 'bg-accent-soft', row.key === dragged?.key && 'opacity-50']"
           :style="{ paddingLeft: `${4 + Math.max(0, row.depth - 1) * 12 + (isLeaf(row) ? 6 : 0)}px` }"
           @click="row.type === 'section' || row.type === 'group' ? toggle(row.key) : (focused = row.key)"
           @pointerdown="startDrag($event, row)"
@@ -271,6 +352,7 @@ function startResize(e: PointerEvent) {
           @focus="focused = row.key"
           @keydown="onKey($event, row)"
         >
+          <span v-if="isTarget(row, 'before') || isTarget(row, 'after')" class="pointer-events-none absolute right-0 h-0.5 rounded-full bg-accent" :class="isTarget(row, 'before') ? '-top-px' : '-bottom-px'" :style="{ left: `${4 + Math.max(0, row.depth - 1) * 12}px` }" aria-hidden="true" />
           <template v-if="row.type === 'section' || row.type === 'group'">
             <ChevronRight :size="13" class="shrink-0 text-faint transition-transform" :class="row.open && 'rotate-90'" aria-hidden="true" />
             <template v-if="row.type === 'group'">
@@ -282,7 +364,7 @@ function startResize(e: PointerEvent) {
           <template v-else-if="row.type === 'host'">
             <StateDot :state="connections.stateOf(row.host.id)" />
             <BrandIcon :os="row.host.os" />
-            <span class="min-w-0 flex-1 truncate" :title="hostAddress(row.host, entities.userOf(row.host))">{{ row.host.name }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ row.host.name }}</span>
             <span class="hidden shrink-0 group-hover:flex group-focus-within:flex">
               <IconButton v-if="isSsh(row.host)" class="size-[22px]!" tabindex="-1" :icon="SquareTerminal" :size="13" :label="$t('host.terminal')" @click.stop="openTerminal(row.host.id)" />
               <IconButton class="size-[22px]!" tabindex="-1" :icon="Folder" :size="13" :label="$t('host.files')" @click.stop="openFiles(row.host.id)" />
@@ -291,14 +373,14 @@ function startResize(e: PointerEvent) {
           </template>
           <template v-else-if="row.type === 'remote'">
             <component :is="remoteIcon(row.item)" :size="14" :stroke-width="1.75" class="mx-0.5 shrink-0 text-muted" aria-hidden="true" />
-            <span class="min-w-0 truncate" :title="remoteAddress(row.item)">{{ row.item.name }}</span>
+            <span class="min-w-0 truncate">{{ row.item.name }}</span>
             <span v-if="tagColor(row.item.value.color)" class="size-2 shrink-0 rounded-[2px]" :style="{ background: tagColor(row.item.value.color)! }" />
             <span class="flex-1" />
             <EnvBadge :env="entities.envThrough(row.item.value)" />
           </template>
           <template v-else-if="row.type === 'api'">
             <Braces :size="14" :stroke-width="1.75" class="mx-px shrink-0" :style="{ color: tagColor(row.collection.color) ?? 'var(--faint)' }" aria-hidden="true" />
-            <span class="min-w-0 flex-1 truncate" :title="row.collection.link?.path">{{ row.collection.name }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ row.collection.name }}</span>
             <TriangleAlert v-if="row.collection.link?.error" :size="13" class="shrink-0 text-danger" :aria-label="$t('api.shell.link.missing')" />
             <FolderGit2 v-else-if="row.collection.link" :size="13" class="shrink-0 text-faint" :aria-label="$t('api.shell.link.linked')" />
             <EnvBadge :env="api.envOf(row.collection.id)" />
@@ -327,5 +409,6 @@ function startResize(e: PointerEvent) {
       @keydown.left.prevent="setWidth(width - 12)"
       @keydown.right.prevent="setWidth(width + 12)"
     />
+    <Teleport to="body"><div v-if="dragged" class="pointer-events-none fixed z-[70] max-w-60 truncate rounded-md border border-line bg-raised px-2 py-1 text-xs shadow-pop" :style="{ left: `${dragged.x + 12}px`, top: `${dragged.y + 10}px` }">{{ dragged.label }}</div></Teleport>
   </aside>
 </template>
