@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Containers:** a page for Docker and Podman, on this computer, in WSL and on the hosts. Containers grouped by Compose project,
+  with start, stop, restart and remove, CPU and memory, live logs, details and a terminal inside the container. Images, volumes
+  and networks can be removed one by one or cleaned after seeing exactly what goes. The page only appears where an engine is
+  found, and a WSL distribution that is off is never turned on just to look.
+
 ## [0.2.0] - 2026-12-25
 
 An API client and observability dashboards.
@@ -23,10 +30,6 @@ An API client and observability dashboards.
   server are reached through its SSH connection. Templates, variables, and export without tokens.
 - **Explore:** from an error to its stack trace, its trace, its logs and the server. The command palette also finds applications,
   dashboards and containers by name, and the cards of connected hosts show CPU, memory and disk.
-- **Containers:** a page for Docker and Podman, on this computer, in WSL and on the hosts. Containers grouped by Compose project,
-  with start, stop, restart and remove, CPU and memory, live logs, details and a terminal inside the container. Images, volumes
-  and networks can be removed one by one or cleaned after seeing exactly what goes. The page only appears where an engine is
-  found, and a WSL distribution that is off is never turned on just to look.
 - **Notes:** the font and the size of the text can be chosen in the preferences. In an open note, Ctrl+= and Ctrl+- (or the
   buttons at the top) change the size, and Ctrl+0 brings it back.
 

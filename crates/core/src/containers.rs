@@ -152,7 +152,9 @@ pub enum ContainerAction {
     Stop,
     Restart,
     /// `force` also removes one that is running.
-    Remove { force: bool },
+    Remove {
+        force: bool,
+    },
 }
 
 /// Result of an action on one of several items.

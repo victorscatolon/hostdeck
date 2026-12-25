@@ -234,7 +234,8 @@ const steps = {
     assert.equal(await page.locator("[data-container]").count(), 0);
     await assert.rejects(ipc("container_engines", { refresh: false }), (e) => e.code === "vaultLocked");
     await page.locator("input[type=password]").first().fill(PASSWORD);
-    await page.keyboard.press("Enter");
+    // A key sent while the window is still appearing is lost.
+    await button("Unlock").click();
     await row(`${tag}-api`).waitFor();
   },
 };
