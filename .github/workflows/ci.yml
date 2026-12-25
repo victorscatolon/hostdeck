@@ -67,7 +67,7 @@ jobs:
         run: |
           timeout 180 bash -c 'until docker compose -f docker/compose.yml exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Deck-test-2026 -b -Q "select 1"; do sleep 3; done'
           timeout 300 bash -c 'until docker compose -f docker/compose.yml exec -T oracle healthcheck.sh; do sleep 3; done'
-      - run: cargo test --locked -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-observe --no-fail-fast -- --ignored
+      - run: cargo test --locked -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-api -p hostdeck-observe --no-fail-fast -- --ignored
       - name: State of the test servers
         if: failure()
         run: |

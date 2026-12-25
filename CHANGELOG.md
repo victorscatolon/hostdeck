@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **APIs:** collections of HTTP, WebSocket and gRPC requests, sent from this computer or from inside a host. Environments,
+  inherited authentication (Basic, Bearer, API key, Digest, OAuth 1 and 2, AWS, Hawk, NTLM, JWT), cookies, examples, encrypted
+  history and code in 21 languages and tools. Postman scripts with `pm.test`, and a runner with data files and JUnit or JSON
+  reports. A collection can be kept in a folder, in the format of Postman v3, to be versioned with git.
+- **API import and export:** opens Postman collections (v2.0, v2.1 and v3) and environments, OpenAPI 3.0 to 3.2, Swagger 2.0,
+  Insomnia, Bruno, OpenCollection, HAR, `.http` files and cURL; saves as Postman v2.1 or v3, OpenAPI 3.1, OpenCollection, HAR or
+  `.http`. A collection made from a specification can be updated when it changes.
 - **Dashboards:** one screen with data from Grafana, Prometheus, Loki, Alertmanager, New Relic, SigNoz, Google Cloud, Azure, AWS,
   any JSON API, the hosts themselves over SSH (CPU, memory, disk, Docker, systemd) and the saved databases. Sources behind a
   server are reached through its SSH connection. Templates, variables, and export without tokens.
@@ -42,13 +49,6 @@ The first published version.
   SSH tunnel. Editor with completion, history and saved queries; row editing in a transaction; EXPLAIN; export to CSV, JSON and
   SQL; CSV import; dump and restore. Editing, EXPLAIN and dump depend on the database.
   Databases have their own groups and show the logo of their engine.
-- **APIs:** collections of HTTP, WebSocket and gRPC requests, sent from this computer or from inside a host. Environments,
-  inherited authentication (Basic, Bearer, API key, Digest, OAuth 1 and 2, AWS, Hawk, NTLM, JWT), cookies, examples, encrypted
-  history and code in 21 languages and tools. Postman scripts with `pm.test`, and a runner with data files and JUnit or JSON
-  reports. A collection can be kept in a folder, in the format of Postman v3, to be versioned with git.
-- **API import and export:** opens Postman collections (v2.0, v2.1 and v3) and environments, OpenAPI 3.0 to 3.2, Swagger 2.0,
-  Insomnia, Bruno, OpenCollection, HAR, `.http` files and cURL; saves as Postman v2.1 or v3, OpenAPI 3.1, OpenCollection, HAR or
-  `.http`. A collection made from a specification can be updated when it changes.
 - **Notes:** notebooks of Markdown notes, stored encrypted with everything else. Editor with live preview, source and reading
   views; `[[links]]`, backlinks, embeds, tags, properties, callouts, tasks, templates, daily notes, version history and a trash.
   Search with the operators of Obsidian, graph, canvas (JSON Canvas) and bases. Formulas and Mermaid diagrams. Images and other
