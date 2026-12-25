@@ -8,6 +8,13 @@ publish = false
 [lints]
 workspace = true
 
+[[bin]]
+# For the tests of this crate; it is not shipped.
+name = "hostdeck-api-script-host"
+path = "src/bin/api-script-host.rs"
+test = false
+doc = false
+
 [dependencies]
 hostdeck-core.workspace = true
 hostdeck-store.workspace = true
@@ -21,7 +28,11 @@ serde_json.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
+base64 = "0.23"
+sha2 = { version = "0.11", default-features = false }
 
 [dev-dependencies]
+hostdeck-ssh.workspace = true
 hostdeck-vault.workspace = true
 tempfile = "3"
+sha1 = "0.11"

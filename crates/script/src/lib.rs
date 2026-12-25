@@ -157,6 +157,8 @@ pub trait Bridge: Send + Sync {
     async fn vault(&self, name: &str) -> Result<Option<Secret>>;
     /// `pm.execution.runRequest`.
     async fn run_request(&self, id: &str, variables: Map<String, Value>) -> Result<ScriptResponse>;
+    /// A variable changed. It comes before any request the script makes after it.
+    fn changed(&self, _change: &VariableChange) {}
 }
 
 fn time_message(ms: u64) -> String {

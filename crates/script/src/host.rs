@@ -478,9 +478,9 @@ impl Talk<'_> {
                 self.outcome
                     .changes
                     .retain(|c| c.scope != scope || c.key != key);
-                self.outcome
-                    .changes
-                    .push(VariableChange { scope, key, value });
+                let change = VariableChange { scope, key, value };
+                self.bridge.changed(&change);
+                self.outcome.changes.push(change);
             }
             FromChild::Next(name) => self.outcome.next_request = Some(name),
             FromChild::Skip => self.outcome.skip = true,
