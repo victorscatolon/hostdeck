@@ -14,7 +14,7 @@
     "chai-postman": "2.0.1",
     "cheerio": "0.22.0",
     "crypto-js": "4.2.0",
-    "csv-parse": "1.2.4",
+    "csv-parse": "7.0.2",
     "events": "3.3.0",
     "handlebars": "4.7.10",
     "liquid-json": "0.3.1",
