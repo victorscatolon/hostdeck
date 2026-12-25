@@ -1,8 +1,8 @@
 # API client: plan
 
-> **Status:** proposal, nothing is implemented. Work starts after 0.1.0, on its own branch from `develop`, once the notes module
-> is merged: the plan reuses its encrypted attachments. Names of types, commands and tables are suggestions, and external
-> formats must be checked against their current specification in each phase.
+> **Status:** phases 0 to 4 are implemented, on Windows. The decisions are in ADRs [0090](decisions/0090-scripts-in-a-separate-process.md) to
+> [0094](decisions/0094-collections-in-a-folder.md), which prevail where this plan differs. macOS and Linux were only built and tested where
+> CI does it. This document stays as the record of the scope.
 
 ## Goal
 
@@ -55,7 +55,7 @@ hold. **Converted** means that the import report lists what had no equivalent.
 | Postman collection v2.0 | converted | — | 1 |
 | Postman environment and globals (JSON) | full | full | 1 |
 | cURL command (paste into the address field) | converted | yes | 1 |
-| OpenAPI 3.0 and 3.1, JSON and YAML | converted | converted | 3 |
+| OpenAPI 3.0 and 3.1, JSON and YAML | converted | 3.1 | 3 |
 | OpenAPI 3.2 | converted | — | 3 |
 | Swagger 2.0 | converted | — | 3 |
 | Postman collection v3 (folder of YAML files) | full | full | 3 |
@@ -290,42 +290,42 @@ fail for the wrong reason.
 
 ### 0. Decisions and prototypes
 
-- [ ] ADR: script engine and process, with a prototype on the three systems: a real collection with `chai` and `lodash`, an endless loop, a memory bomb, installer size
-- [ ] ADR: HTTP engine, with a prototype through SSH with TLS and the time of each step
-- [ ] ADR: records, order, preserved fields and history
-- [ ] ADR: isolated window for HTML
-- [ ] ADR: linked folders, how a secret is referred to in a file that Postman also opens, and conflicts
-- [ ] A set of real collections and specifications, with licences that allow keeping them in the repository
-- [ ] YAML library: `serde_yaml` is unmaintained. Compare `yaml_serde` and `serde-saphyr` on alias limits and order of keys
+- [x] ADR: script engine and process, with a prototype on the three systems: a real collection with `chai` and `lodash`, an endless loop, a memory bomb, installer size
+- [x] ADR: HTTP engine, with a prototype through SSH with TLS and the time of each step
+- [x] ADR: records, order, preserved fields and history
+- [x] ADR: isolated window for HTML
+- [x] ADR: linked folders, how a secret is referred to in a file that Postman also opens, and conflicts
+- [x] A set of real collections and specifications, with licences that allow keeping them in the repository
+- [x] YAML library: `serde_yaml` is unmaintained. Compare `yaml_serde` and `serde-saphyr` on alias limits and order of keys
 
 ### 1. Client
 
-- [ ] Records, commands, sidebar section, collections page and pane
-- [ ] Sending: bodies, authentication of this phase, cookies, proxy, cancelling, HTTP/2, through a host
-- [ ] Variables, environments, production and saved keys
-- [ ] Response, examples, history and console
-- [ ] Postman v2.0 and v2.1, environments and cURL; copy as code
-- [ ] Simulator data, screenshots and smoke flows
+- [x] Records, commands, sidebar section, collections page and pane
+- [x] Sending: bodies, authentication of this phase, cookies, proxy, cancelling, HTTP/2, through a host
+- [x] Variables, environments, production and saved keys
+- [x] Response, examples, history and console
+- [x] Postman v2.0 and v2.1, environments and cURL; copy as code
+- [x] Simulator data, screenshots and smoke flows
 
 **Done when** a real Postman collection opens, sends through a host to a service on its `localhost`, and comes out again without
 losing anything, scripts included, even though they do not run yet.
 
 ### 2. Scripts and runner
 
-- [ ] Script process, limits and permission
-- [ ] `pm`, older API and libraries, with their notices
-- [ ] Editor, tests and console
-- [ ] Runner with data files and reports
+- [x] Script process, limits and permission
+- [x] `pm`, older API and libraries, with their notices
+- [x] Editor, tests and console
+- [x] Runner with data files and reports
 
 **Done when** the reference collections give the same test results as Newman, and a hostile script cannot stop the app.
 
 ### 3. OpenAPI, Swagger, Postman v3 and linked folders
 
-- [ ] Swagger 2.0, OpenAPI 3.0, 3.1 and 3.2, with `$ref` across files
-- [ ] Update from specification
-- [ ] Export to OpenAPI 3.1
-- [ ] Postman v3 folders, in and out
-- [ ] Collections linked to a folder: watching, conflicts, secrets in the vault, moving in and out
+- [x] Swagger 2.0, OpenAPI 3.0, 3.1 and 3.2, with `$ref` across files
+- [x] Update from specification
+- [x] Export to OpenAPI 3.1
+- [x] Postman v3 folders, in and out
+- [x] Collections linked to a folder: watching, conflicts, secrets in the vault, moving in and out
 
 **Done when** the reference specifications import without errors, an updated one keeps the user's edits, and v3 folders
 pass `postman collection lint`, and a linked collection survives a `git pull` with unsaved edits open without losing either version.
@@ -335,15 +335,15 @@ The module is announced here.
 
 In this order, each one released on its own:
 
-- [ ] Remaining authentication: AWS Signature v4, OAuth 1.0, NTLM, Hawk, JWT, client certificate
-- [ ] Insomnia, OpenCollection, Bruno, HAR and `.http`
-- [ ] WebSocket and server-sent events
-- [ ] gRPC, from `.proto` files or server reflection
+- [x] Remaining authentication: AWS Signature v4, OAuth 1.0, NTLM, Hawk, JWT, client certificate
+- [x] Insomnia, OpenCollection, Bruno, HAR and `.http`
+- [x] WebSocket and server-sent events
+- [x] gRPC, from `.proto` files or server reflection
 
 On demand:
 
-- [ ] Preview of HTML, visualizer, `pm.vault` and `runRequest`
-- [ ] Checking a response against its OpenAPI schema
+- [x] Preview of HTML, visualizer, `pm.vault` and `runRequest`
+- [x] Checking a response against its OpenAPI schema
 
 ## Tests
 

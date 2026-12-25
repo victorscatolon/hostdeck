@@ -100,6 +100,16 @@ and limits are those of the moment of the decision.
 | [0072](0072-markdown-in-the-editor-and-the-core.md) | Markdown read by the editor and by the core |
 | [0073](0073-mermaid-and-katex.md) | Mermaid and KaTeX, loaded on demand |
 
+## API client
+
+| ADR | Decision |
+|---|---|
+| [0090](0090-scripts-in-a-separate-process.md) | Scripts in a separate process, with QuickJS |
+| [0091](0091-http-engine.md) | Our own HTTP engine over `hyper` |
+| [0092](0092-api-collections-as-records.md) | API collections as records, one per item |
+| [0093](0093-isolated-window-for-html.md) | An isolated window for HTML |
+| [0094](0094-collections-in-a-folder.md) | Collections in a folder |
+
 ## Adding one
 
 Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A

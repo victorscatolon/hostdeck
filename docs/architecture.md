@@ -26,11 +26,15 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/sync` | Sync engine, scheduler, storage providers, OAuth, backup file | core, vault, store |
 | `crates/import` | Reads WinSCP sessions, DBeaver connections, `.env` files, Bitwarden and 1Password exports and Obsidian vaults into the store; writes a notebook to a folder | core, vault, store, notes |
 | `crates/notes` | Notes: in-memory index, links and renaming, search, graph, bases and canvas | core, store |
+| `crates/http` | HTTP/1.1, HTTP/2, WebSocket, server-sent events and gRPC over a direct stream, a proxy or a host. Authentication schemes, cookies, TLS | core |
+| `crates/script` | The process that runs JavaScript, the `pm` object and its limits | core |
+| `crates/formats` | Reads and writes Postman, OpenAPI, Swagger, Insomnia, OpenCollection, HAR, `.http` files and cURL; code for other languages. No I/O, except for Postman v3 folders | core |
+| `crates/api` | API client: index, variables, sending, runner, history, linked folders | core, store, http, script, formats |
 | `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
 | `src` | Vue interface | the IPC contract |
 | `dev` | IPC simulator and browser tests, outside the production bundle | `src` |
 
-`transfer`, `db` and `sync` do not depend on `ssh`. They use the `SshChannels` trait from `crates/core/src/ssh.rs` (open a
+`transfer`, `db`, `sync` and `http` do not depend on `ssh`. They use the `SshChannels` trait from `crates/core/src/ssh.rs` (open a
 subsystem, open a TCP stream, run a command), which `ssh` implements. Decisions only the user can make, such as accepting a
 new server key or answering a 2FA prompt, go through the `SshDelegate` trait, implemented in `src-tauri/src/delegate.rs`.
 
@@ -98,6 +102,12 @@ Attachments are encrypted apart from the records, in parts, and the WebView rece
 [0070](decisions/0070-notes-in-the-vault.md), [0071](decisions/0071-attachments-outside-the-records.md) and
 [0072](decisions/0072-markdown-in-the-editor-and-the-core.md).
 
+**API requests.** The frontend sends the request as it is on the screen, with its collection and environment. The core resolves
+variables, inheritance and secrets, runs the scripts before it, sends it, runs the scripts after it and keeps one entry in the
+history. The body stays in the core, up to a limit, and the interface asks for the part it shows. Scripts run in another process
+of the same executable. A collection comes from the vault or from a linked folder, and `crates/api/src/index.rs` hides which. See
+ADRs [0090](decisions/0090-scripts-in-a-separate-process.md) to [0094](decisions/0094-collections-in-a-folder.md).
+
 **Sync.** The scheduler runs on startup, on unlocking, a few seconds after a change, at an interval and on request. The engine
 receives, merges and sends through a `SyncProvider`. See [sync-protocol.md](sync-protocol.md).
 
@@ -130,6 +140,9 @@ are split in `lexer.rs` and which commands are dangerous in `analyze.rs`. In the
 **Markdown syntax for notes.** The editor and the reading view use the Lezer extensions in `src/lib/notes/markdown/`; the
 index uses `crates/notes/src/parse.rs`. Add a case to `crates/notes/tests/fixtures/`, which both sides test against. A block
 with its own component goes in `src/lib/notes/markdown/blocks.ts`.
+
+**A format of API collections.** Read it into the `Document` of `crates/formats` and teach `detect.rs` to recognise it. Whatever has no
+equivalent becomes a note of the import report. Add the damaged input test that the other formats have.
 
 **A sync provider.** Implement `SyncProvider` (create, read, list, delete) in `crates/sync/src/provider/`, add a variant to
 `SyncProviderConfig` and to `SavedSyncConfig` in `crates/store`, and a form in `src/components/SyncProviderForm.vue`. Never
