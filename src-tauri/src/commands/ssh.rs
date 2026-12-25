@@ -2,10 +2,10 @@ use super::{App, entities};
 use crate::resolve::local_user;
 use futures::StreamExt;
 use hostdeck_core::model::{AuthConfig, AuthMethodKind, Forward, Host, SnippetCall};
-use hostdeck_core::ssh::{ActiveForward, ConnectionInfo, SshConfigEntry};
+use hostdeck_core::ssh::{ActiveForward, ConnectionInfo, SshConfigEntry, X11Status};
 use hostdeck_core::template::Shell;
 use hostdeck_core::{Error, Result, Secret};
-use hostdeck_ssh::{ExecOptions, exec_collect, read_ssh_config};
+use hostdeck_ssh::{ExecOptions, X11Server, exec_collect, read_ssh_config};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -250,6 +250,12 @@ pub async fn forward_start(app: App<'_>, forward: Forward) -> Result<ActiveForwa
 #[tauri::command]
 pub async fn forward_stop(app: App<'_>, id: String) -> Result<()> {
     app.connector.ssh.stop_forward(&id).await
+}
+
+/// Whether this computer has an X server for the windows of the hosts.
+#[tauri::command]
+pub async fn x11_status() -> Result<X11Status> {
+    Ok(X11Server::local().status().await)
 }
 
 #[cfg(test)]

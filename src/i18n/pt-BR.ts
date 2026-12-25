@@ -1,4 +1,6 @@
 import api from "./api/index.pt-BR";
+import remote from "./desktop/forms.pt-BR";
+import desktopPane from "./desktop/pane.pt-BR";
 import notes from "./notes/index.pt-BR";
 import observe from "./observe/index.pt-BR";
 /** Arroba e barra vertical são sintaxe do vue-i18n: escreva {'@'} e {'|'}. */
@@ -11,10 +13,12 @@ export default {
     name: "Nome", optional: "opcional", removeItem: "Remover {name}", retry: "Tentar de novo", save: "Salvar",
     selectAll: "Selecionar tudo", tags: "Tags", unfavorite: "Tirar dos favoritos",
   },
-  nav: { label: "Navegação", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Túneis", snippets: "Snippets", dashboards: "Painéis", credentials: "Chaves", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
+  nav: { label: "Navegação", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Túneis", containers: "Containers", snippets: "Snippets", dashboards: "Painéis", credentials: "Chaves", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
   notes,
   api,
   observe,
+  desktop: { pane: desktopPane },
+  remote,
   actions: {
     terminalSnippets: "Snippets no terminal", terminalHistory: "Histórico de comandos no terminal",
     palette: "Paleta de comandos", toggleSidebar: "Mostrar ou ocultar a barra lateral", focusSearch: "Buscar hosts, bancos e APIs", openDeck: "Ir para o deck",
@@ -119,11 +123,16 @@ export default {
     plainTitle: "Apague o arquivo exportado", plainBody: "Ele ainda tem todas as senhas em texto puro, e o Hostdeck não o apaga. Esvazie também a lixeira e remova as cópias.",
     plainEnv: "O arquivo ainda tem os valores em texto puro. Se não precisar mais dele, apague.",
     parts: { attachments: "anexos", passkeys: "chaves de acesso", passwordHistory: "histórico de senhas", linkedItems: "ligações com outros itens", document: "documentos", unclosedQuotes: "um valor com aspas não fechadas", notUtf8: "um valor que não é UTF-8" },
-    winscp: { name: "WinSCP", body: "Traz as sessões SFTP, SCP, FTP e FTPS com pastas, túneis e senhas salvas, que vão direto para o cofre. As pastas iniciais de cada sessão não vêm.", missing: "Escolha um WinSCP.ini. Para gerar um, abra o WinSCP e use Ferramentas, Exportar/Fazer backup da configuração." },
-    dbeaver: { name: "DBeaver", body: "Traz as conexões MySQL, MariaDB, PostgreSQL e SQLite com túneis SSH e senhas salvas, que vão direto para o cofre.", missing: "Escolha o data-sources.json, que fica na pasta .dbeaver do projeto." },
-    dotenv: { name: ".env", body: "Traz cada variável como uma chave. Os valores vão direto para o cofre. Referências como ${'{'}OUTRA{'}'} ficam como estão.", missing: "Qualquer arquivo .env, como .env.local." },
-    bitwarden: { name: "Bitwarden", body: "Traz logins, notas, chaves SSH e cartões, com as pastas como projetos. Os segredos vão direto para o cofre.", missing: "No Bitwarden, exporte o cofre como .json, ou como .json (Criptografado) com o tipo protegido por senha.", restricted: "Esta exportação só abre na conta do Bitwarden que a criou", restrictedBody: "Exporte de novo como .json, ou como .json (Criptografado) com o tipo protegido por senha." },
-    onepassword: { name: "1Password", body: "Traz logins, notas, credenciais de API, chaves SSH e cartões, com os cofres como projetos. Os segredos vão direto para o cofre.", missing: "No aplicativo do 1Password para computador, exporte a conta no formato 1PUX." },
+    from: "Escolha de onde vêm os dados.", area: { hosts: "Hosts", databases: "Bancos", apis: "APIs", dashboards: "Painéis", notes: "Notas", credentials: "Chaves" },
+    sshConfig: { name: "SSH config", hint: "Hosts do ~/.ssh/config ou de um arquivo parecido" },
+    apiFiles: { name: "Arquivos de API", hint: "Postman, OpenAPI, Swagger, Insomnia, Bruno, HAR, cURL e outros" },
+    dashboardFile: { name: "Painel do Hostdeck", hint: "Um arquivo .json exportado de outro Hostdeck" },
+    obsidian: { name: "Obsidian", hint: "Um cofre, ou qualquer pasta com notas em Markdown" },
+    winscp: { name: "WinSCP", hint: "Sessões, túneis e senhas", body: "Traz as sessões SFTP, SCP, FTP e FTPS com pastas, túneis e senhas salvas, que vão direto para o cofre. As pastas iniciais de cada sessão não vêm.", missing: "Escolha um WinSCP.ini. Para gerar um, abra o WinSCP e use Ferramentas, Exportar/Fazer backup da configuração." },
+    dbeaver: { name: "DBeaver", hint: "Conexões, túneis SSH e senhas", body: "Traz as conexões MySQL, MariaDB, PostgreSQL e SQLite com túneis SSH e senhas salvas, que vão direto para o cofre.", missing: "Escolha o data-sources.json, que fica na pasta .dbeaver do projeto." },
+    dotenv: { name: ".env", hint: "Cada variável vira uma chave", body: "Traz cada variável como uma chave. Os valores vão direto para o cofre. Referências como ${'{'}OUTRA{'}'} ficam como estão.", missing: "Qualquer arquivo .env, como .env.local." },
+    bitwarden: { name: "Bitwarden", hint: "Cofre exportado, aberto ou protegido por senha", body: "Traz logins, notas, chaves SSH e cartões, com as pastas como projetos. Os segredos vão direto para o cofre.", missing: "No Bitwarden, exporte o cofre como .json, ou como .json (Criptografado) com o tipo protegido por senha.", restricted: "Esta exportação só abre na conta do Bitwarden que a criou", restrictedBody: "Exporte de novo como .json, ou como .json (Criptografado) com o tipo protegido por senha." },
+    onepassword: { name: "1Password", hint: "Conta exportada como 1PUX", body: "Traz logins, notas, credenciais de API, chaves SSH e cartões, com os cofres como projetos. Os segredos vão direto para o cofre.", missing: "No aplicativo do 1Password para computador, exporte a conta no formato 1PUX." },
   },
   hostKey: {
     newTitle: "Primeira conexão com este servidor", newBody: "Confira se a impressão digital é a do servidor antes de confiar nele.", certificate: "certificado",
@@ -160,7 +169,7 @@ export default {
   tabs: { label: "Abas", new: "Nova aba", close: "Fechar aba", closeNamed: "Fechar {name}", closeOthers: "Fechar as outras abas", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo", resize: "Redimensionar painéis", done: "Um comando terminou", failed: "Um comando falhou" },
   palette: {
     placeholder: "Buscar hosts, bancos, APIs, chaves, aplicações e ações", nothing: "Nada para “{text}”.",
-    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota", collection: "API", request: "requisição", dashboard: "painel", application: "aplicação", container: "contêiner", unit: "serviço", resource: "recurso" },
+    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota", desktop: "área de trabalho remota", connection: "terminal", collection: "API", request: "requisição", dashboard: "painel", application: "aplicação", container: "container", unit: "serviço", resource: "recurso" },
   },
   workspaces: {
     title: "Workspaces", body: "Guarde o conjunto de abas e painéis abertos para voltar a ele depois.", saveCurrent: "Salvar abas atuais", namePlaceholder: "Nome do workspace", nothingOpen: "Abra um terminal, arquivos ou banco para ter o que salvar.",
@@ -256,6 +265,41 @@ export default {
     host: "Host", pickHost: "Escolha um host", bindLocal: "Escutar neste computador em", bindRemote: "Escutar no servidor em", targetRemote: "Destino, visto do servidor", targetLocal: "Destino, visto deste computador", zeroPort: "0 escolhe", exposed: "Outros computadores da rede poderão usar esta porta.",
     autoStart: "Iniciar com o app", autoStartHint: "Abre assim que o cofre for desbloqueado.", anyPort: "livre", automatic: "aberto pelo app", copyAddress: "Copiar endereço", connections: "{n} conexão | {n} conexões", stopped: "Parado", start: "Iniciar", stop: "Parar", deleteTitle: "Excluir o túnel {name}?",
   },
+  containers: {
+    local: "Este computador", engine: "Motor", views: "O que mostrar", view: { containers: "Containers", image: "Imagens", volume: "Volumes", network: "Redes" },
+    engineState: { ready: "pronto", stopped: "parado", denied: "sem acesso", asleep: "desligado", asleepHost: "não conectado", gone: "não encontrado" },
+    search: "Buscar containers", searchResources: "Buscar {name}", onlyRunning: "Só rodando", loading: "Lendo os containers", opening: "Conectando a {name}", waking: "Ligando {name}",
+    empty: "Nenhum container", emptyBody: "Os containers criados em {name} aparecem aqui sozinhos.", noMatch: "Nada corresponde ao filtro.", noneRunning: "Nada está rodando", showAll: "Mostrar todos",
+    none: "Docker e Podman não foram encontrados", noneBody: "Instale um deles neste computador, em uma distribuição do WSL ou em um host a que você se conecta, e ele aparece aqui.", lookAgain: "Procurar de novo",
+    gone: "{name} não está mais lá", goneBody: "O motor foi removido ou não há mais como chegar a ele. Escolha outro acima ou procure de novo.",
+    asleepWsl: "{name} está desligada", asleepWslBody: "Ligar a distribuição usa memória deste computador, por isso só acontece quando você pede.", wake: "Ligar {name}",
+    asleepHost: "{name} não está conectado", asleepHostBody: "Conecte para ver os containers deste host.", connect: "Conectar a {name}",
+    stopped: "{engine} não está rodando", stoppedDesktop: "Abra o Docker Desktop e espere ele avisar que está rodando. A lista aparece aqui sozinha.", stoppedCommand: "Está instalado, mas o serviço não responde. Para iniciar, execute em um terminal de {name}:", stoppedNote: "O Hostdeck não executa isso por você.",
+    denied: "Sem acesso ao {engine}", deniedGroup: "Seu usuário não pode falar com o serviço. Para permitir, coloque o usuário no grupo docker, em um terminal de {name}:", deniedRoot: "Quem está nesse grupo pode fazer nessa máquina quase tudo o que um administrador pode.", deniedLogin: "Só vale a partir de um novo login.", deniedLoginHost: "Só vale a partir de um novo login: desconecte o host e conecte de novo.",
+    deniedDesktop: "Seu usuário não pode falar com o serviço. Coloque-o no grupo docker-users do Windows e entre de novo na sua conta.", deniedPodman: "O serviço do Podman de {name} é de outro usuário, ou a pasta dele não pode ser lida.",
+    lost: "Conexão perdida. A lista pode estar desatualizada.", retrying: "Tentando de novo", copyCommand: "Copiar comando", copied: "Copiado",
+    column: { name: "Nome", image: "Imagem", state: "Estado", ports: "Portas", cpu: "CPU", memory: "Memória", size: "Tamanho", created: "Criação", project: "Projeto", driver: "Driver", use: "Em uso" },
+    state: { created: "Criado", running: "Rodando", paused: "Pausado", restarting: "Reiniciando", removing: "Removendo", exited: "Parado", dead: "Morto", unknown: "Desconhecido" },
+    health: { starting: "Verificando a saúde", healthy: "Saudável", unhealthy: "Com falha" }, limitOf: "{used} de {limit}",
+    project: "Projeto {name}", loose: "Sem projeto", counts: "{n} de {total} rodando", openPort: "Abrir {url}", actionsOf: "Ações de {name}", detailsOf: "Mostrar {name}", copyId: "Copiar ID", copyName: "Copiar nome", openTerminal: "Terminal",
+    action: { start: "Iniciar", stop: "Parar", restart: "Reiniciar", remove: "Remover" }, named: { start: "Iniciar {name}", stop: "Parar {name}", restart: "Reiniciar {name}", remove: "Remover {name}" }, doing: { start: "Iniciando", stop: "Parando", restart: "Reiniciando", remove: "Removendo" },
+    confirm: { start: "Iniciar {name}?", stop: "Parar {name}?", restart: "Reiniciar {name}?", remove: "Remover {name}?", production: "Isto é produção, em {name}.", stopBody: "O que ele atende deixa de responder.", restartBody: "O que ele atende deixa de responder por um momento.", forced: "Está rodando e será parado à força.", volumesStay: "Os volumes são mantidos. O que foi gravado só dentro do container se perde." },
+    failed: "{n} item falhou | {n} itens falharam", dismissFailures: "Dispensar",
+    detail: { label: "Detalhes de {name}", tabs: "Partes do container", logs: "Logs", info: "Detalhes", env: "Ambiente", mounts: "Montagens", networks: "Redes", resize: "Tamanho dos detalhes", gone: "Este container foi removido.", id: "ID", image: "Imagem", command: "Comando", status: "Situação", created: "Criação", started: "Início", finished: "Fim", exitCode: "Código de saída", restartPolicy: "Política de reinício", restartNone: "nenhuma", restarts: "Reinícios" },
+    logs: { search: "Buscar nos logs", count: "{n} de {total}", previous: "Resultado anterior", next: "Próximo resultado", times: "Mostrar horários", copy: "Copiar as linhas", clear: "Limpar a tela", pause: "Pausar", follow: "Acompanhar", toEnd: "Ir para o fim", newLines: "{n} linha nova | {n} linhas novas", waiting: "Nenhuma saída ainda", ended: "O container não está rodando. Os logs continuam quando ele voltar.", gap: "Podem faltar linhas aqui", stderr: "err", stderrLabel: "saída de erro", copied: "Linhas copiadas" },
+    env: { empty: "Nenhuma variável de ambiente", show: "Mostrar o valor de {name}", hide: "Ocultar o valor de {name}", copy: "Copiar o valor de {name}", hidden: "valor oculto", blank: "vazio", copied: "Valor copiado" },
+    mounts: { empty: "Nada montado", source: "Origem", target: "No container", readOnly: "só leitura", writable: "leitura e escrita" }, networks: { empty: "Em nenhuma rede", noAddress: "sem endereço" },
+    unnamed: "sem nome ({id})", inUse: "em uso", unused: "sem uso", builtIn: "do motor", moreNames: "e mais {n}", selectAll: "Selecionar tudo o que pode ser removido", select: "Selecionar {name}", removeSelected: "Remover {n}", clean: "Limpar sem uso",
+    cannotRemove: { inUse: "Em uso por um container", builtIn: "Vem com o motor" },
+    cleanDialog: { body: "Só é removido o que estiver marcado abaixo.", sum: "{n} selecionados, {size}", selected: "{n} selecionados", shared: "As imagens compartilham partes, então o espaço liberado pode ser menor.", nothing: "Nada para limpar", nothingBody: "Tudo aqui está em uso.", submit: "Remover {n}", all: "Todos" },
+    resource: {
+      image: { empty: "Nenhuma imagem", emptyBody: "As imagens baixadas ou construídas em {name} aparecem aqui.", removeTitle: "Remover {n} imagem? | Remover {n} imagens?", removeBody: "Imagens podem ser baixadas ou construídas de novo.", clean: "Limpar imagens sem uso" },
+      volume: { empty: "Nenhum volume", emptyBody: "Os volumes criados em {name} aparecem aqui.", removeTitle: "Remover {n} volume? | Remover {n} volumes?", removeBody: "Os dados se perdem para sempre.", clean: "Limpar volumes sem uso" },
+      network: { empty: "Nenhuma rede", emptyBody: "As redes criadas em {name} aparecem aqui.", removeTitle: "Remover {n} rede? | Remover {n} redes?", removeBody: "O Compose cria as redes dele de novo quando precisa.", clean: "Limpar redes sem uso" },
+    },
+    volumeWarning: "Os dados de um volume se perdem para sempre. Não estar em uso agora não quer dizer que ninguém precise dele.",
+    noFiles: "Não dá para colar arquivos em um container", noFilesBody: "Ele não enxerga os arquivos deste computador. Texto pode ser colado; para arquivos, monte uma pasta ou use o comando cp do motor.",
+  },
   snippet: {
     askValue: "Perguntar ao usar", valueOf: "Valor de {name}", keysHint: "A chave entra já entre aspas. Enquanto o comando roda, outros usuários do servidor podem vê-la na lista de processos.", usesKeys: "Preenchido com chaves salvas:",
     new: "Novo snippet", edit: "Editar snippet", pageBody: "Comandos prontos, com variáveis, para um ou vários hosts.", empty: "Nenhum snippet", emptyBody: "Guarde um comando que você repete e execute em vários hosts de uma vez.", search: "Buscar snippets",
@@ -278,6 +322,7 @@ export default {
   },
   backup: { title: "Backup em arquivo", body: "Um arquivo cifrado com senha própria, para guardar ou levar a outro computador.", export: "Exportar backup", import: "Importar backup", password: "Senha do backup", passwordHint: "Sem ela o arquivo não pode ser aberto.", importHint: "A senha definida ao exportar.", exported: "Backup exportado", imported: "Backup importado" },
   settings: {
+    notes: "Notas", notesFontHint: "Vazio usa a fonte do app. Outras precisam estar instaladas.", notesFontSizeHint: "{smaller} e {larger} também mudam o tamanho em uma nota aberta.", notesSample: "Reinicie o serviço e confira o log antes de chamar alguém.",
     terminalBlocks: "Separar a saída de cada comando", terminalBlocksHint: "Mostra como cada um terminou, quanto demorou e a pasta atual. Vale para novos terminais locais; os arquivos do seu shell não são alterados.", terminalInput: "Editor de entrada", terminalInputHint: "Escreva os comandos em um editor de texto na base dos terminais locais, com sugestões do histórico.",
     terminalNotify: "Avisar quando um comando terminar fora de vista depois de, em segundos", profiles: "Shells e perfis", restoreSession: "Abrir as últimas abas com o app", restoreSessionHint: "Os hosts só conectam quando a aba deles é mostrada.", verticalTabs: "Abas na lateral", deckMetrics: "CPU, memória e disco no deck", deckMetricsHint: "Lidos a cada 30 segundos dos hosts já conectados, enquanto o deck está na tela.",
     globalShortcut: "Mostrar o Hostdeck de qualquer programa", globalShortcutHint: "Apertar de novo minimiza a janela.", globalFailed: "Não foi possível usar {combo}", globalFailedBody: "Outro programa pode estar usando essa combinação. Escolha outra nas preferências.",
@@ -302,6 +347,7 @@ export default {
   field: {
     name: "nome", address: "endereço", port: "porta", groupId: "grupo", parentId: "grupo pai", tags: "tags", color: "cor", favorite: "favorito", environment: "ambiente", identityId: "identidade", username: "usuário", auth: "autenticação", jumpHostIds: "hosts de salto", keepaliveSecs: "keepalive", autoReconnect: "reconexão", startupCommand: "comando inicial",
     notes: "anotações", driver: "tipo", hostId: "host", database: "banco inicial", tls: "TLS", readOnly: "somente leitura", body: "comando", description: "descrição", sql: "SQL", value: "valor", kind: "tipo", url: "endereço", expiresAt: "último dia de validade", fields: "outros segredos",
+    protocol: "protocolo", domain: "domínio", viewOnly: "só visualizar", clipboard: "texto copiado compartilhado", audio: "som", baudRate: "velocidade", dataBits: "bits de dados", stopBits: "bits de parada", parity: "paridade", flow: "controle de fluxo", x11: "X11",
   },
   errors: {
     vaultLocked: { title: "O cofre está bloqueado", action: "Desbloqueie com a senha mestra e tente de novo." },

@@ -112,8 +112,9 @@ export async function exportDashboard(dashboard: Dashboard) {
 }
 export async function importDashboard() {
   const path = await open({ multiple: false, filters: FILTERS() });
-  if (!path) return;
+  if (!path) return false;
   const { id } = await dashboardImport(path);
   await useEntities().reloadKinds(["dashboard", "widget"]);
   openDashboard(id);
+  return true;
 }

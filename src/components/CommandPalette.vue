@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Activity, Box, Braces, ChartLine, Cloud, Cog, Command, Database, FileCode, FilePlus, KeySquare, LayoutDashboard, LayoutGrid, NotebookText, Plus, ScrollText, Search, Server, Shapes, SquareTerminal, Table2 } from "@lucide/vue";
+import { Activity, Box, Braces, ChartLine, Cloud, Cog, Command, Database, FileCode, FileInput, FilePlus, KeySquare, LayoutDashboard, LayoutGrid, NotebookText, Plus, ScrollText, Search, Server, Shapes, SquareTerminal, Table2 } from "@lucide/vue";
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { computed, nextTick, ref, shallowRef, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
@@ -8,14 +8,18 @@ import type { DbDriver } from "@/ipc/bindings/DbDriver";
 import type { Environment } from "@/ipc/bindings/Environment";
 import { apiSearch } from "@/ipc/commands";
 import type { FoundResource } from "@/ipc/bindings/FoundResource";
-import { openDatabase, openFiles, openHost, openLocalTerminal, profileMenu, toggleSyncInput } from "@/lib/actions";
-import { importApis, newCollection, newRequest, openApi, openLinkedFolder, openRequest, openRunner } from "@/lib/api/collections/actions";
+import { newRemoteItems, openDatabase, openFiles, openHost, openLocalTerminal, openRemote, profileMenu, toggleSyncInput } from "@/lib/actions";
+import { newCollection, newRequest, openApi, openLinkedFolder, openRequest, openRunner } from "@/lib/api/collections/actions";
 import { methodLabel } from "@/lib/api/method";
 import { displayCombo, isMac } from "@/lib/combo";
 import { copyValue, credentialText, projectPaths } from "@/lib/credentials";
 import { newCredential, newDb, newForward, newGroup, newHost, newIdentity, newProfile, newSnippet } from "@/lib/defaults";
 import { hostAddress } from "@/lib/host";
 import { score } from "@/lib/fuzzy";
+import { IMPORT_SOURCES } from "@/lib/import-sources";
+import { NAV_PAGES, pageAvailable } from "@/lib/nav";
+import { dbAddress } from "@/lib/pane-info";
+import { remoteAddress, remoteIcon, remoteItems } from "@/lib/remote";
 import { createNamed, insertTemplate, newBase, newCanvas, newFolder, newNote, newNotebook, openDaily, openGraph, openNote, activeNote, randomNote, searchNotes, uniqueNote } from "@/lib/notes/actions";
 import { openDashboard } from "@/lib/observe/dashboards";
 import { environmentOf } from "@/lib/observe/explore";
@@ -48,7 +52,7 @@ interface Entry {
   id: string;
   /** Logo shown instead of the icon. */
   brand?: { os?: string | null; driver?: DbDriver };
-  type: "host" | "database" | "credential" | "snippet" | "query" | "workspace" | "note" | "collection" | "request" | "dashboard" | "application" | "container" | "unit" | "resource" | "action";
+  type: "host" | "database" | "credential" | "snippet" | "query" | "workspace" | "note" | "desktop" | "connection" | "collection" | "request" | "dashboard" | "application" | "container" | "unit" | "resource" | "action";
   icon: Component;
   title: string;
   detail: string;
@@ -122,7 +126,6 @@ const noteActions = computed<Entry[]>(() => {
           ...(note.format === "markdown" ? [action("insertTemplate", t("notes.shell.insertTemplate"), insertTemplate)] : []),
         ]
       : []),
-    action("obsidianImport", t("notes.shell.notebook.import"), () => ui.open("obsidianImport", {})),
     ...(notes.current
       ? [
           action("notesExport", t("notes.shell.notebook.export"), () => notes.current && ui.open("notesExport", { notebookId: notes.current.id })),
@@ -180,7 +183,6 @@ const apiActions = computed<Entry[]>(() => {
   return [
     action("newRequest", t("actions.newRequest"), () => newRequest(), "newRequest", Plus),
     action("newCollection", t("api.shell.collection.new"), () => newCollection(), undefined, Plus),
-    action("importApis", t("api.shell.menu.importNew"), () => importApis()),
     action("openApiFolder", t("api.shell.link.open"), () => openLinkedFolder()),
     action("environments", t("api.shell.environment.manage"), () => ui.open("apiEnvironments", { collectionId })),
     ...(collectionId ? [action("runCollection", t("api.shell.menu.run"), () => openRunner(collectionId))] : []),
@@ -218,6 +220,20 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
     env: entities.dbEnv(d.id),
     run: () => openDatabase(d.id),
   })),
+  ...remoteItems(entities.lists.remoteDesktop, entities.lists.terminalConnection).map((r): Entry => {
+    const { value } = r;
+    const host = value.hostId ? entities.hostById.get(value.hostId)?.name : undefined;
+    return {
+      id: `m:${r.id}`,
+      type: r.kind,
+      icon: remoteIcon(r),
+      title: r.name,
+      detail: dbAddress(remoteAddress(r), host),
+      search: `${r.name} ${value.address} ${r.kind === "desktop" ? r.value.protocol : r.value.kind} ${value.tags.join(" ")}`,
+      env: entities.envThrough(value),
+      run: () => openRemote(r),
+    };
+  }),
   ...apiEntries.value,
   ...requestEntries.value,
   ...entities.lists.credential.map((c): Entry => {
@@ -296,6 +312,7 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
   action("syncInput", t("actions.syncInput"), toggleSyncInput, "syncInput"),
   action("newHost", t("host.new"), () => ui.open("host", { value: newHost() }), "newHost", Plus),
   action("newDb", t("db.new"), () => ui.open("database", { value: newDb() }), undefined, Plus),
+  ...newRemoteItems().map((m) => action(`new:${m.label}`, m.label!, m.run!, undefined, Plus)),
   action("newGroup", t("group.new"), () => ui.open("group", { value: newGroup() }), undefined, Plus),
   action("newCredential", t("credential.new"), () => ui.open("credential", { value: newCredential() }), undefined, Plus),
   action("newProject", t("project.new"), () => ui.open("group", { value: newGroup("credential") }), undefined, Plus),
@@ -304,13 +321,13 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
   action("newSnippet", t("snippet.new"), () => ui.open("snippet", { value: newSnippet() }), undefined, Plus),
   action("newDashboard", t("observe.dashboard.new"), () => ui.open("dashboardNew", {}), undefined, Plus),
   action("newExplore", t("observe.explore.search.newExplore"), () => openExplore(null, "logs"), undefined, ChartLine),
-  action("import", t("sshImport.title"), () => ui.open("sshImport", {})),
-  ...(["winscp", "dbeaver", "dotenv", "bitwarden", "onepassword"] as const).map((source) => action(`import:${source}`, t("import.title", { name: t(`import.${source}.name`) }), () => ui.open("import", { source }))),
+  // One action; typing the name of a program also finds it.
+  { ...action("import", t("import.action"), () => ui.open("import", {}), undefined, FileInput), also: IMPORT_SOURCES.map((s) => t(`import.${s.id}.name`)).join(" ") },
   action("saveWorkspace", t("workspaces.saveCurrent"), async () => {
     const name = await ui.prompt({ title: t("workspaces.saveCurrent"), label: t("common.name") });
     if (name) await saveWorkspace(name);
   }),
-  ...(["terminals", "tunnels", "snippets", "dashboards", "credentials", "identities", "sync"] as const).map((k) => action(k, t("actions.goTo", { name: t(`nav.${k}`) }), () => tabs.openSingleton(k))),
+  ...NAV_PAGES.filter((k) => pageAvailable(k) && k !== "deck" && k !== "apis" && k !== "settings").map((k) => action(k, t("actions.goTo", { name: t(`nav.${k}`) }), () => tabs.openSingleton(k))),
   ...apiActions.value,
   ...noteActions.value,
   action("settings", t("actions.openSettings"), () => tabs.openSingleton("settings"), "openSettings"),
@@ -408,7 +425,7 @@ const selected = computed(() => results.value[index.value]);
 <template>
   <DialogRoot :open="true" @update:open="(o) => !o && (ui.paletteOpen = false)">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-black/35" />
+      <DialogOverlay class="scrim appear" />
       <DialogContent class="fixed left-1/2 top-[12vh] z-50 flex max-h-[62vh] w-[620px] max-w-[94vw] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-line bg-raised shadow-pop">
         <DialogTitle class="sr-only">{{ t("actions.palette") }}</DialogTitle>
         <DialogDescription class="sr-only">{{ placeholder }}</DialogDescription>

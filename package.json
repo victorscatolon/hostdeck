@@ -1,7 +1,7 @@
 {
   "name": "hostdeck",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -23,6 +23,7 @@
     "notices": "node dev/notices.mjs",
     "check:bundle": "node dev/check-bundle.mjs",
     "shots": "node dev/shots.mjs",
+    "tour": "node dev/tour.mjs",
     "smoke": "node dev/smoke.mjs",
     "measure": "node dev/measure.mjs"
   },

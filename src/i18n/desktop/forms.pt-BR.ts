@@ -1,0 +1,30 @@
+export default {
+  title: "Acesso remoto", direct: "Acesso remoto sem host", newDesktop: "Nova área de trabalho remota", newConnection: "Nova conexão de terminal", via: "Conectar por",
+  address: "Endereço", addressTunnel: "Visto a partir do host: 127.0.0.1 é o próprio host.",
+  group: { newDesktop: "Nova área de trabalho remota neste grupo", newConnection: "Nova conexão de terminal neste grupo", deleteBody: "As conexões e subgrupos dele sobem um nível. Nenhuma conexão é excluída." },
+  host: { add: "Cadastrar área de trabalho remota", name: "Tela de {name}", open: "Abrir acesso remoto de {name}" },
+  desktop: {
+    edit: "Editar área de trabalho remota", missing: "Área de trabalho excluída", open: "Abrir tela", openBeside: "Abrir ao lado", deleteBody: "Só este cadastro é excluído. Nada muda no computador remoto.",
+    protocol: { rdp: "RDP (Windows, xrdp)", vnc: "VNC (Linux, macOS e outros)" }, domain: "Domínio", usernameHint: "Deixe vazio se o servidor só pedir a senha.",
+    plainVnc: "O VNC não é criptografado", plainVncBody: "Quem estiver no caminho pode ver a tela e o que você digita. Se puder, conecte por um host SSH.",
+    viewOnly: "Só visualizar", viewOnlyHint: "Mostra a tela sem enviar teclado nem mouse.", clipboard: "Compartilhar texto copiado", clipboardHint: "O texto copiado de um lado pode ser colado no outro.",
+    audio: "Reproduzir som", audioHint: "Traz para cá o som do computador remoto.",
+    importRdp: "Importar arquivo .rdp", rdpFile: "Arquivo da Área de Trabalho Remota", imported: "Preenchido com {name}. Confira antes de salvar.",
+  },
+  connection: {
+    edit: "Editar conexão de terminal", missing: "Conexão excluída", saved: "Conexões salvas", open: "Abrir terminal", openBeside: "Terminal ao lado", editNamed: "Editar {name}", deleteNamed: "Excluir {name}", deleteBody: "Só este cadastro é excluído.",
+    kindLabel: "Tipo", kind: { telnet: "Telnet", serial: "Porta serial" },
+    plainTelnet: "O Telnet não é criptografado", plainTelnetBody: "Quem estiver no caminho pode ler tudo, inclusive senhas. Se puder, conecte por um host SSH.",
+    port: "Porta neste computador", portHint: "Fica só neste computador e não sincroniza, porque o mesmo adaptador tem outro nome nos demais.", portNone: "Escolher depois", portAway: "{name} (não conectada)", portLoading: "Procurando portas",
+    baudRate: "Velocidade (baud)", baudInvalid: "Use um número inteiro maior que 0.", dataBits: "Bits de dados", stopBits: "Bits de parada", parityLabel: "Paridade", parity: { none: "Nenhuma", odd: "Ímpar", even: "Par" },
+    flowLabel: "Controle de fluxo", flow: { none: "Nenhum", software: "Software (XON/XOFF)", hardware: "Hardware (RTS/CTS)" },
+    noPort: "A porta serial não está disponível", noPortBody: "Escolha a porta que esta conexão usa neste computador, ou conecte o adaptador e tente de novo.", choosePort: "Escolher porta",
+    noFiles: "Esta conexão não recebe arquivos", noFilesBody: "Só dá para colar texto aqui.",
+  },
+  pick: { other: "Digitar outro valor", list: "Escolher da lista" },
+  x11: {
+    label: "Abrir programas gráficos aqui (X11)", hint: "As janelas dos programas deste host abrem neste computador. Ligue só para servidores confiáveis: um servidor hostil pode ler as teclas e a tela dos seus outros programas X.",
+    applies: "Vale para os terminais abertos a partir de agora.", checking: "Procurando um servidor X neste computador", ok: "Servidor X encontrado.", missing: "Nenhum servidor X respondeu neste computador",
+    install: { windows: "Instale o VcXsrv e abra-o antes do terminal.", mac: "Instale o XQuartz, entre de novo no sistema e abra-o antes do terminal.", linux: "Abra o Hostdeck em uma sessão gráfica com X11 ou XWayland." },
+  },
+};

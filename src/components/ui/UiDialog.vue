@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { X } from "@lucide/vue";
+import { ArrowLeft, X } from "@lucide/vue";
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
+import { inject } from "vue";
 import { useI18n } from "vue-i18n";
+import { DIALOG_STEP } from "@/lib/dialog-step";
 
 const props = defineProps<{
   title: string;
@@ -13,6 +15,9 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
+const step = inject(DIALOG_STEP, null);
+/** Moving between steps changes the dialog in place. */
+const entrance = step?.moved.value ? "" : "appear";
 const guard = (e: Event) => {
   if (props.strict) e.preventDefault();
 };
@@ -33,9 +38,10 @@ function focusFirst(e: Event) {
 <template>
   <DialogRoot :open="true" @update:open="(o) => !o && emit('close')">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-black/45" />
+      <DialogOverlay class="scrim" :class="entrance" />
       <DialogContent
         class="fixed left-1/2 top-1/2 z-50 flex max-h-[88vh] w-[94vw] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-line bg-bg shadow-pop"
+        :class="entrance"
         :style="{ maxWidth: `${width ?? 520}px` }"
         @open-auto-focus="focusFirst"
         @escape-key-down="guard"
@@ -44,6 +50,7 @@ function focusFirst(e: Event) {
       >
         <div v-if="tone === 'prod'" class="prod-strip" />
         <header class="flex items-start gap-3 px-5 pb-3 pt-4">
+          <button v-if="step?.back.value && !strict" type="button" class="icon-btn -ml-2 -mt-1" :aria-label="t('common.back')" :title="t('common.back')" @click="step.back.value()"><ArrowLeft :size="15" aria-hidden="true" /></button>
           <div class="min-w-0 flex-1">
             <DialogTitle class="text-base font-semibold" :class="tone === 'danger' && 'text-danger'">{{ title }}</DialogTitle>
             <DialogDescription class="text-muted" :class="description ? 'mt-1' : 'sr-only'">{{ description || title }}</DialogDescription>

@@ -4,4 +4,4 @@
  * Hosts, databases, credentials and API collections have separate trees of groups. Those of the credentials are the
  * projects.
  */
-export type GroupScope = "host" | "database" | "credential" | "api";
+export type GroupScope = "host" | "database" | "credential" | "api" | "remote";

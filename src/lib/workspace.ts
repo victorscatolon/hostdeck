@@ -2,6 +2,7 @@
 import type { FileRef } from "@/ipc/bindings/FileRef";
 import type { JsonValue } from "@/ipc/bindings/serde_json/JsonValue";
 import { parseObserveQuery, parseSourceRef } from "./observe/parse";
+import type { ContainerPlace } from "@/ipc/bindings/ContainerPlace";
 import type { TerminalSource } from "@/ipc/commands";
 import { parseApiRequest } from "./api/collections/defaults";
 import { leaf, newId, type LayoutNode, type OpenRequest, type PaneSpec, type QueryDraft } from "./layout";
@@ -28,10 +29,24 @@ function parseRef(v: unknown): FileRef | null {
   return null;
 }
 
+function parsePlace(v: unknown): ContainerPlace | null {
+  if (!isObj(v)) return null;
+  if (v.type === "local") return { type: "local" };
+  if (v.type === "wsl") return str(v.distro) ? { type: "wsl", distro: v.distro } : null;
+  return v.type === "host" && str(v.hostId) ? { type: "host", hostId: v.hostId } : null;
+}
+
 function parseSource(v: unknown): TerminalSource | null {
   if (!isObj(v)) return null;
   const cwd = str(v.cwd) ? v.cwd : null;
   if (v.type === "local") return { type: "local", cwd, profile: str(v.profile) ? v.profile : null };
+  if (v.type === "connection") return str(v.connectionId) ? { type: "connection", connectionId: v.connectionId } : null;
+  if (v.type === "container") {
+    const place = isObj(v.source) ? parsePlace(v.source.place) : null;
+    const engine = isObj(v.source) ? v.source.engine : null;
+    if (!place || (engine !== "docker" && engine !== "podman") || !str(v.containerId)) return null;
+    return { type: "container", source: { place, engine }, containerId: v.containerId, name: str(v.name) ? v.name : v.containerId.slice(0, 12) };
+  }
   return v.type === "ssh" && str(v.hostId) ? { type: "ssh", hostId: v.hostId, cwd } : null;
 }
 
@@ -41,6 +56,7 @@ function parsePane(v: unknown): PaneSpec | null {
     case "terminals":
     case "apis":
     case "tunnels":
+    case "containers":
     case "snippets":
     case "dashboards":
     case "credentials":
@@ -52,6 +68,8 @@ function parsePane(v: unknown): PaneSpec | null {
       const source = parseSource(v.source);
       return source && { kind: "terminal", source };
     }
+    case "desktop":
+      return str(v.connectionId) ? { kind: "desktop", connectionId: v.connectionId } : null;
     case "files": {
       const left = parseRef(v.left);
       const right = parseRef(v.right);

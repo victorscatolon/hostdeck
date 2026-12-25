@@ -79,10 +79,10 @@ const apply = () =>
       <button type="button" class="btn" :disabled="busy" @click="pick">{{ t("api.shell.spec.file") }}</button>
       <button type="button" class="btn" :disabled="busy" @click="address">{{ t("api.shell.spec.address") }}</button>
     </div>
-    <UiEmpty v-if="failure?.code === 'notFound' && !source" class="mx-0! px-0!" small :title="t('api.shell.spec.none')" :body="t('api.shell.spec.noneBody')" />
+    <UiEmpty v-if="failure?.code === 'notFound' && !source" small :title="t('api.shell.spec.none')" :body="t('api.shell.spec.noneBody')" />
     <ApiError v-else-if="failure" :error="failure" :on-retry="compare" />
     <p v-else-if="!changes" class="flex items-center gap-2 py-6 text-muted"><UiSpinner />{{ t("api.shell.spec.comparing") }}</p>
-    <UiEmpty v-else-if="!changes.length" class="mx-0! px-0!" small :title="t('api.shell.spec.same')" />
+    <UiEmpty v-else-if="!changes.length" small :title="t('api.shell.spec.same')" />
     <div v-else class="flex max-h-[52vh] flex-col gap-3 overflow-y-auto">
       <section v-for="g in groups" :key="g.kind">
         <h3 class="mb-1 text-xs font-semibold text-muted">{{ t(`api.shell.spec.kind.${g.kind}`, { n: g.items.length }, g.items.length) }}</h3>

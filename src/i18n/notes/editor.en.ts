@@ -1,6 +1,7 @@
 export default {
   label: "Text of the note",
   mode: { label: "View", live: "Live preview", source: "Source", read: "Reading" },
+  size: { label: "Text size: {n} px", smaller: "Smaller text", larger: "Larger text" },
   words: "{n} word | {n} words",
   characters: "{n} character | {n} characters",
   status: { loading: "Loading", saved: "Saved", dirty: "Modified", saving: "Saving", conflict: "Conflict", error: "Not saved" },

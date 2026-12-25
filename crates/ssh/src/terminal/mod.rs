@@ -1,10 +1,14 @@
-//! Terminal session: the same interface for the remote and the local shell.
+//! Terminal session: the same interface for a shell on a host or on this computer, Telnet and serial.
 #[cfg(feature = "local-terminal")]
 pub(crate) mod local;
+#[cfg(feature = "local-terminal")]
+pub(crate) mod serial;
 mod ssh;
+pub(crate) mod telnet;
 
+use crate::x11::X11Server;
 use bytes::{Bytes, BytesMut};
-use hostdeck_core::ssh::{TerminalEvent, TerminalSize};
+use hostdeck_core::ssh::{ConnectionState, TerminalEvent, TerminalSize};
 use hostdeck_core::{Error, ErrorCode, Result};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -40,9 +44,14 @@ pub struct TerminalOptions {
     /// Accepts an absolute path, `~`, `~/...` or one relative to the home folder. Requires
     /// `/bin/sh` on the server.
     pub cwd: Option<String>,
+    /// Program and arguments to run instead of the login shell, also after a reconnection. The
+    /// terminal ends with it, and `cwd` does not apply.
+    pub command: Option<Vec<String>>,
     /// Typed into the shell on every opening, including after a reconnection.
     pub startup_command: Option<String>,
     pub term: String,
+    /// Where the graphical programs of the server open their windows, also after a reconnection.
+    pub x11: Option<X11Server>,
     pub flow: FlowOptions,
 }
 
@@ -51,8 +60,10 @@ impl Default for TerminalOptions {
         Self {
             size: TerminalSize { cols: 80, rows: 24 },
             cwd: None,
+            command: None,
             startup_command: None,
             term: "xterm-256color".into(),
+            x11: None,
             flow: FlowOptions::default(),
         }
     }
@@ -200,6 +211,44 @@ struct Output {
 trait Source {
     /// Next piece of output; `None` at the end. Must be cancellable without losing data.
     fn next(&mut self) -> impl Future<Output = Option<Bytes>> + Send;
+}
+
+/// Source of a terminal that is not reopened. Knows why it ended.
+trait Finite: Source {
+    fn end(self) -> TerminalEvent;
+}
+
+/// Event for a connection that failed; `None` is a normal end.
+fn ending(error: Option<std::io::Error>) -> TerminalEvent {
+    match error {
+        None => TerminalEvent::Exit { code: None },
+        Some(e) => TerminalEvent::Connection {
+            state: ConnectionState::Disconnected {
+                reason: Some(Error::from(e).message),
+            },
+        },
+    }
+}
+
+/// Carries a terminal until either side ends it. `feed` writes and never ends: a failure there always
+/// comes with the end of the reading, which is what decides.
+async fn run_once(
+    stop: CancellationToken,
+    connected: Arc<AtomicBool>,
+    output: Output,
+    mut source: impl Finite,
+    feed: impl Future<Output = ()>,
+) {
+    let finished = tokio::select! {
+        () = stop.cancelled() => false,
+        () = output.tx.closed() => false,
+        r = output.pump(&mut source) => r.is_ok(),
+        () = feed => false,
+    };
+    connected.store(false, Ordering::Release);
+    if finished {
+        let _ = output.event(source.end()).await;
+    }
 }
 
 impl Output {

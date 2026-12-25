@@ -27,6 +27,16 @@ pm.test("ajv", () => {
 pm.test("uuid", () => { const uuid = require("uuid"); pm.expect(uuid.v4()).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-4/); pm.expect(uuid()).to.not.equal(uuid()); pm.expect(uuid.validate(uuid.v4())).to.be.true; });
 pm.test("cheerio", () => { const $ = require("cheerio").load("<ul><li class='a'>1</li><li>2</li></ul>"); pm.expect($("li").map((i, e) => $(e).text()).get()).to.eql(["1", "2"]); $("li.a").attr("id", "x"); pm.expect($.html()).to.include('<li class="a" id="x">'); });
 pm.test("csv", () => pm.expect(require("csv-parse/lib/sync")('a,b\n1,"x,y"\n', { columns: true })).to.eql([{ a: "1", b: "x,y" }]));
+pm.test("csv, options of 1.x", () => {
+    const parse = require("csv-parse/lib/sync");
+    pm.expect(parse("a|1.5|-3", { rowDelimiter: "|", auto_parse: true })).to.eql([["a"], [1.5], [-3]]);
+    pm.expect(parse('a,b\nx"y,1\n', { relax: true })).to.eql([["a", "b"], ['x"y', "1"]]);
+    pm.expect(parse("k,v\nx,1\ny,2\n", { columns: true, objname: "k" })).to.eql({ x: { k: "x", v: "1" }, y: { k: "y", v: "2" } });
+    pm.expect(parse("a,b\n1,2\n3,4\n", { columns: true, from: 2 })).to.eql([{ a: "3", b: "4" }]);
+    pm.expect(parse("a,b\n1,2\n", { columns: ["x", false], raw: true })[1]).to.eql({ raw: "1,2\n", row: { x: "1" } });
+    pm.expect(parse(Buffer.from("\ufeffa,b\r\n1,2\r\n\r\n"), { columns: true })).to.eql([{ a: "1", b: "2" }, { a: "" }]);
+    pm.expect(() => parse("a,b\n1\n", { columns: true })).to.throw("Number of columns on line 2 does not match header");
+});
 pm.test("xml2js", async () => {
     const xml2js = require("xml2js");
     let parsed; xml2js.parseString("<a x='1'><b>t</b></a>", (e, r) => { parsed = r; });
@@ -57,7 +67,7 @@ pm.test("same module", () => pm.expect(require("lodash")).to.equal(require("loda
     ))
     .await;
     passed(&out);
-    assert_eq!(out.tests.len(), 13);
+    assert_eq!(out.tests.len(), 14);
 }
 
 #[tokio::test]

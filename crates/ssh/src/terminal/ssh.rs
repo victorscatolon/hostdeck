@@ -1,12 +1,13 @@
 use super::{Backend, Gone, Source, TerminalOptions, TerminalReceiver, TerminalSession, create};
-use crate::channel::{ChannelReader, ChannelWriter};
+use crate::channel::{ChannelReader, ChannelWriter, OpenChannel};
 use crate::error::from_russh;
 use crate::manager::{Phase, SshConnection};
 use crate::session::Session;
 use crate::shell;
+use crate::x11::{self, X11Access, X11Server};
 use bytes::Bytes;
-use hostdeck_core::Result;
 use hostdeck_core::ssh::{ConnectionState, TerminalEvent, TerminalSize};
+use hostdeck_core::{ErrorCode, Result};
 use russh::{ChannelMsg, Pty};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -15,6 +16,10 @@ use tokio::sync::{mpsc, watch};
 struct Shell {
     reader: ShellReader,
     writer: ChannelWriter,
+    /// Lives as long as the shell: closing it takes the windows down.
+    _x11: Option<X11Access>,
+    /// Shown before the output of the shell.
+    notice: Option<&'static str>,
 }
 
 struct ShellReader {
@@ -42,12 +47,46 @@ impl Source for ShellReader {
     }
 }
 
+const NO_DISPLAY: &str =
+    "X11: no X server found on this computer; graphical programs will not open";
+const X11_REFUSED: &str =
+    "X11: the server refused the forwarding; graphical programs will not open";
+
+/// Asks for X11 on the channel. Without it the terminal is still useful, so a refusal is a notice.
+async fn request_x11(
+    session: &Session,
+    channel: &mut OpenChannel,
+    server: &X11Server,
+) -> Result<std::result::Result<X11Access, &'static str>> {
+    let Some(screen) = server.screen() else {
+        return Ok(Err(NO_DISPLAY));
+    };
+    let access = session.x11.allow(server.clone())?;
+    channel
+        .get()?
+        .request_x11(true, false, x11::PROTOCOL, access.cookie(), screen)
+        .await
+        .map_err(from_russh)?;
+    match channel.expect_success("X11 forwarding").await {
+        Ok(()) => Ok(Ok(access)),
+        Err(e) if e.code == ErrorCode::Unsupported => Ok(Err(X11_REFUSED)),
+        Err(e) => Err(e),
+    }
+}
+
 async fn open_shell(
     session: Arc<Session>,
     options: &TerminalOptions,
     size: TerminalSize,
 ) -> Result<Shell> {
     let mut channel = session.open_session().await?;
+    let (x11, notice) = match &options.x11 {
+        None => (None, None),
+        Some(server) => match request_x11(&session, &mut channel, server).await? {
+            Ok(access) => (Some(access), None),
+            Err(notice) => (None, Some(notice)),
+        },
+    };
     let modes = [
         (Pty::IUTF8, 1),
         (Pty::TTY_OP_ISPEED, 38400),
@@ -67,9 +106,13 @@ async fn open_shell(
         .await
         .map_err(from_russh)?;
     channel.expect_success("allocating a terminal").await?;
-    match &options.cwd {
-        None => channel.get()?.request_shell(true).await,
-        Some(cwd) => channel.get()?.exec(true, shell::login_shell_in(cwd)?).await,
+    match (&options.command, &options.cwd) {
+        (Some(command), _) => {
+            let line = shell::command_line(command)?;
+            channel.get()?.exec(true, line).await
+        }
+        (None, None) => channel.get()?.request_shell(true).await,
+        (None, Some(cwd)) => channel.get()?.exec(true, shell::login_shell_in(cwd)?).await,
     }
     .map_err(from_russh)?;
     channel.expect_success("starting the shell").await?;
@@ -84,6 +127,8 @@ async fn open_shell(
     Ok(Shell {
         reader: ShellReader { reader, exit: None },
         writer,
+        _x11: x11,
+        notice,
     })
 }
 
@@ -145,6 +190,10 @@ async fn run(
             loop {
                 io.output.event(TerminalEvent::Connection { state: ConnectionState::Connected }).await?;
                 io.connected.store(true, Ordering::Release);
+                if let Some(notice) = shell.notice {
+                    // Dim, to tell it apart from the output of the server.
+                    io.output.emit(format!("\x1b[2m{notice}\x1b[0m\r\n").into_bytes()).await?;
+                }
                 tokio::select! {
                     r = io.output.pump(&mut shell.reader) => r?,
                     () = feed(&shell.writer, &mut io.input, &mut io.size) => {}

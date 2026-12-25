@@ -1,4 +1,6 @@
 import api from "./api/index.en";
+import remote from "./desktop/forms.en";
+import desktopPane from "./desktop/pane.en";
 import notes from "./notes/index.en";
 import observe from "./observe/index.en";
 import type { Messages } from "./index";
@@ -12,10 +14,12 @@ export default {
     name: "Name", optional: "optional", removeItem: "Remove {name}", retry: "Try again", save: "Save",
     selectAll: "Select all", tags: "Tags", unfavorite: "Remove from favorites",
   },
-  nav: { label: "Navigation", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Tunnels", snippets: "Snippets", dashboards: "Dashboards", credentials: "Keys", identities: "Identities", sync: "Sync", settings: "Preferences" },
+  nav: { label: "Navigation", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Tunnels", containers: "Containers", snippets: "Snippets", dashboards: "Dashboards", credentials: "Keys", identities: "Identities", sync: "Sync", settings: "Preferences" },
   notes,
   api,
   observe,
+  desktop: { pane: desktopPane },
+  remote,
   actions: {
     terminalSnippets: "Snippets in the terminal", terminalHistory: "Command history in the terminal",
     palette: "Command palette", toggleSidebar: "Show or hide sidebar", focusSearch: "Search hosts, databases and APIs", openDeck: "Go to deck",
@@ -120,11 +124,16 @@ export default {
     plainTitle: "Delete the exported file", plainBody: "It still has every password in plain text, and Hostdeck does not delete it. Empty the recycle bin too, and remove any copies.",
     plainEnv: "The file still has the values in plain text. If you no longer need it, delete it.",
     parts: { attachments: "attachments", passkeys: "passkeys", passwordHistory: "password history", linkedItems: "links to other items", document: "documents", unclosedQuotes: "a value with unclosed quotes", notUtf8: "a value that is not UTF-8" },
-    winscp: { name: "WinSCP", body: "Brings SFTP, SCP, FTP and FTPS sessions with their folders, tunnels and saved passwords, which go straight to the vault. Each session's starting folders are left out.", missing: "Choose a WinSCP.ini. To create one, open WinSCP and use Tools, Export/Backup Configuration." },
-    dbeaver: { name: "DBeaver", body: "Brings MySQL, MariaDB, PostgreSQL and SQLite connections with their SSH tunnels and saved passwords, which go straight to the vault.", missing: "Choose data-sources.json, found in the project's .dbeaver folder." },
-    dotenv: { name: ".env", body: "Brings each variable as a key. The values go straight to the vault. References such as ${'{'}OTHER{'}'} are kept as they are.", missing: "Any .env file, such as .env.local." },
-    bitwarden: { name: "Bitwarden", body: "Brings logins, notes, SSH keys and cards, with the folders as projects. The secrets go straight to the vault.", missing: "In Bitwarden, export the vault as .json, or as .json (Encrypted) with the Password protected type.", restricted: "This export only opens in the Bitwarden account that made it", restrictedBody: "Export again as .json, or as .json (Encrypted) with the Password protected type." },
-    onepassword: { name: "1Password", body: "Brings logins, notes, API credentials, SSH keys and cards, with the vaults as projects. The secrets go straight to the vault.", missing: "In the 1Password app for computers, export the account in the 1PUX format." },
+    from: "Choose where the data comes from.", area: { hosts: "Hosts", databases: "Databases", apis: "APIs", dashboards: "Dashboards", notes: "Notes", credentials: "Keys" },
+    sshConfig: { name: "SSH config", hint: "Hosts from ~/.ssh/config or a file like it" },
+    apiFiles: { name: "API files", hint: "Postman, OpenAPI, Swagger, Insomnia, Bruno, HAR, cURL and others" },
+    dashboardFile: { name: "Hostdeck dashboard", hint: "A .json file exported from another Hostdeck" },
+    obsidian: { name: "Obsidian", hint: "A vault, or any folder with Markdown notes" },
+    winscp: { name: "WinSCP", hint: "Sessions, tunnels and passwords", body: "Brings SFTP, SCP, FTP and FTPS sessions with their folders, tunnels and saved passwords, which go straight to the vault. Each session's starting folders are left out.", missing: "Choose a WinSCP.ini. To create one, open WinSCP and use Tools, Export/Backup Configuration." },
+    dbeaver: { name: "DBeaver", hint: "Connections, SSH tunnels and passwords", body: "Brings MySQL, MariaDB, PostgreSQL and SQLite connections with their SSH tunnels and saved passwords, which go straight to the vault.", missing: "Choose data-sources.json, found in the project's .dbeaver folder." },
+    dotenv: { name: ".env", hint: "Each variable becomes a key", body: "Brings each variable as a key. The values go straight to the vault. References such as ${'{'}OTHER{'}'} are kept as they are.", missing: "Any .env file, such as .env.local." },
+    bitwarden: { name: "Bitwarden", hint: "Exported vault, plain or protected by a password", body: "Brings logins, notes, SSH keys and cards, with the folders as projects. The secrets go straight to the vault.", missing: "In Bitwarden, export the vault as .json, or as .json (Encrypted) with the Password protected type.", restricted: "This export only opens in the Bitwarden account that made it", restrictedBody: "Export again as .json, or as .json (Encrypted) with the Password protected type." },
+    onepassword: { name: "1Password", hint: "Account exported as 1PUX", body: "Brings logins, notes, API credentials, SSH keys and cards, with the vaults as projects. The secrets go straight to the vault.", missing: "In the 1Password app for computers, export the account in the 1PUX format." },
   },
   hostKey: {
     newTitle: "First connection to this server", newBody: "Check that the fingerprint belongs to the server before trusting it.", certificate: "certificate",
@@ -161,7 +170,7 @@ export default {
   tabs: { label: "Tabs", new: "New tab", close: "Close tab", closeNamed: "Close {name}", closeOthers: "Close other tabs", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down", resize: "Resize panes", done: "A command finished", failed: "A command failed" },
   palette: {
     placeholder: "Search hosts, databases, APIs, keys, applications and actions", nothing: "Nothing for “{text}”.",
-    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note", collection: "API", request: "request", dashboard: "dashboard", application: "application", container: "container", unit: "service", resource: "resource" },
+    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note", desktop: "remote desktop", connection: "terminal", collection: "API", request: "request", dashboard: "dashboard", application: "application", container: "container", unit: "service", resource: "resource" },
   },
   workspaces: {
     title: "Workspaces", body: "Keep the current set of tabs and panes to come back to later.", saveCurrent: "Save current tabs", namePlaceholder: "Workspace name", nothingOpen: "Open a terminal, files or a database to have something to save.",
@@ -257,6 +266,41 @@ export default {
     host: "Host", pickHost: "Choose a host", bindLocal: "Listen on this computer at", bindRemote: "Listen on the server at", targetRemote: "Destination, seen from the server", targetLocal: "Destination, seen from this computer", zeroPort: "0 picks one", exposed: "Other computers on the network will be able to use this port.",
     autoStart: "Start with the app", autoStartHint: "Opens as soon as the vault is unlocked.", anyPort: "any", automatic: "opened by the app", copyAddress: "Copy address", connections: "{n} connection | {n} connections", stopped: "Stopped", start: "Start", stop: "Stop", deleteTitle: "Delete tunnel {name}?",
   },
+  containers: {
+    local: "This computer", engine: "Engine", views: "What to show", view: { containers: "Containers", image: "Images", volume: "Volumes", network: "Networks" },
+    engineState: { ready: "ready", stopped: "stopped", denied: "no access", asleep: "off", asleepHost: "not connected", gone: "not found" },
+    search: "Search containers", searchResources: "Search {name}", onlyRunning: "Running only", loading: "Reading the containers", opening: "Connecting to {name}", waking: "Turning on {name}",
+    empty: "No containers", emptyBody: "Containers created in {name} show up here by themselves.", noMatch: "Nothing matches the filter.", noneRunning: "Nothing is running", showAll: "Show all",
+    none: "Docker and Podman were not found", noneBody: "Install one of them on this computer, in a WSL distribution or on a host you connect to, and it shows up here.", lookAgain: "Look again",
+    gone: "{name} is no longer there", goneBody: "The engine was removed, or this place can't be reached any more. Choose another one above, or look again.",
+    asleepWsl: "{name} is off", asleepWslBody: "Turning on the distribution uses memory on this computer, so it only happens when you ask.", wake: "Turn on {name}",
+    asleepHost: "{name} is not connected", asleepHostBody: "Connect to see the containers of this host.", connect: "Connect to {name}",
+    stopped: "{engine} is not running", stoppedDesktop: "Open Docker Desktop and wait until it says that it is running. The list shows up here by itself.", stoppedCommand: "It is installed, but its service doesn't answer. To start it, run in a terminal of {name}:", stoppedNote: "Hostdeck doesn't run it for you.",
+    denied: "No access to {engine}", deniedGroup: "Your user can't talk to the service. To allow it, add the user to the docker group, in a terminal of {name}:", deniedRoot: "Whoever is in this group can do on that machine almost everything an administrator can.", deniedLogin: "It only takes effect in a new login.", deniedLoginHost: "It only takes effect in a new login: disconnect the host and connect again.",
+    deniedDesktop: "Your user can't talk to the service. Add it to the docker-users group of Windows and sign in again.", deniedPodman: "The Podman service of {name} belongs to another user, or its folder can't be read.",
+    lost: "Connection lost. The list may be out of date.", retrying: "Trying again", copyCommand: "Copy command", copied: "Copied",
+    column: { name: "Name", image: "Image", state: "State", ports: "Ports", cpu: "CPU", memory: "Memory", size: "Size", created: "Created", project: "Project", driver: "Driver", use: "In use" },
+    state: { created: "Created", running: "Running", paused: "Paused", restarting: "Restarting", removing: "Removing", exited: "Stopped", dead: "Dead", unknown: "Unknown" },
+    health: { starting: "Checking health", healthy: "Healthy", unhealthy: "Unhealthy" }, limitOf: "{used} of {limit}",
+    project: "Project {name}", loose: "Without a project", counts: "{n} of {total} running", openPort: "Open {url}", actionsOf: "Actions of {name}", detailsOf: "Show {name}", copyId: "Copy ID", copyName: "Copy name", openTerminal: "Terminal",
+    action: { start: "Start", stop: "Stop", restart: "Restart", remove: "Remove" }, named: { start: "Start {name}", stop: "Stop {name}", restart: "Restart {name}", remove: "Remove {name}" }, doing: { start: "Starting", stop: "Stopping", restart: "Restarting", remove: "Removing" },
+    confirm: { start: "Start {name}?", stop: "Stop {name}?", restart: "Restart {name}?", remove: "Remove {name}?", production: "This is production, on {name}.", stopBody: "What it serves stops answering.", restartBody: "What it serves stops answering for a moment.", forced: "It is running and will be stopped by force.", volumesStay: "The volumes are kept. What was written only inside the container is lost." },
+    failed: "{n} item failed | {n} items failed", dismissFailures: "Dismiss",
+    detail: { label: "Details of {name}", tabs: "Parts of the container", logs: "Logs", info: "Details", env: "Environment", mounts: "Mounts", networks: "Networks", resize: "Size of the details", gone: "This container was removed.", id: "ID", image: "Image", command: "Command", status: "Status", created: "Created", started: "Started", finished: "Finished", exitCode: "Exit code", restartPolicy: "Restart policy", restartNone: "none", restarts: "Restarts" },
+    logs: { search: "Search the logs", count: "{n} of {total}", previous: "Previous match", next: "Next match", times: "Show times", copy: "Copy the lines", clear: "Clear the view", pause: "Pause", follow: "Follow", toEnd: "Go to the end", newLines: "{n} new line | {n} new lines", waiting: "No output yet", ended: "The container is not running. The logs continue when it comes back.", gap: "Some lines may be missing here", stderr: "err", stderrLabel: "error output", copied: "Lines copied" },
+    env: { empty: "No environment variables", show: "Show the value of {name}", hide: "Hide the value of {name}", copy: "Copy the value of {name}", hidden: "hidden value", blank: "empty", copied: "Value copied" },
+    mounts: { empty: "Nothing mounted", source: "From", target: "In the container", readOnly: "read-only", writable: "read and write" }, networks: { empty: "Not in any network", noAddress: "no address" },
+    unnamed: "without a name ({id})", inUse: "in use", unused: "unused", builtIn: "built in", moreNames: "and {n} more", selectAll: "Select all that can be removed", select: "Select {name}", removeSelected: "Remove {n}", clean: "Clean unused",
+    cannotRemove: { inUse: "In use by a container", builtIn: "Comes with the engine" },
+    cleanDialog: { body: "Only what is checked below is removed.", sum: "{n} selected, {size}", selected: "{n} selected", shared: "Images share parts, so the space freed may be smaller.", nothing: "Nothing to clean", nothingBody: "Everything here is in use.", submit: "Remove {n}", all: "All" },
+    resource: {
+      image: { empty: "No images", emptyBody: "Images downloaded or built in {name} show up here.", removeTitle: "Remove {n} image? | Remove {n} images?", removeBody: "Images can be downloaded or built again.", clean: "Clean unused images" },
+      volume: { empty: "No volumes", emptyBody: "Volumes created in {name} show up here.", removeTitle: "Remove {n} volume? | Remove {n} volumes?", removeBody: "The data is lost for good.", clean: "Clean unused volumes" },
+      network: { empty: "No networks", emptyBody: "Networks created in {name} show up here.", removeTitle: "Remove {n} network? | Remove {n} networks?", removeBody: "Compose creates its networks again when needed.", clean: "Clean unused networks" },
+    },
+    volumeWarning: "The data in a volume is lost for good. Not being used now doesn't mean that nobody needs it.",
+    noFiles: "Files can't be pasted into a container", noFilesBody: "It doesn't see the files of this computer. Text can be pasted; for files, mount a folder or use the engine's cp command.",
+  },
   snippet: {
     askValue: "Ask when using", valueOf: "Value of {name}", keysHint: "The key goes in already quoted. While the command runs, other users of the server may see it in the process list.", usesKeys: "Filled with saved keys:",
     new: "New snippet", edit: "Edit snippet", pageBody: "Ready-made commands, with variables, for one or many hosts.", empty: "No snippets", emptyBody: "Keep a command you repeat and run it on many hosts at once.", search: "Search snippets",
@@ -279,6 +323,7 @@ export default {
   },
   backup: { title: "Backup file", body: "A file encrypted with its own password, to store or take to another computer.", export: "Export backup", import: "Import backup", password: "Backup password", passwordHint: "The file can't be opened without it.", importHint: "The password set when exporting.", exported: "Backup exported", imported: "Backup imported" },
   settings: {
+    notes: "Notes", notesFontHint: "Leave empty to use the font of the app. Others must be installed.", notesFontSizeHint: "{smaller} and {larger} also change it in an open note.", notesSample: "Restart the service and check the log before calling anyone.",
     terminalBlocks: "Separate the output of each command", terminalBlocksHint: "Shows how each one ended, how long it took and the current folder. Applies to new local terminals; your shell's files aren't changed.", terminalInput: "Input editor", terminalInputHint: "Write commands in a text editor at the bottom of the local terminals, with suggestions from the history.",
     terminalNotify: "Tell when a command ends out of sight after, in seconds", profiles: "Shells and profiles", restoreSession: "Open the last tabs with the app", restoreSessionHint: "Hosts only connect when their tab is shown.", verticalTabs: "Tabs on the side", deckMetrics: "CPU, memory and disk on the deck", deckMetricsHint: "Read every 30 seconds from hosts that are already connected, while the deck is on screen.",
     globalShortcut: "Show Hostdeck from any program", globalShortcutHint: "Pressing it again minimizes the window.", globalFailed: "Couldn't use {combo}", globalFailedBody: "Another program may be using it. Choose a different combination in the preferences.",
@@ -303,6 +348,7 @@ export default {
   field: {
     name: "name", address: "address", port: "port", groupId: "group", parentId: "parent group", tags: "tags", color: "color", favorite: "favorite", environment: "environment", identityId: "identity", username: "user", auth: "authentication", jumpHostIds: "jump hosts", keepaliveSecs: "keepalive", autoReconnect: "reconnection", startupCommand: "startup command",
     notes: "notes", driver: "type", hostId: "host", database: "initial database", tls: "TLS", readOnly: "read-only", body: "command", description: "description", sql: "SQL", value: "value", kind: "type", url: "address", expiresAt: "last valid day", fields: "other secrets",
+    protocol: "protocol", domain: "domain", viewOnly: "view only", clipboard: "shared clipboard", audio: "sound", baudRate: "speed", dataBits: "data bits", stopBits: "stop bits", parity: "parity", flow: "flow control", x11: "X11",
   },
   errors: {
     vaultLocked: { title: "The vault is locked", action: "Unlock it with the master password and try again." },

@@ -1,0 +1,43 @@
+[package]
+name = "hostdeck-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+hostdeck-core.workspace = true
+tokio.workspace = true
+# VNC: `flate2` for the pictures and the others for the login.
+aes = "0.9"
+des = "0.9"
+flate2 = "1"
+getrandom = "0.4"
+md-5 = "0.11"
+num-bigint = "0.5"
+tokio-util.workspace = true
+# The frames on their way to the UI.
+lz4_flex = { version = "0.14", default-features = false, features = ["checked-decode", "safe-decode", "safe-encode", "std"] }
+tracing.workspace = true
+# RDP. The TLS upgrade is ours, with `ring`; `ironrdp-tokio` only reads and writes.
+ironrdp = { version = "0.19", default-features = false, features = ["cliprdr", "connector", "core", "displaycontrol", "dvc", "graphics", "pdu", "rdpsnd", "session", "svc"] }
+ironrdp-egfx = { version = "0.6", default-features = false }
+ironrdp-tokio = { version = "0.14", default-features = false }
+sha2 = "0.11.3"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "1"
+x509-cert = { version = "0.3", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+# Reads the keyboard layout, which the RDP server needs to know.
+winreg = "0.56"
+
+[dev-dependencies]
+async-trait.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+ironrdp-server = { version = "0.15", default-features = false, features = ["rustls-ring"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }

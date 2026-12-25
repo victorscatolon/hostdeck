@@ -25,12 +25,14 @@ import type { TransferInfo } from "@/ipc/bindings/TransferInfo";
 import type { TransferRequest } from "@/ipc/bindings/TransferRequest";
 import type { VaultStatus } from "@/ipc/bindings/VaultStatus";
 import type { EditableKind, HistoryScope, TerminalClip, TerminalSource } from "@/ipc/commands";
-import { defaultPreferences } from "@/lib/defaults";
+import { defaultPreferences, newDesktop } from "@/lib/defaults";
 import { baseName, dirName } from "@/lib/paths";
 import { fillSnippet } from "@/lib/snippet";
 import { ABSENT_SECRETS, entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
 import { childrenOf, resultOf, statementAt, statementsOf, VERSIONS } from "./engines";
 import { apiMock } from "./api";
+import { containersMock } from "./containers";
+import { desktopMock } from "./desktop";
 import { notesMock } from "./notes";
 import { observeMock } from "./observe";
 
@@ -39,7 +41,7 @@ type Args = Record<string, any>;
 interface MockWindow {
   __TAURI_INTERNALS__: unknown;
   __TAURI_EVENT_PLUGIN_INTERNALS__: unknown;
-  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; copyFiles: (paths: string[]) => void; args: (cmd: string) => Args[]; notes: unknown; api: unknown };
+  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; copyFiles: (paths: string[]) => void; args: (cmd: string) => Args[]; notes: unknown; api: unknown; desktop: unknown; containers: unknown };
 }
 
 const fail = (code: ErrorCode, message = "", detail: string | null = null): never => {
@@ -128,6 +130,7 @@ export function install() {
   let sentCommands: CommandHistoryItem[] = ["docker compose ps", "tail -f storage/logs/app.log", "git pull --ff-only", "df -h", "journalctl -u nginx --since today"].map((command, i) => ({ id: `c-${i}`, hostId: i === 3 ? null : "h-web1", command, executedAt: now - i * 3_700_000 }));
   const inScope = (c: CommandHistoryItem, scope: HistoryScope) => scope.type === "all" || c.hostId === (scope.type === "host" ? scope.hostId : null);
   const terminals = new Map<string, { send: (m: unknown) => void; line: string; prompt: string; sent: number; acked: number; shell: LocalShell | null }>();
+  const serialPorts = new Map<string, string>();
   const encoder = new TextEncoder();
   const say = (id: string, text: string) => {
     const term = terminals.get(id);
@@ -227,6 +230,8 @@ export function install() {
   const notes = notesMock({ emit, fail, job, cancelled: (opId) => cancelled.has(opId), locked: () => vault.state === "locked" });
   const api = apiMock({ emit, fail, sender, cancelled: (opId) => cancelled.has(opId), locked: () => vault.state === "locked", history: () => prefs.apiHistory, connect });
   const observe = observeMock({ fail, connected: (hostId) => connections.get(hostId)?.state.state === "connected", connect, entities: () => db });
+  const desktop = desktopMock({ fail, sender, cancelled: (opId) => cancelled.has(opId), desktops: () => db.remoteDesktop });
+  const containers = containersMock({ params, emit, fail, wait, sender, connect, isCancelled: (opId) => cancelled.has(opId), production: (hostId) => db.host.find((h) => h.id === hostId)?.environment === "production" });
   const save = (kind: EditableKind, value: any) => {
     // As JSON, like the real IPC: forms send reactive objects, which cannot be cloned.
     const saved = { ...JSON.parse(JSON.stringify(value)), id: value.id || ids() };
@@ -351,11 +356,21 @@ export function install() {
       const source = a.source as TerminalSource;
       if (source.type === "ssh") await connect(source.hostId);
       const host = source.type === "ssh" ? db.host.find((h) => h.id === source.hostId) : undefined;
+      const saved = source.type === "connection" ? (db.terminalConnection.find((c) => c.id === source.connectionId) ?? fail("notFound")) : undefined;
+      if (saved?.hostId) await connect(saved.hostId);
+      if (saved?.kind === "serial" && !serialPorts.has(saved.id)) fail("notFound", "no serial port was chosen on this computer");
       const id = ids();
+      const cwd = source.type === "local" ? (source.cwd ?? LOCAL_DIR) : LOCAL_DIR;
       const shell = source.type === "local" ? (SHELLS.find((x) => x.id === (prefs.terminalProfiles.find((x) => x.id === source.profile)?.shell ?? source.profile)) ?? SHELLS[0]) : null;
-      const prompt = host ? `${G}${host.username}@${host.name}${X}:${B}~/app${X}$ ` : `${mark(`cwd;${source.cwd ?? LOCAL_DIR}`)}${mark("A")}${B}PS ${source.cwd ?? LOCAL_DIR}>${X} ${mark("B")}`;
+      if (source.type === "container") {
+        await containers.enter(source.source, source.containerId);
+        terminals.set(id, { send: sender(a.channel), line: "", prompt: `${source.containerId.slice(0, 12)}:/app# `, sent: 0, acked: 0, shell });
+        say(id, `${source.containerId.slice(0, 12)}:/app# `);
+        return { id, shell, mark: null };
+      }
+      const prompt = host ? `${G}${host.username}@${host.name}${X}:${B}~/app${X}$ ` : saved ? `${saved.name.replaceAll(" ", "-")}> ` : `${mark(`cwd;${cwd}`)}${mark("A")}${B}PS ${cwd}>${X} ${mark("B")}`;
       terminals.set(id, { send: sender(a.channel), line: "", prompt, sent: 0, acked: 0, shell });
-      say(id, host ? `Last login: Wed Nov 18 14:02:11 2026 from 10.8.0.4\r\n${prompt}` : prompt);
+      say(id, host ? `Last login: Wed Nov 18 14:02:11 2026 from 10.8.0.4\r\n${prompt}` : saved?.kind === "telnet" ? `\r\nUser Access Verification\r\n\r\n${prompt}` : prompt);
       return { id, shell, mark: shell && "m" };
     },
     terminal_write: (a) => {
@@ -385,6 +400,14 @@ export function install() {
         }
       }
     },
+    serial_ports: () => wait(150).then(() => [{ name: "COM3", description: "USB Serial Port" }, { name: "COM7", description: null }]),
+    serial_port_get: (a) => serialPorts.get(a.connectionId) ?? null,
+    serial_port_set: (a) => {
+      if (a.port) serialPorts.set(a.connectionId, a.port);
+      else serialPorts.delete(a.connectionId);
+    },
+    x11_status: () => wait(150).then(() => ({ available: params.has("x11"), display: "localhost:0" })),
+    desktop_read_rdp: () => ({ ...newDesktop(), name: "accounting", address: "accounting.example.com", port: 3390, username: "alex", domain: "EXAMPLE", audio: true }),
     terminal_shells: () => wait(150).then(() => SHELLS),
     terminal_branch: () => "feature/local-terminal",
     terminal_file: (a) => (/^(src|crates)\//.test(a.path) || a.path === "composer.json" ? `${LOCAL_DIR}\\${a.path.replaceAll("/", "\\")}` : null),
@@ -643,6 +666,7 @@ export function install() {
     "plugin:dialog|open": (a) => (a.options.directory ? "C:\\Users\\alex\\Sync" : a.options.multiple ? ["C:\\Users\\alex\\billing.json"] : "C:\\Users\\alex\\file.csv"),
     "plugin:dialog|save": (a) => `C:\\Users\\alex\\${a.options.defaultPath ?? "file"}`,
     "plugin:clipboard-manager|write_text": (a) => void (clipboard = a.text),
+    "plugin:clipboard-manager|read_text": () => clipboard || fail("notFound", "the clipboard has no text"),
     terminal_clipboard: (): TerminalClip => (clipFiles.length ? { type: "files", paths: clipFiles } : clipboard ? { type: "text", text: clipboard } : { type: "empty" }),
     terminal_send_files: (a) => wait(300).then(() => (a.paths as string[]).map((p) => `/home/deck/.cache/hostdeck/inbox/1f2e3d4c-${p.split(/[\\/]/).pop()}`)),
     "plugin:opener|open_url": () => undefined,
@@ -657,7 +681,7 @@ export function install() {
     unregisterCallback: (id: number) => callbacks.delete(id),
     invoke: async (cmd: string, args: Args = {}, options?: { headers?: Record<string, string> }) => {
       calls.push({ cmd, args });
-      const run = commands[cmd] ?? observe[cmd];
+      const run = commands[cmd] ?? observe[cmd] ?? desktop.commands[cmd] ?? containers.commands[cmd];
       const note = notes.run(cmd, args, options?.headers) ?? api.run(cmd, args);
       if (note) return (await note).value;
       if (!run) return fail("unsupported", `mock: ${cmd}`);
@@ -665,7 +689,7 @@ export function install() {
     },
   };
   w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_: string, id: number) => listeners.delete(id) };
-  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), copyFiles: (paths) => void (clipFiles = paths), notes: notes.control, api: api.control, emit: (event, payload) => {
+  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), copyFiles: (paths) => void (clipFiles = paths), notes: notes.control, api: api.control, desktop: desktop.control, containers: containers.control, emit: (event, payload) => {
     if (event === "vault:changed") Object.assign(vault, payload);
     emit(event, payload);
   } };

@@ -13,13 +13,15 @@ import type { Forward } from "@/ipc/bindings/Forward";
 import type { Group } from "@/ipc/bindings/Group";
 import type { Host } from "@/ipc/bindings/Host";
 import type { Identity } from "@/ipc/bindings/Identity";
-import type { ImportSource } from "@/ipc/bindings/ImportSource";
 import type { Notebook } from "@/ipc/bindings/Notebook";
 import type { ObserveSource } from "@/ipc/bindings/ObserveSource";
+import type { RemoteDesktop } from "@/ipc/bindings/RemoteDesktop";
 import type { Snippet } from "@/ipc/bindings/Snippet";
+import type { TerminalConnection } from "@/ipc/bindings/TerminalConnection";
 import type { TerminalProfile } from "@/ipc/bindings/TerminalProfile";
 import type { Widget } from "@/ipc/bindings/Widget";
 import { toAppError } from "@/lib/errors";
+import type { ImportArea } from "@/lib/import-sources";
 
 /** Button in the notice, which is dismissed when used. */
 export interface ToastAction {
@@ -62,22 +64,24 @@ export interface DialogMap {
   identity: { value: Identity };
   credential: { value: Credential };
   database: { value: DbConnection };
+  desktop: { value: RemoteDesktop };
+  terminalConnection: { value: TerminalConnection; onSaved?: () => void };
   forward: { value: Forward };
   profile: { value: TerminalProfile };
   snippet: { value: Snippet };
   runSnippet: { snippet: Snippet; hostIds: string[] };
-  sshImport: Record<string, never>;
-  import: { source: ImportSource };
+  /** Without `areas`, every source. */
+  import: { areas?: ImportArea[] };
   confirm: ConfirmOptions & { resolve: (ok: boolean) => void };
   prompt: PromptOptions & { resolve: (value: string | null) => void };
   danger: { dangers: Danger[]; connection: DbConnection; resolve: (typed: string[] | null) => void };
-  hostKeyChanged: { host: Host; error: AppError; retry?: () => void };
+  /** `knownAs` is the address under which the key was kept, when it is not the one shown. */
+  hostKeyChanged: { host: Pick<Host, "name" | "address" | "port">; knownAs?: string; error: AppError; retry?: () => void };
   /** A file of a server or this computer, or text that is already here. */
   pickDatabase: { file?: FileRef; sql?: { name: string; text: string } };
   dumpRestore: { mode: "dump" | "restore"; connection: DbConnection; path?: string };
   workspaces: Record<string, never>;
   update: Record<string, never>;
-  obsidianImport: Record<string, never>;
   notesExport: { notebookId: string };
   /** Chooses one item from a list, with a filter. */
   notesPick: { title: string; items: { id: string; label: string; detail?: string }[]; resolve: (id: string | null) => void };

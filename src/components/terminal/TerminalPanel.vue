@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { History, KeySquare, Palette, ScrollText, SquareStack, X } from "@lucide/vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
 import type { TerminalDelivery, TerminalPanelTab } from "@/stores/tabs";
@@ -10,21 +11,22 @@ import KeyList from "./KeyList.vue";
 import SnippetList from "./SnippetList.vue";
 import ThemeList from "./ThemeList.vue";
 
-defineProps<{ tab: TerminalPanelTab; hostId: string | null; stamp: number; disabled: boolean; tracker: BlockTracker; blocks: number }>();
+const props = defineProps<{ tab: TerminalPanelTab; hostId: string | null; /** Has no history of its own. */ onlyAll?: boolean; stamp: number; disabled: boolean; /** A saved connection has neither a shell nor a history of its own. */ bare?: boolean; tracker: BlockTracker; blocks: number }>();
 const emit = defineEmits<{ "update:tab": [tab: TerminalPanelTab]; close: []; insert: [text: string]; run: [text: string]; deliver: [item: TerminalDelivery]; scroll: [block: Block]; output: [block: Block] }>();
 const { t } = useI18n();
-const TABS = [
+const ALL = [
   { id: "snippets", icon: ScrollText, label: "nav.snippets" },
   { id: "keys", icon: KeySquare, label: "terminal.keys" },
   { id: "history", icon: History, label: "terminal.history" },
   { id: "blocks", icon: SquareStack, label: "blocks.title" },
   { id: "themes", icon: Palette, label: "terminal.themes" },
 ] as const;
+const TABS = computed(() => ALL.filter((x) => !props.bare || (x.id !== "history" && x.id !== "blocks")));
 function move(e: KeyboardEvent, at: number) {
   const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
   if (!step) return;
-  const next = (at + step + TABS.length) % TABS.length;
-  emit("update:tab", TABS[next].id);
+  const next = (at + step + TABS.value.length) % TABS.value.length;
+  emit("update:tab", TABS.value[next].id);
   ((e.currentTarget as HTMLElement).parentElement?.children[next] as HTMLElement | undefined)?.focus();
 }
 </script>
@@ -51,10 +53,10 @@ function move(e: KeyboardEvent, at: number) {
       </div>
       <IconButton :icon="X" :size="14" :label="t('common.close')" @click="emit('close')" />
     </div>
-    <div role="tabpanel" class="min-h-0 flex-1" :aria-label="t(TABS.find((x) => x.id === tab)!.label)">
+    <div role="tabpanel" class="min-h-0 flex-1" :aria-label="t(ALL.find((x) => x.id === tab)!.label)">
       <SnippetList v-if="tab === 'snippets'" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" @deliver="emit('deliver', $event)" />
       <KeyList v-else-if="tab === 'keys'" :disabled="disabled" @deliver="emit('deliver', $event)" />
-      <CommandHistory v-else-if="tab === 'history'" :host-id="hostId" :stamp="stamp" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" />
+      <CommandHistory v-else-if="tab === 'history'" :host-id="hostId" :only-all="onlyAll" :stamp="stamp" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" />
       <BlockList v-else-if="tab === 'blocks'" :tracker="tracker" :stamp="blocks" @scroll="emit('scroll', $event)" @output="emit('output', $event)" />
       <ThemeList v-else />
     </div>

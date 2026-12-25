@@ -37,6 +37,7 @@ const UPSTREAM = [
   [/^p12-keystore$/, "p12-keystore.txt"],
   [/^rquickjs-core$/, "rquickjs.txt"],
   [/^(uuid-simd|vsimd)$/, "nugine-simd.txt"],
+  [/^(ironrdp(-.+)?|winscard)$/, "devolutions.txt"],
 ];
 
 const read = (path) => readFileSync(path, "utf8").replaceAll("\r\n", "\n").trim();

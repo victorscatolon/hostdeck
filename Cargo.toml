@@ -8,7 +8,7 @@ exclude = ["vendor"]
 tiberius = { path = "vendor/tiberius" }
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/victorscatolon/hostdeck"
@@ -28,9 +28,11 @@ hostdeck-store = { path = "crates/store" }
 hostdeck-ssh = { path = "crates/ssh" }
 hostdeck-transfer = { path = "crates/transfer" }
 hostdeck-db = { path = "crates/db" }
+hostdeck-desktop = { path = "crates/desktop" }
 hostdeck-sync = { path = "crates/sync" }
 hostdeck-import = { path = "crates/import" }
 hostdeck-observe = { path = "crates/observe" }
+hostdeck-containers = { path = "crates/containers" }
 hostdeck-notes = { path = "crates/notes" }
 hostdeck-http = { path = "crates/http" }
 hostdeck-script = { path = "crates/script" }

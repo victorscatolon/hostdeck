@@ -73,6 +73,12 @@ const request = async (p, name) => {
   await dialog.waitFor({ state: "detached" });
   await p.waitForTimeout(700);
 };
+const dashboard = async (p) => {
+  await rail(p, "Dashboards");
+  await p.getByText("Shop production").first().click();
+  await p.locator("canvas").nth(1).waitFor();
+  await p.getByRole("article", { name: "Orders today" }).getByText("3,182").waitFor();
+};
 const send = async (p) => {
   await p.getByRole("button", { name: /^(Send|Enviar)$/ }).click();
   await p.waitForTimeout(900);
@@ -143,6 +149,11 @@ const scenes = [
     await p.locator(".cm-content").first().waitFor();
     await p.keyboard.press("Control+Shift+R");
   }],
+  ["notes-large", "dark", 1440, 900, "", async (p) => {
+    await note(p, "Markdown examples");
+    await p.locator(".cm-content").first().click();
+    for (let i = 0; i < 6; i++) await p.keyboard.press("Control+=");
+  }],
   ["notes-canvas", "dark", 1440, 900, "", (p) => note(p, "Infrastructure map")],
   ["notes-graph", "dark", 1280, 800, "", async (p) => {
     await notebook(p);
@@ -166,7 +177,8 @@ const scenes = [
   ["notes-import", "light", 1280, 900, "", async (p) => {
     await notebook(p);
     await p.getByRole("button", { name: "Notebook: Infrastructure" }).click();
-    await p.getByRole("menuitem", { name: "Import from Obsidian" }).click();
+    await p.getByRole("menuitem", { name: "Import", exact: true }).click();
+    await p.getByRole("dialog").getByRole("button", { name: /^Obsidian/ }).click();
     await p.getByRole("dialog").getByLabel("Vault", { exact: true }).click();
     await p.getByRole("option", { name: /Work vault/ }).click();
   }],
@@ -267,7 +279,12 @@ const scenes = [
     await d.getByText("shop-staging", { exact: true }).click();
     await d.locator("footer .btn-primary").click();
   }],
-  ["import-ssh", "light", 1280, 800, "empty", (p) => p.getByRole("button", { name: /import/i }).first().click()],
+  ["import", "dark", 1280, 800, "", (p) => p.getByRole("button", { name: "Import", exact: true }).click()],
+  ["import-ssh", "light", 1280, 800, "empty", async (p) => {
+    await p.getByRole("button", { name: "Import", exact: true }).click();
+    await p.getByRole("dialog").getByRole("button", { name: /^SSH config/ }).click();
+  }],
+  ["tunnels-empty", "dark", 1280, 800, "empty", (p) => rail(p, /tunnels/i)],
   ["sync-setup", "dark", 1280, 900, "empty", async (p) => {
     await rail(p, /sync/i);
     await p.getByRole("button", { name: "Set up" }).click();
@@ -302,10 +319,26 @@ const scenes = [
   }],
   ["api-import", "light", 1280, 900, "", async (p) => {
     await rail(p, "APIs");
-    await p.getByRole("button", { name: "Import or open" }).click();
-    await p.getByRole("menuitem", { name: "Import APIs" }).click();
+    await p.getByRole("button", { name: "Import", exact: true }).click();
     await p.getByRole("button", { name: "Choose files" }).click();
     await p.getByRole("checkbox").first().waitFor();
+  }],
+  ["containers", "dark", 1440, 900, "", async (p) => {
+    await rail(p, "Containers");
+    await p.getByRole("button", { name: "Show shop-api-1" }).click();
+    await p.getByRole("log").getByText("POST /orders").first().waitFor();
+    // The use of CPU needs two readings.
+    await p.waitForTimeout(3200);
+  }],
+  ["dashboards", "light", 1280, 800, "", (p) => rail(p, "Dashboards")],
+  ["dashboard-dark", "dark", 1440, 900, "", dashboard],
+  ["dashboard-light", "light", 1440, 900, "", dashboard],
+  ["keys-dark", "dark", 1280, 800, "", (p) => rail(p, "Keys")],
+  ["keys-light", "light", 1280, 800, "", (p) => rail(p, "Keys")],
+  ["remote-desktop-form", "dark", 1280, 900, "", async (p) => {
+    await p.locator("aside").getByText("office-pc", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: /^edit/i }).click();
+    await p.getByRole("dialog").waitFor();
   }],
   ["api-environments", "dark", 1280, 800, "", async (p) => {
     await rail(p, "APIs");

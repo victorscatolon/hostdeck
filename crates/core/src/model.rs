@@ -47,10 +47,14 @@ pub enum EntityKind {
     Dashboard,
     Widget,
     ServiceLink,
+    /// Screen of another computer, over VNC or RDP.
+    RemoteDesktop,
+    /// Terminal over Telnet or a serial port.
+    TerminalConnection,
 }
 
 impl EntityKind {
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 30] = [
         Self::Group,
         Self::Host,
         Self::Identity,
@@ -79,6 +83,8 @@ impl EntityKind {
         Self::Dashboard,
         Self::Widget,
         Self::ServiceLink,
+        Self::RemoteDesktop,
+        Self::TerminalConnection,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -111,6 +117,8 @@ impl EntityKind {
             Self::Dashboard => "dashboard",
             Self::Widget => "widget",
             Self::ServiceLink => "serviceLink",
+            Self::RemoteDesktop => "remoteDesktop",
+            Self::TerminalConnection => "terminalConnection",
         }
     }
 
@@ -185,7 +193,9 @@ entity!(
     ObserveSource,
     Dashboard,
     Widget,
-    ServiceLink
+    ServiceLink,
+    RemoteDesktop,
+    TerminalConnection
 );
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -222,6 +232,8 @@ pub enum GroupScope {
     Database,
     Credential,
     Api,
+    /// Remote desktops and terminal connections share one tree.
+    Remote,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -250,6 +262,8 @@ pub struct Host {
     pub notes: String,
     /// System detected on connecting: the `ID` of `/etc/os-release` or "macos", "windows"...
     pub os: Option<String>,
+    /// Lets graphical programs of the host open windows on this computer (`ssh -X`).
+    pub x11: bool,
 }
 
 /// FTP hosts only have files: no terminal, tunnels or jumps.
@@ -381,6 +395,162 @@ pub struct DbConnection {
     pub color: Option<String>,
     pub favorite: bool,
     pub tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum DesktopProtocol {
+    #[default]
+    Vnc,
+    Rdp,
+}
+
+impl DesktopProtocol {
+    pub fn default_port(self) -> u16 {
+        match self {
+            Self::Vnc => 5900,
+            Self::Rdp => 3389,
+        }
+    }
+}
+
+/// Not a `HostProtocol`: a server may have SSH and a screen, and older versions must still be able to
+/// read the host.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct RemoteDesktop {
+    pub id: String,
+    pub name: String,
+    pub protocol: DesktopProtocol,
+    /// SSH host of the tunnel. With it, `address` is resolved from the server.
+    pub host_id: Option<String>,
+    pub group_id: Option<String>,
+    pub address: String,
+    /// 0 is the default port of the protocol.
+    pub port: u16,
+    /// Empty for a VNC server that only has a password.
+    pub username: String,
+    /// Windows domain, only for RDP.
+    pub domain: String,
+    pub password_secret_id: Option<String>,
+    /// Shows the screen without sending keyboard or mouse.
+    pub view_only: bool,
+    /// Shares copied text in both directions.
+    pub clipboard: bool,
+    /// Plays the sound of the remote computer. Only for RDP.
+    pub audio: bool,
+    pub environment: Environment,
+    pub color: Option<String>,
+    pub favorite: bool,
+    pub tags: Vec<String>,
+}
+
+impl Default for RemoteDesktop {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            protocol: DesktopProtocol::default(),
+            host_id: None,
+            group_id: None,
+            address: String::new(),
+            port: 0,
+            username: String::new(),
+            domain: String::new(),
+            password_secret_id: None,
+            view_only: false,
+            clipboard: true,
+            audio: false,
+            environment: Environment::None,
+            color: None,
+            favorite: false,
+            tags: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum TerminalConnectionKind {
+    /// Unencrypted.
+    #[default]
+    Telnet,
+    Serial,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum SerialParity {
+    #[default]
+    None,
+    Odd,
+    Even,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum SerialFlow {
+    #[default]
+    None,
+    /// XON/XOFF.
+    Software,
+    /// RTS/CTS.
+    Hardware,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct TerminalConnection {
+    pub id: String,
+    pub name: String,
+    pub kind: TerminalConnectionKind,
+    /// SSH host of the tunnel, only for Telnet.
+    pub host_id: Option<String>,
+    pub group_id: Option<String>,
+    /// Only for Telnet. The serial port has a different name on each computer, so it is kept in the
+    /// local state and never syncs.
+    pub address: String,
+    pub port: u16,
+    pub baud_rate: u32,
+    /// 5 to 8.
+    pub data_bits: u8,
+    /// 1 or 2.
+    pub stop_bits: u8,
+    pub parity: SerialParity,
+    pub flow: SerialFlow,
+    pub environment: Environment,
+    pub color: Option<String>,
+    pub favorite: bool,
+    pub tags: Vec<String>,
+}
+
+impl Default for TerminalConnection {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            kind: TerminalConnectionKind::default(),
+            host_id: None,
+            group_id: None,
+            address: String::new(),
+            port: 23,
+            baud_rate: 115_200,
+            data_bits: 8,
+            stop_bits: 1,
+            parity: SerialParity::None,
+            flow: SerialFlow::None,
+            environment: Environment::None,
+            color: None,
+            favorite: false,
+            tags: Vec::new(),
+        }
+    }
 }
 
 /// Body with `{{variable}}`; `{{name:default}}` sets an initial value.
@@ -596,6 +766,9 @@ pub struct Preferences {
     pub terminal_input: bool,
     /// Tells when a command that took longer than this ends out of sight. 0 turns it off.
     pub terminal_notify_seconds: u32,
+    /// Font of the text of the notes. Empty is the one of the app.
+    pub notes_font_family: String,
+    pub notes_font_size: f64,
     /// Keeps the requests sent by the API client, encrypted and only on this device.
     pub api_history: bool,
     /// Opens the last tabs with the app.
@@ -631,6 +804,8 @@ impl Default for Preferences {
             terminal_blocks: true,
             terminal_input: false,
             terminal_notify_seconds: 30,
+            notes_font_family: String::new(),
+            notes_font_size: 14.0,
             api_history: true,
             restore_session: false,
             vertical_tabs: false,

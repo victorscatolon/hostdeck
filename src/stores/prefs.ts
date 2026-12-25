@@ -5,6 +5,7 @@ import type { Preferences } from "@/ipc/bindings/Preferences";
 import { preferencesGet, preferencesSet } from "@/ipc/commands";
 import { appTheme, isDark, resolveTheme } from "@/lib/app-themes";
 import { defaultPreferences } from "@/lib/defaults";
+import { noteFont } from "@/lib/notes/text-size";
 import { setNativeTheme } from "@/lib/window";
 
 /** Theme and language are also kept outside the vault: the unlock screen needs them. */
@@ -32,6 +33,14 @@ export const usePrefs = defineStore("prefs", () => {
   const theme = computed(() => resolveTheme(value.value.theme, systemDark.value));
   const dark = computed(() => isDark(theme.value));
   watch(theme, (id) => (document.documentElement.dataset.theme = id), { immediate: true, flush: "sync" });
+  watch(
+    () => [value.value.notesFontSize, value.value.notesFontFamily] as const,
+    ([size, family]) => {
+      document.documentElement.style.setProperty("--note-size", `${size}px`);
+      document.documentElement.style.setProperty("--note-font", noteFont(family));
+    },
+    { immediate: true },
+  );
   /** The title bar only knows light and dark. */
   const native = computed(() => (appTheme(value.value.theme) ? (dark.value ? "dark" : "light") : value.value.theme));
   watch(native, (v) => void setNativeTheme(v).catch(() => undefined), { immediate: true });

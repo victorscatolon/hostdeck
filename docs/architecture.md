@@ -21,6 +21,7 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/vault` | Key derivation, encryption, recovery kit, system keychain, one-time codes, password generator. No other I/O | core |
 | `crates/store` | Local SQLite: encrypted records, per-field merge, outbox, query and command history, accepted server keys | core, vault |
 | `crates/ssh` | Connection pool, authentication, host keys, terminals (remote and local), tunnels, `~/.ssh/config` | core |
+| `crates/desktop` | VNC and RDP: login, decoding, shared screen, input, `.rdp` files | core |
 | `crates/transfer` | Local, SFTP and FTP/FTPS files, transfer queue, folder comparison, external editing | core |
 | `crates/db` | MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, ClickHouse, MongoDB and Redis: sessions, SQL analysis, editing, export, import, dump | core |
 | `crates/sync` | Sync engine, scheduler, storage providers, OAuth, backup file | core, vault, store |
@@ -30,12 +31,13 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/script` | The process that runs JavaScript, the `pm` object and its limits | core |
 | `crates/formats` | Reads and writes Postman, OpenAPI, Swagger, Insomnia, OpenCollection, HAR, `.http` files and cURL; code for other languages. No I/O, except for Postman v3 folders | core |
 | `crates/api` | API client: index, variables, sending, runner, history, linked folders | core, store, http, script, formats |
+| `crates/containers` | Docker and Podman: finding them, containers, logs, images, volumes and networks | core |
 | `crates/observe` | Observability: connectors for other tools, host metrics over SSH, shared queries, dashboard files, tools for agents | core |
 | `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
 | `src` | Vue interface | the IPC contract |
 | `dev` | IPC simulator and browser tests, outside the production bundle | `src` |
 
-`transfer`, `db`, `sync`, `http` and `observe` do not depend on `ssh`. They use the `SshChannels` trait from `crates/core/src/ssh.rs` (open a
+`transfer`, `db`, `sync`, `http`, `observe` and `containers` do not depend on `ssh`. They use the `SshChannels` trait from `crates/core/src/ssh.rs` (open a
 subsystem, open a TCP stream, run a command), which `ssh` implements. Decisions only the user can make, such as accepting a
 new server key or answering a 2FA prompt, go through the `SshDelegate` trait, implemented in `src-tauri/src/delegate.rs`.
 
@@ -85,6 +87,16 @@ A local shell starts with a script from `crates/ssh/src/shells` that marks promp
 `src/lib/blocks.ts` turns the marks into blocks, and `src-tauri/src/local.rs` answers what depends on the folder: branch, files
 and completion. See ADRs [0027](decisions/0027-command-blocks.md) and [0028](decisions/0028-terminal-input-editor.md).
 
+**Remote desktops.** The protocol draws on a copy of the screen kept in the core, and the interface receives the rectangles that
+changed as bytes, in the format of `crates/desktop/src/wire.rs`. It acknowledges each frame it draws; until then the core only
+marks what changed, so the next frame has the latest pixels. With an SSH host, the stream is a channel of its connection, without
+a local port. See ADRs [0122](decisions/0122-remote-desktops.md), [0123](decisions/0123-vnc.md) and
+[0124](decisions/0124-rdp.md).
+
+**X11, Telnet and serial.** A host with X11 on lets its programs reach the X server of this computer through the connection of an
+open terminal. Telnet and serial connections are saved apart from the hosts and use the same terminal session. See ADRs
+[0120](decisions/0120-x11-forwarding.md) and [0121](decisions/0121-telnet-and-serial.md).
+
 **Files.** `Files` hides the difference between local, SFTP and FTP behind one endpoint type. The transfer queue uses the same
 endpoints, writes to a partial file and renames it at the end. See [ADR 0031](decisions/0031-safe-writes.md).
 
@@ -94,6 +106,11 @@ statements and for read-only mode, then streams rows until the page is full; `db
 always travel as text, so that `BIGINT` and `DECIMAL` keep their precision. See ADRs
 [0040](decisions/0040-session-and-connections.md), [0041](decisions/0041-suspended-pages.md) and
 [0042](decisions/0042-values-as-text.md).
+
+**Containers.** `src-tauri/src/containers.rs` keeps the engines found on this computer, in WSL and in the hosts, and gives each one
+its way in. `Engine` speaks the API of Docker over it. A page on screen holds one `container_watch`, which sends the list whenever
+the engine tells of a change. See ADRs [0110](decisions/0110-containers-through-the-docker-api.md) and
+[0111](decisions/0111-finding-the-container-engines.md).
 
 **Notes.** A note is a record like the others, with the original text in it. Unlocking builds an index in the background
 (names, links, tags, properties and text), which stays only in memory. The editor holds the open text and saves it after a

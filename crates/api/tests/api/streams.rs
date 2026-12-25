@@ -69,11 +69,14 @@ async fn a_websocket_talks_until_it_is_closed() {
         .stream_open(call(&request, None), tell, &CancellationToken::new())
         .await
         .unwrap();
-    assert!(
-        matches!(events.lock().unwrap()[0], ApiStreamEvent::Open { .. }),
-        "{:?}",
-        events.lock().unwrap()
-    );
+    // It is told by another task.
+    until("the opening", || async {
+        matches!(
+            events.lock().unwrap().first(),
+            Some(ApiStreamEvent::Open { .. })
+        )
+    })
+    .await;
     d.api.stream_send(&id, "hello {{pw}}", false).await.unwrap();
     let texts = || {
         let all = events.lock().unwrap();
@@ -118,8 +121,12 @@ async fn one_that_does_not_open_says_why() {
         .stream_open(call(&request, None), tell, &CancellationToken::new())
         .await
         .unwrap();
-    assert!(matches!(
-        events.lock().unwrap()[0],
-        ApiStreamEvent::Failed { .. }
-    ));
+    // It is told by another task.
+    until("the failure", || async {
+        matches!(
+            events.lock().unwrap().first(),
+            Some(ApiStreamEvent::Failed { .. })
+        )
+    })
+    .await;
 }

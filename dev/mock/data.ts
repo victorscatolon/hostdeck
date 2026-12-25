@@ -3,7 +3,7 @@ import type { FileEntry } from "@/ipc/bindings/FileEntry";
 import type { EntityMap, EditableKind } from "@/ipc/commands";
 import { localDay } from "@/lib/credentials";
 import { observeEntities } from "./observe/dashboards";
-import { newAuth, newCredential, newDb, newForward, newHost } from "@/lib/defaults";
+import { newAuth, newCredential, newDb, newDesktop, newForward, newHost, newTerminalConnection } from "@/lib/defaults";
 
 const day = 86_400_000;
 export const now = Date.UTC(2026, 10, 18, 14, 32);
@@ -22,7 +22,7 @@ const inDays = (n: number) => {
 export const ABSENT_SECRETS = ["s-k-backup"];
 
 export function entities(empty: boolean): Db {
-  const none: Db = { group: [], host: [], identity: [], dbConnection: [], snippet: [], savedQuery: [], forward: [], workspace: [], credential: [], ...observeEntities(true) };
+  const none: Db = { group: [], host: [], identity: [], dbConnection: [], snippet: [], savedQuery: [], forward: [], workspace: [], credential: [], remoteDesktop: [], terminalConnection: [], ...observeEntities(true) };
   if (empty) return none;
   return {
     group: [
@@ -34,6 +34,8 @@ export function entities(empty: boolean): Db {
       { id: "g-bi-dev", name: "Drafts", scope: "database", parentId: "g-bi", color: null, sort: 0 },
       { id: "g-a-shop", name: "Online shop", scope: "api", parentId: null, color: "blue", sort: 0 },
       { id: "g-a-int", name: "Internal tools", scope: "api", parentId: null, color: "green", sort: 1 },
+      { id: "g-r-office", name: "Office", scope: "remote", parentId: null, color: "green", sort: 0 },
+      { id: "g-r-net", name: "Network", scope: "remote", parentId: "g-r-office", color: null, sort: 0 },
       { id: "g-p-shop", name: "Online shop", scope: "credential", parentId: null, color: "blue", sort: 0 },
       { id: "g-p-pay", name: "Payments", scope: "credential", parentId: "g-p-shop", color: "pink", sort: 0 },
       { id: "g-p-infra", name: "Infrastructure", scope: "credential", parentId: null, color: "green", sort: 1 },
@@ -64,6 +66,14 @@ export function entities(empty: boolean): Db {
       { ...newDb(), id: "d-metrics", groupId: "g-bi", name: "analytics", driver: "clickhouse", port: 8123, tls: "disabled", address: "metrics.example.com", username: "default", database: "analytics" },
       { ...newDb(), id: "d-catalog", groupId: "g-bi-dev", name: "catalog", driver: "mongodb", port: 27017, tls: "disabled", username: "app", database: "shop", environment: "dev" },
       { ...newDb(), id: "d-cache", groupId: "g-bi-dev", name: "cache", driver: "redis", port: 6379, tls: "disabled", database: "0", environment: "dev" },
+    ],
+    remoteDesktop: [
+      { ...newDesktop(), id: "r-office", groupId: "g-r-office", name: "office-pc", address: "office-pc.example.com", username: "alex", domain: "EXAMPLE", passwordSecretId: "s-r-office", tags: ["windows"] },
+      { ...newDesktop(), id: "r-mon", name: "monitoring desktop", protocol: "vnc", port: 5900, hostId: "h-mon", address: "127.0.0.1", tags: ["grafana"] },
+    ],
+    terminalConnection: [
+      { ...newTerminalConnection(), id: "t-switch", groupId: "g-r-net", name: "core-switch", hostId: "h-bastion", address: "10.0.0.2", environment: "production", color: "pink", tags: ["network"] },
+      { ...newTerminalConnection(), id: "t-router", groupId: "g-r-net", name: "router console", kind: "serial", baudRate: 9600, tags: ["network"] },
     ],
     snippet: [
       { id: "sn-1", name: "Restart service", body: "sudo systemctl restart {{service:nginx}}\nsudo systemctl status {{service:nginx}} --no-pager", description: "Restarts it and shows the status", tags: ["systemd"], credentials: {} },

@@ -5,6 +5,48 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
+Containers, remote desktops, and Telnet and serial terminals.
+
+Not tried yet on real equipment: RDP to a Windows computer, VNC to macOS, serial devices, X11 with VcXsrv or XQuartz, Docker
+Desktop, Podman Machine, Colima, OrbStack and Rancher Desktop. Reports are welcome in the issues.
+
+### Added
+
+- **Containers:** a page for Docker and Podman, on this computer, in WSL and on the hosts. Containers grouped by Compose project,
+  with start, stop, restart and remove, CPU and memory, live logs, details and a terminal inside the container. Images, volumes
+  and networks can be removed one by one or cleaned after seeing exactly what goes. The page only appears where an engine is
+  found, and a WSL distribution that is off is never turned on just to look.
+- **Remote desktops:** VNC and RDP screens in a tab, directly or through an SSH host. Keyboard, mouse, copied text, full screen,
+  Ctrl+Alt+Del, view only and, where the server allows it, the size of the pane. RDP opens `.rdp` files.
+- **X11:** graphical programs of a host can open windows on this computer. It is an option of each host, off by default, and needs an
+  X server such as VcXsrv or XQuartz.
+- **Telnet and serial terminals:** for network equipment and boards. Telnet can go through an SSH host.
+- **Notes:** the font and the size of the text can be chosen in the preferences. In an open note, Ctrl+= and Ctrl+- (or the
+  buttons at the top) change the size, and Ctrl+0 brings it back.
+
+### Changed
+
+- **Import:** a single "Import" button. Where the data comes from is chosen inside, and it is possible to go back and choose
+  another source.
+- **Navigation:** the side menu is grouped: what connects and is watched, what is kept to be reused and, at the bottom, sync and
+  preferences. Keys and identities no longer have nearly equal icons.
+- **Pages:** every page has the same layout, with the actions always at the top right, and empty pages show what to do in the
+  middle. The preferences mark the section on screen.
+
+### Fixed
+
+- Dialogs dim what is behind them.
+
+### Security
+
+- **API scripts:** updated ajv, crypto-js, csv-parse, handlebars and moment, which had known vulnerabilities. In crypto-js,
+  `PBKDF2` without options now uses SHA-256 and 250,000 iterations, which gives another result and may go over the time limit of
+  a script. To keep the old result, pass `{ iterations: 1, hasher: CryptoJS.algo.SHA1 }`.
+- **API scripts:** `csv-parse/lib/sync` keeps its options, but a last line with the wrong number of columns is now an error; it
+  used to be left out without a warning.
+
 ## [0.2.0] - 2026-12-25
 
 An API client and observability dashboards.
@@ -76,6 +118,7 @@ The first published version.
 - Destructive database commands ask for a typed confirmation, and connections can be read-only.
 - Copied secrets are cleared from the clipboard.
 
-[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.2.0...develop
+[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.3.0...develop
+[0.3.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.3.0
 [0.2.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.2.0
 [0.1.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.1.0

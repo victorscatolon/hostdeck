@@ -25,6 +25,12 @@ const local = async (p) => {
   await until(p, "terminal_open");
   await p.waitForTimeout(500);
 };
+const desktop = async (p, name, phase = "open") => {
+  await p.keyboard.press("Control+K");
+  await p.keyboard.type(name);
+  await p.getByRole("option", { name: new RegExp(name) }).first().click();
+  await p.locator(`[data-desktop=${phase}]`).waitFor();
+};
 const shot = async (p, name) => process.env.SHOTS_DIR && p.screenshot({ path: `${process.env.SHOTS_DIR}/${name}.png` });
 const query = async (p, sql) => {
   await card(p, "db-primary", "Database");
@@ -102,6 +108,17 @@ const apis = async (p, tab) => {
 };
 const mockApi = (p, fn, ...a) => p.evaluate(([f, x]) => globalThis.__mock.api[f](...x), [fn, a]);
 
+// Containers
+const row = (p, name) => p.locator("[data-container]").filter({ has: p.getByRole("button", { name: `Show ${name}`, exact: true }) });
+const containers = async (p) => {
+  await rail(p, "Containers");
+  await p.locator("[data-container]").first().waitFor();
+};
+const engine = async (p, name) => {
+  await p.getByRole("combobox", { name: "Engine" }).click();
+  await p.getByRole("option", { name }).click();
+};
+
 const flows = {
   async "api: send, edit and save a request"(p) {
     await apiRequest(p, "List orders");
@@ -149,8 +166,7 @@ const flows = {
   },
   async "api: import a file and open the collection"(p) {
     await apis(p);
-    await p.getByRole("button", { name: "Import or open" }).click();
-    await p.getByRole("menuitem", { name: "Import APIs" }).click();
+    await p.getByRole("button", { name: "Import", exact: true }).click();
     const dialog = p.getByRole("dialog");
     await dialog.getByRole("button", { name: "Choose files" }).click();
     await dialog.getByText("Billing API").first().waitFor();
@@ -164,8 +180,7 @@ const flows = {
   },
   async "api: import what was dropped or pasted"(p) {
     await apis(p);
-    await p.getByRole("button", { name: "Import or open" }).click();
-    await p.getByRole("menuitem", { name: "Import APIs" }).click();
+    await p.getByRole("button", { name: "Import", exact: true }).click();
     const dialog = p.getByRole("dialog");
     await dialog.getByRole("tab", { name: "Text or address" }).click();
     await dialog.locator("textarea").fill("curl https://api.example.com/v1/users");
@@ -574,7 +589,8 @@ const flows = {
     const dialog = p.getByRole("dialog");
     await notebook(p);
     await p.getByRole("button", { name: "Notebook: Infrastructure" }).click();
-    await p.getByRole("menuitem", { name: "Import from Obsidian" }).click();
+    await p.getByRole("menuitem", { name: "Import", exact: true }).click();
+    await dialog.getByRole("button", { name: /^Obsidian/ }).click();
     await dialog.getByLabel("Vault", { exact: true }).click();
     await p.getByRole("option", { name: /Work vault/ }).click();
     await dialog.getByText(/^Found: /).waitFor();
@@ -611,8 +627,9 @@ const flows = {
     const dialog = p.getByRole("dialog");
     const start = async (name) => {
       await p.keyboard.press("Control+K");
-      await p.keyboard.type(`import from ${name}`);
-      await p.keyboard.press("Enter");
+      await p.keyboard.type(name);
+      await dialog.getByRole("option", { name: /^Import/ }).click();
+      await dialog.getByRole("button", { name: new RegExp(`^${name}`, "i") }).click();
       await dialog.getByRole("listitem").first().waitFor();
       if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/import-${name}.png` });
     };
@@ -628,6 +645,35 @@ const flows = {
     await dialog.getByRole("button", { name: "Import 2 items" }).click();
     assert.deepEqual((await until(p, "import_run", 2))[1].ids, ["d1", "d2"]);
     await p.getByText("imported-d2").first().waitFor();
+  },
+  async "import: one button, the source is chosen inside and can be changed"(p) {
+    const dialog = p.getByRole("dialog");
+    await p.getByRole("button", { name: "Import", exact: true }).click();
+    await dialog.getByRole("listitem").first().waitFor();
+    assert.equal(await dialog.getByRole("listitem").count(), 3, "only what makes sense in the deck");
+    await dialog.getByRole("button", { name: /^WinSCP/ }).click();
+    await dialog.getByRole("checkbox").first().waitFor();
+    await dialog.getByRole("button", { name: "Back" }).click();
+    await p.waitForFunction(() => document.activeElement?.textContent.includes("WinSCP"));
+    // Behind the dialog the page is dimmed.
+    const scrim = await p.evaluate(() => getComputedStyle(document.querySelector(".scrim")).backgroundColor);
+    assert.match(scrim, /0\.\d+\)$/);
+    await p.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+  },
+  async "notes: the size of the text changes and is kept"(p) {
+    await notebook(p);
+    await openNote(p, "Web servers");
+    const size = () => editor(p).evaluate((el) => getComputedStyle(el).fontSize);
+    assert.equal(await size(), "14px");
+    await editor(p).click();
+    await p.keyboard.press("Control+=");
+    await p.getByRole("button", { name: "Larger text" }).click();
+    assert.equal(await size(), "16px");
+    assert.equal((await until(p, "preferences_set", 2)).at(-1).value.notesFontSize, 16);
+    await editor(p).click();
+    await p.keyboard.press("Control+0");
+    assert.equal(await size(), "14px");
   },
   async "terminal: types, acknowledges bytes and closes the session"(p) {
     await terminal(p);
@@ -661,6 +707,80 @@ const flows = {
     await p.locator("aside").getByText("Reports", { exact: true }).click({ button: "right" });
     await p.getByRole("menuitem", { name: "New database in this group" }).click();
     await dialog.waitFor();
+  },
+  async "remote access: a group, and a desktop filled in from a .rdp file"(p) {
+    const dialog = p.getByRole("dialog");
+    await p.locator("aside").getByText("Remote access", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "New group" }).click();
+    await dialog.locator("input").first().fill("Branches");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    const [group] = await until(p, "entity_save");
+    assert.equal(group.value.scope, "remote");
+    await p.locator("aside").getByText("Branches", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "New remote desktop in this group" }).click();
+    await dialog.getByLabel("Protocol").click();
+    await p.getByRole("option", { name: /VNC/ }).click();
+    await dialog.getByText("VNC isn't encrypted").waitFor();
+    assert.equal(await dialog.getByLabel("Port").inputValue(), "5900");
+    await dialog.getByRole("button", { name: "Import .rdp file" }).click();
+    await dialog.getByText(/Filled in from/).waitFor();
+    assert.equal(await dialog.getByText("VNC isn't encrypted").count(), 0);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    const { kind, value } = (await until(p, "entity_save", 2))[1];
+    assert.equal(kind, "remoteDesktop");
+    assert.deepEqual([value.protocol, value.address, value.port, value.name], ["rdp", "accounting.example.com", 3390, "accounting"]);
+    assert.ok(value.groupId);
+    await p.locator("aside").getByText("accounting", { exact: true }).waitFor();
+  },
+  async "remote access: the host prefills the tunnel and its card opens the screen"(p) {
+    await p.locator("article", { hasText: "monitoring" }).first().click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Add remote desktop" }).click();
+    const dialog = p.getByRole("dialog");
+    assert.equal(await dialog.getByLabel("Address").inputValue(), "127.0.0.1");
+    assert.match(await dialog.getByLabel("Connect through").innerText(), /monitoring/);
+    await p.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await card(p, "monitoring", "Open remote access of monitoring");
+    const [opened] = await until(p, "desktop_open");
+    assert.equal(opened.connectionId, "r-mon");
+  },
+  async "remote access: a serial connection without a port asks for one and connects"(p) {
+    await p.locator("aside").getByText("router console", { exact: true }).dblclick();
+    await p.getByText("The serial port isn't available").waitFor();
+    await p.getByRole("button", { name: "Choose port" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByLabel("Port on this computer").click();
+    await p.getByRole("option", { name: /COM3/ }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await until(p, "terminal_open", 2);
+    assert.deepEqual(await args(p, "serial_port_set"), [{ connectionId: "t-router", port: "COM3" }]);
+    await dialog.waitFor({ state: "detached" });
+    await p.getByText("The serial port isn't available").waitFor({ state: "detached" });
+    await p.locator(".xterm").first().click();
+    await p.keyboard.type("show version\r");
+    await until(p, "terminal_write");
+    assert.equal((await args(p, "terminal_history_add")).length, 0);
+    // The panel has neither a history nor blocks here.
+    await p.getByRole("button", { name: /^Snippets, keys/ }).first().click();
+    assert.equal(await p.getByRole("tab", { name: "History" }).count(), 0);
+  },
+  async "remote access: deleting a Telnet connection closes its terminal"(p) {
+    await p.locator("aside").getByText("core-switch", { exact: true }).dblclick();
+    await until(p, "terminal_open");
+    await p.locator("aside").getByText("core-switch", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Delete" }).click();
+    await p.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+    await p.locator("[data-renderer]").waitFor({ state: "detached" });
+    await until(p, "terminal_close");
+  },
+  async "hosts: X11 says what to install when there is no server"(p) {
+    await p.locator("article", { hasText: "web-01" }).first().click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Edit" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByLabel(/X11/).click();
+    await dialog.getByText("No X server answered on this computer").waitFor();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    assert.equal((await until(p, "entity_save"))[0].value.x11, true);
   },
   async "terminal: pasting several lines asks for confirmation"(p) {
     await terminal(p);
@@ -1194,7 +1314,7 @@ const flows = {
     const dialog = p.getByRole("dialog");
     await rail(p, "Keys");
     await p.getByRole("button", { name: "Import", exact: true }).click();
-    await p.getByRole("menuitem", { name: "Import from Bitwarden" }).click();
+    await dialog.getByRole("button", { name: /^Bitwarden/ }).click();
     await dialog.getByRole("button", { name: "Choose file" }).click();
     await dialog.locator("input[type=password]").fill("nope");
     await p.keyboard.press("Enter");
@@ -1340,6 +1460,121 @@ const flows = {
     await dialog.getByRole("button", { name: "Open" }).click();
     await until(p, "terminal_open", 4);
   },
+  async "desktop: draws, takes keys and mouse, and gives the keyboard back"(p) {
+    await desktop(p, "monitoring desktop");
+    // Without encryption it would say so; this one goes through a host.
+    assert.equal(await p.getByText("This connection is not encrypted").count(), 0);
+    const canvas = p.locator("[data-desktop=open] canvas");
+    const at = await canvas.boundingBox();
+    const middle = [at.x + at.width / 2, at.y + at.height / 2];
+    await p.mouse.click(...middle);
+    await p.waitForFunction(() => globalThis.__mock.desktop.state().pointer.x === 640 && globalThis.__mock.desktop.state().pointer.y === 400);
+    await p.keyboard.type("Hi ");
+    // An app shortcut belongs to the remote computer now.
+    await p.keyboard.press("Control+K");
+    for (let i = 0; i < 3; i++) await p.mouse.wheel(0, 120);
+    await p.waitForFunction(() => globalThis.__mock.desktop.state().text === "Hi " && globalThis.__mock.desktop.state().scroll === 3);
+    assert.equal(await p.getByRole("dialog").count(), 0);
+    // A drag that leaves the screen goes on, and nothing stays pressed.
+    await p.mouse.down();
+    await p.mouse.move(5, 5, { steps: 4 });
+    await p.waitForFunction(() => globalThis.__mock.desktop.state().pointer.buttons === 1 && globalThis.__mock.desktop.state().pointer.x === 0);
+    await p.mouse.up();
+    await p.waitForFunction(() => globalThis.__mock.desktop.state().pointer.buttons === 0);
+    await shot(p, "desktop");
+    await p.keyboard.press("Control+Alt+Enter");
+    await p.waitForFunction(() => document.activeElement?.getAttribute("role") === "toolbar" && !globalThis.__mock.desktop.state().held.length);
+    await p.keyboard.press("Control+K");
+    await p.getByRole("dialog").waitFor();
+    await p.keyboard.press("Escape");
+    await p.getByRole("button", { name: "Send Ctrl+Alt+Del" }).click();
+    await p.waitForFunction(() => globalThis.__mock.args("desktop_input").some((a) => a.events.some((e) => e.code === "Delete" && !e.down)));
+  },
+  async "desktop: a hidden tab stops the frames, and they come back by themselves"(p) {
+    await desktop(p, "monitoring desktop");
+    const state = () => p.evaluate(() => globalThis.__mock.desktop.state());
+    await rail(p, "Deck");
+    await p.waitForTimeout(300);
+    const { frames, unacked } = await state();
+    assert.equal(unacked, 2);
+    await p.waitForTimeout(400);
+    assert.equal((await state()).frames, frames);
+    await p.getByRole("tab", { name: /monitoring desktop/ }).click();
+    await p.waitForFunction((n) => globalThis.__mock.desktop.state().frames > n + 5, frames);
+  },
+  async "desktop: the clipboard goes both ways, and not with the vault locked"(p) {
+    await desktop(p, "office-pc");
+    const state = () => p.evaluate(() => globalThis.__mock.desktop.state());
+    await p.evaluate(() => globalThis.__TAURI_INTERNALS__.invoke("plugin:clipboard-manager|write_text", { text: "from here" }));
+    await p.keyboard.press("Control+V");
+    await p.waitForFunction(() => globalThis.__mock.desktop.state().text === "from here");
+    await p.evaluate(() => globalThis.__mock.desktop.copy("from there"));
+    await p.waitForFunction(() => globalThis.__mock.args("plugin:clipboard-manager|write_text").at(-1).text === "from there");
+    // What came from there does not go back.
+    await p.keyboard.press("Control+V");
+    await p.waitForTimeout(200);
+    assert.equal((await args(p, "desktop_clipboard")).length, 1);
+    await p.keyboard.down("Shift");
+    await p.waitForFunction(() => globalThis.__mock.desktop.state().held.includes("ShiftLeft"));
+    await p.evaluate(() => globalThis.__mock.emit("vault:changed", { state: "locked", keychainAvailable: true, keychainEnabled: false }));
+    await p.locator("input[type=password]").waitFor();
+    await p.waitForFunction(() => !globalThis.__mock.desktop.state().held.length);
+    const sent = (await args(p, "desktop_input")).length;
+    await p.keyboard.up("Shift");
+    await p.locator("input[type=password]").pressSequentially("right");
+    assert.equal((await args(p, "desktop_input")).length, sent);
+    assert.equal((await state()).text.includes("right"), false);
+    await p.keyboard.press("Enter");
+    await p.locator("[data-desktop=open]").waitFor();
+    assert.equal((await args(p, "desktop_close")).length, 0);
+    assert.equal((await args(p, "desktop_open")).length, 1);
+  },
+  async "desktop: scale, resolution of the pane and full screen"(p) {
+    await desktop(p, "office-pc");
+    const scale = async (name) => {
+      await p.getByRole("button", { name: "Screen size" }).click();
+      await p.getByRole("menuitem", { name }).click();
+    };
+    // RDP opens with the size of the pane.
+    const [first] = await args(p, "desktop_open");
+    const box = await p.locator("[data-desktop=open] canvas").boundingBox();
+    assert.ok(Math.abs(first.width - box.width) <= 2 && Math.abs(first.height - box.height) <= 2, `${first.width}x${first.height}`);
+    await scale("Use the resolution of the pane");
+    await p.getByRole("button", { name: "Full screen" }).click();
+    await until(p, "desktop_resize");
+    await p.waitForFunction(() => globalThis.__mock.desktop.state().width === innerWidth && globalThis.__mock.desktop.state().height === innerHeight);
+    await p.waitForTimeout(2800);
+    await shot(p, "desktop-full");
+    // Out of reach until the mouse gets to the top.
+    await p.mouse.move(680, 2);
+    await p.getByRole("button", { name: "Leave full screen" }).click();
+    assert.deepEqual((await args(p, "plugin:window|set_fullscreen")).map((a) => a.value), [true, false]);
+    await scale("Real size");
+    await p.waitForTimeout(200);
+    const { drawn, remote } = await p.locator("[data-desktop=open] canvas").evaluate((el) => ({ drawn: el.getBoundingClientRect().width, remote: el.width }));
+    assert.equal(drawn, remote);
+  },
+  async "desktop: cancel, failure, end and reconnect"(p) {
+    await p.evaluate(() => globalThis.__mock.desktop.next("slow"));
+    await desktop(p, "monitoring desktop", "opening");
+    await p.getByRole("button", { name: "Cancel", exact: true }).click();
+    const [{ opId }] = await args(p, "desktop_open");
+    assert.ok((await args(p, "op_cancel")).some((a) => a.opId === opId));
+    await p.evaluate(() => globalThis.__mock.desktop.next("refused"));
+    await p.getByRole("button", { name: "Connect", exact: true }).click();
+    await p.getByRole("alert").getByText("connection refused").waitFor();
+    await shot(p, "desktop-failed");
+    await p.evaluate(() => globalThis.__mock.desktop.next("insecure"));
+    await p.getByRole("button", { name: "Try again" }).click();
+    await p.getByText("This connection is not encrypted").waitFor();
+    await p.evaluate(() => globalThis.__mock.desktop.end());
+    await p.getByText("The remote computer ended the session").waitFor();
+    await p.locator("[data-desktop=ended]").getByRole("button", { name: "Reconnect" }).click();
+    await p.locator("[data-desktop=open]").waitFor();
+    const closed = (await args(p, "desktop_close")).length;
+    await closeTab(p, "monitoring desktop");
+    await until(p, "desktop_close", closed + 1);
+  },
   async "observe: from the name of an application to its error, trace and logs"(p) {
     await p.keyboard.press("Control+K");
     await p.keyboard.type("middleware-core");
@@ -1366,6 +1601,175 @@ const flows = {
     await p.getByRole("button", { name: "Resize Orders today" }).press("ArrowDown");
     const saved = (await until(p, "entity_save", before + 1)).slice(before).filter((s) => s.kind === "widget");
     assert.ok(saved.some((s) => s.value.title === "Orders today" && s.value.place.h === 3));
+  },
+  async "containers: filter, stop, start and what fails"(p) {
+    await containers(p);
+    await p.getByPlaceholder("Search containers").fill("redis");
+    await p.waitForFunction(() => document.querySelectorAll("[data-container]").length === 1);
+    await p.getByPlaceholder("Search containers").fill("");
+    await p.getByRole("button", { name: "Running only" }).click();
+    await row(p, "shop-migrate-1").waitFor({ state: "detached" });
+    await p.getByRole("button", { name: "Running only" }).click();
+    await p.getByRole("button", { name: "Stop shop-cache-1" }).click();
+    await row(p, "shop-cache-1").getByText("Stopping").waitFor();
+    await p.getByRole("button", { name: "Start shop-cache-1", exact: true }).click();
+    await p.getByRole("button", { name: "Stop shop-cache-1" }).waitFor();
+    // Nothing to confirm on this computer.
+    assert.ok((await args(p, "container_action")).every((a) => a.confirmed === false));
+    await p.getByRole("button", { name: "Start old-registry", exact: true }).click();
+    await p.getByRole("alert").getByText("port is already allocated").waitFor();
+    // Restarting a project leaves alone what had already ended.
+    await p.getByRole("button", { name: "Restart shop", exact: true }).click();
+    const last = (await until(p, "container_action", 4)).at(-1);
+    assert.equal(last.ids.length, 5);
+    await p.getByRole("button", { name: "Open http://localhost:8080" }).click();
+    assert.equal((await until(p, "plugin:opener|open_url"))[0].url, "http://localhost:8080");
+  },
+  async "containers: a new reading keeps the menu, the focus and the rows"(p) {
+    await p.goto(`${BASE}?containers=many`);
+    await containers(p);
+    await row(p, "project-1-service-6-1").evaluate((el) => (el.dataset.same = "1"));
+    const cpu = row(p, "project-1-service-6-1").locator('[data-cell="cpu"]');
+    const before = await cpu.innerText();
+    await p.getByRole("button", { name: "Show project-1-service-6-1" }).focus();
+    await p.keyboard.press("Shift+F10");
+    await p.getByRole("menuitem", { name: "Restart" }).hover();
+    await p.waitForFunction((b) => document.querySelector('[data-same="1"] [data-cell="cpu"]').textContent !== b, before);
+    assert.equal(await p.getByRole("menuitem", { name: "Restart" }).getAttribute("data-highlighted"), "");
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(100);
+    assert.equal(await p.evaluate(() => document.activeElement.getAttribute("aria-label")), "Show project-1-service-6-1");
+    await p.keyboard.press("ArrowDown");
+    assert.equal(await p.evaluate(() => document.activeElement.getAttribute("aria-label")), "Show project-1-service-7-1");
+  },
+  async "containers: logs follow, pause, find and survive a restart"(p) {
+    await containers(p);
+    await p.getByRole("button", { name: "Show shop-api-1" }).click();
+    const log = p.getByRole("log");
+    await log.getByText("POST /orders").first().waitFor();
+    const atEnd = (when) => p.waitForFunction(() => {
+      const el = document.querySelector("[role=log]");
+      return el.scrollHeight - el.scrollTop - el.clientHeight < 4;
+    }, undefined, { timeout: 2000 }).catch(() => assert.fail(`${when}: not at the end`));
+    await atEnd("on opening");
+    await log.hover();
+    await p.mouse.wheel(0, -600);
+    const button = p.getByRole("button", { name: /new lines?$/ });
+    await button.waitFor();
+    const top = await log.evaluate((el) => el.scrollTop);
+    await p.waitForTimeout(900);
+    assert.equal(await log.evaluate((el) => el.scrollTop), top);
+    await button.click();
+    await atEnd("following again");
+    await p.getByPlaceholder("Search the logs").fill("gateway");
+    await p.keyboard.press("Enter");
+    await log.locator("mark").first().waitFor();
+    await p.getByPlaceholder("Search the logs").fill("");
+    await p.getByRole("button", { name: "Follow" }).click();
+    await p.getByRole("button", { name: "Stop shop-api-1" }).click();
+    await p.getByText("The container is not running.").waitFor();
+    await p.getByRole("button", { name: "Start shop-api-1", exact: true }).click();
+    await log.getByText("api: started").waitFor();
+    assert.equal(await log.getByText("api: shutting down").count(), 1);
+    assert.equal(await log.getByText("may be missing").count(), 0);
+    // Far more than what stays: the oldest go, and the end is still what is seen.
+    await p.evaluate(() => globalThis.__mock.containers.flood("shop-api-1", 30_000));
+    await log.getByText("flood 29999").waitFor();
+    await atEnd("after many lines");
+    assert.ok((await p.locator("[data-line]").count()) <= 10_200);
+    await p.keyboard.press("Escape");
+  },
+  async "containers: values of the environment are asked for one by one and forgotten"(p) {
+    await containers(p);
+    await p.getByRole("button", { name: "Show shop-api-1" }).click();
+    await p.getByRole("tab", { name: "Environment" }).click();
+    await p.getByText("PAYMENT_TOKEN").waitFor();
+    assert.equal((await args(p, "container_env")).length, 0);
+    await p.getByRole("button", { name: "Show the value of PAYMENT_TOKEN" }).click();
+    await p.getByText("example-token").waitFor();
+    const watches = (await args(p, "container_watch")).length;
+    await p.getByRole("button", { name: "Lock vault" }).click();
+    await p.locator("input[type=password]").waitFor();
+    assert.equal(await p.getByText("example-token").count(), 0);
+    assert.equal(await p.locator("[data-container]").count(), 0);
+    const { opId } = (await args(p, "container_watch")).at(-1);
+    assert.ok((await args(p, "op_cancel")).some((a) => a.opId === opId), "the watch was not cancelled");
+    assert.equal((await args(p, "container_watch")).length, watches);
+  },
+  async "containers: cleaning removes only what was shown and checked"(p) {
+    await containers(p);
+    await p.getByRole("tab", { name: "Images" }).click();
+    await p.getByRole("button", { name: "Clean unused" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByText("4 selected, 1.4 GB").waitFor();
+    await dialog.getByRole("checkbox", { name: "node:22-slim" }).click();
+    await dialog.getByRole("button", { name: "Remove 3" }).click();
+    const [{ kind, ids }] = await until(p, "container_resource_remove");
+    assert.deepEqual([kind, ids.length], ["image", 3]);
+    await p.getByText("shop/api:2.13.2").waitFor({ state: "detached" });
+    await p.getByText("node:22-slim").waitFor();
+    // Volumes start unchecked, and the networks of the engine cannot be chosen.
+    await p.getByRole("tab", { name: "Volumes" }).click();
+    await p.getByRole("button", { name: "Clean unused" }).click();
+    assert.ok(await dialog.getByRole("button", { name: "Remove 0" }).isDisabled());
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await p.getByRole("tab", { name: "Networks", exact: true }).click();
+    assert.ok(await p.getByRole("checkbox", { name: "Select host" }).isDisabled());
+  },
+  async "containers: production asks, and what is off waits for the user"(p) {
+    await containers(p);
+    await engine(p, /Ubuntu/);
+    await p.getByText("Ubuntu-24.04 is off").waitFor();
+    await p.waitForTimeout(300);
+    assert.ok((await args(p, "container_watch")).every((a) => a.source.place.type === "local"));
+    await p.getByRole("button", { name: "Turn on Ubuntu-24.04" }).click();
+    await row(p, "sandbox-app-1").waitFor();
+    await engine(p, /web-01/);
+    await row(p, "storefront-app-1").waitFor();
+    await p.getByRole("note", { name: "Production" }).first().waitFor();
+    await p.getByRole("button", { name: "Stop storefront-app-1" }).click();
+    await p.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    assert.equal((await args(p, "container_action")).length, 0);
+    await p.getByRole("button", { name: "Stop storefront-app-1" }).click();
+    await p.getByRole("dialog").getByRole("button", { name: "Stop" }).click();
+    assert.equal((await until(p, "container_action"))[0].confirmed, true);
+    await p.getByRole("button", { name: "Terminal: storefront-proxy-1" }).click();
+    const [{ source }] = await until(p, "terminal_open");
+    assert.deepEqual([source.type, source.source.place.hostId], ["container", "h-web1"]);
+    // A file of this computer does not exist in there, and must not be sent to the host.
+    await p.waitForTimeout(400);
+    await p.evaluate(() => globalThis.__mock.copyFiles(["C:\\x\\photo.png"]));
+    await p.keyboard.press("Control+Shift+V");
+    await p.getByText("Files can't be pasted into a container").waitFor();
+    assert.equal((await args(p, "terminal_send_files")).length, 0);
+  },
+  async "containers: a dropped connection comes back by itself"(p) {
+    await containers(p);
+    await p.evaluate(() => globalThis.__mock.containers.drop("local"));
+    await p.getByText("Connection lost.").waitFor();
+    await p.getByText("Connection lost.").waitFor({ state: "detached" });
+    // Leaving the page stops following it.
+    await p.getByRole("tab", { name: "Deck" }).click();
+    const { opId } = (await args(p, "container_watch")).at(-1);
+    await p.waitForFunction((id) => globalThis.__mock.args("op_cancel").some((a) => a.opId === id), opId);
+  },
+  async "containers: without an engine nothing leads there, and an open page stays"(p) {
+    const icon = p.getByRole("navigation").first().getByRole("button", { name: "Containers" });
+    await icon.waitFor();
+    await p.locator("article", { hasText: "web-01" }).first().click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Containers" }).click();
+    await row(p, "storefront-app-1").waitFor();
+    await p.evaluate(() => globalThis.__mock.containers.none());
+    await icon.waitFor({ state: "detached" });
+    await p.getByText("is no longer there").waitFor();
+    await p.goto(`${BASE}?containers=none`);
+    await p.locator("article").first().waitFor();
+    await until(p, "container_engines", 2);
+    assert.equal(await icon.count(), 0);
+    await p.keyboard.press("Control+K");
+    await p.getByRole("dialog").locator("input").fill("Containers");
+    await p.waitForTimeout(300);
+    assert.equal(await p.getByRole("option", { name: "Go to Containers" }).count(), 0);
   },
 };
 

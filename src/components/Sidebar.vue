@@ -7,10 +7,11 @@ import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import type { Group } from "@/ipc/bindings/Group";
 import type { GroupScope } from "@/ipc/bindings/GroupScope";
 import type { Host } from "@/ipc/bindings/Host";
-import { databaseMenu, deleteGroup, hostMenu, openDatabase, openFiles, openHost, openTerminal } from "@/lib/actions";
+import { databaseMenu, deleteGroup, hostMenu, newRemoteItems, openDatabase, openFiles, openHost, openRemote, openTerminal, remoteMenu } from "@/lib/actions";
 import { collectionMenu, importApis, newCollection, openApi, openLinkedFolder, saveCollection } from "@/lib/api/collections/actions";
 import { newDb, newGroup, newHost, tagColor } from "@/lib/defaults";
 import { hostAddress, isSsh } from "@/lib/host";
+import { remoteAddress, remoteIcon, type RemoteItem } from "@/lib/remote";
 import { buildForest, prune, scopedGroups, type GroupNode } from "@/lib/tree";
 import { useApi } from "@/stores/api";
 import { useConnections } from "@/stores/connections";
@@ -48,6 +49,7 @@ type Row = { key: string; depth: number; parent: string | null } & (
   | { type: "group"; group: Group; open: boolean }
   | { type: "host"; host: Host }
   | { type: "db"; db: DbConnection }
+  | { type: "remote"; item: RemoteItem }
   | { type: "api"; collection: ApiCollection }
 );
 
@@ -74,10 +76,11 @@ const rows = computed<Row[]>(() => {
   };
   section("s:hosts", "host", t("sidebar.hosts"), filter.hosts, (host, depth, parent) => ({ type: "host", key: `h:${host.id}`, depth, parent, host }));
   section("s:db", "database", t("sidebar.databases"), filter.databases, (db, depth, parent) => ({ type: "db", key: `d:${db.id}`, depth, parent, db }));
+  section("s:remote", "remote", t("remote.title"), filter.remotes, (item, depth, parent) => ({ type: "remote", key: `r:${item.id}`, depth, parent, item }));
   section("s:api", "api", t("sidebar.apis"), filter.collections, (collection, depth, parent) => ({ type: "api", key: `a:${collection.id}`, depth, parent, collection }));
   return out;
 });
-const isLeaf = (row: Row) => row.type === "host" || row.type === "db" || row.type === "api";
+const isLeaf = (row: Row) => row.type === "host" || row.type === "db" || row.type === "remote" || row.type === "api";
 
 const focused = ref("s:hosts");
 const tabStop = computed(() => (rows.value.some((r) => r.key === focused.value) ? focused.value : rows.value[0]?.key));
@@ -99,6 +102,7 @@ async function focusRow(key: string | undefined) {
 function activate(row: Row) {
   if (row.type === "host") openHost(row.host);
   else if (row.type === "db") openDatabase(row.db.id);
+  else if (row.type === "remote") openRemote(row.item);
   else if (row.type === "api") openApi(row.collection.id);
   else toggle(row.key);
 }
@@ -131,15 +135,18 @@ function onKey(e: KeyboardEvent, row: Row) {
 function menuFor(row: Row): MenuItem[] {
   if (row.type === "host") return hostMenu(row.host);
   if (row.type === "db") return databaseMenu(row.db);
+  if (row.type === "remote") return remoteMenu(row.item);
   if (row.type === "api") return collectionMenu(row.collection);
   if (row.type === "group") {
     const { group } = row;
     return [
-      group.scope === "database"
-        ? { label: t("group.newDb"), icon: Database, run: () => ui.open("database", { value: { ...newDb(), groupId: group.id } }) }
+      ...(group.scope === "database"
+        ? [{ label: t("group.newDb"), icon: Database, run: () => ui.open("database", { value: { ...newDb(), groupId: group.id } }) }]
         : group.scope === "api"
-          ? { label: t("group.newCollection"), icon: Braces, run: () => newCollection(group.id) }
-          : { label: t("group.newHost"), icon: Server, run: () => ui.open("host", { value: { ...newHost(), groupId: group.id } }) },
+          ? [{ label: t("group.newCollection"), icon: Braces, run: () => newCollection(group.id) }]
+          : group.scope === "remote"
+            ? newRemoteItems(group.id)
+            : [{ label: t("group.newHost"), icon: Server, run: () => ui.open("host", { value: { ...newHost(), groupId: group.id } }) }]),
       { label: t("group.newSub"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup(group.scope, group.id) }) },
       { separator: true },
       { label: t("common.edit"), run: () => ui.open("group", { value: group }) },
@@ -151,28 +158,32 @@ function menuFor(row: Row): MenuItem[] {
       { label: t("db.new"), icon: Database, run: () => ui.open("database", { value: newDb() }) },
       { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup("database") }) },
       { separator: true },
-      { label: t("import.title", { name: t("import.dbeaver.name") }), icon: FileInput, run: () => ui.open("import", { source: "dbeaver" }) },
+      { label: t("import.action"), icon: FileInput, run: () => ui.open("import", { areas: ["databases"] }) },
     ];
+  if (row.scope === "remote") return [...newRemoteItems(), { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup("remote") }) }];
   if (row.scope === "api")
     return [
       { label: t("api.shell.collection.new"), icon: Braces, run: () => newCollection() },
       { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup("api") }) },
       { separator: true },
-      { label: t("api.shell.menu.importNew"), icon: FileInput, run: () => importApis() },
+      { label: t("import.action"), icon: FileInput, run: () => importApis() },
       { label: t("api.shell.link.open"), icon: FolderGit2, run: () => void openLinkedFolder() },
     ];
-  return addItems.value;
+  return [
+    { label: t("host.new"), icon: Server, run: () => ui.open("host", { value: newHost() }) },
+    { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup() }) },
+    { separator: true },
+    { label: t("import.action"), icon: FileInput, run: () => ui.open("import", { areas: ["hosts"] }) },
+  ];
 }
 const addItems = computed<MenuItem[]>(() => [
   { label: t("host.new"), icon: Server, run: () => ui.open("host", { value: newHost() }) },
   { label: t("db.new"), icon: Database, run: () => ui.open("database", { value: newDb() }) },
+  ...newRemoteItems(),
   { label: t("api.shell.collection.new"), icon: Braces, run: () => newCollection() },
   { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup() }) },
   { separator: true },
-  { label: t("sshImport.title"), icon: FileInput, run: () => ui.open("sshImport", {}) },
-  { label: t("import.title", { name: t("import.winscp.name") }), icon: FileInput, run: () => ui.open("import", { source: "winscp" }) },
-  { label: t("import.title", { name: t("import.dbeaver.name") }), icon: FileInput, run: () => ui.open("import", { source: "dbeaver" }) },
-  { label: t("api.shell.menu.importNew"), icon: FileInput, run: () => importApis() },
+  { label: t("import.action"), icon: FileInput, run: () => ui.open("import", { areas: ["hosts", "databases", "apis"] }) },
 ]);
 
 /** Collection being taken to a group, and the row under the pointer that accepts it. Pointer events: WebView2 blocks the native drag. */
@@ -278,6 +289,13 @@ function startResize(e: PointerEvent) {
             </span>
             <EnvBadge :env="row.host.environment" />
           </template>
+          <template v-else-if="row.type === 'remote'">
+            <component :is="remoteIcon(row.item)" :size="14" :stroke-width="1.75" class="mx-0.5 shrink-0 text-muted" aria-hidden="true" />
+            <span class="min-w-0 truncate" :title="remoteAddress(row.item)">{{ row.item.name }}</span>
+            <span v-if="tagColor(row.item.value.color)" class="size-2 shrink-0 rounded-[2px]" :style="{ background: tagColor(row.item.value.color)! }" />
+            <span class="flex-1" />
+            <EnvBadge :env="entities.envThrough(row.item.value)" />
+          </template>
           <template v-else-if="row.type === 'api'">
             <Braces :size="14" :stroke-width="1.75" class="mx-px shrink-0" :style="{ color: tagColor(row.collection.color) ?? 'var(--faint)' }" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate" :title="row.collection.link?.path">{{ row.collection.name }}</span>
@@ -294,7 +312,7 @@ function startResize(e: PointerEvent) {
           </template>
         </div>
       </UiContextMenu>
-      <p v-if="filter.active && !filter.hosts.length && !filter.databases.length && !filter.collections.length" class="px-3 py-4 text-muted">{{ $t("sidebar.nothing") }}</p>
+      <p v-if="filter.active && !filter.hosts.length && !filter.databases.length && !filter.remotes.length && !filter.collections.length" class="px-3 py-4 text-muted">{{ $t("sidebar.nothing") }}</p>
     </div>
     <div
       role="separator"

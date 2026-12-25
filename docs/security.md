@@ -73,6 +73,10 @@ Details: [ADR 0010](decisions/0010-key-hierarchy.md).
 - **FTPS.** The certificate is checked before the password is sent. One issued by a public authority for that address is
   accepted; any other has to be approved by its fingerprint, and a change to it blocks the connection. FTPS never falls back
   to FTP. Unencrypted FTP exists, with a warning.
+- **RDP.** The certificate follows the rules of FTPS and is checked before the login. Without TLS, the connection is refused.
+- **VNC and Telnet** have no encryption, and the interface warns. Through an SSH host, the path up to it is protected by SSH.
+- **X11** is off by default. While a terminal of a host with it is open, **that host can read the keys and the screen of the other
+  X programs of this computer**. The host never sees the real cookie of the display ([ADR 0120](decisions/0120-x11-forwarding.md)).
 - **Databases.** TLS has the modes disabled, preferred (default), required, verify CA and verify full. **Only the last two
   verify the server**, and preferred may continue without encryption. Through an SSH tunnel, the path up to the SSH server
   is protected by SSH.
@@ -180,6 +184,9 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
 - **Tunnels have no authentication of their own.** Any process on the computer can use an open tunnel's local port,
   including the one opened for a database, though it still needs that service's credentials. A tunnel bound to `*` is open
   to the network.
+- **Access to Docker is access to the machine.** Whoever can use the service can usually become administrator of the computer or
+  host. The app uses the access the user already has and never exposes the API. Names of environment variables are shown and
+  their values only on request, but logs are shown as they are.
 - **SQL analysis does not see everything**, such as changes made inside a function or procedure.
 - **RSA.** The `rsa` crate used for RSA keys has a known advisory about timing, RUSTSEC-2023-0071
   ([ADR 0020](decisions/0020-russh-with-ring.md)). Prefer Ed25519.

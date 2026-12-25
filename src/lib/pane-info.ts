@@ -1,16 +1,20 @@
-import { Activity, ArrowLeftRight, Braces, ChartLine, Database, FileText, Folder, KeyRound, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
+import { Activity, ArrowLeftRight, Braces, ChartLine, Container, Database, FileText, Folder, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Monitor, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { t } from "@/i18n";
 import type { Environment } from "@/ipc/bindings/Environment";
 import type { FileSide } from "@/ipc/bindings/FileSide";
 import { useApi } from "@/stores/api";
+import { useContainers } from "@/stores/containers";
 import { useEntities } from "@/stores/entities";
 import { useNotes } from "@/stores/notes";
 import { useTerminals } from "@/stores/terminals";
+import { sourceHostId } from "./containers/engine";
+import { sourceEnv as engineEnv, sourceName as engineName } from "./containers/labels";
 import { hostAddress } from "./host";
 import type { PaneSpec } from "./layout";
 import { sourceEnv, sourceHost, sourceTitle } from "./observe/sources";
 import { baseName } from "./paths";
+import { connectionAddress, connectionIcon, desktopAddress } from "./remote";
 
 export interface PaneInfo {
   icon: Component;
@@ -24,7 +28,8 @@ export const sideName = (side: FileSide) =>
   side.type === "local" ? t("files.local") : (useEntities().hostById.get(side.hostId)?.name ?? t("host.missing"));
 
 const NOTE_ICONS = { markdown: NotebookText, canvas: Shapes, base: Table2 };
-const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, apis: Braces, tunnels: Network, snippets: ScrollText, dashboards: LayoutDashboard, credentials: KeySquare, identities: KeyRound, sync: RefreshCw, settings: Settings };
+/** Icon of each page, the same in the rail and in the tab. */
+export const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, apis: Braces, tunnels: Network, containers: Container, snippets: ScrollText, dashboards: LayoutDashboard, credentials: KeySquare, identities: IdCard, sync: RefreshCw, settings: Settings };
 
 /** With the id of the pane, a local terminal shows the folder it is in. */
 export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
@@ -39,6 +44,14 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
         const title = (leafId && terminals.titleOf(leafId)) || name || t("terminal.local");
         return { ...base, icon: SquareTerminal, title, subtitle: [name !== title && name, live?.cwd, live?.branch].filter(Boolean).join(" · ") };
       }
+      if (pane.source.type === "connection") {
+        const connection = entities.connectionById.get(pane.source.connectionId);
+        return { ...remoteInfo(connection, connection && connectionAddress(connection)), icon: connectionIcon(connection), title: connection?.name ?? t("remote.connection.missing") };
+      }
+      if (pane.source.type === "container") {
+        const { source, name } = pane.source;
+        return { icon: SquareTerminal, title: name, subtitle: engineName(source), env: engineEnv(source), hostId: sourceHostId(source) };
+      }
       const host = entities.hostById.get(pane.source.hostId);
       return {
         icon: SquareTerminal,
@@ -47,6 +60,10 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
         env: entities.hostEnv(pane.source.hostId),
         hostId: pane.source.hostId,
       };
+    }
+    case "desktop": {
+      const desktop = entities.desktopById.get(pane.connectionId);
+      return { ...remoteInfo(desktop, desktop && desktopAddress(desktop)), icon: Monitor, title: desktop?.name ?? t("remote.desktop.missing") };
     }
     case "files": {
       const sides = [pane.left.side, pane.right.side];
@@ -107,9 +124,19 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
         hostId: host?.id ?? null,
       };
     }
+    case "containers": {
+      const source = useContainers().current;
+      const page = { ...base, icon: ICONS.containers, title: t("nav.containers") };
+      return source ? { ...page, subtitle: engineName(source), env: engineEnv(source), hostId: sourceHostId(source) } : page;
+    }
     default:
       return { ...base, icon: ICONS[pane.kind], title: t(`nav.${pane.kind}`) };
   }
 }
 
+function remoteInfo(item: { hostId: string | null; environment: Environment } | undefined, address = "") {
+  const { hostById, envThrough } = useEntities();
+  const hostId = item?.hostId ?? null;
+  return { subtitle: dbAddress(address, hostId ? hostById.get(hostId)?.name : undefined), env: envThrough(item), hostId };
+}
 export const dbAddress = (address: string, via?: string) => (via ? `${address} ${t("db.via", { host: via })}` : address);

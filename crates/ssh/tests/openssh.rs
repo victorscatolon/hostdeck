@@ -211,6 +211,24 @@ async fn rsa_with_passphrase_uses_sha2() {
     assert!(none.err().unwrap().message.contains("passphrase required"));
 }
 
+#[tokio::test]
+#[ignore = "requires docker/compose.yml"]
+async fn server_without_x11_still_opens_the_terminal() {
+    let (m, _) = manager();
+    let admin = connect(&m, target(PORT, password())).await.unwrap();
+    let sshd = PrivateSshd::start(&admin, "'X11Forwarding no'").await;
+    let c = connect(&m, sshd.target("secret phrase").await).await;
+    let options = TerminalOptions {
+        x11: Some(X11Server::new("localhost:0", None)),
+        ..Default::default()
+    };
+    let (s, mut rx) = c.unwrap().open_terminal(options).await.unwrap();
+    read_until(&s, &mut rx, "the server refused").await;
+    s.write(b"echo fi''m\r").await.unwrap();
+    read_until(&s, &mut rx, "fim").await;
+    sshd.stop().await;
+}
+
 // ---------------------------------------------------------------- server key
 
 #[tokio::test]
@@ -509,6 +527,39 @@ async fn terminal_cwd_resize_startup_and_exit() {
         "0"
     );
     run(&c, &format!("rmdir {}", shell_quote(&dir))).await;
+}
+
+#[tokio::test]
+#[ignore = "requires docker/compose.yml"]
+async fn terminal_runs_a_command_again_after_a_drop() {
+    let proxy = Proxy::new(PORT).await;
+    let (m, _) = manager();
+    let c = connect(&m, target(proxy.port, password())).await.unwrap();
+    let script = r#"test -t 0 && echo "<$1>"; read line; echo "got $line"; exit 4"#;
+    let command = ["sh", "-c", script, "sh", "it's $HOME; `id`"];
+    let (s, mut rx) = c
+        .open_terminal(TerminalOptions {
+            command: Some(command.map(str::to_owned).to_vec()),
+            ..TerminalOptions::default()
+        })
+        .await
+        .unwrap();
+    read_until(&s, &mut rx, "<it's $HOME; `id`>").await;
+    proxy.cut();
+    read_until(&s, &mut rx, "<it's $HOME; `id`>").await;
+    s.write(b"typed\r").await.unwrap();
+    read_until(&s, &mut rx, "got typed").await;
+    let code = within(5, "exit", async {
+        loop {
+            match rx.recv().await {
+                Some(TerminalOutput::Event(TerminalEvent::Exit { code })) => break code,
+                Some(_) => {}
+                None => panic!("no Exit"),
+            }
+        }
+    })
+    .await;
+    assert_eq!(code, Some(4));
 }
 
 #[tokio::test]

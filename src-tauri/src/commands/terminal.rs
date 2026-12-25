@@ -1,20 +1,30 @@
 use super::{App, blocking};
+use crate::containers::remote_exec_command;
 use crate::local;
 use crate::pasted::Clip;
+use crate::resolve;
 use crate::state::{AppState, OpenTerminal, lock, now_ms};
-use hostdeck_core::model::{Host, SnippetCall};
+use hostdeck_core::containers::{ContainerPlace, ContainerSource};
+use hostdeck_core::model::{Host, SnippetCall, TerminalConnection, TerminalConnectionKind};
 use hostdeck_core::ssh::{
-    CommandHistoryItem, Completion, LocalShell, OpenedTerminal, ShellKind, TerminalSize,
+    CommandHistoryItem, Completion, LocalShell, OpenedTerminal, SerialPort, ShellKind, TerminalSize,
 };
 use hostdeck_core::template::{Shell, paste};
-use hostdeck_core::{Result, new_id};
-use hostdeck_ssh::{TerminalOptions, TerminalOutput, TerminalReceiver, open_local_terminal};
+use hostdeck_core::{Error, ErrorCode, Result, new_id};
+use hostdeck_ssh::{
+    FlowOptions, SerialOptions, TerminalOptions, TerminalOutput, TerminalReceiver, TerminalSession,
+    X11Server, open_local_terminal, open_serial_terminal, open_telnet_terminal,
+};
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager};
 use tokio_util::sync::CancellationToken;
+
+/// Key of the serial ports of this computer in the local state, by connection.
+const SERIAL: &str = "serial-ports";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", tag = "type")]
@@ -29,6 +39,15 @@ pub enum TerminalSource {
         /// Saved profile or shell. `None` is the default one.
         #[serde(default)]
         profile: Option<String>,
+    },
+    /// Saved Telnet or serial connection.
+    #[serde(rename_all = "camelCase")]
+    Connection { connection_id: String },
+    /// The name that also comes is only for the interface.
+    #[serde(rename_all = "camelCase")]
+    Container {
+        source: ContainerSource,
+        container_id: String,
     },
 }
 
@@ -54,6 +73,7 @@ pub async fn terminal_open(
                 size,
                 cwd,
                 startup_command,
+                x11: host.x11.then(X11Server::local),
                 ..Default::default()
             };
             connection.open_terminal(options).await?
@@ -63,6 +83,31 @@ pub async fn terminal_open(
             (shell, mark) = (Some(start.shell), start.mark);
             open_local_terminal(start.options).await?
         }
+        TerminalSource::Connection { connection_id } => {
+            open_connection(&app, &connection_id, size).await?
+        }
+        TerminalSource::Container {
+            source,
+            container_id,
+        } => match &source.place {
+            ContainerPlace::Host { host_id } => {
+                let command = remote_exec_command(source.engine, &container_id)?;
+                let connection = app
+                    .connector
+                    .open(host_id, &CancellationToken::new())
+                    .await?;
+                let options = TerminalOptions {
+                    size,
+                    command: Some(command),
+                    ..Default::default()
+                };
+                connection.open_terminal(options).await?
+            }
+            ContainerPlace::Local | ContainerPlace::Wsl { .. } => {
+                let start = app.containers.local_terminal(&source, &container_id, size);
+                open_local_terminal(start.await?).await?
+            }
+        },
     };
     let id = new_id();
     let terminal = OpenTerminal {
@@ -74,6 +119,77 @@ pub async fn terminal_open(
     Ok(OpenedTerminal { id, shell, mark })
 }
 
+async fn open_connection(
+    app: &App<'_>,
+    id: &str,
+    size: TerminalSize,
+) -> Result<(TerminalSession, TerminalReceiver)> {
+    let c: TerminalConnection = app.store.get(id).await?;
+    match c.kind {
+        TerminalConnectionKind::Telnet => {
+            let address = match c.address.trim() {
+                "" if c.host_id.is_some() => "127.0.0.1",
+                "" => return Err(Error::invalid("the address is empty")),
+                address => address,
+            };
+            let port = if c.port == 0 { 23 } else { c.port };
+            let cancel = CancellationToken::new();
+            let host_id = c.host_id.as_deref();
+            let stream =
+                resolve::open_stream(&app.connector, host_id, address, port, &cancel).await?;
+            Ok(open_telnet_terminal(stream, size, FlowOptions::default()))
+        }
+        TerminalConnectionKind::Serial => {
+            let ports: HashMap<String, String> =
+                app.store.state_get(SERIAL).await?.unwrap_or_default();
+            let port = ports.get(id).cloned().ok_or_else(|| {
+                Error::new(
+                    ErrorCode::NotFound,
+                    format!("no serial port was chosen for {} on this computer", c.name),
+                )
+            })?;
+            open_serial_terminal(SerialOptions {
+                port,
+                baud_rate: c.baud_rate,
+                data_bits: c.data_bits,
+                stop_bits: c.stop_bits,
+                parity: c.parity,
+                flow_control: c.flow,
+                flow: FlowOptions::default(),
+            })
+            .await
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn serial_ports() -> Result<Vec<SerialPort>> {
+    blocking(hostdeck_ssh::serial_ports).await
+}
+
+/// Port of this computer chosen for a saved serial connection.
+#[tauri::command]
+pub async fn serial_port_get(app: App<'_>, connection_id: String) -> Result<Option<String>> {
+    app.require_unlocked()?;
+    let ports: HashMap<String, String> = app.store.state_get(SERIAL).await?.unwrap_or_default();
+    Ok(ports.get(&connection_id).cloned())
+}
+
+#[tauri::command]
+pub async fn serial_port_set(
+    app: App<'_>,
+    connection_id: String,
+    port: Option<String>,
+) -> Result<()> {
+    app.require_unlocked()?;
+    let mut ports: HashMap<String, String> = app.store.state_get(SERIAL).await?.unwrap_or_default();
+    match port.filter(|p| !p.trim().is_empty()) {
+        Some(port) => ports.insert(connection_id, port),
+        None => ports.remove(&connection_id),
+    };
+    app.store.state_set(SERIAL, &ports).await
+}
+
 /// Shells found on this computer, looking for them again.
 #[tauri::command]
 pub async fn terminal_shells(app: App<'_>) -> Result<Vec<LocalShell>> {
@@ -81,7 +197,7 @@ pub async fn terminal_shells(app: App<'_>) -> Result<Vec<LocalShell>> {
 }
 
 /// Runs `find` with the shell of a local terminal, away from the async threads: a folder may be on
-/// a slow disk. On a host there is no answer.
+/// a slow disk. On a host or in a container there is no answer.
 async fn with_shell<T: Default + Send + 'static>(
     app: &App<'_>,
     id: &str,

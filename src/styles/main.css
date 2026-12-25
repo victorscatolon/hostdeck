@@ -69,6 +69,7 @@
   --color-prod-mark: var(--prod-mark);
   --color-prod-ink: var(--prod-ink);
   --color-prod-soft: var(--prod-soft);
+  --color-scrim: var(--scrim);
   --shadow-pop: var(--shadow);
 }
 
@@ -205,6 +206,16 @@
   .field:disabled {
     opacity: 0.55;
   }
+  /* Behind every dialog. Same layer as the dialogs: one opened over another also covers it. */
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: var(--scrim);
+  }
+  .appear {
+    animation: appear 0.14s ease-out;
+  }
   .menu {
     z-index: 60;
     min-width: 190px;
@@ -265,6 +276,11 @@
   }
 }
 
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes spin-steps {
   to {
     transform: rotate(360deg);

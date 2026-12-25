@@ -1,5 +1,6 @@
 use crate::api_preview::Previews;
 use crate::clipboard::SecretClipboard;
+use crate::containers::Containers;
 use crate::delegate::Delegate;
 use crate::observe::Observe;
 use crate::pasted::PastedImages;
@@ -9,6 +10,7 @@ use hostdeck_api::{Api, ApiHosts, ApiOptions};
 use hostdeck_core::ssh::{ConnectionInfo, ConnectionState, LocalShell, SshChannels, SshDelegate};
 use hostdeck_core::{Error, ErrorCode, Result};
 use hostdeck_db::{DbSession, QueryHandle};
+use hostdeck_desktop::DesktopSession;
 use hostdeck_http::HostDialer;
 use hostdeck_notes::Notes;
 use hostdeck_ssh::{LocalTunnel, SshConnection, SshManager, TerminalSession, detect_shells};
@@ -173,7 +175,7 @@ pub struct RunningQuery {
 
 pub struct OpenTerminal {
     pub session: Arc<TerminalSession>,
-    /// `None` on a host.
+    /// `None` on a host or in a container.
     pub shell: Option<LocalShell>,
 }
 
@@ -184,6 +186,7 @@ pub struct AppState {
     pub previews: Previews,
     pub connector: Arc<Connector>,
     pub observe: Observe,
+    pub containers: Arc<Containers>,
     pub files: Files,
     pub transfers: TransferManager,
     pub external: ExternalEditor,
@@ -197,6 +200,7 @@ pub struct AppState {
     pub shell_scripts: PathBuf,
     shells: Mutex<Option<Vec<LocalShell>>>,
     pub terminals: Mutex<HashMap<String, OpenTerminal>>,
+    pub desktops: Mutex<HashMap<String, Arc<DesktopSession>>>,
     pub databases: Mutex<HashMap<String, Arc<OpenDb>>>,
     pub queries: Mutex<HashMap<String, RunningQuery>>,
     ops: Arc<Mutex<HashMap<String, CancellationToken>>>,
@@ -256,6 +260,7 @@ impl AppState {
             api,
             previews: Previews::default(),
             observe: Observe::new(connector.clone()),
+            containers: Containers::new(connector.clone(), dir.join("containers.json")),
             connector,
             files,
             transfers,
@@ -269,6 +274,7 @@ impl AppState {
             shell_scripts: dir.join("shell"),
             shells: Mutex::default(),
             terminals: Mutex::default(),
+            desktops: Mutex::default(),
             databases: Mutex::default(),
             queries: Mutex::default(),
             ops: Arc::default(),
@@ -305,7 +311,7 @@ impl AppState {
             .ok_or_else(|| Error::not_found("terminal"))
     }
 
-    /// Shell of a terminal of this computer; `None` on a host.
+    /// Shell of a terminal of this computer; `None` on a host or in a container.
     pub fn terminal_shell(&self, id: &str) -> Result<Option<LocalShell>> {
         lock(&self.terminals)
             .get(id)
@@ -324,6 +330,13 @@ impl AppState {
             .map_err(|e| Error::internal(format!("task failed: {e}")))?;
         *lock(&self.shells) = Some(found.clone());
         Ok(found)
+    }
+
+    pub fn desktop(&self, id: &str) -> Result<Arc<DesktopSession>> {
+        lock(&self.desktops)
+            .get(id)
+            .cloned()
+            .ok_or_else(|| Error::not_found("remote desktop"))
     }
 
     pub fn database(&self, id: &str) -> Result<Arc<OpenDb>> {
@@ -352,10 +365,12 @@ impl AppState {
 
     async fn shutdown(&self) {
         self.clipboard.clear_now();
+        self.containers.stop();
         for op in lock(&self.ops).values() {
             op.cancel();
         }
         lock(&self.terminals).clear();
+        lock(&self.desktops).clear();
         let sessions: Vec<_> = lock(&self.databases).drain().map(|(_, s)| s).collect();
         futures::future::join_all(sessions.iter().map(|s| s.session.close())).await;
         for kept in self.external.shutdown().await {

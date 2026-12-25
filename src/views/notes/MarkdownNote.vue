@@ -4,7 +4,7 @@ import { ensureSyntaxTree } from "@codemirror/language";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorState, Transaction, type ChangeSpec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { BookOpen, Code, PenLine } from "@lucide/vue";
+import { AArrowDown, AArrowUp, BookOpen, Code, PenLine } from "@lucide/vue";
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import LinkPreview from "@/components/notes/editor/LinkPreview.vue";
@@ -25,11 +25,14 @@ import { propertiesEnd } from "@/lib/notes/markdown/live/blocks";
 import type { LiveHost } from "@/lib/notes/markdown/live/host";
 import { foldCallouts } from "@/lib/notes/markdown/live/inline";
 import { modeExtensions, modeSlot, noteExtensions } from "@/lib/notes/markdown/live/setup";
+import { displayCombo } from "@/lib/combo";
 import { followLink, isMod } from "@/lib/notes/markdown/open";
+import { NOTE_SIZE, noteSizeFor } from "@/lib/notes/text-size";
 import { useLinkResolver } from "@/lib/notes/markdown/resolver";
 import { countWords, normalizeEol, sectionOf, stripFrontmatter } from "@/lib/notes/markdown/scan";
 import { templateEdit } from "@/lib/notes/template-edit";
 import { useNotes } from "@/stores/notes";
+import { usePrefs } from "@/stores/prefs";
 import { useTabs, type NoteAnchor } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 
@@ -38,6 +41,7 @@ const { t } = useI18n();
 const tabs = useTabs();
 const notes = useNotes();
 const ui = useUi();
+const prefs = usePrefs();
 const { appContext } = getCurrentInstance()!;
 const { noteId } = props.pane;
 const meta = computed(() => notes.noteById.get(noteId));
@@ -244,6 +248,22 @@ async function dropItems(items: NoteItemRef[], x: number, y: number) {
   }
 }
 
+// Size of the text, the same in every note
+
+function resizeText(key: string) {
+  const size = noteSizeFor(key, prefs.value.notesFontSize);
+  if (size === null) return false;
+  if (size !== prefs.value.notesFontSize) void prefs.update({ notesFontSize: size }).catch(ui.fail);
+  return true;
+}
+function onSizeKey(e: KeyboardEvent) {
+  if (!isMod(e) || e.altKey || !resizeText(e.key)) return;
+  e.preventDefault();
+  e.stopPropagation();
+}
+// The editor keeps the heights of the lines it measured.
+watch(() => [prefs.value.notesFontSize, prefs.value.notesFontFamily], () => view?.requestMeasure(), { flush: "post" });
+
 // Preview of links
 
 const preview = ref<{ target: string; at: DOMRect; focus: boolean } | null>(null);
@@ -338,8 +358,12 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <div ref="root" class="flex h-full min-h-0 flex-col" :data-drop-panel="`note-${leafId}`" @pointerover="onOver" @pointerleave="onOut" @keydown="onKey">
+  <div ref="root" class="flex h-full min-h-0 flex-col" :data-drop-panel="`note-${leafId}`" @keydown.capture="onSizeKey" @pointerover="onOver" @pointerleave="onOut" @keydown="onKey">
     <Teleport defer :to="`#pane-tools-${leafId}`">
+      <div role="group" :aria-label="t('notes.editor.size.label', { n: prefs.value.notesFontSize })" class="mr-1 flex items-center gap-0.5 border-r border-line pr-1">
+        <IconButton :icon="AArrowDown" :label="t('notes.editor.size.smaller')" :combo="displayCombo('Mod+-')" :disabled="prefs.value.notesFontSize <= NOTE_SIZE.min" @click="resizeText('-')" />
+        <IconButton :icon="AArrowUp" :label="t('notes.editor.size.larger')" :combo="displayCombo('Mod+=')" :disabled="prefs.value.notesFontSize >= NOTE_SIZE.max" @click="resizeText('+')" />
+      </div>
       <div role="group" :aria-label="t('notes.editor.mode.label')" class="flex items-center gap-0.5">
         <IconButton v-for="m in MODES" :key="m.id" :icon="m.icon" :size="14" :label="t(`notes.editor.mode.${m.id}`)" :aria-pressed="mode === m.id" @click="setMode(m.id)" />
       </div>
@@ -348,7 +372,7 @@ onBeforeUnmount(() => {
     <div v-show="mode !== 'read'" ref="box" class="min-h-0 flex-1" />
     <div v-if="mode === 'read' && ready" data-note-scroll tabindex="0" class="min-h-0 flex-1 overflow-y-auto px-6 py-4 outline-none">
       <p v-if="!body.trim()" class="text-muted">{{ t("notes.editor.empty") }}</p>
-      <MarkdownView v-else ref="reader" class="mx-auto max-w-[760px]" :body="body" :note-id="noteId" :notebook-id="notebookId" tasks @toggle-task="toggleTask" />
+      <MarkdownView v-else ref="reader" class="mx-auto max-w-[54em]" :body="body" :note-id="noteId" :notebook-id="notebookId" tasks @toggle-task="toggleTask" />
     </div>
     <footer v-if="ready" class="flex h-6 shrink-0 items-center gap-4 border-t border-line px-3 text-xs text-muted">
       <span role="status" :class="(status === 'conflict' || status === 'error') && 'font-semibold text-danger'">{{ t(`notes.editor.status.${status}`) }}</span><span class="flex-1" />

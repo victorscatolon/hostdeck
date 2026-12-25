@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { Braces, ChevronDown, Ellipsis, FileInput, FolderGit2, ListChecks, Plus, Search, Star, TriangleAlert } from "@lucide/vue";
+import { Braces, ChevronDown, Ellipsis, FileInput, FolderGit2, ListChecks, Plus, Star, TriangleAlert } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import EnvironmentsEditor from "@/components/api/environments/EnvironmentsEditor.vue";
 import SegmentedTabs from "@/components/api/fields/SegmentedTabs.vue";
 import EnvBadge from "@/components/EnvBadge.vue";
 import IconButton from "@/components/ui/IconButton.vue";
-import type { MenuItem } from "@/components/ui/types";
 import UiContextMenu from "@/components/ui/UiContextMenu.vue";
 import UiEmpty from "@/components/ui/UiEmpty.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
+import UiSearch from "@/components/ui/UiSearch.vue";
+import ViewPage from "@/components/ViewPage.vue";
 import type { ApiCollection } from "@/ipc/bindings/ApiCollection";
 import { collectionMenu, environmentMenu, importApis, newCollection, openApi, openLinkedFolder, openRunner } from "@/lib/api/collections/actions";
 import { tagColor } from "@/lib/defaults";
@@ -38,10 +39,6 @@ const sections = computed(() => {
   const grouped = flatten(forest.roots).filter((n) => n.items.length).map((n) => ({ id: n.group.id, label: n.path.join(" / "), items: n.items }));
   return [...grouped, ...(forest.loose.length ? [{ id: "", label: grouped.length ? t("api.shell.page.ungrouped") : "", items: forest.loose }] : [])];
 });
-const addItems: MenuItem[] = [
-  { label: t("api.shell.menu.importNew"), icon: FileInput, run: () => importApis() },
-  { label: t("api.shell.link.open"), icon: FolderGit2, run: () => void openLinkedFolder() },
-];
 const detail = (c: ApiCollection) => c.link?.path ?? c.description.split("\n", 1)[0];
 
 const editor = ref<InstanceType<typeof EnvironmentsEditor> | null>(null);
@@ -50,7 +47,7 @@ async function show(next: "collections" | "environments") {
   part.value = next;
 }
 
-const input = ref<HTMLInputElement | null>(null);
+const input = ref<InstanceType<typeof UiSearch> | null>(null);
 const id = `apis-${crypto.randomUUID()}`;
 const offs = [
   tabs.register(props.leafId, { focus: () => input.value?.focus(), find: () => input.value?.select(), canClose: () => editor.value?.canClose() ?? true }),
@@ -66,29 +63,25 @@ onMounted(() => props.active && input.value?.focus());
 onBeforeUnmount(() => offs.forEach((off) => off()));
 </script>
 <template>
-  <div class="@container flex h-full flex-col">
-    <h1 class="sr-only">{{ t("nav.apis") }}</h1>
-    <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2">
+  <ViewPage :title="t('nav.apis')" flush>
+    <template #start>
       <SegmentedTabs :model-value="part" :items="parts" :label="t('api.shell.page.tabs')" @update:model-value="show" />
-      <template v-if="part === 'collections' && api.collections.length">
-        <div class="relative min-w-40 max-w-96 flex-1">
-          <Search :size="13" class="pointer-events-none absolute left-2 top-[7.5px] text-faint" aria-hidden="true" />
-          <input ref="input" v-model="search" type="text" class="field pl-7" :placeholder="t('api.shell.page.search')" :aria-label="t('api.shell.page.search')" @keydown.esc="search = ''" />
-        </div>
-        <span class="hidden flex-1 @lg:block" />
-        <UiMenu :items="addItems" align="end"><button type="button" class="btn"><FileInput :size="14" aria-hidden="true" />{{ t("api.shell.page.add") }}</button></UiMenu>
-        <button type="button" class="btn btn-primary" @click="newCollection()"><Plus :size="14" aria-hidden="true" />{{ t("api.shell.collection.new") }}</button>
-      </template>
-    </div>
+      <UiSearch v-if="part === 'collections' && api.collections.length" ref="input" v-model="search" :label="t('api.shell.page.search')" />
+    </template>
+    <template v-if="part === 'collections' && api.collections.length" #actions>
+      <button type="button" class="btn btn-quiet" @click="openLinkedFolder()"><FolderGit2 :size="14" aria-hidden="true" />{{ t("api.shell.link.open") }}</button>
+      <button type="button" class="btn" @click="importApis()"><FileInput :size="14" aria-hidden="true" />{{ t("import.action") }}</button>
+      <button type="button" class="btn btn-primary" @click="newCollection()"><Plus :size="14" aria-hidden="true" />{{ t("api.shell.collection.new") }}</button>
+    </template>
     <EnvironmentsEditor v-if="part === 'environments'" ref="editor" class="min-h-0 flex-1" :collection-id="null" />
     <div v-else :data-drop-panel="id" class="min-h-0 flex-1 overflow-y-auto" :class="drag.overPanel === id && 'bg-accent-soft'">
-      <UiEmpty v-if="api.loaded && !api.collections.length" :icon="Braces" :title="t('api.shell.page.empty')" :body="`${t('api.shell.page.emptyBody')} ${t('api.shell.page.dropHint')}`">
+      <UiEmpty v-if="api.loaded && !api.collections.length" fill :icon="Braces" :title="t('api.shell.page.empty')" :body="`${t('api.shell.page.emptyBody')} ${t('api.shell.page.dropHint')}`">
         <button type="button" class="btn btn-primary" @click="newCollection()"><Plus :size="14" aria-hidden="true" />{{ t("api.shell.collection.new") }}</button>
-        <button type="button" class="btn" @click="importApis()"><FileInput :size="14" aria-hidden="true" />{{ t("api.shell.menu.importNew") }}</button>
+        <button type="button" class="btn" @click="importApis()"><FileInput :size="14" aria-hidden="true" />{{ t("import.action") }}</button>
         <button type="button" class="btn" @click="openLinkedFolder()"><FolderGit2 :size="14" aria-hidden="true" />{{ t("api.shell.link.open") }}</button>
       </UiEmpty>
       <UiEmpty v-else-if="api.loaded && !found.length" small :title="t('api.shell.page.noMatch')" />
-      <section v-for="s in sections" v-else :key="s.id" class="px-3 pb-2 pt-2.5">
+      <section v-for="s in sections" v-else :key="s.id" class="px-4 pb-2 pt-3">
         <h2 v-if="s.label" class="mb-1 truncate text-xs font-semibold text-muted">{{ s.label }}</h2>
         <ul>
           <li v-for="c in s.items" :key="c.id" class="border-b border-line last:border-0">
@@ -117,5 +110,5 @@ onBeforeUnmount(() => offs.forEach((off) => off()));
         </ul>
       </section>
     </div>
-  </div>
+  </ViewPage>
 </template>

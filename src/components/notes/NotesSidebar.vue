@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bookmark, Check, ChevronsUpDown, Files, FolderInput, FolderOutput, Hash, NotebookText, Plus, Search, Settings, Trash2 } from "@lucide/vue";
+import { Bookmark, Check, ChevronsUpDown, FileInput, Files, FolderOutput, Hash, NotebookText, Plus, Search, Settings, Trash2 } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { displayCombo } from "@/lib/combo";
@@ -29,7 +29,7 @@ const bookItems = computed<MenuItem[]>(() => {
     ...sorted.value.map((n) => ({ label: n.name, icon: n.id === now?.id ? Check : undefined, checked: n.id === now?.id, run: () => notes.select(n.id) })),
     { separator: true },
     { label: t("notes.shell.notebook.new"), icon: Plus, run: () => void newNotebook() },
-    { label: t("notes.shell.notebook.import"), icon: FolderInput, run: () => ui.open("obsidianImport", {}) },
+    { label: t("import.action"), icon: FileInput, run: () => ui.open("import", { areas: ["notes"] }) },
     ...(now
       ? [
           { label: t("notes.shell.notebook.export"), icon: FolderOutput, run: () => ui.open("notesExport", { notebookId: now.id }) },
@@ -77,9 +77,9 @@ function startResize(e: PointerEvent) {
 </script>
 <template>
   <aside class="relative flex min-h-0 flex-col border-r border-line bg-panel" :style="{ width: `${width}px` }" :aria-label="t('notes.shell.title')">
-    <UiEmpty v-if="notes.loaded && !notes.current" class="mx-0! px-4!" :icon="NotebookText" :title="t('notes.shell.notebook.emptyTitle')" :body="t('notes.shell.notebook.emptyBody')">
-      <button type="button" class="btn btn-primary" @click="newNotebook()">{{ t("notes.shell.notebook.new") }}</button>
-      <button type="button" class="btn" @click="ui.open('obsidianImport', {})">{{ t("notes.shell.notebook.import") }}</button>
+    <UiEmpty v-if="notes.loaded && !notes.current" fill class="px-4!" :icon="NotebookText" :title="t('notes.shell.notebook.emptyTitle')" :body="t('notes.shell.notebook.emptyBody')">
+      <button type="button" class="btn btn-primary" @click="newNotebook()"><Plus :size="14" aria-hidden="true" />{{ t("notes.shell.notebook.new") }}</button>
+      <button type="button" class="btn" @click="ui.open('import', { areas: ['notes'] })"><FileInput :size="14" aria-hidden="true" />{{ t("import.action") }}</button>
     </UiEmpty>
     <template v-else-if="notes.current">
       <div class="p-2 pb-1">

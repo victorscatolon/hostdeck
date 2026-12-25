@@ -6,7 +6,7 @@ export default {
   page: {
     tabs: "What to show", collections: "Collections", environments: "Environments", search: "Search collections",
     empty: "No collections yet", emptyBody: "A collection keeps the requests of an API together with its variables, authentication and tests. Create one, or bring yours from Postman, OpenAPI, Insomnia or Bruno.",
-    dropHint: "You can also drop files here.", noMatch: "No collection matches", add: "Import or open", ungrouped: "No group",
+    dropHint: "You can also drop files here.", noMatch: "No collection matches", ungrouped: "No group",
     environmentOf: "Environment of {name}", moreFor: "More actions for {name}", runNamed: "Run {name}", through: "Through {name}",
   },
   collection: {
@@ -38,7 +38,7 @@ export default {
     secret: "Make secret", notSecret: "Stop being secret", showTitle: "Make {name} a common variable?", showBody: "The value kept in the vault is removed and you will have to type it again.",
   },
   menu: {
-    open: "Open", openBeside: "Open beside", run: "Run collection", import: "Import into this collection", importNew: "Import APIs", export: "Export",
+    open: "Open", openBeside: "Open beside", run: "Run collection", import: "Import into this collection", export: "Export",
     spec: "Update from specification", fromHost: "New API request through this host",
   },
   link: {

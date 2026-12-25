@@ -66,12 +66,23 @@ import type { AuthPrompt } from "./bindings/AuthPrompt";
 import type { CommandHistoryItem } from "./bindings/CommandHistoryItem";
 import type { CompletionTable } from "./bindings/CompletionTable";
 import type { ConnectionInfo } from "./bindings/ConnectionInfo";
+import type { ContainerAction } from "./bindings/ContainerAction";
+import type { ContainerDetail } from "./bindings/ContainerDetail";
+import type { ContainerEngineInfo } from "./bindings/ContainerEngineInfo";
+import type { ContainerEvent } from "./bindings/ContainerEvent";
+import type { ContainerLogLine } from "./bindings/ContainerLogLine";
+import type { ContainerOutcome } from "./bindings/ContainerOutcome";
+import type { ContainerResourceKind } from "./bindings/ContainerResourceKind";
+import type { ContainerResources } from "./bindings/ContainerResources";
+import type { ContainerSource } from "./bindings/ContainerSource";
 import type { Credential } from "./bindings/Credential";
 import type { CsvImport } from "./bindings/CsvImport";
 import type { CsvPreview } from "./bindings/CsvPreview";
 import type { Danger } from "./bindings/Danger";
 import type { DbConnection } from "./bindings/DbConnection";
 import type { DbDriver } from "./bindings/DbDriver";
+import type { DesktopEvent } from "./bindings/DesktopEvent";
+import type { DesktopInput } from "./bindings/DesktopInput";
 import type { DbNode } from "./bindings/DbNode";
 import type { DirListing } from "./bindings/DirListing";
 import type { ExportFormat } from "./bindings/ExportFormat";
@@ -116,8 +127,10 @@ import type { PasswordOptions } from "./bindings/PasswordOptions";
 import type { Preferences } from "./bindings/Preferences";
 import type { QueryEvent } from "./bindings/QueryEvent";
 import type { QueryHistoryItem } from "./bindings/QueryHistoryItem";
+import type { RemoteDesktop } from "./bindings/RemoteDesktop";
 import type { RowEdit } from "./bindings/RowEdit";
 import type { SavedQuery } from "./bindings/SavedQuery";
+import type { SerialPort } from "./bindings/SerialPort";
 import type { Snippet } from "./bindings/Snippet";
 import type { SnippetCall } from "./bindings/SnippetCall";
 import type { ImportPreview } from "./bindings/ImportPreview";
@@ -130,12 +143,14 @@ import type { SyncDirection } from "./bindings/SyncDirection";
 import type { SyncProviderConfig } from "./bindings/SyncProviderConfig";
 import type { SyncStatus } from "./bindings/SyncStatus";
 import type { TableRef } from "./bindings/TableRef";
+import type { TerminalConnection } from "./bindings/TerminalConnection";
 import type { TerminalEvent } from "./bindings/TerminalEvent";
 import type { TerminalSize } from "./bindings/TerminalSize";
 import type { TextFile } from "./bindings/TextFile";
 import type { TotpCode } from "./bindings/TotpCode";
 import type { TransferInfo } from "./bindings/TransferInfo";
 import type { TransferRequest } from "./bindings/TransferRequest";
+import type { X11Status } from "./bindings/X11Status";
 import type { VaultStatus } from "./bindings/VaultStatus";
 import type { Workspace } from "./bindings/Workspace";
 
@@ -154,6 +169,8 @@ export interface EntityMap {
   dashboard: Dashboard;
   widget: Widget;
   serviceLink: ServiceLink;
+  remoteDesktop: RemoteDesktop;
+  terminalConnection: TerminalConnection;
 }
 export type EditableKind = keyof EntityMap;
 
@@ -173,6 +190,8 @@ export interface AppEvents {
   "api:changed": ApiChanged;
   /** Code to type in the page that opens, during `apiOauth2Token`. */
   "api:device-code": { opId: string; userCode: string; verificationUrl: string; expiresAt: number };
+  /** The whole list, whenever an engine appears, goes away or changes state. */
+  "containers:engines": ContainerEngineInfo[];
   /** File open in an external editor: uploaded, or changed on the server in the meantime. */
   "files:external-edit": { file: FileRef; status: "uploaded" | "remoteChanged" | "failed"; message: string | null };
 }
@@ -254,7 +273,7 @@ export const sshForgetHostKey = (address: string, port: number) =>
   invoke<void>("ssh_forget_host_key", { address, port });
 
 // Terminal
-export type TerminalSource = { type: "ssh"; hostId: string; cwd: string | null } | { type: "local"; cwd: string | null; /** Saved profile or shell; without one, the default. */ profile?: string | null };
+export type TerminalSource = { type: "ssh"; hostId: string; cwd: string | null } | { type: "local"; cwd: string | null; /** Saved profile or shell; without one, the default. */ profile?: string | null } | { /** Saved Telnet or serial connection. */ type: "connection"; connectionId: string } | { type: "container"; source: ContainerSource; containerId: string; /** Only for the title. */ name: string };
 /**
  * Output as `ArrayBuffer`, control as `TerminalEvent`. The consumer must acknowledge the bytes
  * already drawn with `terminalAck`; otherwise the core stops reading (backpressure).
@@ -264,6 +283,32 @@ export const terminalOpen = (
   size: TerminalSize,
   onMessage: (message: ArrayBuffer | TerminalEvent) => void,
 ) => invoke<OpenedTerminal>("terminal_open", { source, size, channel: channel(onMessage) });
+export const serialPorts = () => invoke<SerialPort[]>("serial_ports");
+/** Port chosen on this computer for a saved serial connection; it never syncs. */
+export const serialPortGet = (connectionId: string) => invoke<string | null>("serial_port_get", { connectionId });
+export const serialPortSet = (connectionId: string, port: string | null) => invoke<void>("serial_port_set", { connectionId, port });
+/** Whether an X server answers on this computer. */
+export const x11Status = () => invoke<X11Status>("x11_status");
+
+/**
+ * Opens a remote desktop and answers with its id once it is connected. Cancellable with `opCancel(opId)`.
+ * Pictures, cursors and sound arrive as `ArrayBuffer`, in the format of `crates/desktop/src/wire.rs`, and the
+ * rest as `DesktopEvent`. Each frame drawn must be acknowledged with `desktopAck`: the core waits for it and
+ * then sends only the latest state of what changed.
+ */
+export const desktopOpen = (opId: string, connectionId: string, width: number, height: number, onMessage: (message: ArrayBuffer | DesktopEvent) => void) =>
+  invoke<string>("desktop_open", { opId, connectionId, width, height, channel: channel(onMessage) });
+/** Keys and pointer, in order. Ignored in view-only mode. */
+export const desktopInput = (id: string, events: DesktopInput[]) => invoke<void>("desktop_input", { id, events });
+/** Asks the remote computer for another resolution; it may refuse. */
+export const desktopResize = (id: string, width: number, height: number) => invoke<void>("desktop_resize", { id, width, height });
+export const desktopAck = (id: string) => invoke<void>("desktop_ack", { id });
+/** Text copied on this computer. */
+export const desktopClipboard = (id: string, text: string) => invoke<void>("desktop_clipboard", { id, text });
+export const desktopClose = (id: string) => invoke<void>("desktop_close", { id });
+/** Reads a `.rdp` file into a connection not yet saved. */
+export const desktopReadRdp = (path: string) => invoke<RemoteDesktop>("desktop_read_rdp", { path });
+
 /** Looks for the shells of this computer again. */
 export const terminalShells = () => invoke<LocalShell[]>("terminal_shells");
 /** Git branch of a folder. `null` outside a repository and on a host, like the two below. */
@@ -640,3 +685,29 @@ export const observeSearch = (text: string, opId: string) => invoke<SearchResult
 export const observeHostSummary = (hostId: string) => invoke<HostSummary | null>("observe_host_summary", { hostId });
 export const dashboardExport = (id: string, path: string) => invoke<void>("dashboard_export", { id, path });
 export const dashboardImport = (path: string) => invoke<Dashboard>("dashboard_import", { path });
+
+// Containers. Those with `opId` are cancelled with `opCancel`.
+/** Engines found so far: installed ones only. `refresh` looks again before answering, without turning anything on. */
+export const containerEngines = (refresh: boolean) => invoke<ContainerEngineInfo[]>("container_engines", { refresh });
+/**
+ * Follows an engine until it is cancelled; fails if the connection drops. Turns on a distribution
+ * that is off and connects to the host, so it only runs when the user chose that engine.
+ */
+export const containerWatch = (source: ContainerSource, opId: string, onEvent: (e: ContainerEvent) => void) =>
+  invoke<void>("container_watch", { source, opId, channel: channel(onEvent) });
+/**
+ * One result per id. Without `confirmed`, removing, and stopping or restarting in production, fail
+ * with `confirmationRequired` before doing anything.
+ */
+export const containerAction = (source: ContainerSource, ids: string[], action: ContainerAction, confirmed: boolean) =>
+  invoke<ContainerOutcome[]>("container_action", { source, ids, action, confirmed });
+export const containerInspect = (source: ContainerSource, id: string) => invoke<ContainerDetail>("container_inspect", { source, id });
+/** Value of a variable. Only by explicit user action. */
+export const containerEnv = (source: ContainerSource, id: string, name: string) => invoke<string>("container_env", { source, id, name });
+/** The last `tail` lines and then the new ones, in batches. Ends when the container stops. */
+export const containerLogs = (source: ContainerSource, id: string, tail: number, opId: string, onLines: (lines: ContainerLogLine[]) => void) =>
+  invoke<void>("container_logs", { source, id, tail, opId, channel: channel(onLines) });
+export const containerResources = (source: ContainerSource) => invoke<ContainerResources>("container_resources", { source });
+/** Never forces. `ids` are the names in the case of volumes. */
+export const containerResourceRemove = (source: ContainerSource, kind: ContainerResourceKind, ids: string[]) =>
+  invoke<ContainerOutcome[]>("container_resource_remove", { source, kind, ids });

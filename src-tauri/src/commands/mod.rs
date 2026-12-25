@@ -1,7 +1,9 @@
 //! Commands called by the UI. The contract is in `src/ipc/commands.ts`.
 mod api;
+mod containers;
 mod credentials;
 mod db;
+mod desktop;
 mod entities;
 mod files;
 mod import;
@@ -196,6 +198,17 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         db::db_history_clear,
         db::db_dump,
         db::db_restore,
+        desktop::desktop_open,
+        desktop::desktop_input,
+        desktop::desktop_resize,
+        desktop::desktop_ack,
+        desktop::desktop_clipboard,
+        desktop::desktop_close,
+        desktop::desktop_read_rdp,
+        ssh::x11_status,
+        terminal::serial_ports,
+        terminal::serial_port_get,
+        terminal::serial_port_set,
         notes::notebook_list,
         notes::notebook_save,
         notes::notebook_delete,
@@ -291,6 +304,14 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         api::api_link_locate,
         api::api_run,
         api::api_run_report,
+        containers::container_engines,
+        containers::container_watch,
+        containers::container_action,
+        containers::container_inspect,
+        containers::container_env,
+        containers::container_logs,
+        containers::container_resources,
+        containers::container_resource_remove,
         observe::observe_capabilities,
         observe::observe_test,
         observe::observe_query,

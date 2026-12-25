@@ -1,18 +1,22 @@
 //! Turns records into destinations ready to connect, with the secrets in hand.
-use crate::state::Connector;
+use crate::state::{AppState, Connector};
 use hostdeck_core::db::DbTarget;
 use hostdeck_core::model::{
-    AuthConfig, AuthMethodKind, DbConnection, DbDriver, Environment, Host, HostProtocol, Identity,
+    AuthConfig, AuthMethodKind, DbConnection, DbDriver, DesktopProtocol, Environment, Host,
+    HostProtocol, Identity, RemoteDesktop,
 };
-use hostdeck_core::ssh::{AuthPrompt, AuthPromptField, SshAuth, SshTarget};
+use hostdeck_core::ssh::{AuthPrompt, AuthPromptField, BoxStream, SshAuth, SshChannels, SshTarget};
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use hostdeck_desktop::DesktopTarget;
 use hostdeck_ssh::LocalTunnel;
 use hostdeck_store::Store;
 use hostdeck_transfer::{FtpTarget, FtpTls};
 use std::path::PathBuf;
+use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 const MAX_JUMPS: usize = 8;
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub fn local_user() -> String {
     std::env::var("USER")
@@ -289,4 +293,69 @@ pub async fn is_production(store: &Store, db: &DbConnection) -> Result<bool> {
         },
         None => Ok(false),
     }
+}
+
+/// Connection to a service, straight from this computer or from inside an SSH host.
+pub async fn open_stream(
+    c: &Connector,
+    host_id: Option<&str>,
+    address: &str,
+    port: u16,
+    cancel: &CancellationToken,
+) -> Result<BoxStream> {
+    let work = async {
+        let stream: BoxStream = match host_id {
+            Some(id) => c.open(id, cancel).await?.open_tcp(address, port).await?,
+            None => Box::new(hostdeck_ssh::dial(address, port, CONNECT_TIMEOUT).await?),
+        };
+        Ok(stream)
+    };
+    tokio::select! {
+        r = work => r,
+        () = cancel.cancelled() => Err(Error::cancelled()),
+    }
+}
+
+pub async fn desktop_target(
+    app: &AppState,
+    d: &RemoteDesktop,
+    (width, height): (u16, u16),
+    cancel: &CancellationToken,
+) -> Result<(BoxStream, DesktopTarget)> {
+    let c = &app.connector;
+    let address = match d.address.trim() {
+        "" if d.host_id.is_some() => "127.0.0.1",
+        "" => return Err(Error::invalid("the address is empty")),
+        address => address,
+    };
+    let port = if d.port == 0 {
+        d.protocol.default_port()
+    } else {
+        d.port
+    };
+    let host_id = d.host_id.as_deref();
+    let password = match secret(&c.store, d.password_secret_id.as_deref()).await? {
+        // A VNC server may not want one: that is asked during the login.
+        None if d.protocol == DesktopProtocol::Rdp => {
+            Some(ask_password(c, &d.name, &d.username).await?)
+        }
+        saved => saved,
+    };
+    let stream = open_stream(c, host_id, address, port, cancel).await?;
+    let target = DesktopTarget {
+        protocol: d.protocol,
+        address: address.to_owned(),
+        port,
+        known_as: host_id.map_or_else(|| address.to_owned(), |id| format!("{id}/{address}")),
+        tunnelled: host_id.is_some(),
+        username: d.username.clone(),
+        domain: d.domain.clone(),
+        password,
+        view_only: d.view_only,
+        clipboard: d.clipboard,
+        audio: d.audio,
+        width,
+        height,
+    };
+    Ok((stream, target))
 }
