@@ -186,6 +186,8 @@ pub fn secret_auth_param(name: &str) -> bool {
             | "tokenSecret"
             | "privateKey"
             | "secret"
+            | "passphrase"
+            | "clientToken"
     )
 }
 

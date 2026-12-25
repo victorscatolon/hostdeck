@@ -40,7 +40,7 @@ pub(crate) fn body_of(fields: &Map<String, Value>) -> &str {
 }
 
 impl Writer<'_> {
-    async fn save_record<T>(&mut self, entity: &T) -> Result<()>
+    pub(crate) async fn save_record<T>(&mut self, entity: &T) -> Result<()>
     where
         T: Entity,
     {
