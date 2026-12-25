@@ -8,6 +8,7 @@ import UiError from "@/components/ui/UiError.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
 import UiSwitch from "@/components/ui/UiSwitch.vue";
 import ViewPage from "@/components/ViewPage.vue";
+import ViewSection from "@/components/ViewSection.vue";
 import type { SyncConflict } from "@/ipc/bindings/SyncConflict";
 import type { SyncDevice } from "@/ipc/bindings/SyncDevice";
 import * as ipc from "@/ipc/commands";
@@ -73,37 +74,34 @@ async function importBackup() {
 }
 </script>
 <template>
-  <ViewPage :title="t('nav.sync')" :body="t('sync.body')" :width="800">
+  <ViewPage :title="t('nav.sync')" :body="t('sync.body')" layout="text">
     <UiError v-if="error" class="mb-4" :error="error" inline />
-    <section v-if="!enabled" class="border-y border-line py-5">
-      <h2 class="font-semibold">{{ t("sync.offTitle") }}</h2><p class="mt-0.5 max-w-[62ch] text-muted">{{ t("sync.offBody") }}</p>
-      <div class="mt-3 flex gap-2"><button type="button" class="btn btn-primary" @click="dialog = 'setup'">{{ t("sync.setup") }}</button><button type="button" class="btn" @click="dialog = 'join'">{{ t("sync.joinExisting") }}</button></div>
-    </section>
+    <ViewSection v-if="!enabled" :title="t('sync.offTitle')" :body="t('sync.offBody')">
+      <div class="flex gap-2"><button type="button" class="btn btn-primary" @click="dialog = 'setup'">{{ t("sync.setup") }}</button><button type="button" class="btn" @click="dialog = 'join'">{{ t("sync.joinExisting") }}</button></div>
+    </ViewSection>
     <template v-else>
-      <section class="border-y border-line py-4">
+      <section class="mb-6">
         <div class="flex items-center gap-3">
-          <div class="min-w-0 flex-1"><p class="flex items-center gap-2 font-semibold"><UiSpinner v-if="phase.state === 'syncing'" />{{ t(`sync.phase.${phase.state}`) }}</p>
+          <div class="min-w-0 flex-1"><p class="flex items-center gap-2 text-base font-semibold"><UiSpinner v-if="phase.state === 'syncing'" />{{ t(`sync.phase.${phase.state}`) }}</p>
             <p class="text-muted">{{ sync.status?.provider }}<template v-if="sync.status?.lastSync"> · {{ t("sync.last", { date: formatDate(sync.status.lastSync) }) }}</template><template v-if="sync.status?.pendingOps"> · {{ t("status.pending", { n: sync.status.pendingOps }, sync.status.pendingOps) }}</template></p></div>
           <button type="button" class="btn btn-primary" :disabled="busy || phase.state === 'syncing'" @click="syncNow"><RefreshCw :size="13" aria-hidden="true" />{{ t("sync.now") }}</button>
           <button type="button" class="btn" @click="dialog = 'setup'">{{ t("sync.switch") }}</button><button type="button" class="btn btn-quiet" @click="disable">{{ t("sync.disable") }}</button>
         </div>
         <UiError v-if="phase.state === 'failed'" class="mt-3" :error="phase.error" inline @retry="syncNow" />
       </section>
-      <section class="border-b border-line py-4"><UiSwitch :model-value="sync.status?.includeSecrets ?? false" :label="t('sync.includeSecrets')" :hint="t('sync.includeSecretsHint')" @update:model-value="includeSecrets" /></section>
-      <section class="border-b border-line py-4">
-        <h2 class="font-semibold">{{ t("sync.devices") }}</h2><p class="mb-2 max-w-[62ch] text-muted">{{ t("sync.devicesBody") }}</p>
+      <section class="mb-8 border-y border-line py-4"><UiSwitch :model-value="sync.status?.includeSecrets ?? false" :label="t('sync.includeSecrets')" :hint="t('sync.includeSecretsHint')" @update:model-value="includeSecrets" /></section>
+      <ViewSection :title="t('sync.devices')" :body="t('sync.devicesBody')">
         <ul><li v-for="d in devices" :key="d.id" class="flex h-10 items-center gap-3"><Laptop :size="15" class="text-faint" aria-hidden="true" /><span class="min-w-0 flex-1 truncate">{{ d.name }}<span v-if="d.current" class="ml-2 text-xs text-accent">{{ t("sync.thisDevice") }}</span><span class="block text-xs text-muted">{{ d.platform }} · {{ t("sync.seen", { date: formatDate(d.lastSeen) }) }}</span></span><button v-if="!d.current" type="button" class="btn" :disabled="busy" @click="removeDevice(d)">{{ t("sync.remove") }}</button></li></ul>
         <div class="mt-3 flex items-center gap-4"><p class="flex-1 text-xs text-muted">{{ t("sync.rotateHint") }}</p><button type="button" class="btn" :disabled="busy" @click="rotate">{{ t("sync.rotate") }}</button></div>
-      </section>
+      </ViewSection>
     </template>
-    <section v-if="conflicts.length" class="border-b border-line py-4">
-      <h2 class="font-semibold">{{ t("sync.conflicts", { n: conflicts.length }, conflicts.length) }}</h2><p class="mb-3 max-w-[62ch] text-muted">{{ t("sync.conflictsBody") }}</p>
+    <ViewSection v-if="conflicts.length" class="mb-8!" :title="t('sync.conflicts', { n: conflicts.length }, conflicts.length)" :body="t('sync.conflictsBody')">
       <ul class="flex flex-col gap-3"><li v-for="c in conflicts" :key="c.id">
         <p class="mb-1 flex items-center gap-2"><span class="font-medium">{{ c.entityName }}</span><span class="text-muted">{{ fieldName(c) }}</span><span class="flex-1" /><span class="text-xs text-faint">{{ c.losingDevice }} · {{ formatDate(c.detectedAt) }}</span></p>
         <div class="grid grid-cols-[1fr_1fr_auto] items-center gap-3"><div class="min-w-0 rounded-md bg-panel px-2.5 py-1.5"><span class="block text-xs text-muted">{{ t("sync.current") }}</span><span class="selectable line-clamp-3 font-mono text-xs [overflow-wrap:anywhere]">{{ show(c.winningValue) }}</span></div><div class="min-w-0 rounded-md bg-panel px-2.5 py-1.5"><span class="block text-xs text-muted">{{ t("sync.discarded") }}</span><span class="selectable line-clamp-3 font-mono text-xs [overflow-wrap:anywhere]">{{ show(c.losingValue) }}</span></div><div class="flex gap-1.5"><button type="button" class="btn" :disabled="busy" @click="resolve(c, true)">{{ t("sync.restore") }}</button><button type="button" class="btn btn-quiet" :disabled="busy" @click="resolve(c, false)">{{ t("sync.keep") }}</button></div></div>
       </li></ul>
-    </section>
-    <section class="py-4"><h2 class="font-semibold">{{ t("backup.title") }}</h2><p class="max-w-[62ch] text-muted">{{ t("backup.body") }}</p><div class="mt-3 flex gap-2"><button type="button" class="btn" :disabled="busy" @click="exportBackup">{{ t("backup.export") }}</button><button type="button" class="btn" :disabled="busy" @click="importBackup">{{ t("backup.import") }}</button></div></section>
+    </ViewSection>
+    <ViewSection :title="t('backup.title')" :body="t('backup.body')"><div class="flex gap-2"><button type="button" class="btn" :disabled="busy" @click="exportBackup">{{ t("backup.export") }}</button><button type="button" class="btn" :disabled="busy" @click="importBackup">{{ t("backup.import") }}</button></div></ViewSection>
     <SyncProviderForm v-if="dialog" :join="dialog === 'join'" :switching="enabled" @close="dialog = null" />
   </ViewPage>
 </template>

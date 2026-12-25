@@ -32,10 +32,12 @@ async function remove(f: Forward) {
 }
 </script>
 <template>
-  <ViewPage :title="t('nav.tunnels')" :body="t('tunnel.body')" :width="1080">
+  <ViewPage :title="t('nav.tunnels')" :body="t('tunnel.body')" :empty="entities.loaded && !rows.length">
     <template #actions><button type="button" class="btn btn-primary" @click="ui.open('forward', { value: newForward() })"><Plus :size="14" aria-hidden="true" />{{ t("tunnel.new") }}</button></template>
-    <UiEmpty v-if="!rows.length" class="mx-0! px-0!" :icon="Network" :title="t('tunnel.empty')" :body="t('tunnel.emptyBody')" />
-    <ul v-else class="border-t border-line">
+    <template #empty>
+      <UiEmpty fill :icon="Network" :title="t('tunnel.empty')" :body="t('tunnel.emptyBody')"><button type="button" class="btn btn-primary" @click="ui.open('forward', { value: newForward() })"><Plus :size="14" aria-hidden="true" />{{ t("tunnel.new") }}</button></UiEmpty>
+    </template>
+    <ul class="-mt-2">
       <li v-for="r in rows" :key="r.id" class="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_140px_164px] items-center gap-4 border-b border-line py-2.5">
         <div class="min-w-0">
           <p class="flex items-center gap-2"><span class="size-2 shrink-0 rounded-full" :class="r.live ? (r.live.error ? 'bg-danger' : 'bg-accent') : 'border-[1.5px] border-edge'" /><span class="truncate font-semibold">{{ r.name }}</span><EnvBadge :env="entities.hostEnv(r.hostId)" /></p>

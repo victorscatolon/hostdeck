@@ -161,7 +161,7 @@ function finish(openIt: boolean) {
       </form>
       <ApiError v-if="failure" :error="failure" :on-retry="source ? () => look(source) : undefined" />
       <p v-else-if="reading && !preview" class="flex items-center gap-2 py-4 text-muted"><UiSpinner />{{ t("api.shell.import.reading") }}</p>
-      <UiEmpty v-else-if="preview && !preview.items.length" class="mx-0! px-0!" small :title="t('api.shell.import.nothing')" :body="t('api.shell.import.nothingBody')" />
+      <UiEmpty v-else-if="preview && !preview.items.length" small :title="t('api.shell.import.nothing')" :body="t('api.shell.import.nothingBody')" />
       <template v-else-if="preview">
         <ul class="rounded-md border border-line" :aria-busy="reading">
           <li v-for="i in preview.items" :key="i.id" class="flex items-start gap-2.5 border-b border-line px-3 py-2.5 last:border-0">

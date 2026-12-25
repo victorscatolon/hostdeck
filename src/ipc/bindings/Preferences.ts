@@ -27,6 +27,10 @@ terminalInput: boolean,
  */
 terminalNotifySeconds: number, 
 /**
+ * Font of the text of the notes. Empty is the one of the app.
+ */
+notesFontFamily: string, notesFontSize: number, 
+/**
  * Keeps the requests sent by the API client, encrypted and only on this device.
  */
 apiHistory: boolean, 

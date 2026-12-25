@@ -143,6 +143,11 @@ const scenes = [
     await p.locator(".cm-content").first().waitFor();
     await p.keyboard.press("Control+Shift+R");
   }],
+  ["notes-large", "dark", 1440, 900, "", async (p) => {
+    await note(p, "Markdown examples");
+    await p.locator(".cm-content").first().click();
+    for (let i = 0; i < 6; i++) await p.keyboard.press("Control+=");
+  }],
   ["notes-canvas", "dark", 1440, 900, "", (p) => note(p, "Infrastructure map")],
   ["notes-graph", "dark", 1280, 800, "", async (p) => {
     await notebook(p);
@@ -166,7 +171,8 @@ const scenes = [
   ["notes-import", "light", 1280, 900, "", async (p) => {
     await notebook(p);
     await p.getByRole("button", { name: "Notebook: Infrastructure" }).click();
-    await p.getByRole("menuitem", { name: "Import from Obsidian" }).click();
+    await p.getByRole("menuitem", { name: "Import", exact: true }).click();
+    await p.getByRole("dialog").getByRole("button", { name: /^Obsidian/ }).click();
     await p.getByRole("dialog").getByLabel("Vault", { exact: true }).click();
     await p.getByRole("option", { name: /Work vault/ }).click();
   }],
@@ -267,7 +273,12 @@ const scenes = [
     await d.getByText("shop-staging", { exact: true }).click();
     await d.locator("footer .btn-primary").click();
   }],
-  ["import-ssh", "light", 1280, 800, "empty", (p) => p.getByRole("button", { name: /import/i }).first().click()],
+  ["import", "dark", 1280, 800, "", (p) => p.getByRole("button", { name: "Import", exact: true }).click()],
+  ["import-ssh", "light", 1280, 800, "empty", async (p) => {
+    await p.getByRole("button", { name: "Import", exact: true }).click();
+    await p.getByRole("dialog").getByRole("button", { name: /^SSH config/ }).click();
+  }],
+  ["tunnels-empty", "dark", 1280, 800, "empty", (p) => rail(p, /tunnels/i)],
   ["sync-setup", "dark", 1280, 900, "empty", async (p) => {
     await rail(p, /sync/i);
     await p.getByRole("button", { name: "Set up" }).click();

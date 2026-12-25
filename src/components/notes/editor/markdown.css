@@ -1,6 +1,7 @@
 /* Text of the notes: reading (`md`) and live preview (`cm-note`). Colours only from the tokens. */
 .md {
-  font-size: 14px;
+  font-family: var(--note-font);
+  font-size: var(--note-size);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -264,7 +265,7 @@ pre.md-code {
   overflow-x: auto;
   padding: 0.6em 0.8em;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 0.89em;
   line-height: 1.55;
 }
 .md-code pre {
@@ -469,7 +470,7 @@ pre.md-code {
   gap: 3px 16px;
   padding-bottom: 0.75em;
   border-bottom: 1px solid var(--line);
-  font-size: 13px;
+  font-size: 0.93em;
 }
 .md-properties dt {
   color: var(--muted);
@@ -488,14 +489,14 @@ pre.md-code {
 
 /* Live preview: the same look, over the lines of the editor. */
 .cm-editor.cm-note {
-  font-size: 14px;
+  font-size: var(--note-size);
 }
 .cm-note:not(.cm-note-source) .cm-scroller {
-  font-family: var(--font-sans);
+  font-family: var(--note-font);
   line-height: 1.6;
 }
 .cm-note .cm-content {
-  max-width: 800px;
+  max-width: 57em;
   margin: 0 auto;
   padding: 14px 20px 30vh;
 }
@@ -596,7 +597,7 @@ pre.md-code {
 .cm-note .md-codeline,
 .cm-note .md-source {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 0.89em;
 }
 .cm-note .cm-line.md-codeline {
   position: relative;
@@ -625,7 +626,7 @@ pre.md-code {
   padding: 4px 6px;
 }
 .cm-note .md-widget .md {
-  font-size: 14px;
+  font-size: var(--note-size);
 }
 .cm-note .md-widget .md > *,
 .cm-note .md-inline-widget .md > * {

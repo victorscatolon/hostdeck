@@ -149,8 +149,7 @@ const flows = {
   },
   async "api: import a file and open the collection"(p) {
     await apis(p);
-    await p.getByRole("button", { name: "Import or open" }).click();
-    await p.getByRole("menuitem", { name: "Import APIs" }).click();
+    await p.getByRole("button", { name: "Import", exact: true }).click();
     const dialog = p.getByRole("dialog");
     await dialog.getByRole("button", { name: "Choose files" }).click();
     await dialog.getByText("Billing API").first().waitFor();
@@ -164,8 +163,7 @@ const flows = {
   },
   async "api: import what was dropped or pasted"(p) {
     await apis(p);
-    await p.getByRole("button", { name: "Import or open" }).click();
-    await p.getByRole("menuitem", { name: "Import APIs" }).click();
+    await p.getByRole("button", { name: "Import", exact: true }).click();
     const dialog = p.getByRole("dialog");
     await dialog.getByRole("tab", { name: "Text or address" }).click();
     await dialog.locator("textarea").fill("curl https://api.example.com/v1/users");
@@ -574,7 +572,8 @@ const flows = {
     const dialog = p.getByRole("dialog");
     await notebook(p);
     await p.getByRole("button", { name: "Notebook: Infrastructure" }).click();
-    await p.getByRole("menuitem", { name: "Import from Obsidian" }).click();
+    await p.getByRole("menuitem", { name: "Import", exact: true }).click();
+    await dialog.getByRole("button", { name: /^Obsidian/ }).click();
     await dialog.getByLabel("Vault", { exact: true }).click();
     await p.getByRole("option", { name: /Work vault/ }).click();
     await dialog.getByText(/^Found: /).waitFor();
@@ -611,8 +610,9 @@ const flows = {
     const dialog = p.getByRole("dialog");
     const start = async (name) => {
       await p.keyboard.press("Control+K");
-      await p.keyboard.type(`import from ${name}`);
-      await p.keyboard.press("Enter");
+      await p.keyboard.type(name);
+      await dialog.getByRole("option", { name: /^Import/ }).click();
+      await dialog.getByRole("button", { name: new RegExp(`^${name}`, "i") }).click();
       await dialog.getByRole("listitem").first().waitFor();
       if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/import-${name}.png` });
     };
@@ -628,6 +628,35 @@ const flows = {
     await dialog.getByRole("button", { name: "Import 2 items" }).click();
     assert.deepEqual((await until(p, "import_run", 2))[1].ids, ["d1", "d2"]);
     await p.getByText("imported-d2").first().waitFor();
+  },
+  async "import: one button, the source is chosen inside and can be changed"(p) {
+    const dialog = p.getByRole("dialog");
+    await p.getByRole("button", { name: "Import", exact: true }).click();
+    await dialog.getByRole("listitem").first().waitFor();
+    assert.equal(await dialog.getByRole("listitem").count(), 3, "only what makes sense in the deck");
+    await dialog.getByRole("button", { name: /^WinSCP/ }).click();
+    await dialog.getByRole("checkbox").first().waitFor();
+    await dialog.getByRole("button", { name: "Back" }).click();
+    await p.waitForFunction(() => document.activeElement?.textContent.includes("WinSCP"));
+    // Behind the dialog the page is dimmed.
+    const scrim = await p.evaluate(() => getComputedStyle(document.querySelector(".scrim")).backgroundColor);
+    assert.match(scrim, /0\.\d+\)$/);
+    await p.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+  },
+  async "notes: the size of the text changes and is kept"(p) {
+    await notebook(p);
+    await openNote(p, "Web servers");
+    const size = () => editor(p).evaluate((el) => getComputedStyle(el).fontSize);
+    assert.equal(await size(), "14px");
+    await editor(p).click();
+    await p.keyboard.press("Control+=");
+    await p.getByRole("button", { name: "Larger text" }).click();
+    assert.equal(await size(), "16px");
+    assert.equal((await until(p, "preferences_set", 2)).at(-1).value.notesFontSize, 16);
+    await editor(p).click();
+    await p.keyboard.press("Control+0");
+    assert.equal(await size(), "14px");
   },
   async "terminal: types, acknowledges bytes and closes the session"(p) {
     await terminal(p);
@@ -1194,7 +1223,7 @@ const flows = {
     const dialog = p.getByRole("dialog");
     await rail(p, "Keys");
     await p.getByRole("button", { name: "Import", exact: true }).click();
-    await p.getByRole("menuitem", { name: "Import from Bitwarden" }).click();
+    await dialog.getByRole("button", { name: /^Bitwarden/ }).click();
     await dialog.getByRole("button", { name: "Choose file" }).click();
     await dialog.locator("input[type=password]").fill("nope");
     await p.keyboard.press("Enter");

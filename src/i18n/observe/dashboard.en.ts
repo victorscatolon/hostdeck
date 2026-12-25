@@ -1,6 +1,6 @@
 export default {
   missing: "Dashboard not found", missingBody: "It may have been deleted here or on another device.",
-  one: "Dashboard", list: "Dashboards", new: "New dashboard", create: "Create dashboard", import: "Import", export: "Export", all: "All dashboards",
+  one: "Dashboard", list: "Dashboards", new: "New dashboard", create: "Create dashboard", pageBody: "Servers, databases and monitoring tools followed on one screen.", export: "Export", all: "All dashboards",
   none: "No dashboard yet", noneBody: "Follow servers, databases and monitoring tools on one screen. Start with a host: nothing needs to be installed on it.",
   widgets: "no widgets | {n} widget | {n} widgets", favorite: "Add {name} to favorites", unfavorite: "Remove {name} from favorites",
   rename: "Rename", renameTitle: "Rename {name}", menuOf: "Actions of {name}", more: "More actions", settings: "Dashboard settings",

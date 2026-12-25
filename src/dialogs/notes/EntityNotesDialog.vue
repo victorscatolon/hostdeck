@@ -35,7 +35,7 @@ const create = () => leave(() => newNoteAbout(props.kind, props.entity));
   <UiDialog :title="`${$t('notes.shell.entity.title')}: ${entity.name}`" :width="460" @close="$emit('close')">
     <UiError v-if="error" :error="error" inline @retry="load" />
     <UiSpinner v-else-if="!list" />
-    <UiEmpty v-else-if="!list.length" class="mx-0! px-0!" small :icon="NotebookText" :title="$t('notes.shell.entity.none')" />
+    <UiEmpty v-else-if="!list.length" small :icon="NotebookText" :title="$t('notes.shell.entity.none')" />
     <ul v-else class="max-h-[44vh] overflow-y-auto rounded-md border border-line">
       <li v-for="n in list" :key="n.id" class="border-b border-line last:border-0">
         <button type="button" class="flex w-full items-center gap-2 px-2.5 py-1.5 text-left hover:bg-hover focus-visible:-outline-offset-2" @click="open(n.id)">

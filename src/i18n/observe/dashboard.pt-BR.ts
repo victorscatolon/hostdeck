@@ -1,6 +1,6 @@
 export default {
   missing: "Painel não encontrado", missingBody: "Ele pode ter sido excluído aqui ou em outro dispositivo.",
-  one: "Painel", list: "Painéis", new: "Novo painel", create: "Criar painel", import: "Importar", export: "Exportar", all: "Todos os painéis",
+  one: "Painel", list: "Painéis", new: "Novo painel", create: "Criar painel", pageBody: "Servidores, bancos e ferramentas de monitoramento em uma só tela.", export: "Exportar", all: "Todos os painéis",
   none: "Nenhum painel ainda", noneBody: "Acompanhe servidores, bancos e ferramentas de monitoramento em uma só tela. Comece por um host: não é preciso instalar nada nele.",
   widgets: "sem widgets | {n} widget | {n} widgets", favorite: "Colocar {name} nos favoritos", unfavorite: "Tirar {name} dos favoritos",
   rename: "Renomear", renameTitle: "Renomear {name}", menuOf: "Ações de {name}", more: "Mais ações", settings: "Configurações do painel",
