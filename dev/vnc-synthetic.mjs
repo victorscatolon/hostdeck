@@ -1,10 +1,12 @@
 // VNC server that animates a whole screen, to measure the way from the decoder to the canvas.
 //
-//   node dev/vnc-synthetic.mjs 45999 [--partial] [--size=1920x1080] [--fps=60]
+//   node dev/vnc-synthetic.mjs 45999 [--partial] [--noise] [--size=1920x1080] [--fps=60]
 //
 // It has no password and only listens on this computer. Each picture goes out when the client asks for
-// it, up to `--fps`, without compression. `--partial` only sends a 480x270 square that moves.
+// it, up to `--fps`, without compression. `--partial` only sends a 480x270 square that moves, and
+// `--noise` a picture that cannot be compressed, worse than any video.
 // Every second it prints the pictures sent, the traffic and the input received.
+import { randomFillSync } from "node:crypto";
 import { createServer } from "node:net";
 import { parseArgs } from "node:util";
 
@@ -12,6 +14,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     partial: { type: "boolean", default: false },
+    noise: { type: "boolean", default: false },
     size: { type: "string", default: "1920x1080" },
     fps: { type: "string", default: "60" },
   },
@@ -20,7 +23,7 @@ const port = Number(positionals[0] ?? 45999);
 const [width, height] = values.size.split("x").map(Number);
 const interval = 1000 / Number(values.fps);
 if (![port, width, height].every((n) => Number.isInteger(n) && n > 0 && n < 65536) || !(interval > 0 && interval < Infinity)) {
-  console.error("usage: node dev/vnc-synthetic.mjs <port> [--partial] [--size=1920x1080] [--fps=60]");
+  console.error("usage: node dev/vnc-synthetic.mjs <port> [--partial] [--noise] [--size=1920x1080] [--fps=60]");
   process.exit(1);
 }
 
@@ -33,6 +36,8 @@ for (let y = 0; y < height + PERIOD; y++)
     const row = y % PERIOD;
     words[y * width + x] = ((x + row) & 255) | (row << 8) | (((x ^ row) & 255) << 16);
   }
+
+if (values.noise) for (let i = 0; i < pattern.length; i += 65536) randomFillSync(pattern, i, Math.min(65536, pattern.length - i));
 
 function rect(x, y, w, h) {
   const b = Buffer.alloc(12);

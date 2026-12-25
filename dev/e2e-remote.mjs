@@ -197,6 +197,8 @@ async function measure(name, args, minimum) {
   }
 }
 
+/** Without a window manager, the keys go to the window under the pointer. */
+const IN_XTERM = { position: { x: 100, y: 80 } };
 const ctx = {};
 const steps = {
   async "speed: a full screen of 1920x1080"() {
@@ -205,13 +207,16 @@ const steps = {
   async "speed: a piece of the screen"() {
     await measure("partial", ["--partial"], 30);
   },
+  async "speed: a full screen of 1920x1080 that cannot be compressed"() {
+    await measure("1080p-noise", ["--noise"], 0);
+  },
   async "speed: a full screen of 3840x2160"() {
     await measure("4K", ["--size=3840x2160"], 0);
   },
   async "VNC: shows the screen, takes the keyboard and follows the size"() {
     const pane = await screenOf("VNC box");
     const before = await eventually("picture", async () => (await picture(pane)).lit > 0.5 && picture(pane));
-    await pane.locator("[data-capture-keys]").click();
+    await pane.locator("canvas").first().click();
     await page.keyboard.type("echo e2e");
     await eventually("typing changes the screen", async () => (await picture(pane)).sum !== before.sum);
     await shot("vnc");
@@ -232,7 +237,7 @@ const steps = {
   async "RDP: asks about the certificate, shows the screen and takes the keyboard"() {
     const pane = await screenOf("RDP box", 60_000);
     const before = await eventually("picture", async () => (await picture(pane)).lit > 0.3 && picture(pane), 30_000);
-    await pane.locator("[data-capture-keys]").click();
+    await pane.locator("canvas").first().click(IN_XTERM);
     await page.keyboard.type("echo e2e");
     await eventually("typing changes the screen", async () => (await picture(pane)).sum !== before.sum);
     await shot("rdp");
@@ -245,7 +250,7 @@ const steps = {
     await unlock();
     await ctx.rdp.locator('[data-desktop="open"]').waitFor();
     const before = await picture(ctx.rdp);
-    await ctx.rdp.locator("[data-capture-keys]").click();
+    await ctx.rdp.locator("canvas").first().click(IN_XTERM);
     await page.keyboard.type(" again");
     await eventually("the same session answers", async () => (await picture(ctx.rdp)).sum !== before.sum);
     await closePane();
@@ -265,13 +270,14 @@ const steps = {
     await page.getByRole("button", { name: /^Close pane/ }).last().click();
   },
   async "X11: a program of the host reaches the X server of this computer"() {
-    // Stands for VcXsrv: takes the setup of the client and keeps it.
+    // Stands for VcXsrv: keeps the setup of the client and accepts it, without anything to show.
     let hello;
-    const server = createServer((s) => s.on("error", () => undefined).once("data", (d) => ((hello = d), s.end())));
+    const server = createServer((s) => s.on("error", () => undefined).once("data", (d) => ((hello = d), s.end(Buffer.from([1])))));
     const listening = await new Promise((done) => server.once("error", () => done(false)).listen(6000, "127.0.0.1", () => done(true)));
     if (!listening) return console.log("       skipped: port 6000 is in use");
     try {
       assert.equal((await ipc("x11_status")).available, true);
+      hello = undefined;
       const read = await terminalOf("SSH box");
       await read.type("echo D=$DISPLAY; timeout 5 xdpyinfo; timeout 5 xeyes\r");
       await eventually("DISPLAY", async () => /D=\S*:1\d/.test(read.text()));
