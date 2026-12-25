@@ -40,9 +40,17 @@ impl Ssh {
     }
 }
 
+impl Ssh {
+    /// Of its own, because the one of the user may have another key for this port.
+    fn known_hosts(&self) -> PathBuf {
+        self.key.with_extension("known_hosts")
+    }
+}
+
 impl Drop for Ssh {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.key);
+        let _ = std::fs::remove_file(self.known_hosts());
     }
 }
 
@@ -68,7 +76,10 @@ impl SshChannels for Ssh {
             .arg(&self.key)
             .args(["-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes"])
             .args(["-o", "StrictHostKeyChecking=no", "-o", "LogLevel=ERROR"])
-            .args(["-o", "UserKnownHostsFile=none"])
+            .args([
+                "-o",
+                &format!("UserKnownHostsFile={}", self.known_hosts().display()),
+            ])
             .args(["deck@127.0.0.1", command])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
