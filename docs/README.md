@@ -11,6 +11,7 @@ branches, commits and pull requests.
 | [design.md](design.md) | Colours, typography, spacing and behaviour of the interface |
 | [sync-protocol.md](sync-protocol.md) | Format and rules of the encrypted synchronization |
 | [oauth-setup.md](oauth-setup.md) | Registering the client IDs for Google Drive, Dropbox and OneDrive |
+| [observability-plan.md](observability-plan.md) | Dashboards, investigation and search across Grafana, New Relic, the clouds and others: scope and what is left |
 | [performance.md](performance.md) | Targets, measurements and how to repeat them |
 | [release.md](release.md) | Signing, automatic updates and publishing a version |
 | [decisions/](decisions/README.md) | Architecture decision records: why things are the way they are |

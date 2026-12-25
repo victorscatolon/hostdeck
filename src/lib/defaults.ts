@@ -113,6 +113,7 @@ export const defaultPreferences = (): Preferences => ({
   terminalBlocks: true,
   terminalInput: false,
   terminalNotifySeconds: 30,
+  apiHistory: true,
   restoreSession: false,
   verticalTabs: false,
   globalShortcut: "",
@@ -122,6 +123,7 @@ export const defaultPreferences = (): Preferences => ({
   syncIntervalMinutes: 5,
   externalEditor: null,
   queryPageSize: 500,
+  deckMetrics: true,
   checkUpdates: true,
 });
 

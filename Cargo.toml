@@ -8,7 +8,7 @@ exclude = ["vendor"]
 tiberius = { path = "vendor/tiberius" }
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/victorscatolon/hostdeck"
@@ -30,11 +30,16 @@ hostdeck-transfer = { path = "crates/transfer" }
 hostdeck-db = { path = "crates/db" }
 hostdeck-sync = { path = "crates/sync" }
 hostdeck-import = { path = "crates/import" }
+hostdeck-observe = { path = "crates/observe" }
 hostdeck-notes = { path = "crates/notes" }
+hostdeck-http = { path = "crates/http" }
+hostdeck-script = { path = "crates/script" }
+hostdeck-formats = { path = "crates/formats" }
+hostdeck-api = { path = "crates/api" }
 async-trait = "0.1"
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "net", "fs", "process"] }
 tokio-util = { version = "0.7", features = ["rt", "io", "compat"] }

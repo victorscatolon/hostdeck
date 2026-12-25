@@ -2,6 +2,7 @@ import type { CellKind } from "@/ipc/bindings/CellKind";
 import type { FileEntry } from "@/ipc/bindings/FileEntry";
 import type { EntityMap, EditableKind } from "@/ipc/commands";
 import { localDay } from "@/lib/credentials";
+import { observeEntities } from "./observe/dashboards";
 import { newAuth, newCredential, newDb, newForward, newHost } from "@/lib/defaults";
 
 const day = 86_400_000;
@@ -21,7 +22,7 @@ const inDays = (n: number) => {
 export const ABSENT_SECRETS = ["s-k-backup"];
 
 export function entities(empty: boolean): Db {
-  const none: Db = { group: [], host: [], identity: [], dbConnection: [], snippet: [], savedQuery: [], forward: [], workspace: [], credential: [] };
+  const none: Db = { group: [], host: [], identity: [], dbConnection: [], snippet: [], savedQuery: [], forward: [], workspace: [], credential: [], ...observeEntities(true) };
   if (empty) return none;
   return {
     group: [
@@ -31,6 +32,8 @@ export function entities(empty: boolean): Db {
       { id: "g-internal", name: "Internal tools", scope: "host", parentId: null, color: "green", sort: 1 },
       { id: "g-bi", name: "Analytics", scope: "database", parentId: null, color: "olive", sort: 0 },
       { id: "g-bi-dev", name: "Drafts", scope: "database", parentId: "g-bi", color: null, sort: 0 },
+      { id: "g-a-shop", name: "Online shop", scope: "api", parentId: null, color: "blue", sort: 0 },
+      { id: "g-a-int", name: "Internal tools", scope: "api", parentId: null, color: "green", sort: 1 },
       { id: "g-p-shop", name: "Online shop", scope: "credential", parentId: null, color: "blue", sort: 0 },
       { id: "g-p-pay", name: "Payments", scope: "credential", parentId: "g-p-shop", color: "pink", sort: 0 },
       { id: "g-p-infra", name: "Infrastructure", scope: "credential", parentId: null, color: "green", sort: 1 },
@@ -76,6 +79,7 @@ export function entities(empty: boolean): Db {
       { ...newForward(), id: "f-3", name: "Test webhook", hostId: "h-hml", kind: "remote", bindPort: 9000, targetPort: 8080 },
     ],
     workspace: [],
+    ...observeEntities(false),
     credential: [
       credential("k-git", "GitHub deploy token", { username: "shop-bot", url: "https://github.com/settings/tokens", groupId: "g-p-shop", tags: ["ci", "git"], favorite: true, expiresAt: inDays(6), notes: "Read-only access to the shop repositories." }),
       credential("k-pay", "Payment gateway", { kind: "apiKey", username: "acct_example", url: "dashboard.example.com/keys", groupId: "g-p-pay", tags: ["production"], fields: [{ id: "f-hook", label: "Webhook secret", secretId: "s-k-hook" }, { id: "f-codes", label: "Recovery codes", secretId: "s-k-codes" }], totpSecretId: "s-k-pay-totp" }),

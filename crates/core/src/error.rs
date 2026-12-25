@@ -18,6 +18,8 @@ pub enum ErrorCode {
     Conflict,
     Cancelled,
     Timeout,
+    /// The service asked to wait; `detail` has the seconds.
+    RateLimited,
     Network,
     AuthFailed,
     HostKeyUnknown,
@@ -35,7 +37,7 @@ pub enum ErrorCode {
 }
 
 /// `message` is diagnostic (no secrets); `detail` carries context such as the SQLSTATE.
-#[derive(Debug, Clone, Serialize, Deserialize, thiserror::Error, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error, TS)]
 #[error("{message}")]
 #[ts(export, rename = "AppError")]
 pub struct Error {

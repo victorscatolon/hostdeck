@@ -12,7 +12,7 @@ even if it misses the target.
 | Startup until the screen is usable | < 1 s | 0.44 to 0.73 s; 1.2 s with the machine loaded | met under normal conditions |
 | First start with a new WebView profile | < 1 s | 0.6 to 2.2 s | **not always met** |
 | Idle memory, with the WebView | < 200 MB | 82 to 94 MB (7 processes) | met |
-| Installer | < 20 MB | 16.4 MB, with the notes | met |
+| Installer | < 20 MB | 27.7 MB (26.5 MiB) with the dashboards and the API client; 20.7 MB with only the dashboards, 16.4 MB before both | over, accepted for the two modules |
 | Grid scrolling, 100 thousand rows | 60 fps | 117 to 213 fps; p99 from 5.6 to 80 ms | met; see below |
 | Idle CPU | close to 0% | 0.2 to 1.6% of one core | met |
 
@@ -26,5 +26,8 @@ even if it misses the target.
 - Notes, 10 thousand synthetic ones (48 MB), measured in the core with other programs running: 1.6 s from unlocking to the
   first tree, in the background; search 24 to 334 ms; saving 5 to 25 ms; renaming with 18 notes to rewrite 110 ms; graph
   231 ms; base 512 ms. Importing 2 thousand notes takes 4.5 s and exporting them 2.5 s.
+- API client (`dev/e2e-api.mjs`, 2026-12-25): 5 thousand requests import in 0.9 s, their tree is read in 0.15 s, and finding and
+  opening one from the palette takes 0.3 s. A response of 50 MB from this computer is shown in about 140 ms,
+  and the longest frame took 11 ms; 38 ms in another run, with the machine loaded.
 
 WKWebView (macOS) and WebKitGTK (Linux) have not been measured yet.

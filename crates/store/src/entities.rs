@@ -2,6 +2,7 @@ use hostdeck_core::model::{
     Credential, DbConnection, Entity, EntityKind, Forward, Group, Host, Identity, Keymap,
     Preferences, SavedQuery, Snippet, Workspace,
 };
+use hostdeck_core::observe::{Dashboard, ObserveSource, ServiceLink, Widget};
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
@@ -82,6 +83,22 @@ macro_rules! editable {
                 type $t = Credential;
                 $body
             }
+            EntityKind::ObserveSource => {
+                type $t = ObserveSource;
+                $body
+            }
+            EntityKind::Dashboard => {
+                type $t = Dashboard;
+                $body
+            }
+            EntityKind::Widget => {
+                type $t = Widget;
+                $body
+            }
+            EntityKind::ServiceLink => {
+                type $t = ServiceLink;
+                $body
+            }
             EntityKind::Setting
             | EntityKind::Secret
             | EntityKind::KnownHost
@@ -89,7 +106,14 @@ macro_rules! editable {
             | EntityKind::Notebook
             | EntityKind::NoteFolder
             | EntityKind::Note
-            | EntityKind::NoteFile => Err(Error::invalid("this kind has its own API")),
+            | EntityKind::NoteFile
+            | EntityKind::ApiCollection
+            | EntityKind::ApiFolder
+            | EntityKind::ApiRequest
+            | EntityKind::ApiExample
+            | EntityKind::ApiEnvironment
+            | EntityKind::ApiSpec
+            | EntityKind::ApiLocal => Err(Error::invalid("this kind has its own API")),
         }
     };
 }
@@ -188,8 +212,11 @@ impl Store {
     }
 
     pub async fn delete_json(&self, kind: EntityKind, id: &str) -> Result<()> {
-        if kind == EntityKind::Credential {
-            return self.delete_credential(id).await;
+        match kind {
+            EntityKind::Credential => return self.delete_credential(id).await,
+            EntityKind::ObserveSource => return self.delete_source(id).await,
+            EntityKind::Dashboard => return self.delete_dashboard(id).await,
+            _ => {}
         }
         editable!(kind, T => self.delete::<T>(id).await)
     }

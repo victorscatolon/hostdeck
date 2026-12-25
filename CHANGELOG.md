@@ -5,6 +5,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+An API client and observability dashboards.
+
+### Added
+
+- **APIs:** collections of HTTP, WebSocket and gRPC requests, sent from this computer or from inside a host. Environments,
+  inherited authentication (Basic, Bearer, API key, Digest, OAuth 1 and 2, AWS, Hawk, NTLM, JWT), cookies, examples, encrypted
+  history and code in 21 languages and tools. Postman scripts with `pm.test`, and a runner with data files and JUnit or JSON
+  reports. A collection can be kept in a folder, in the format of Postman v3, to be versioned with git.
+- **API import and export:** opens Postman collections (v2.0, v2.1 and v3) and environments, OpenAPI 3.0 to 3.2, Swagger 2.0,
+  Insomnia, Bruno, OpenCollection, HAR, `.http` files and cURL; saves as Postman v2.1 or v3, OpenAPI 3.1, OpenCollection, HAR or
+  `.http`. A collection made from a specification can be updated when it changes.
+- **Dashboards:** one screen with data from Grafana, Prometheus, Loki, Alertmanager, New Relic, SigNoz, Google Cloud, Azure, AWS,
+  any JSON API, the hosts themselves over SSH (CPU, memory, disk, Docker, systemd) and the saved databases. Sources behind a
+  server are reached through its SSH connection. Templates, variables, and export without tokens.
+- **Explore:** from an error to its stack trace, its trace, its logs and the server. The command palette also finds applications,
+  dashboards and containers by name, and the cards of connected hosts show CPU, memory and disk.
+
 ## [0.1.0] - 2026-12-24
 
 The first published version.
@@ -57,5 +76,6 @@ The first published version.
 - Destructive database commands ask for a typed confirmation, and connections can be read-only.
 - Copied secrets are cleared from the clipboard.
 
-[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.1.0...develop
+[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.2.0...develop
+[0.2.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.2.0
 [0.1.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.1.0

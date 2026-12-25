@@ -23,11 +23,13 @@ import type { Snippet } from "@/ipc/bindings/Snippet";
 import type { SnippetCall } from "@/ipc/bindings/SnippetCall";
 import { sshDisconnect } from "@/ipc/commands";
 import type { MenuItem } from "@/components/ui/types";
+import { useApi } from "@/stores/api";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
 import { useTabs } from "@/stores/tabs";
 import { useTerminals } from "@/stores/terminals";
 import { useUi } from "@/stores/ui";
+import { hostRequestItem } from "./api/collections/actions";
 import { newDb, newHost } from "./defaults";
 import { ENGINES } from "./engines";
 import { isSsh } from "./host";
@@ -107,6 +109,7 @@ export async function deleteHost(host: Host) {
   const affected = [
     ...entities.lists.dbConnection.filter((d) => d.hostId === host.id).map((d) => d.name),
     ...entities.lists.forward.filter((f) => f.hostId === host.id).map((f) => f.name),
+    ...useApi().collections.filter((c) => c.hostId === host.id).map((c) => c.name),
     ...entities.lists.host.filter((h) => h.jumpHostIds.includes(host.id)).map((h) => h.name),
   ];
   const ok = await useUi().confirm({
@@ -136,7 +139,7 @@ export async function deleteDatabase(db: DbConnection) {
 export async function deleteGroup(group: Group) {
   const ok = await useUi().confirm({
     title: t("group.deleteTitle", { name: group.name }),
-    body: t(group.scope === "database" ? "group.deleteBodyDb" : "group.deleteBody"),
+    body: t(group.scope === "database" ? "group.deleteBodyDb" : group.scope === "api" ? "group.deleteBodyApi" : "group.deleteBody"),
     confirmLabel: t("common.delete"),
     danger: true,
   });
@@ -151,6 +154,10 @@ export async function deleteGroup(group: Group) {
   }
   for (const d of entities.lists.dbConnection.filter((x) => x.groupId === group.id)) {
     await entities.save("dbConnection", { ...d, groupId: group.parentId });
+  }
+  const api = useApi();
+  for (const c of api.collections.filter((x) => x.groupId === group.id)) {
+    await api.saveCollection({ ...c, groupId: group.parentId });
   }
   await entities.remove("group", group.id);
 }
@@ -187,7 +194,7 @@ export function hostMenu(host: Host): MenuItem[] {
       : []),
     { label: t("host.files"), icon: Folder, run: () => openFiles(host.id) },
     ...dbs.map((d) => ({ label: d.name, icon: Database, run: () => openDatabase(d.id) })),
-    ...(ssh ? [{ label: t("host.addDatabase"), icon: Plus, run: () => newDbForHost(host) }] : []),
+    ...(ssh ? [{ label: t("host.addDatabase"), icon: Plus, run: () => newDbForHost(host) }, hostRequestItem(host)] : []),
     { label: t("notes.shell.title"), icon: NotebookText, run: () => ui.open("entityNotes", { kind: "host", entity: host }) },
     { separator: true },
     { label: t("common.edit"), icon: Pencil, run: () => ui.open("host", { value: host }) },

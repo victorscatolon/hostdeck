@@ -1,0 +1,38 @@
+@os
+Linux 6.6.87.2-microsoft-standard-WSL2
+@counters
+1765000000
+1000.10 7000.00
+cpu  1000 0 500 80000 100 0 50 0 0 0
+cpu0 1000 0 500 80000 100 0 50 0 0 0
+@net
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  eth0:   10000     100    0    0    0     0          0         0    20000     100    0    0    0     0       0          0
+@counters
+1765000001
+1001.10 7001.00
+cpu  1010 0 500 80090 100 0 50 0 0 0
+cpu0 1010 0 500 80090 100 0 50 0 0 0
+@net
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  eth0:   10100     101    0    0    0     0          0         0    20000     100    0    0    0     0       0          0
+@load
+0.00 0.01 0.05 1/500 77
+@memory
+MemTotal:       16000000 kB
+MemFree:         9000000 kB
+MemAvailable:   12000000 kB
+SwapTotal:             0 kB
+SwapFree:              0 kB
+@disk
+Filesystem           1024-blocks    Used Available Capacity Mounted on
+overlay              1055762868  24000000 978000000   2% /
+tmpfs                    65536         0     65536   0% /dev
+shm                      65536         0     65536   0% /dev/shm
+/dev/sdd             1055762868  24000000 978000000   2% /etc/resolv.conf
+/dev/sdd             1055762868  24000000 978000000   2% /etc/hostname
+/dev/sdd             1055762868  24000000 978000000   2% /etc/hosts

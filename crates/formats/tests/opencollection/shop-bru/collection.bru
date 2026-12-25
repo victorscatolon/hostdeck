@@ -1,0 +1,30 @@
+meta {
+  name: Shop
+}
+
+headers {
+  X-All: yes
+  ~X-Off: no
+}
+
+auth {
+  mode: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+vars:pre-request {
+  page: 2
+}
+
+script:pre-request {
+  bru.setVar("a", 1);
+}
+
+docs {
+  # Shop
+
+  All of it.
+}

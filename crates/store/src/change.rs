@@ -50,7 +50,7 @@ impl Cell {
         // so, the tie-break must be the same everywhere.
         self.at
             .cmp(&other.at)
-            .then_with(|| self.value.to_string().cmp(&other.value.to_string()))
+            .then_with(|| canonical(&self.value).cmp(&canonical(&other.value)))
             .then_with(|| self.seen.cmp(&other.seen))
     }
     pub(crate) fn has_seen(&self, at: &Hlc) -> bool {
@@ -328,6 +328,27 @@ pub(crate) fn decode_lenient<T: serde::de::DeserializeOwned>(
     })
 }
 
+/// JSON text with the keys of every object sorted. The order in memory depends on who wrote the
+/// value, and a tie has to be broken the same way on every device.
+fn canonical(value: &Value) -> String {
+    match value {
+        Value::Object(map) => {
+            let sorted: BTreeMap<&String, String> =
+                map.iter().map(|(k, v)| (k, canonical(v))).collect();
+            let fields: Vec<String> = sorted
+                .into_iter()
+                .map(|(k, v)| format!("{}:{v}", Value::from(k.as_str())))
+                .collect();
+            format!("{{{}}}", fields.join(","))
+        }
+        Value::Array(items) => {
+            let items: Vec<String> = items.iter().map(canonical).collect();
+            format!("[{}]", items.join(","))
+        }
+        other => other.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -528,5 +549,12 @@ mod tests {
             right.merge(bc);
             prop_assert_eq!(left, right);
         }
+    }
+
+    #[test]
+    fn ties_do_not_depend_on_the_order_of_the_keys() {
+        let text = r#"{"b":[{"y":1,"x":"\"q"}],"a":null}"#;
+        let value: Value = serde_json::from_str(text).unwrap();
+        assert_eq!(canonical(&value), r#"{"a":null,"b":[{"x":"\"q","y":1}]}"#);
     }
 }

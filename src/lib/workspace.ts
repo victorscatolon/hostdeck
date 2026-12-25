@@ -1,8 +1,10 @@
 /** Saved format of the workspaces. The core treats it as opaque, so the validation is here. */
 import type { FileRef } from "@/ipc/bindings/FileRef";
 import type { JsonValue } from "@/ipc/bindings/serde_json/JsonValue";
+import { parseObserveQuery, parseSourceRef } from "./observe/parse";
 import type { TerminalSource } from "@/ipc/commands";
-import { leaf, newId, type LayoutNode, type PaneSpec, type QueryDraft } from "./layout";
+import { parseApiRequest } from "./api/collections/defaults";
+import { leaf, newId, type LayoutNode, type OpenRequest, type PaneSpec, type QueryDraft } from "./layout";
 
 export interface SavedTab {
   root: LayoutNode;
@@ -37,8 +39,10 @@ function parsePane(v: unknown): PaneSpec | null {
   if (!isObj(v)) return null;
   switch (v.kind) {
     case "terminals":
+    case "apis":
     case "tunnels":
     case "snippets":
+    case "dashboards":
     case "credentials":
     case "identities":
     case "sync":
@@ -63,6 +67,14 @@ function parsePane(v: unknown): PaneSpec | null {
       return str(v.notebookId) ? { kind: "noteGraph", notebookId: v.notebookId, noteId: str(v.noteId) ? v.noteId : null } : null;
     case "noteFile":
       return str(v.fileId) ? { kind: "noteFile", fileId: v.fileId } : null;
+    case "dashboard":
+      return str(v.dashboardId) ? { kind: "dashboard", dashboardId: v.dashboardId } : null;
+    case "explore":
+      return { kind: "explore", source: parseSourceRef(v.source), query: parseObserveQuery(v.query), minutes: typeof v.minutes === "number" ? v.minutes : undefined };
+    case "service": {
+      const source = parseSourceRef(v.source);
+      return source && str(v.service) ? { kind: "service", source, service: v.service, name: str(v.name) ? v.name : v.service, environment: str(v.environment) ? v.environment : "" } : null;
+    }
     case "database": {
       if (!str(v.connectionId)) return null;
       const queries: QueryDraft[] = (Array.isArray(v.queries) ? v.queries : []).filter(isObj).map((q) => ({
@@ -71,6 +83,22 @@ function parsePane(v: unknown): PaneSpec | null {
         savedQueryId: str(q.savedQueryId) ? q.savedQueryId : null,
       }));
       return { kind: "database", connectionId: v.connectionId, queries };
+    }
+    case "api": {
+      const { collectionId } = v;
+      if (!str(collectionId)) return null;
+      const open = (Array.isArray(v.open) ? v.open : []).filter(isObj).flatMap((o): OpenRequest[] => {
+        const draft = parseApiRequest(o.draft, collectionId);
+        if (!str(o.requestId) && !draft) return [];
+        return [{ requestId: str(o.requestId) ? o.requestId : null, ...(draft && { draft }) }];
+      });
+      const active = typeof v.active === "number" ? Math.max(0, Math.min(Math.trunc(v.active), open.length - 1)) : 0;
+      return { kind: "api", collectionId, open, active };
+    }
+    case "apiRun": {
+      if (!str(v.collectionId)) return null;
+      const items = (Array.isArray(v.items) ? v.items : []).filter(isObj).flatMap((i) => (str(i.id) ? [{ id: i.id, folder: i.folder === true }] : []));
+      return { kind: "apiRun", collectionId: v.collectionId, items };
     }
     default:
       return null;

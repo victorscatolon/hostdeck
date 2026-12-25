@@ -1,0 +1,2714 @@
+{
+ "initial": {
+  "environment": {
+   "base": "http://127.0.0.1:48123",
+   "stage": "test",
+   "old": "1",
+   "shared": "from environment"
+  },
+  "collection": {
+   "shared": "from collection",
+   "api": "v1"
+  },
+  "globals": {
+   "shared": "from globals"
+  }
+ },
+ "results": {
+  "ajv": {
+   "tests": [
+    {
+     "name": "Schema is valid",
+     "status": "failed",
+     "message": "[{\"keyword\":\"type\",\"dataPath\":\".alpha\",\"schemaPath\":\"#/properties/alpha/type\",\"params\":{\"type\":\"boolean\"},\"message\":\"should be boolean\"},{\"keyword\":\"minimum\",\"dataPath\":\".n\",\"schemaPath\":\"#/properties/n/minimum\",\"params\":{\"comparison\":\">=\",\"limit\":5,\"exclusive\":false},\"message\":\"should be >= 5\"}]: expected false to be true"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "arrays": {
+   "tests": [
+    {
+     "name": "areas",
+     "status": "passed"
+    },
+    {
+     "name": "find",
+     "status": "passed"
+    },
+    {
+     "name": "members fail",
+     "status": "failed",
+     "message": "expected [ 'a', 'b' ] to have the same members as [ 'c' ]"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "async-done": {
+   "tests": [
+    {
+     "name": "async fails",
+     "status": "failed",
+     "message": "Error: late failure"
+    },
+    {
+     "name": "async test",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "body-contains": {
+   "tests": [
+    {
+     "name": "Body is correct",
+     "status": "failed",
+     "message": "expected response body to equal 'response_body_string' but got '{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"ema…'"
+    },
+    {
+     "name": "Body matches string",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "buffer-signature": {
+   "tests": [],
+   "logs": [
+    [
+     "warn",
+     "Using \"CryptoJS\" is deprecated. Use \"require('crypto-js')\" instead."
+    ],
+    [
+     "warn",
+     "Using \"btoa\" is deprecated. Use \"require('btoa')\" instead."
+    ]
+   ],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment",
+    "signature": "b82fcb791acec57859b989b430a826488ce2e479fdf92326bd0a2e8375a42ba4",
+    "basic": "Basic dXNlcjpwYXNz",
+    "hex": "c3a9"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "chai-messages": {
+   "tests": [
+    {
+     "name": "a",
+     "status": "failed",
+     "message": "expected 'abc' to match /^x/"
+    },
+    {
+     "name": "b",
+     "status": "failed",
+     "message": "expected [ 1, 2, 3 ] to be empty"
+    },
+    {
+     "name": "c",
+     "status": "failed",
+     "message": "expected 5 to be within 1..3"
+    },
+    {
+     "name": "d",
+     "status": "failed",
+     "message": "expected null to exist"
+    },
+    {
+     "name": "e",
+     "status": "failed",
+     "message": "expected [Function] to throw TypeError"
+    },
+    {
+     "name": "f",
+     "status": "failed",
+     "message": "expected { a: 1 } to have keys 'a', and 'b'"
+    },
+    {
+     "name": "g",
+     "status": "failed",
+     "message": "custom message: expected 'x' to equal 'y'"
+    },
+    {
+     "name": "h",
+     "status": "failed",
+     "message": "stop"
+    },
+    {
+     "name": "i",
+     "status": "failed",
+     "message": "expected 1970-01-01T00:00:00.000Z to equal 1"
+    },
+    {
+     "name": "j",
+     "status": "failed",
+     "message": "expected [ Array(1) ] to deeply equal []"
+    },
+    {
+     "name": "k",
+     "status": "failed",
+     "message": "Error: Invalid Chai property: potato"
+    },
+    {
+     "name": "l",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "clear": {
+   "tests": [
+    {
+     "name": "empty",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {},
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {},
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "console": {
+   "tests": [],
+   "logs": [
+    [
+     "log",
+     "text 1 true"
+    ],
+    [
+     "warn",
+     "careful"
+    ],
+    [
+     "error",
+     "bad"
+    ],
+    [
+     "info",
+     "201"
+    ]
+   ],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "cookies": {
+   "tests": [
+    {
+     "name": "cookie",
+     "status": "passed"
+    },
+    {
+     "name": "missing",
+     "status": "failed",
+     "message": "expected false to be true"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "early-return": {
+   "tests": [
+    {
+     "name": "before",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "enum-value": {
+   "tests": [
+    {
+     "name": "Value is in valid list",
+     "status": "passed"
+    },
+    {
+     "name": "Value is not",
+     "status": "failed",
+     "message": "expected 'Customer' to be one of [ 'Admin' ]"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "environment": {
+   "tests": [
+    {
+     "name": "get",
+     "status": "passed"
+    },
+    {
+     "name": "has",
+     "status": "passed"
+    },
+    {
+     "name": "name",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "shared": "from environment",
+    "token": "abc123",
+    "count": 5,
+    "flag": true
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "errors-inside-tests": {
+   "tests": [
+    {
+     "name": "reference",
+     "status": "failed",
+     "message": "ReferenceError: missing is not defined"
+    },
+    {
+     "name": "custom",
+     "status": "failed",
+     "message": "RangeError: out"
+    },
+    {
+     "name": "after",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "headers": {
+   "tests": [
+    {
+     "name": "Content-Type header is present",
+     "status": "passed"
+    },
+    {
+     "name": "Content-Type header is application/json",
+     "status": "passed"
+    },
+    {
+     "name": "value",
+     "status": "failed",
+     "message": "expected 'X-Request-Id' response header to be 'wrong' but got 'r-1'"
+    },
+    {
+     "name": "absent",
+     "status": "failed",
+     "message": "expected response to not have header with key 'X-Request-Id'"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "implicit-globals": {
+   "tests": [
+    {
+     "name": "sum",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "info": {
+   "tests": [
+    {
+     "name": "info",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "iterate": {
+   "tests": [
+    {
+     "name": "item 1 is cheap",
+     "status": "passed"
+    },
+    {
+     "name": "item 2 is cheap",
+     "status": "failed",
+     "message": "expected 50 to be below 20"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "json-body": {
+   "tests": [
+    {
+     "name": "path",
+     "status": "failed",
+     "message": "expected { Object (id, name, ...) } in response to contain property 'address.zip'"
+    },
+    {
+     "name": "value",
+     "status": "failed",
+     "message": "expected response body json at \"name\" to contain 'Bia' but got 'Ana'"
+    },
+    {
+     "name": "whole",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "json-errors": {
+   "tests": [
+    {
+     "name": "bad json",
+     "status": "passed"
+    },
+    {
+     "name": "sdk",
+     "status": "failed",
+     "message": "JSONError: Unexpected token '<' at 1:1\n<html>\n^"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "json-schema-ajv": {
+   "tests": [
+    {
+     "name": "Schema is valid",
+     "status": "passed"
+    },
+    {
+     "name": "one",
+     "status": "failed",
+     "message": "expected data to satisfy schema but found following errors: \ndata.age should be <= 5"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "json-schema-tv4": {
+   "tests": [
+    {
+     "name": "Schema is valid",
+     "status": "failed",
+     "message": "expected false to be true"
+    }
+   ],
+   "logs": [
+    [
+     "warn",
+     "Using \"tv4\" is deprecated. Use \"require('ajv')\" instead."
+    ]
+   ],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "json-value": {
+   "tests": [
+    {
+     "name": "Person is Ana",
+     "status": "passed"
+    },
+    {
+     "name": "nested",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "legacy-libraries": {
+   "tests": [
+    {
+     "name": "lodash",
+     "status": "passed"
+    },
+    {
+     "name": "crypto",
+     "status": "passed"
+    },
+    {
+     "name": "base64",
+     "status": "passed"
+    },
+    {
+     "name": "xml",
+     "status": "passed"
+    },
+    {
+     "name": "cheerio",
+     "status": "passed"
+    }
+   ],
+   "logs": [
+    [
+     "warn",
+     "Using \"_\" is deprecated. Use \"require('lodash')\" instead."
+    ],
+    [
+     "warn",
+     "Using \"tests\" is deprecated. Use \"pm.test()\" instead."
+    ],
+    [
+     "warn",
+     "Using \"CryptoJS\" is deprecated. Use \"require('crypto-js')\" instead."
+    ],
+    [
+     "warn",
+     "Using \"xml2Json\" is deprecated. Use \"require('xml2js')\" instead."
+    ],
+    [
+     "warn",
+     "Using \"cheerio\" is deprecated. Use \"require('cheerio')\" instead."
+    ]
+   ],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "legacy-request": {
+   "tests": [
+    {
+     "name": "method",
+     "status": "passed"
+    },
+    {
+     "name": "url",
+     "status": "passed"
+    },
+    {
+     "name": "data",
+     "status": "passed"
+    },
+    {
+     "name": "name",
+     "status": "passed"
+    }
+   ],
+   "logs": [
+    [
+     "warn",
+     "Using \"request\" is deprecated. Use \"pm.request\" instead."
+    ],
+    [
+     "warn",
+     "Using \"tests\" is deprecated. Use \"pm.test()\" instead."
+    ]
+   ],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "legacy-tests": {
+   "tests": [
+    {
+     "name": "Status code is 201",
+     "status": "passed"
+    },
+    {
+     "name": "Body has name",
+     "status": "passed"
+    },
+    {
+     "name": "Fails",
+     "status": "failed",
+     "message": "expected false to be truthy"
+    },
+    {
+     "name": "Header",
+     "status": "passed"
+    },
+    {
+     "name": "Name",
+     "status": "passed"
+    },
+    {
+     "name": "Detail",
+     "status": "passed"
+    }
+   ],
+   "logs": [
+    [
+     "warn",
+     "Using \"responseCode\" is deprecated. Use \"pm.response.code\" instead."
+    ],
+    [
+     "warn",
+     "Using \"tests\" is deprecated. Use \"pm.test()\" instead."
+    ],
+    [
+     "warn",
+     "Using \"postman.setNextRequest\" is deprecated. Use \"pm.execution.setNextRequest()\" instead."
+    ]
+   ],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "legacy-variables": {
+   "tests": [
+    {
+     "name": "env",
+     "status": "passed"
+    },
+    {
+     "name": "n",
+     "status": "passed"
+    },
+    {
+     "name": "cleared",
+     "status": "passed"
+    },
+    {
+     "name": "global",
+     "status": "passed"
+    }
+   ],
+   "logs": [
+    [
+     "warn",
+     "Using \"postman.setNextRequest\" is deprecated. Use \"pm.execution.setNextRequest()\" instead."
+    ],
+    [
+     "warn",
+     "Using \"environment\" is deprecated. Use \"pm.environment\" instead."
+    ],
+    [
+     "warn",
+     "Using \"tests\" is deprecated. Use \"pm.test()\" instead."
+    ],
+    [
+     "warn",
+     "Using \"globals\" is deprecated. Use \"pm.globals\" instead."
+    ]
+   ],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "shared": "from environment",
+    "key": "value",
+    "n": "5"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals",
+    "g": "1"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "next-request-stop": {
+   "tests": [],
+   "logs": [
+    [
+     "warn",
+     "Using \"postman.setNextRequest\" is deprecated. Use \"pm.execution.setNextRequest()\" instead."
+    ]
+   ],
+   "errors": [],
+   "ran": [
+    "main"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "next-request": {
+   "tests": [],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "object-in-parent": {
+   "tests": [
+    {
+     "name": "Object is contained",
+     "status": "passed"
+    },
+    {
+     "name": "deep fail",
+     "status": "failed",
+     "message": "expected { a: 1, b: { c: [ 1, 2 ] } } to deeply equal { a: 1, b: { c: [ 1, 3 ] } }"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "pre-request-error": {
+   "tests": [
+    {
+     "name": "test still runs",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [
+    "TypeError: Cannot read properties of null (reading 'x')"
+   ],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment",
+    "reached": "1"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "promises": {
+   "tests": [
+    {
+     "name": "after await",
+     "status": "passed"
+    },
+    {
+     "name": "last",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "replace-in": {
+   "tests": [
+    {
+     "name": "text",
+     "status": "passed"
+    },
+    {
+     "name": "dynamic",
+     "status": "passed"
+    },
+    {
+     "name": "nested",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment",
+    "nested": "{{api}}/users"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "request-body": {
+   "tests": [
+    {
+     "name": "body",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "296",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\",\\\"stamp\\\":1}\"}}"
+   },
+   "sent": []
+  },
+  "request-replace-body": {
+   "tests": [
+    {
+     "name": "body",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "266",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"a=b\"}}"
+   },
+   "sent": []
+  },
+  "request": {
+   "tests": [
+    {
+     "name": "sent",
+     "status": "passed"
+    },
+    {
+     "name": "request",
+     "status": "passed"
+    }
+   ],
+   "logs": [
+    [
+     "log",
+     "POST /echo"
+    ]
+   ],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1&extra=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "306",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1&extra=1\",\"foo\":\"added\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "require": {
+   "tests": [
+    {
+     "name": "libraries",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "response-assertions": {
+   "tests": [
+    {
+     "name": "ok",
+     "status": "failed",
+     "message": "expected response to have status reason 'OK' but got 'CREATED'"
+    },
+    {
+     "name": "classes",
+     "status": "passed"
+    },
+    {
+     "name": "not found",
+     "status": "failed",
+     "message": "expected response to have status reason 'NOT FOUND' but got 'CREATED'"
+    },
+    {
+     "name": "server error",
+     "status": "failed",
+     "message": "expected response code to be 5XX but found 201"
+    },
+    {
+     "name": "rate",
+     "status": "failed",
+     "message": "expected response to have status reason 'TOO MANY REQUESTS' but got 'CREATED'"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "scopes": {
+   "tests": [
+    {
+     "name": "precedence",
+     "status": "passed"
+    },
+    {
+     "name": "now",
+     "status": "passed"
+    },
+    {
+     "name": "local",
+     "status": "passed"
+    },
+    {
+     "name": "only",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment",
+    "where": "environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1",
+    "where": "collection"
+   },
+   "globals": {
+    "shared": "from globals",
+    "where": "global"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "script-error": {
+   "tests": [
+    {
+     "name": "before",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [
+    "Error: script stops"
+   ],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "script-reference-error": {
+   "tests": [],
+   "logs": [],
+   "errors": [
+    "ReferenceError: undefinedFunction is not defined"
+   ],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment",
+    "before": "yes"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "send-request-callback": {
+   "tests": [
+    {
+     "name": "callback",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment",
+    "sent": "/get?a=1"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/get?a=1",
+     "status": 200,
+     "reason": "",
+     "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Request-Id": "r-1",
+      "Content-Length": "44"
+     },
+     "body": "{\"method\":\"GET\",\"path\":\"/get?a=1\",\"body\":\"\"}"
+    }
+   ]
+  },
+  "send-request-chain": {
+   "tests": [
+    {
+     "name": "all",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/get?n=1",
+     "status": 200,
+     "reason": "",
+     "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Request-Id": "r-1",
+      "Content-Length": "44"
+     },
+     "body": "{\"method\":\"GET\",\"path\":\"/get?n=1\",\"body\":\"\"}"
+    },
+    {
+     "method": "GET",
+     "path": "/get?n=2",
+     "status": 200,
+     "reason": "",
+     "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Request-Id": "r-1",
+      "Content-Length": "44"
+     },
+     "body": "{\"method\":\"GET\",\"path\":\"/get?n=2\",\"body\":\"\"}"
+    },
+    {
+     "method": "GET",
+     "path": "/get?n=3",
+     "status": 200,
+     "reason": "",
+     "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Request-Id": "r-1",
+      "Content-Length": "44"
+     },
+     "body": "{\"method\":\"GET\",\"path\":\"/get?n=3\",\"body\":\"\"}"
+    }
+   ]
+  },
+  "send-request-form": {
+   "tests": [
+    {
+     "name": "form",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/post",
+     "status": 200,
+     "reason": "",
+     "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Request-Id": "r-1",
+      "Content-Length": "72"
+     },
+     "body": "{\"method\":\"POST\",\"path\":\"/post\",\"foo\":\"text\",\"body\":\"a=1&b=two%20words\"}"
+    }
+   ]
+  },
+  "send-request-post": {
+   "tests": [
+    {
+     "name": "post",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/post",
+     "status": 200,
+     "reason": "",
+     "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Request-Id": "r-1",
+      "Content-Length": "80"
+     },
+     "body": "{\"method\":\"POST\",\"path\":\"/post\",\"foo\":\"bar\",\"body\":\"{\\\"key\\\":\\\"this is json\\\"}\"}"
+    }
+   ]
+  },
+  "send-request-status": {
+   "tests": [
+    {
+     "name": "404",
+     "status": "passed"
+    },
+    {
+     "name": "fails",
+     "status": "failed",
+     "message": "expected response to have status code 200 but got 404"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/status/404",
+     "status": 404,
+     "reason": "",
+     "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Request-Id": "r-1",
+      "Content-Length": "47"
+     },
+     "body": "{\"method\":\"GET\",\"path\":\"/status/404\",\"body\":\"\"}"
+    }
+   ]
+  },
+  "size-time": {
+   "tests": [
+    {
+     "name": "size",
+     "status": "passed"
+    },
+    {
+     "name": "time",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "skip": {
+   "tests": [
+    {
+     "name": "skipped",
+     "status": "skipped"
+    },
+    {
+     "name": "conditional",
+     "status": "skipped"
+    },
+    {
+     "name": "runs",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "status-code": {
+   "tests": [
+    {
+     "name": "Status code is 200",
+     "status": "failed",
+     "message": "expected response to have status code 200 but got 201"
+    },
+    {
+     "name": "Successful POST request",
+     "status": "passed"
+    },
+    {
+     "name": "Status code name has string",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "store-json": {
+   "tests": [
+    {
+     "name": "back",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment",
+    "user": "{\"city\":\"Lisbon\"}"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1",
+    "item_0": 1,
+    "item_1": 2
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "syntax-error": {
+   "tests": [],
+   "logs": [],
+   "errors": [
+    "SyntaxError: Unexpected token ';'"
+   ],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "throw-text": {
+   "tests": [],
+   "logs": [],
+   "errors": [
+    "[object Object]"
+   ],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "to-object": {
+   "tests": [
+    {
+     "name": "objects",
+     "status": "passed"
+    },
+    {
+     "name": "all",
+     "status": "passed"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1",
+    "extra": "1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  },
+  "types": {
+   "tests": [
+    {
+     "name": "Test data type of the response",
+     "status": "passed"
+    },
+    {
+     "name": "wrong",
+     "status": "failed",
+     "message": "expected 23 to be a string"
+    }
+   ],
+   "logs": [],
+   "errors": [],
+   "ran": [
+    "main",
+    "second",
+    "third"
+   ],
+   "environment": {
+    "base": "http://127.0.0.1:48123",
+    "stage": "test",
+    "old": "1",
+    "shared": "from environment"
+   },
+   "collection": {
+    "shared": "from collection",
+    "api": "v1"
+   },
+   "globals": {
+    "shared": "from globals"
+   },
+   "main": {
+    "method": "POST",
+    "path": "/echo?x=1",
+    "status": 201,
+    "reason": "",
+    "headers": {
+     "Content-Type": "application/json; charset=utf-8",
+     "X-Request-Id": "r-1",
+     "Content-Length": "284",
+     "Set-Cookie": "session=xyz; Path=/"
+    },
+    "body": "{\"id\":\"u1\",\"name\":\"Ana\",\"age\":23,\"email\":null,\"type\":\"Customer\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"Lisbon\"},\"items\":[{\"id\":1,\"price\":5},{\"id\":2,\"price\":50}],\"result\":{\"created\":true,\"errors\":[],\"extra\":1},\"request\":{\"method\":\"POST\",\"path\":\"/echo?x=1\",\"body\":\"{\\\"hello\\\":\\\"world\\\"}\"}}"
+   },
+   "sent": []
+  }
+ }
+}

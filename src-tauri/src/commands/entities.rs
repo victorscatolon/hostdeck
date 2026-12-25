@@ -11,6 +11,7 @@ fn editable(kind: &str) -> Result<EntityKind> {
     match EntityKind::parse(kind) {
         Some(k)
             if !k.is_note()
+                && !k.is_api()
                 && !matches!(k, K::Secret | K::KnownHost | K::SyncConfig | K::Setting) =>
         {
             Ok(k)

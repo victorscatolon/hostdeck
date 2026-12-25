@@ -2,6 +2,7 @@
 //!
 //! [`Store`] is cheap to clone. With the vault locked, everything that reads or writes data returns
 //! `VaultLocked`.
+mod api;
 mod backup;
 mod blobs;
 mod change;
@@ -12,11 +13,16 @@ mod entities;
 mod history;
 mod known_hosts;
 mod notes;
+mod observe;
 mod sync_config;
 mod sync_state;
 mod vault;
 mod writer;
 
+pub use api::{
+    API_HISTORY_BYTES, API_HISTORY_LIMIT, ApiRecord, ApiWrite, api_revision, is_local_secret,
+    local_secret_id,
+};
 pub use backup::{BackupReader, PlainRecord};
 pub use blobs::{BlobState, BlobWriter, NoteContent};
 pub use change::{Cell, Change, Lost, Seen, Tombstone};
@@ -34,6 +40,9 @@ use sqlx::{Row, SqlitePool};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use tokio::sync::broadcast;
+
+/// Start of the id of a secret that never syncs.
+const LOCAL_SECRET: &str = "local-";
 
 type TimeSource = Arc<dyn Fn() -> u64 + Send + Sync>;
 

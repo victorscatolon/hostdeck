@@ -27,6 +27,10 @@ terminalInput: boolean,
  */
 terminalNotifySeconds: number, 
 /**
+ * Keeps the requests sent by the API client, encrypted and only on this device.
+ */
+apiHistory: boolean, 
+/**
  * Opens the last tabs with the app.
  */
 restoreSession: boolean, verticalTabs: boolean, 
@@ -34,6 +38,10 @@ restoreSession: boolean, verticalTabs: boolean,
  * Brings the window to the front from any program. Empty turns it off.
  */
 globalShortcut: string, transferParallelism: number, lockAfterMinutes: number, clearClipboardSeconds: number, syncIntervalMinutes: number, externalEditor: string | null, queryPageSize: number, 
+/**
+ * CPU, memory and disk on the cards of the connected hosts.
+ */
+deckMetrics: boolean, 
 /**
  * Looks for a new version when the app opens and once a day.
  */

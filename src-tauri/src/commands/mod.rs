@@ -1,18 +1,20 @@
 //! Commands called by the UI. The contract is in `src/ipc/commands.ts`.
+mod api;
 mod credentials;
 mod db;
 mod entities;
 mod files;
 mod import;
 mod notes;
+mod observe;
 mod ssh;
 mod sync;
 mod terminal;
 mod vault;
 
 use crate::state::AppState;
-use hostdeck_core::Result;
 use hostdeck_core::db::JobProgress;
+use hostdeck_core::{Error, ErrorCode, Result};
 use tauri::ipc::{Channel, Invoke};
 use tauri::{State, Wry};
 use tokio::sync::mpsc;
@@ -62,10 +64,36 @@ fn progress(channel: Channel<JobProgress>) -> mpsc::Sender<JobProgress> {
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tokio::task::spawn_blocking(f)
         .await
-        .map_err(|e| hostdeck_core::Error::internal(format!("task failed: {e}")))?
+        .map_err(|e| Error::internal(format!("task failed: {e}")))?
+}
+
+/// The other windows show pages from outside: see `api_preview`.
+fn guarded<T>(
+    window: impl Fn(&T) -> &str,
+    refuse: impl Fn(T),
+    run: impl Fn(T) -> bool,
+) -> impl Fn(T) -> bool {
+    move |invoke| {
+        if window(&invoke) == "main" {
+            return run(invoke);
+        }
+        refuse(invoke);
+        true
+    }
 }
 
 pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
+    guarded(
+        |invoke: &Invoke<Wry>| invoke.message.webview_ref().label(),
+        |invoke| {
+            let error = Error::new(ErrorCode::PermissionDenied, "this window has no commands");
+            invoke.resolver.reject(error);
+        },
+        commands(),
+    )
+}
+
+fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         op_cancel,
         updates_enabled,
@@ -204,6 +232,77 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         notes::obsidian_preview,
         notes::obsidian_import,
         notes::notes_export,
+        api::api_collections,
+        api::api_collection_save,
+        api::api_collection_delete,
+        api::api_collection_duplicate,
+        api::api_tree,
+        api::api_folder_save,
+        api::api_request_get,
+        api::api_request_save,
+        api::api_draft_set,
+        api::api_items_move,
+        api::api_items_delete,
+        api::api_item_duplicate,
+        api::api_search,
+        api::api_examples,
+        api::api_example_save,
+        api::api_example_delete,
+        api::api_environments,
+        api::api_environment_save,
+        api::api_environment_delete,
+        api::api_local_get,
+        api::api_environment_select,
+        api::api_local_value_set,
+        api::api_variables,
+        api::api_scripts,
+        api::api_scripts_allow,
+        api::api_files_allow,
+        api::api_send,
+        api::api_response_text,
+        api::api_response_bytes,
+        api::api_response_save,
+        api::api_response_close,
+        api::api_preview_open,
+        api::api_certificate_trust,
+        api::api_oauth2_token,
+        api::api_stream_open,
+        api::api_stream_send,
+        api::api_stream_close,
+        api::api_grpc_services,
+        api::api_history,
+        api::api_history_get,
+        api::api_history_clear,
+        api::api_cookies,
+        api::api_cookie_set,
+        api::api_cookie_delete,
+        api::api_code_targets,
+        api::api_code,
+        api::api_parse_curl,
+        api::api_import_preview,
+        api::api_import,
+        api::api_export,
+        api::api_environment_export,
+        api::api_spec_compare,
+        api::api_spec_apply,
+        api::api_link_create,
+        api::api_link_open,
+        api::api_link_detach,
+        api::api_link_locate,
+        api::api_run,
+        api::api_run_report,
+        observe::observe_capabilities,
+        observe::observe_test,
+        observe::observe_query,
+        observe::observe_catalog,
+        observe::observe_catalog_draft,
+        observe::observe_error,
+        observe::observe_trace,
+        observe::observe_overview,
+        observe::observe_search,
+        observe::observe_host_summary,
+        observe::dashboard_export,
+        observe::dashboard_import,
         sync::sync_status,
         sync::sync_configure,
         sync::sync_join,
@@ -225,7 +324,27 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::collections::BTreeSet;
+
+    #[test]
+    fn only_the_main_window_has_commands() {
+        let (ran, refused) = (Cell::new(0), Cell::new(0));
+        let handle = super::guarded(
+            |window: &&str| window,
+            |_| refused.set(refused.get() + 1),
+            |_| {
+                ran.set(ran.get() + 1);
+                true
+            },
+        );
+        for window in ["api-preview-0", "main2", "Main", ""] {
+            assert!(handle(window));
+        }
+        assert_eq!((ran.get(), refused.get()), (0, 4));
+        assert!(handle("main"));
+        assert_eq!((ran.get(), refused.get()), (1, 4));
+    }
 
     /// Every command in the TypeScript contract exists here, and vice versa.
     #[test]

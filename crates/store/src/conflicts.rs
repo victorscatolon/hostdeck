@@ -226,6 +226,27 @@ fn display_name(record: Option<&Change>, id: &str) -> String {
 }
 
 impl Store {
+    /// An example is told apart by the request it belongs to; the names repeat.
+    async fn conflict_name(
+        &self,
+        kind: EntityKind,
+        record: Option<&Change>,
+        id: &str,
+    ) -> Result<String> {
+        let name = display_name(record, id);
+        if kind != EntityKind::ApiExample {
+            return Ok(name);
+        }
+        let Some(request) = record.and_then(|r| r.fields.get("requestId")?.value.as_str()) else {
+            return Ok(name);
+        };
+        let parent = self.read(EntityKind::ApiRequest.as_str(), request).await?;
+        Ok(match parent {
+            Some(parent) => format!("{} / {name}", display_name(Some(&parent), request)),
+            None => name,
+        })
+    }
+
     /// Open conflicts, from the most recent to the oldest. A `null` winner means the record was
     /// deleted; values of secrets are never returned.
     pub async fn conflicts(&self) -> Result<Vec<SyncConflict>> {
@@ -257,7 +278,9 @@ impl Store {
             out.push(SyncConflict {
                 id,
                 kind,
-                entity_name: display_name(record.as_ref(), &entity_id),
+                entity_name: self
+                    .conflict_name(kind, record.as_ref(), &entity_id)
+                    .await?,
                 entity_id,
                 field: std::mem::take(&mut saved.field),
                 losing_value: if secret {

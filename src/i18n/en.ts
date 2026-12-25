@@ -1,4 +1,6 @@
+import api from "./api/index.en";
 import notes from "./notes/index.en";
+import observe from "./observe/index.en";
 import type { Messages } from "./index";
 
 export default {
@@ -10,17 +12,19 @@ export default {
     name: "Name", optional: "optional", removeItem: "Remove {name}", retry: "Try again", save: "Save",
     selectAll: "Select all", tags: "Tags", unfavorite: "Remove from favorites",
   },
-  nav: { label: "Navigation", deck: "Deck", terminals: "Terminal", tunnels: "Tunnels", snippets: "Snippets", credentials: "Keys", identities: "Identities", sync: "Sync", settings: "Preferences" },
+  nav: { label: "Navigation", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Tunnels", snippets: "Snippets", dashboards: "Dashboards", credentials: "Keys", identities: "Identities", sync: "Sync", settings: "Preferences" },
   notes,
+  api,
+  observe,
   actions: {
     terminalSnippets: "Snippets in the terminal", terminalHistory: "Command history in the terminal",
-    palette: "Command palette", toggleSidebar: "Show or hide sidebar", focusSearch: "Search hosts and databases", openDeck: "Go to deck",
+    palette: "Command palette", toggleSidebar: "Show or hide sidebar", focusSearch: "Search hosts, databases and APIs", openDeck: "Go to deck",
     newHost: "New host", localTerminal: "New local terminal", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down",
     nextTab: "Next tab", previousTab: "Previous tab", paneLeft: "Focus pane on the left", paneRight: "Focus pane on the right", paneUp: "Focus pane above",
     paneDown: "Focus pane below", find: "Find in pane", toggleTransfers: "Show or hide transfers", openSettings: "Open preferences",
     terminals: "Go to Terminal", reopenTab: "Reopen closed tab", blockPrevious: "Previous command in the terminal", blockNext: "Next command in the terminal", copyOutput: "Copy the output of the command", bookmarkBlock: "Bookmark the command", toggleInput: "Input editor in the terminal", syncInput: "Type in every terminal of the tab",
     newNote: "New note", quickNote: "Search notes by name", dailyNote: "Today's daily note", noteGraph: "Notes graph", toggleNoteMode: "Switch note between editing and reading",
-    toggleInspector: "Show or hide note details", searchNotes: "Search the text of the notes",
+    toggleInspector: "Show or hide note details", searchNotes: "Search the text of the notes", newRequest: "New API request", openApis: "Open the APIs page",
     lock: "Lock vault", goTo: "Go to {name}",
   },
   colors: { none: "No color", slate: "Slate", blue: "Blue", cyan: "Cyan", green: "Green", olive: "Olive", pink: "Pink", indigo: "Indigo" },
@@ -41,7 +45,7 @@ export default {
     kitWarning: "Without the password and the kit, your data can't be recovered. Keep the kit away from this computer, on paper or in a password manager.",
     kitConfirm: "I stored the kit somewhere safe", kitSave: "Save to file", kitSaved: "Kit saved", kitCopied: "Kit copied", kitFileHeader: "Hostdeck recovery kit. Keep it away from this computer.", continue: "Continue",
   },
-  sidebar: { label: "Hosts and databases", search: "Search", hosts: "Hosts", databases: "Databases", nothing: "Nothing found.", resize: "Sidebar width" },
+  sidebar: { label: "Hosts, databases and APIs", search: "Search", hosts: "Hosts", databases: "Databases", apis: "APIs", nothing: "Nothing found.", resize: "Sidebar width" },
   deck: {
     terminal: "Terminal", files: "Files", database: "Database", addDatabase: "Database", favorites: "Favorites", clearFilters: "Clear filters", ungrouped: "No group",
     directDatabases: "Databases without a host", emptyTitle: "Your deck is empty", emptyBody: "Add a server once and open its terminal, files and databases from here.",
@@ -85,6 +89,7 @@ export default {
   },
   group: {
     scope: "For", newDb: "New database in this group", deleteBodyDb: "Its databases and subgroups move up one level. No database is deleted.",
+    newCollection: "New collection in this group", deleteBodyApi: "Its collections and subgroups move up one level. No collection is deleted.",
     new: "New group", edit: "Edit group", parent: "Inside", none: "No group", newHost: "New host in this group", newSub: "New subgroup",
     deleteTitle: "Delete group {name}?", deleteBody: "Its hosts and subgroups move up one level. No host is deleted.",
   },
@@ -155,8 +160,8 @@ export default {
   },
   tabs: { label: "Tabs", new: "New tab", close: "Close tab", closeNamed: "Close {name}", closeOthers: "Close other tabs", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down", resize: "Resize panes", done: "A command finished", failed: "A command failed" },
   palette: {
-    placeholder: "Search hosts, databases, keys, snippets and actions", nothing: "Nothing for “{text}”.",
-    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note" },
+    placeholder: "Search hosts, databases, APIs, keys, applications and actions", nothing: "Nothing for “{text}”.",
+    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note", collection: "API", request: "request", dashboard: "dashboard", application: "application", container: "container", unit: "service", resource: "resource" },
   },
   workspaces: {
     title: "Workspaces", body: "Keep the current set of tabs and panes to come back to later.", saveCurrent: "Save current tabs", namePlaceholder: "Workspace name", nothingOpen: "Open a terminal, files or a database to have something to save.",
@@ -275,9 +280,11 @@ export default {
   backup: { title: "Backup file", body: "A file encrypted with its own password, to store or take to another computer.", export: "Export backup", import: "Import backup", password: "Backup password", passwordHint: "The file can't be opened without it.", importHint: "The password set when exporting.", exported: "Backup exported", imported: "Backup imported" },
   settings: {
     terminalBlocks: "Separate the output of each command", terminalBlocksHint: "Shows how each one ended, how long it took and the current folder. Applies to new local terminals; your shell's files aren't changed.", terminalInput: "Input editor", terminalInputHint: "Write commands in a text editor at the bottom of the local terminals, with suggestions from the history.",
-    terminalNotify: "Tell when a command ends out of sight after, in seconds", profiles: "Shells and profiles", restoreSession: "Open the last tabs with the app", restoreSessionHint: "Hosts only connect when their tab is shown.", verticalTabs: "Tabs on the side",
+    terminalNotify: "Tell when a command ends out of sight after, in seconds", profiles: "Shells and profiles", restoreSession: "Open the last tabs with the app", restoreSessionHint: "Hosts only connect when their tab is shown.", verticalTabs: "Tabs on the side", deckMetrics: "CPU, memory and disk on the deck", deckMetricsHint: "Read every 30 seconds from hosts that are already connected, while the deck is on screen.",
     globalShortcut: "Show Hostdeck from any program", globalShortcutHint: "Pressing it again minimizes the window.", globalFailed: "Couldn't use {combo}", globalFailedBody: "Another program may be using it. Choose a different combination in the preferences.",
     terminalHistory: "Keep a history of commands", terminalHistoryHint: "Stays encrypted on this computer and never syncs. Passwords and commands starting with a space aren't kept.",
+    apis: "APIs", apiHistory: "Keep a history of API requests", apiHistoryHint: "Requests and responses stay encrypted on this computer and never sync. Tokens, cookies and secret variables are masked.",
+    apiHistoryClear: "Clear history", apiHistoryClearTitle: "Clear the history of every API?", apiHistoryCleared: "API history cleared",
     sections: "Sections", general: "General", terminal: "Terminal", files: "Files", databases: "Databases", security: "Security", shortcuts: "Shortcuts", about: "About", language: "Language", themeLabel: "Theme", theme: { system: "System", light: "Light", dark: "Dark" },
     terminalTheme: { hostdeck: "Follow the app", dark: "Dark", light: "Light", contrast: "High contrast" }, gpu: "GPU acceleration", gpuHint: "Draws the terminal with WebGL and falls back by itself if the graphics card fails.",
     font: "Font", fontHint: "JetBrains Mono ships with the app. Others must be installed.", fontSize: "Font size", scrollback: "Scrollback lines", parallel: "Simultaneous transfers", externalEditor: "External editor", externalEditorHint: "Leave empty to use the system's default program.",
@@ -308,6 +315,7 @@ export default {
     conflict: { title: "Another change got there first", action: "Refresh to see the current version and redo the change." },
     cancelled: { title: "Operation cancelled", action: "Nothing else will be done." },
     timeout: { title: "The server took too long", action: "Check the network and the server's load, then try again." },
+    rateLimited: { title: "The service asked to slow down", action: "Wait a little before trying again, or refresh less often." },
     network: { title: "Couldn't connect", action: "Check the address, port, VPN and firewall." },
     authFailed: { title: "The server refused the credentials", action: "Check the user, password or key in this entry." },
     hostKeyUnknown: { title: "The server's key wasn't accepted", action: "Connect again and check the fingerprint to trust it." },

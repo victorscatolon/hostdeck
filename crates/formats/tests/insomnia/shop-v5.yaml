@@ -1,0 +1,85 @@
+type: collection.insomnia.rest/5.0
+schema_version: "5.1"
+name: Shop
+meta: {id: wrk_1, description: "The shop"}
+headers:
+  - {name: X-All, value: "1"}
+authentication: {type: bearer, token: "{{ _.auth.token }}"}
+collection:
+  - name: Orders
+    meta: {id: fld_1, description: About orders}
+    environment: {page_size: 50}
+    headers:
+      - {name: X-Folder, value: "{{ _.tenant }}"}
+      - {name: X-All, value: folder}
+    authentication: {type: apikey, key: X-Key, value: "{{ _['api key'] }}", addTo: header}
+    scripts:
+      preRequest: insomnia.environment.set('a', '1');
+    children:
+      - name: List
+        meta: {id: req_1, description: Lists}
+        url: "{{ _.base_url }}/orders/:id/lines?fixed=1"
+        method: GET
+        parameters:
+          - {name: limit, value: "{{ _.page_size }}", description: How many}
+          - {name: old, value: x, disabled: true}
+        pathParameters: [{name: id, value: "7"}]
+        headers: [{name: x-folder, value: own}]
+        authentication: {type: none}
+        settings: {encodeUrl: false, followRedirects: "off", cookies: {send: false, store: false}}
+        scripts:
+          afterResponse: |-
+            insomnia.test('ok', () => insomnia.response.code === 200);
+          preRequest: const x = insomnia.vault.get('a');
+        examples:
+          - meta: {id: exp_1}
+            name: Found
+            request: {url: x, method: GET}
+            response: {statusCode: 200, statusMessage: OK, headers: [{name: Content-Type, value: application/json}], body: '{"a":1}'}
+      - name: Upload
+        meta: {id: req_2}
+        url: "{{ _.base_url }}/files"
+        method: POST
+        body:
+          mimeType: multipart/form-data
+          params:
+            - {name: f, type: file, fileName: "C:\\Users\\ana\\photo.png"}
+            - {name: n, value: "{% uuid 'v4' %}"}
+  - name: Login
+    meta: {id: req_3}
+    url: "{{ _.base_url }}/login"
+    method: POST
+    body:
+      mimeType: application/x-www-form-urlencoded
+      params: [{name: user, value: ana}, {name: token, value: "{% prompt 'Token', 'secret-default' %}", disabled: true}]
+    authentication: {type: oauth2, grantType: authorization_code, usePkce: true, accessTokenUrl: "https://id/t", authorizationUrl: "https://id/a", clientId: c, clientSecret: s, redirectUrl: "http://localhost/cb", scope: "a b"}
+  - name: Chat
+    meta: {id: ws-req_1}
+    url: wss://ws.example/chat
+    body: {value: '{"hi": 1}'}
+  - name: Say
+    meta: {id: greq_1}
+    url: grpcs://grpc.example:443
+    protoMethodName: /pkg.Greeter/SayHello
+    protoFileId: pf_1
+    metadata: [{name: trace, value: "1"}]
+    body: {text: '{"name": "x"}'}
+  - name: Live
+    meta: {id: socketio-req_1}
+    url: http://x
+environments:
+  name: Base Environment
+  data:
+    base_url: "https://{{ _.host }}"
+    host: shop.example
+    auth: {token: abc12345}
+    tags: [a, b]
+  subEnvironments:
+    - {name: Staging, color: "#ff0000", data: {host: staging.example, db: {port: 5432}}, confidentialKeys: [db]}
+    - name: Pairs
+      environmentType: kv
+      data: {}
+      kvPairData:
+        - {id: "1", name: host, value: kv.example, type: str}
+        - {id: "2", name: off, value: x, type: str, enabled: false}
+        - {id: "3", name: pin, value: "U2FsdGVk", type: secret}

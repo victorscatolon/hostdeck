@@ -1,0 +1,1 @@
+throw "only text";

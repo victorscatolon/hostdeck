@@ -1,5 +1,6 @@
 //! Persisted entities. Each becomes an encrypted JSON record; the sync merge is per top-level
 //! field. New fields need `#[serde(default)]`.
+use crate::observe::{Dashboard, ObserveSource, ServiceLink, Widget};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;
@@ -32,10 +33,24 @@ pub enum EntityKind {
     NoteFolder,
     Note,
     NoteFile,
+    /// The API client has its own commands (`crates/api`).
+    ApiCollection,
+    ApiFolder,
+    ApiRequest,
+    ApiExample,
+    ApiEnvironment,
+    ApiSpec,
+    /// Local: values, drafts and permissions of a collection on this computer.
+    ApiLocal,
+    /// Observability tool that is queried.
+    ObserveSource,
+    Dashboard,
+    Widget,
+    ServiceLink,
 }
 
 impl EntityKind {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 28] = [
         Self::Group,
         Self::Host,
         Self::Identity,
@@ -53,6 +68,17 @@ impl EntityKind {
         Self::NoteFolder,
         Self::Note,
         Self::NoteFile,
+        Self::ApiCollection,
+        Self::ApiFolder,
+        Self::ApiRequest,
+        Self::ApiExample,
+        Self::ApiEnvironment,
+        Self::ApiSpec,
+        Self::ApiLocal,
+        Self::ObserveSource,
+        Self::Dashboard,
+        Self::Widget,
+        Self::ServiceLink,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -74,6 +100,17 @@ impl EntityKind {
             Self::NoteFolder => "noteFolder",
             Self::Note => "note",
             Self::NoteFile => "noteFile",
+            Self::ApiCollection => "apiCollection",
+            Self::ApiFolder => "apiFolder",
+            Self::ApiRequest => "apiRequest",
+            Self::ApiExample => "apiExample",
+            Self::ApiEnvironment => "apiEnvironment",
+            Self::ApiSpec => "apiSpec",
+            Self::ApiLocal => "apiLocal",
+            Self::ObserveSource => "observeSource",
+            Self::Dashboard => "dashboard",
+            Self::Widget => "widget",
+            Self::ServiceLink => "serviceLink",
         }
     }
 
@@ -88,9 +125,22 @@ impl EntityKind {
         )
     }
 
+    pub fn is_api(self) -> bool {
+        matches!(
+            self,
+            Self::ApiCollection
+                | Self::ApiFolder
+                | Self::ApiRequest
+                | Self::ApiExample
+                | Self::ApiEnvironment
+                | Self::ApiSpec
+                | Self::ApiLocal
+        )
+    }
+
     pub fn syncs(self, include_secrets: bool) -> bool {
         match self {
-            Self::Workspace | Self::KnownHost | Self::SyncConfig => false,
+            Self::Workspace | Self::KnownHost | Self::SyncConfig | Self::ApiLocal => false,
             Self::Secret => include_secrets,
             _ => true,
         }
@@ -111,6 +161,10 @@ macro_rules! entity {
         }
     )*};
 }
+use crate::api::{
+    ApiCollection, ApiEnvironment, ApiExample, ApiFolder, ApiLocal, ApiRequest, ApiSpec,
+};
+
 entity!(
     Group,
     Host,
@@ -120,7 +174,18 @@ entity!(
     SavedQuery,
     Forward,
     Workspace,
-    Credential
+    Credential,
+    ApiCollection,
+    ApiFolder,
+    ApiRequest,
+    ApiExample,
+    ApiEnvironment,
+    ApiSpec,
+    ApiLocal,
+    ObserveSource,
+    Dashboard,
+    Widget,
+    ServiceLink
 );
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -146,7 +211,7 @@ pub struct Group {
     pub scope: GroupScope,
 }
 
-/// Hosts, databases and credentials have separate trees of groups. Those of the credentials are the
+/// Hosts, databases, credentials and API collections have separate trees of groups. Those of the credentials are the
 /// projects.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -156,6 +221,7 @@ pub enum GroupScope {
     Host,
     Database,
     Credential,
+    Api,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -530,6 +596,8 @@ pub struct Preferences {
     pub terminal_input: bool,
     /// Tells when a command that took longer than this ends out of sight. 0 turns it off.
     pub terminal_notify_seconds: u32,
+    /// Keeps the requests sent by the API client, encrypted and only on this device.
+    pub api_history: bool,
     /// Opens the last tabs with the app.
     pub restore_session: bool,
     pub vertical_tabs: bool,
@@ -541,6 +609,8 @@ pub struct Preferences {
     pub sync_interval_minutes: u32,
     pub external_editor: Option<String>,
     pub query_page_size: u32,
+    /// CPU, memory and disk on the cards of the connected hosts.
+    pub deck_metrics: bool,
     /// Looks for a new version when the app opens and once a day.
     pub check_updates: bool,
 }
@@ -561,6 +631,7 @@ impl Default for Preferences {
             terminal_blocks: true,
             terminal_input: false,
             terminal_notify_seconds: 30,
+            api_history: true,
             restore_session: false,
             vertical_tabs: false,
             global_shortcut: String::new(),
@@ -570,6 +641,7 @@ impl Default for Preferences {
             sync_interval_minutes: 5,
             external_editor: None,
             query_page_size: 500,
+            deck_metrics: true,
             check_updates: true,
         }
     }

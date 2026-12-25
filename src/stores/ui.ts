@@ -1,9 +1,12 @@
 import { defineStore } from "pinia";
 import { ref, shallowRef } from "vue";
 import { t } from "@/i18n";
+import type { ApiCollection } from "@/ipc/bindings/ApiCollection";
+import type { ApiFolder } from "@/ipc/bindings/ApiFolder";
 import type { AppError } from "@/ipc/bindings/AppError";
 import type { Credential } from "@/ipc/bindings/Credential";
 import type { Danger } from "@/ipc/bindings/Danger";
+import type { Dashboard } from "@/ipc/bindings/Dashboard";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import type { FileRef } from "@/ipc/bindings/FileRef";
 import type { Forward } from "@/ipc/bindings/Forward";
@@ -12,8 +15,10 @@ import type { Host } from "@/ipc/bindings/Host";
 import type { Identity } from "@/ipc/bindings/Identity";
 import type { ImportSource } from "@/ipc/bindings/ImportSource";
 import type { Notebook } from "@/ipc/bindings/Notebook";
+import type { ObserveSource } from "@/ipc/bindings/ObserveSource";
 import type { Snippet } from "@/ipc/bindings/Snippet";
 import type { TerminalProfile } from "@/ipc/bindings/TerminalProfile";
+import type { Widget } from "@/ipc/bindings/Widget";
 import { toAppError } from "@/lib/errors";
 
 /** Button in the notice, which is dismissed when used. */
@@ -81,6 +86,22 @@ export interface DialogMap {
   noteHistory: { noteId: string };
   entityNotes: { kind: "host" | "database"; entity: { id: string; name: string } };
   notebook: { value: Notebook };
+  apiCollection: { value: ApiCollection };
+  apiFolder: { value: ApiFolder };
+  /** `null` shows those available to every collection. */
+  apiEnvironments: { collectionId: string | null; environmentId?: string };
+  /** `collectionId` brings the requests into that collection. */
+  apiImport: { collectionId?: string; groupId?: string | null; paths?: string[]; text?: string };
+  apiExport: { collectionId: string };
+  apiSpec: { collectionId: string };
+  apiLink: { collectionId: string };
+  apiScripts: { collectionId: string; onAllowed?: () => void };
+  /** Without `value`, the tool is chosen first. */
+  observeSource: { value?: ObserveSource };
+  /** Without `dashboardId`, the dialog asks for the dashboard. */
+  observeWidget: { value: Widget; minutes?: number };
+  dashboardNew: Record<string, never>;
+  dashboardEdit: { value: Dashboard };
 }
 export type DialogName = keyof DialogMap;
 export interface OpenDialog<K extends DialogName = DialogName> {

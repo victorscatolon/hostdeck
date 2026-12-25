@@ -1,0 +1,1 @@
+pm.test("info", () => { pm.expect(pm.info.eventName).to.equal("test"); pm.expect(pm.info.iteration).to.equal(0); pm.expect(pm.info.iterationCount).to.equal(1); pm.expect(pm.info.requestName).to.equal("main"); });

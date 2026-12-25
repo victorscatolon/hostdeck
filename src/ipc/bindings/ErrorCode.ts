@@ -3,4 +3,4 @@
 /**
  * Stable code: the UI translates it and suggests the action based on it.
  */
-export type ErrorCode = "vaultLocked" | "vaultExists" | "vaultMissing" | "wrongPassword" | "corrupted" | "notFound" | "invalidInput" | "conflict" | "cancelled" | "timeout" | "network" | "authFailed" | "hostKeyUnknown" | "hostKeyChanged" | "permissionDenied" | "alreadyExists" | "remoteChanged" | "readOnly" | "confirmationRequired" | "database" | "unsupported" | "newerFormat" | "io" | "internal";
+export type ErrorCode = "vaultLocked" | "vaultExists" | "vaultMissing" | "wrongPassword" | "corrupted" | "notFound" | "invalidInput" | "conflict" | "cancelled" | "timeout" | "rateLimited" | "network" | "authFailed" | "hostKeyUnknown" | "hostKeyChanged" | "permissionDenied" | "alreadyExists" | "remoteChanged" | "readOnly" | "confirmationRequired" | "database" | "unsupported" | "newerFormat" | "io" | "internal";

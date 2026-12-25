@@ -14,11 +14,17 @@ const KINDS: readonly EditableKind[] = [
   "forward",
   "workspace",
   "credential",
+  "observeSource",
+  "dashboard",
+  "widget",
+  "serviceLink",
 ];
 type Lists = { [K in EditableKind]: EntityMap[K][] };
 
-const byName = (a: { name: string }, b: { name: string }) =>
-  a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+/** Widgets have a title instead of a name. */
+const nameOf = (x: { name: string } | { title: string }) => ("name" in x ? x.name : x.title);
+const byName = (a: Parameters<typeof nameOf>[0], b: Parameters<typeof nameOf>[0]) =>
+  nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: "base" });
 
 export const useEntities = defineStore("entities", () => {
   const lists = shallowReactive<Lists>({
@@ -31,6 +37,10 @@ export const useEntities = defineStore("entities", () => {
     forward: [],
     workspace: [],
     credential: [],
+    observeSource: [],
+    dashboard: [],
+    widget: [],
+    serviceLink: [],
   });
   const loaded = ref(false);
 
@@ -59,6 +69,8 @@ export const useEntities = defineStore("entities", () => {
   const hostById = computed(() => new Map(lists.host.map((h) => [h.id, h])));
   const dbById = computed(() => new Map(lists.dbConnection.map((d) => [d.id, d])));
   const credentialById = computed(() => new Map(lists.credential.map((c) => [c.id, c])));
+  const sourceById = computed(() => new Map(lists.observeSource.map((s) => [s.id, s])));
+  const dashboardById = computed(() => new Map(lists.dashboard.map((d) => [d.id, d])));
   const identityById = computed(() => new Map(lists.identity.map((i) => [i.id, i])));
   const dbsByHost = computed(() => {
     const map = new Map<string, EntityMap["dbConnection"][]>();
@@ -90,6 +102,8 @@ export const useEntities = defineStore("entities", () => {
     hostById,
     dbById,
     credentialById,
+    sourceById,
+    dashboardById,
     identityById,
     dbsByHost,
     allTags,

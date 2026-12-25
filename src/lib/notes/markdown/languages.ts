@@ -32,6 +32,8 @@ export function codeLanguage(info: string): LanguageDescription | null {
 }
 
 export const isShell = (info: string) => ["bash", "sh", "shell", "zsh"].includes(fenceLanguage(info));
+/** A request, as in `.http` files. */
+export const isHttp = (info: string) => ["http", "rest"].includes(fenceLanguage(info));
 export const isSql = (info: string) => {
   const word = fenceLanguage(info);
   return word === "sql" || ALIASES[word] === "sql";

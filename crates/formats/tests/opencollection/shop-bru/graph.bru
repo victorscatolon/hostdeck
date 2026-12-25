@@ -1,0 +1,24 @@
+meta {
+  name: Graph
+  type: graphql
+  seq: 2
+}
+
+post {
+  url: https://shop.example/graphql
+  body: graphql
+  auth: wsse
+}
+
+auth:wsse {
+  username: ana
+  password: secret-2
+}
+
+body:graphql {
+  { one { id } }
+}
+
+body:graphql:vars {
+  {"a": 1}
+}

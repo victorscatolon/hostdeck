@@ -1,4 +1,5 @@
 //! Models, errors and contracts shared by the core. No UI or platform dependency.
+pub mod api;
 pub mod db;
 pub mod error;
 pub mod files;
@@ -6,6 +7,7 @@ pub mod hlc;
 pub mod import;
 pub mod model;
 pub mod notes;
+pub mod observe;
 pub mod secret;
 pub mod ssh;
 pub mod sync;
