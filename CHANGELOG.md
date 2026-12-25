@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
+The sidebar in the order you want, and environments and connection strings from other programs.
+
 ### Added
 
 - **Order by hand:** hosts, databases, remote connections, APIs and groups can be dragged in the sidebar, into a group or to
@@ -139,7 +143,8 @@ The first published version.
 - Destructive database commands ask for a typed confirmation, and connections can be read-only.
 - Copied secrets are cleared from the clipboard.
 
-[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.3.0...develop
+[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.4.0...develop
+[0.4.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.4.0
 [0.3.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.3.0
 [0.2.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.2.0
 [0.1.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.1.0
