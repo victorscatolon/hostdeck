@@ -39,6 +39,10 @@ const DIALOGS: Record<DialogName, Component> = {
   noteHistory: defineAsyncComponent(() => import("@/dialogs/notes/HistoryDialog.vue")),
   entityNotes: defineAsyncComponent(() => import("@/dialogs/notes/EntityNotesDialog.vue")),
   notebook: defineAsyncComponent(() => import("@/dialogs/notes/NotebookDialog.vue")),
+  observeSource: defineAsyncComponent(() => import("@/dialogs/observe/SourceDialog.vue")),
+  observeWidget: defineAsyncComponent(() => import("@/dialogs/observe/WidgetDialog.vue")),
+  dashboardNew: defineAsyncComponent(() => import("@/dialogs/observe/NewDashboardDialog.vue")),
+  dashboardEdit: defineAsyncComponent(() => import("@/dialogs/observe/DashboardDialog.vue")),
 };
 </script>
 <template>

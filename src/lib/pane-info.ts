@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Database, FileText, Folder, KeyRound, KeySquare, LayoutGrid, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
+import { ArrowLeftRight, Activity, ChartLine, LayoutDashboard, Database, FileText, Folder, KeyRound, KeySquare, LayoutGrid, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { t } from "@/i18n";
 import type { Environment } from "@/ipc/bindings/Environment";
@@ -8,6 +8,7 @@ import { useNotes } from "@/stores/notes";
 import { useTerminals } from "@/stores/terminals";
 import { hostAddress } from "./host";
 import type { PaneSpec } from "./layout";
+import { sourceEnv, sourceHost, sourceTitle } from "./observe/sources";
 import { baseName } from "./paths";
 
 export interface PaneInfo {
@@ -22,7 +23,7 @@ export const sideName = (side: FileSide) =>
   side.type === "local" ? t("files.local") : (useEntities().hostById.get(side.hostId)?.name ?? t("host.missing"));
 
 const NOTE_ICONS = { markdown: NotebookText, canvas: Shapes, base: Table2 };
-const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, tunnels: Network, snippets: ScrollText, credentials: KeySquare, identities: KeyRound, sync: RefreshCw, settings: Settings };
+const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, tunnels: Network, snippets: ScrollText, dashboards: LayoutDashboard, credentials: KeySquare, identities: KeyRound, sync: RefreshCw, settings: Settings };
 
 /** With the id of the pane, a local terminal shows the folder it is in. */
 export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
@@ -73,6 +74,12 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
       const file = useNotes().fileById.get(pane.fileId);
       return { ...base, icon: Paperclip, title: file?.name ?? t("notes.shell.missing") };
     }
+    case "dashboard":
+      return { ...base, icon: LayoutDashboard, title: entities.dashboardById.get(pane.dashboardId)?.name ?? t("observe.dashboard.missing") };
+    case "explore":
+      return { ...base, icon: ChartLine, title: t("observe.explore.title"), subtitle: pane.source ? sourceTitle(pane.source) : "", env: sourceEnv(pane.source), hostId: sourceHost(pane.source) };
+    case "service":
+      return { ...base, icon: Activity, title: pane.name, subtitle: sourceTitle(pane.source), env: pane.environment === "production" ? "production" : sourceEnv(pane.source), hostId: sourceHost(pane.source) };
     case "database": {
       const db = entities.dbById.get(pane.connectionId);
       const host = db?.hostId ? entities.hostById.get(db.hostId) : undefined;

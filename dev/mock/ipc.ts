@@ -31,6 +31,7 @@ import { fillSnippet } from "@/lib/snippet";
 import { ABSENT_SECRETS, entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
 import { childrenOf, resultOf, statementAt, statementsOf, VERSIONS } from "./engines";
 import { notesMock } from "./notes";
+import { observeMock } from "./observe";
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/only-throw-error, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/restrict-plus-operands, no-control-regex, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
 type Args = Record<string, any>;
@@ -223,6 +224,7 @@ export function install() {
     }
   };
   const notes = notesMock({ emit, fail, job, cancelled: (opId) => cancelled.has(opId), locked: () => vault.state === "locked" });
+  const observe = observeMock({ fail, connected: (hostId) => connections.get(hostId)?.state.state === "connected", connect, entities: () => db });
   const save = (kind: EditableKind, value: any) => {
     // As JSON, like the real IPC: forms send reactive objects, which cannot be cloned.
     const saved = { ...JSON.parse(JSON.stringify(value)), id: value.id || ids() };
@@ -653,7 +655,7 @@ export function install() {
     unregisterCallback: (id: number) => callbacks.delete(id),
     invoke: async (cmd: string, args: Args = {}, options?: { headers?: Record<string, string> }) => {
       calls.push({ cmd, args });
-      const run = commands[cmd];
+      const run = commands[cmd] ?? observe[cmd];
       const note = notes.run(cmd, args, options?.headers);
       if (note) return (await note).value;
       if (!run) return fail("unsupported", `mock: ${cmd}`);
