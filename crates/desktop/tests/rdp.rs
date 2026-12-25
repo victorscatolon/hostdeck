@@ -529,10 +529,23 @@ async fn xrdp_session_with_keyboard_mouse_clipboard_and_resize() {
     }])
     .await;
     view.typed("\ncolor\n").await;
-    view.until("red and the text it copies", |v| {
-        v.is(790, 590, RED) && v.copied == ["from the server"]
-    })
-    .await;
+    view.until("red", |v| v.is(790, 590, RED)).await;
+    // In the first moments of a new session of xrdp, what is copied may not be announced: its clipboard
+    // program starts together with the desktop.
+    for _ in 0..5 {
+        let copied = view.until("the text", |v| {
+            v.copied.iter().any(|t| t == "from the server")
+        });
+        if tokio::time::timeout(Duration::from_secs(2), copied)
+            .await
+            .is_ok()
+        {
+            break;
+        }
+        view.typed("color\n").await;
+    }
+    assert!(!view.copied.is_empty(), "the copied text never arrived");
+    assert!(view.copied.iter().all(|t| t == "from the server"));
 
     view.session.set_clipboard("abc-def".into()).await.unwrap();
     // The X server only learns about it when the message arrives.
