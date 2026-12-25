@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
+Containers, remote desktops, and Telnet and serial terminals.
+
+Not tried yet on real equipment: RDP to a Windows computer, VNC to macOS, serial devices, X11 with VcXsrv or XQuartz, Docker
+Desktop, Podman Machine, Colima, OrbStack and Rancher Desktop. Reports are welcome in the issues.
+
 ### Added
 
 - **Containers:** a page for Docker and Podman, on this computer, in WSL and on the hosts. Containers grouped by Compose project,
@@ -16,6 +23,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **X11:** graphical programs of a host can open windows on this computer. It is an option of each host, off by default, and needs an
   X server such as VcXsrv or XQuartz.
 - **Telnet and serial terminals:** for network equipment and boards. Telnet can go through an SSH host.
+- **Notes:** the font and the size of the text can be chosen in the preferences. In an open note, Ctrl+= and Ctrl+- (or the
+  buttons at the top) change the size, and Ctrl+0 brings it back.
+
+### Changed
+
+- **Import:** a single "Import" button. Where the data comes from is chosen inside, and it is possible to go back and choose
+  another source.
+- **Navigation:** the side menu is grouped: what connects and is watched, what is kept to be reused and, at the bottom, sync and
+  preferences. Keys and identities no longer have nearly equal icons.
+- **Pages:** every page has the same layout, with the actions always at the top right, and empty pages show what to do in the
+  middle. The preferences mark the section on screen.
+
+### Fixed
+
+- Dialogs dim what is behind them.
 
 ### Security
 
@@ -43,21 +65,6 @@ An API client and observability dashboards.
   server are reached through its SSH connection. Templates, variables, and export without tokens.
 - **Explore:** from an error to its stack trace, its trace, its logs and the server. The command palette also finds applications,
   dashboards and containers by name, and the cards of connected hosts show CPU, memory and disk.
-- **Notes:** the font and the size of the text can be chosen in the preferences. In an open note, Ctrl+= and Ctrl+- (or the
-  buttons at the top) change the size, and Ctrl+0 brings it back.
-
-### Changed
-
-- **Import:** a single "Import" button. Where the data comes from is chosen inside, and it is possible to go back and choose
-  another source.
-- **Navigation:** the side menu is grouped: what connects and is watched, what is kept to be reused and, at the bottom, sync and
-  preferences. Keys and identities no longer have nearly equal icons.
-- **Pages:** every page has the same layout, with the actions always at the top right, and empty pages show what to do in the
-  middle. The preferences mark the section on screen.
-
-### Fixed
-
-- Dialogs dim what is behind them.
 
 ## [0.1.0] - 2026-12-24
 
@@ -111,6 +118,7 @@ The first published version.
 - Destructive database commands ask for a typed confirmation, and connections can be read-only.
 - Copied secrets are cleared from the clipboard.
 
-[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.2.0...develop
+[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.3.0...develop
+[0.3.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.3.0
 [0.2.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.2.0
 [0.1.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.1.0
