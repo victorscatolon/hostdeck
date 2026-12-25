@@ -156,5 +156,31 @@ pub struct Outcome {
     pub failure: Option<ApiFailure>,
 }
 
+mod address;
+mod auth;
+pub mod body;
+mod conn;
 mod cookies;
+mod date;
+mod decode;
+mod dial;
+mod engine;
+#[cfg(test)]
+mod hostile;
+mod mask;
+pub mod oauth2;
+mod payload;
+mod pem;
+pub mod sse;
+pub mod stream;
+mod tls;
+mod wire;
 pub use cookies::CookieJar;
+pub use engine::Engine;
+
+/// Milliseconds since 1970.
+pub(crate) fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
