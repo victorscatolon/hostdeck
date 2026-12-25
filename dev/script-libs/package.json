@@ -13,7 +13,7 @@
     "chai": "4.5.0",
     "chai-postman": "2.0.1",
     "cheerio": "0.22.0",
-    "crypto-js": "4.1.1",
+    "crypto-js": "4.2.0",
     "csv-parse": "1.2.4",
     "events": "3.3.0",
     "handlebars": "4.7.8",
