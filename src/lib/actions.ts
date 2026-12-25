@@ -3,6 +3,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Columns2,
+  Container,
   Copy,
   Database,
   Folder,
@@ -24,12 +25,15 @@ import type { SnippetCall } from "@/ipc/bindings/SnippetCall";
 import { sshDisconnect } from "@/ipc/commands";
 import type { MenuItem } from "@/components/ui/types";
 import { useApi } from "@/stores/api";
+import { useContainers } from "@/stores/containers";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
 import { useTabs } from "@/stores/tabs";
 import { useTerminals } from "@/stores/terminals";
 import { useUi } from "@/stores/ui";
 import { hostRequestItem } from "./api/collections/actions";
+import { openContainers } from "./containers/actions";
+import { engineOfHost, terminalHostId } from "./containers/engine";
 import { newDb, newHost } from "./defaults";
 import { ENGINES } from "./engines";
 import { isSsh } from "./host";
@@ -98,7 +102,7 @@ export async function snippetInput(s: Snippet): Promise<{ text: string } | { cal
 const usesHost = (pane: PaneSpec, id: string) => {
   const refs = pane.kind === "files" ? [pane.left, pane.right] : pane.kind === "editor" ? [pane.file] : [];
   return (
-    (pane.kind === "terminal" && pane.source.type === "ssh" && pane.source.hostId === id) ||
+    (pane.kind === "terminal" && terminalHostId(pane.source) === id) ||
     refs.some((r) => r.side.type === "remote" && r.side.hostId === id)
   );
 };
@@ -185,6 +189,7 @@ export function hostMenu(host: Host): MenuItem[] {
   const dbs = useEntities().dbsByHost.get(host.id) ?? [];
   const connected = useConnections().stateOf(host.id) !== "disconnected";
   const ssh = isSsh(host);
+  const engine = engineOfHost(useContainers().engines, host.id);
   return [
     ...(ssh
       ? [
@@ -193,6 +198,7 @@ export function hostMenu(host: Host): MenuItem[] {
         ]
       : []),
     { label: t("host.files"), icon: Folder, run: () => openFiles(host.id) },
+    ...(engine ? [{ label: t("nav.containers"), icon: Container, run: () => openContainers(engine.source) }] : []),
     ...dbs.map((d) => ({ label: d.name, icon: Database, run: () => openDatabase(d.id) })),
     ...(ssh ? [{ label: t("host.addDatabase"), icon: Plus, run: () => newDbForHost(host) }, hostRequestItem(host)] : []),
     { label: t("notes.shell.title"), icon: NotebookText, run: () => ui.open("entityNotes", { kind: "host", entity: host }) },

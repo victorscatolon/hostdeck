@@ -12,6 +12,7 @@ import { forgetNotes } from "./lib/notes/lock";
 import { followSession, restoreSession, saveSession } from "./lib/session-restore";
 import { guardClose } from "./lib/window";
 import { useApi } from "./stores/api";
+import { useContainers } from "./stores/containers";
 import { useConnections } from "./stores/connections";
 import { useEntities } from "./stores/entities";
 import { useForwards } from "./stores/forwards";
@@ -56,6 +57,7 @@ async function start() {
     await restoreSession().catch(ui.fail);
     followSession();
   }
+  void useContainers().start();
   void useTerminals().loadShells().catch(() => undefined);
   // After the preferences, which may turn the check off.
   void useUpdates().start().catch(ui.fail);
@@ -82,6 +84,8 @@ const block = (e: Event) => {
   // The WebView's native menu (reload, inspect) is not part of the app.
   if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) e.preventDefault();
 };
+/** Docker may have been installed or started in the meantime. */
+const lookForEngines = () => vault.ready && void useContainers().refresh().catch(() => undefined);
 const noDrop = (e: DragEvent) => e.preventDefault();
 
 onMounted(async () => {
@@ -90,6 +94,7 @@ onMounted(async () => {
   addEventListener("contextmenu", block);
   addEventListener("dragover", noDrop);
   addEventListener("drop", noDrop);
+  addEventListener("focus", lookForEngines);
   off = await bindCoreEvents();
   await guardClose(async () => {
     if (!(await mayLeaveApp())) return false;
@@ -106,6 +111,7 @@ onBeforeUnmount(() => {
   removeEventListener("contextmenu", block);
   removeEventListener("dragover", noDrop);
   removeEventListener("drop", noDrop);
+  removeEventListener("focus", lookForEngines);
 });
 </script>
 <template>

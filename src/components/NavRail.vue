@@ -3,7 +3,7 @@ import { NotebookText, PanelLeft, Search } from "@lucide/vue";
 import { computed } from "vue";
 import { displayCombo } from "@/lib/combo";
 import { leaves } from "@/lib/layout";
-import { NAV_GROUPS, NAV_SYSTEM } from "@/lib/nav";
+import { NAV_GROUPS, NAV_SYSTEM, pageAvailable } from "@/lib/nav";
 import { ICONS } from "@/lib/pane-info";
 import { useKeymap } from "@/stores/keymap";
 import { useTabs } from "@/stores/tabs";
@@ -21,7 +21,7 @@ const notesOpen = computed(() => ui.sidebarMode === "notes" && ui.sidebarOpen);
     <IconButton class="size-8!" :icon="Search" :size="17" :label="$t('actions.palette')" :combo="displayCombo(keymap.combos.palette)" @click="ui.togglePalette()" />
     <template v-for="(group, i) in NAV_GROUPS" :key="i">
       <div class="my-1 h-px w-5 shrink-0 bg-line" />
-      <template v-for="kind in group" :key="kind">
+      <template v-for="kind in group.filter(pageAvailable)" :key="kind">
         <IconButton v-if="kind === 'notes'" class="size-8!" :icon="NotebookText" :size="17" :label="$t('notes.shell.title')" :on="notesOpen" :aria-pressed="notesOpen" @click="ui.showSidebar(notesOpen ? 'hosts' : 'notes')" />
         <IconButton v-else class="size-8!" :icon="ICONS[kind]" :size="17" :label="$t(`nav.${kind}`)" :on="current.includes(kind)" :aria-current="current.includes(kind) ? 'page' : undefined" @click="tabs.openSingleton(kind)" />
       </template>
