@@ -659,6 +659,7 @@ export const opCancel = (opId: string) => invoke<void>("op_cancel", { opId });
 export const updatesEnabled = () => invoke<boolean>("updates_enabled");
 /** Closes the core when the installer is going to end the process. True if it closed: only a restart is left. */
 export const updatePrepare = () => invoke<boolean>("update_prepare");
+export const updateRestart = () => invoke<void>("update_restart");
 
 // Observability. Those with `opId` are cancelled with `opCancel`.
 export const observeCapabilities = () => invoke<AllCapabilities>("observe_capabilities");

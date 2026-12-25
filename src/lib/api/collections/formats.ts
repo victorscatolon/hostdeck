@@ -19,6 +19,10 @@ export const FORMAT_NAMES: Record<ApiFormat, string> = {
   openCollection: "OpenCollection",
   bruno: "Bruno",
   httpFile: ".http",
+  hoppscotch: "Hoppscotch",
+  thunderClient: "Thunder Client",
+  httpEnvironment: "http-client.env.json",
+  dotenv: ".env",
 };
 export interface ExportFormat {
   format: ApiFormat;
@@ -33,7 +37,7 @@ export const EXPORT_FORMATS: ExportFormat[] = [
   { format: "httpFile", extension: "http" },
   { format: "har", extension: "har" },
 ];
-export const IMPORT_EXTENSIONS = ["json", "yaml", "yml", "har", "bru", "http", "rest", "txt"];
+export const IMPORT_EXTENSIONS = ["json", "yaml", "yml", "har", "bru", "http", "rest", "txt", "env"];
 
 /** What was pasted or typed: an address alone is read from there; the rest is the content itself. */
 export function sourceOf(text: string): ApiImportSource | null {

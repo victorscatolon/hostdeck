@@ -53,7 +53,7 @@ export default {
     environments: "{n} ambiente | {n} ambientes", scripts: "{n} script | {n} scripts", secrets: "{n} segredo | {n} segredos",
   },
   import: {
-    title: "Importar APIs", body: "Nada é salvo até você conferir o que foi encontrado.", source: "De onde vem", from: { files: "Arquivos", text: "Texto ou endereço" },
+    title: "Importar APIs", environments: "Importar ambientes", environmentPlaceholder: "Cole o JSON exportado ou as linhas de um arquivo .env", body: "Nada é salvo até você conferir o que foi encontrado.", source: "De onde vem", from: { files: "Arquivos", text: "Texto ou endereço" },
     pickFiles: "Escolher arquivos", pickFolder: "Escolher pasta", dropHint: "ou solte aqui", formats: "Lê {list}.", fileTypes: "Arquivos de API", allFiles: "Todos os arquivos",
     textPlaceholder: "Cole um comando cURL, JSON ou YAML, ou o endereço de uma especificação", download: "Baixar", read: "Ler", urlHint: "O endereço é aberto a partir deste computador.", reading: "Lendo",
     nothing: "Nada para importar foi encontrado", nothingBody: "O conteúdo não está em um formato que o Hostdeck conhece.",

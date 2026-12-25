@@ -11,7 +11,7 @@ let handlers: Record<string, () => unknown> = {};
 const count = (cmd: string) => calls.filter((c) => c === cmd).length;
 const CHECK = "plugin:updater|check";
 const INSTALL = "plugin:updater|install";
-const RESTART = "plugin:process|restart";
+const RESTART = "update_restart";
 
 beforeEach(() => {
   vi.useFakeTimers();

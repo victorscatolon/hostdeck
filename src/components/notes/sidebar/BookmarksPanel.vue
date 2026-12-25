@@ -9,6 +9,7 @@ import UiEmpty from "@/components/ui/UiEmpty.vue";
 import type { NoteBookmark } from "@/ipc/bindings/NoteBookmark";
 import type { Notebook } from "@/ipc/bindings/Notebook";
 import { folderPath, openNote, revealInTree, searchNotes } from "@/lib/notes/actions";
+import { vTip } from "@/lib/tooltip";
 import { useNotes } from "@/stores/notes";
 import { useUi } from "@/stores/ui";
 
@@ -98,10 +99,10 @@ const noteDrag = () => {
         <UiContextMenu :items="menuFor(i)">
           <div class="group/mark flex h-[26px] items-center rounded-sm hover:bg-hover" :class="dragged === i && 'opacity-60'" @pointerdown="startDrag($event, i)">
             <button
+              v-tip="{ text: x.label, side: 'right' }"
               type="button"
               class="flex h-full min-w-0 flex-1 items-center gap-1.5 px-1.5 text-left focus-visible:-outline-offset-2"
               :class="!x.found && 'text-faint'"
-              :title="x.label"
               :disabled="!x.found"
               @click="onClick($event, x.b)"
               @keydown.alt.up.prevent="shift(i, i - 1)"

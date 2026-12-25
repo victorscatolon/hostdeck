@@ -48,7 +48,7 @@ export default {
     kitWarning: "Sem a senha e sem o kit, os dados não podem ser recuperados. Guarde o kit fora deste computador, em papel ou em um gerenciador de senhas.",
     kitConfirm: "Guardei o kit em um lugar seguro", kitSave: "Salvar em arquivo", kitSaved: "Kit salvo", kitCopied: "Kit copiado", kitFileHeader: "Kit de recuperação do Hostdeck. Guarde fora deste computador.", continue: "Continuar",
   },
-  sidebar: { label: "Hosts, bancos e APIs", search: "Buscar", hosts: "Hosts", databases: "Bancos", apis: "APIs", nothing: "Nada encontrado.", resize: "Largura da barra lateral" },
+  sidebar: { label: "Hosts, bancos e APIs", search: "Buscar", hosts: "Hosts", databases: "Bancos", apis: "APIs", nothing: "Nada encontrado.", resize: "Largura da barra lateral", sortByName: "Ordenar por nome" },
   deck: {
     terminal: "Terminal", files: "Arquivos", database: "Banco", addDatabase: "Banco", favorites: "Favoritos", clearFilters: "Limpar filtros", ungrouped: "Sem grupo",
     directDatabases: "Bancos sem host", emptyTitle: "Seu deck está vazio", emptyBody: "Cadastre um servidor uma vez e abra terminal, arquivos e bancos a partir dele.",
@@ -125,7 +125,7 @@ export default {
     parts: { attachments: "anexos", passkeys: "chaves de acesso", passwordHistory: "histórico de senhas", linkedItems: "ligações com outros itens", document: "documentos", unclosedQuotes: "um valor com aspas não fechadas", notUtf8: "um valor que não é UTF-8" },
     from: "Escolha de onde vêm os dados.", area: { hosts: "Hosts", databases: "Bancos", apis: "APIs", dashboards: "Painéis", notes: "Notas", credentials: "Chaves" },
     sshConfig: { name: "SSH config", hint: "Hosts do ~/.ssh/config ou de um arquivo parecido" },
-    apiFiles: { name: "Arquivos de API", hint: "Postman, OpenAPI, Swagger, Insomnia, Bruno, HAR, cURL e outros" },
+    apiFiles: { name: "Arquivos de API", hint: "Postman, OpenAPI, Swagger, Insomnia, Bruno, HAR, cURL, ambientes e outros" },
     dashboardFile: { name: "Painel do Hostdeck", hint: "Um arquivo .json exportado de outro Hostdeck" },
     obsidian: { name: "Obsidian", hint: "Um cofre, ou qualquer pasta com notas em Markdown" },
     winscp: { name: "WinSCP", hint: "Sessões, túneis e senhas", body: "Traz as sessões SFTP, SCP, FTP e FTPS com pastas, túneis e senhas salvas, que vão direto para o cofre. As pastas iniciais de cada sessão não vêm.", missing: "Escolha um WinSCP.ini. Para gerar um, abra o WinSCP e use Ferramentas, Exportar/Fazer backup da configuração." },
@@ -213,7 +213,7 @@ export default {
   runSql: { text: "Comandos a executar", menu: "Executar em um banco", title: "Executar {name}", body: "Escolha onde executar. Comandos perigosos ainda pedem confirmação.", open: "Só abrir", run: "Abrir e executar" },
   db: {
     new: "Novo banco", edit: "Editar banco", driverLabel: "Tipo", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite", sqlserver: "SQL Server", oracle: "Oracle", clickhouse: "ClickHouse", mongodb: "MongoDB", redis: "Redis" }, file: "Arquivo do banco", connectBy: "Conectar por", direct: "Conexão direta", tunnelHint: "O endereço abaixo é visto a partir do servidor. O túnel abre sozinho.",
-    database: "Banco inicial", service: "Nome do serviço", number: "Número do banco", numberInvalid: "Use um número, como 0", mongoHint: "Também aceita endereços mongodb:// e mongodb+srv://.", tlsLabel: "TLS", tls: { disabled: "Desligado", preferred: "Preferir", required: "Exigir, sem validar o certificado", verifyCa: "Exigir e validar a autoridade", verifyFull: "Exigir e validar autoridade e nome" },
+    database: "Banco inicial", service: "Nome do serviço", number: "Número do banco", numberInvalid: "Use um número, como 0", mongo: { by: "Como conectar", uri: "Connection string", server: "Servidor e porta", hint: "Cole como o Atlas ou o Compass fornece. O usuário e a senha vão para os campos abaixo, e a senha fica no cofre.", invalid: "Comece com mongodb:// ou mongodb+srv://, seguido do servidor.", tlsHint: "A connection string já pode ligar o TLS." }, tlsLabel: "TLS", tls: { disabled: "Desligado", preferred: "Preferir", required: "Exigir, sem validar o certificado", verifyCa: "Exigir e validar a autoridade", verifyFull: "Exigir e validar autoridade e nome" },
     caCert: "Certificado da autoridade", caCertHint: "Vazio usa as autoridades do sistema.", readOnly: "Somente leitura", readOnlyHint: "Bloqueia alterações no app e também na sessão do banco, quando houver suporte.", readOnlyShort: "Somente leitura",
     test: "Testar conexão", testOk: "Conexão feita.", open: "Abrir banco", openBeside: "Abrir ao lado", opening: "Abrindo {name}", openingVia: "Abrindo {name} por {host}", via: "por {host}",
     missing: "Banco excluído", missingBody: "Este cadastro não existe mais. Feche o painel.", none: "Nenhum banco cadastrado", noneBody: "Cadastre um banco no deck para executar o arquivo.", deleteTitle: "Excluir {name}?", deleteBody: "Só o cadastro é excluído. O banco no servidor não muda.",
@@ -347,7 +347,7 @@ export default {
   field: {
     name: "nome", address: "endereço", port: "porta", groupId: "grupo", parentId: "grupo pai", tags: "tags", color: "cor", favorite: "favorito", environment: "ambiente", identityId: "identidade", username: "usuário", auth: "autenticação", jumpHostIds: "hosts de salto", keepaliveSecs: "keepalive", autoReconnect: "reconexão", startupCommand: "comando inicial",
     notes: "anotações", driver: "tipo", hostId: "host", database: "banco inicial", tls: "TLS", readOnly: "somente leitura", body: "comando", description: "descrição", sql: "SQL", value: "valor", kind: "tipo", url: "endereço", expiresAt: "último dia de validade", fields: "outros segredos",
-    protocol: "protocolo", domain: "domínio", viewOnly: "só visualizar", clipboard: "texto copiado compartilhado", audio: "som", baudRate: "velocidade", dataBits: "bits de dados", stopBits: "bits de parada", parity: "paridade", flow: "controle de fluxo", x11: "X11",
+    protocol: "protocolo", domain: "domínio", viewOnly: "só visualizar", clipboard: "texto copiado compartilhado", audio: "som", baudRate: "velocidade", dataBits: "bits de dados", stopBits: "bits de parada", parity: "paridade", flow: "controle de fluxo", x11: "X11", sort: "ordem",
   },
   errors: {
     vaultLocked: { title: "O cofre está bloqueado", action: "Desbloqueie com a senha mestra e tente de novo." },

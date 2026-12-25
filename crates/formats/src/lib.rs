@@ -13,6 +13,7 @@ pub mod codegen;
 pub mod common;
 pub mod curl;
 pub mod detect;
+mod environment;
 mod fill;
 pub mod har;
 pub mod httpfile;
@@ -111,7 +112,12 @@ fn read_source(mut source: Source, options: &ReadOptions) -> Result<Vec<Document
         ApiFormat::HttpFile => httpfile::read(&source),
         ApiFormat::Insomnia4 | ApiFormat::Insomnia5 => insomnia::read(&source),
         ApiFormat::OpenCollection => opencollection::read(&source),
+        ApiFormat::Bruno if source.value.is_some() => environment::read(&source, format),
         ApiFormat::Bruno => opencollection::read_bru(&source),
+        ApiFormat::Hoppscotch
+        | ApiFormat::ThunderClient
+        | ApiFormat::HttpEnvironment
+        | ApiFormat::Dotenv => environment::read(&source, format),
     }
 }
 
@@ -120,6 +126,7 @@ fn read_loose(root: &std::path::Path, options: &ReadOptions) -> Result<Vec<Docum
     const KNOWN: [&str; 7] = ["json", "yaml", "yml", "har", "http", "rest", "bru"];
     let files = detect::walk(root, 4, &|p| {
         KNOWN.contains(&detect::extension(&p.to_string_lossy()).as_str())
+            || environment::is_dotenv(&p.file_name().unwrap_or_default().to_string_lossy())
     })?;
     let mut out = Vec::new();
     for path in files {

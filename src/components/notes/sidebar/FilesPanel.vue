@@ -16,6 +16,7 @@ import {
   activeNote, askMove, copyLink, duplicateItem, isBookmarked, newBase, newCanvas, newFolder, newNote, openDaily, openGraph, openItem, randomNote, renameItem, toggleBookmark, topItems, trashItems, uniqueNote,
 } from "@/lib/notes/actions";
 import { displayCombo, isMac } from "@/lib/combo";
+import { vTip } from "@/lib/tooltip";
 import { useKeymap } from "@/stores/keymap";
 import { useNotes } from "@/stores/notes";
 import { useTabs } from "@/stores/tabs";
@@ -390,7 +391,7 @@ const icon = (row: TreeRow) =>
               @keydown.esc.stop.prevent="endRename(false)"
               @blur="onBlur"
             />
-            <span v-else class="min-w-0 flex-1 truncate" :title="row.name">{{ row.name }}</span>
+            <span v-else v-tip="{ text: row.name, side: 'right' }" class="min-w-0 flex-1 truncate">{{ row.name }}</span>
           </div>
         </div>
         <UiEmpty v-if="tree && !rows.length" small :title="t('notes.shell.tree.empty')" :body="t('notes.shell.tree.emptyBody')">

@@ -95,7 +95,8 @@ export interface DialogMap {
   /** `null` shows those available to every collection. */
   apiEnvironments: { collectionId: string | null; environmentId?: string };
   /** `collectionId` brings the requests into that collection. */
-  apiImport: { collectionId?: string; groupId?: string | null; paths?: string[]; text?: string };
+  /** `environments`: asked from the list of environments. `done` gets those that came in. */
+  apiImport: { environments?: boolean; done?: (environmentIds: string[]) => void; collectionId?: string; groupId?: string | null; paths?: string[]; text?: string };
   apiExport: { collectionId: string };
   apiSpec: { collectionId: string };
   apiLink: { collectionId: string };

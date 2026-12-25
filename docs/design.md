@@ -68,6 +68,9 @@ IBM Plex Sans in the UI and JetBrains Mono for code, addresses and paths. Both a
 
 - Visible 2 px focus in `accent` on every control. Dialogs focus the first field or the safe action.
 - Every action has to be reachable from the keyboard. Shortcuts are configurable; the defaults are in `src/stores/keymap.ts`.
+- Tooltips use `v-tip` (`src/lib/tooltip.ts`), not `title`: `IconButton` already has one with its label and shortcut. They also show
+  with keyboard focus, never hold an action and never the only copy of something needed to continue.
+- Items of the sidebar are dragged with the pointer or moved with Alt+Up and Alt+Down.
 - Short, functional motion, only with `transform` and `opacity`; `prefers-reduced-motion` removes it.
 - Every empty, waiting and error state is designed. The error says what happened and what to do, by `ErrorCode`, with the
   technical message apart.

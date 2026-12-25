@@ -19,6 +19,7 @@ export const newApiCollection = (groupId: string | null = null): ApiCollection =
   name: "",
   description: "",
   groupId,
+  sort: 0,
   color: null,
   favorite: false,
   environment: "none",

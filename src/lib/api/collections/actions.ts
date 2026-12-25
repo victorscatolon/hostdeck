@@ -13,7 +13,7 @@ import { failApi } from "@/lib/api/errors";
 import { leaves, type PaneSpec, type SplitDir } from "@/lib/layout";
 import { useApi } from "@/stores/api";
 import { DECK_TAB, useTabs } from "@/stores/tabs";
-import { useUi } from "@/stores/ui";
+import { useUi, type DialogMap } from "@/stores/ui";
 import { newApiCollection, newApiRequest } from "./defaults";
 
 /** Shows the error instead of rejecting: most callers are clicks. */
@@ -86,7 +86,7 @@ export const newRequest = safely(async (fill: Partial<ApiRequest> = {}, hostId?:
 export const newRequestThrough = (host: Host) => newRequest({ url: "http://localhost" }, host.id);
 
 export const newCollection = (groupId: string | null = null) => useUi().open("apiCollection", { value: newApiCollection(groupId) });
-export const importApis = (props: { collectionId?: string; groupId?: string | null; paths?: string[]; text?: string } = {}) => useUi().open("apiImport", props);
+export const importApis = (props: DialogMap["apiImport"] = {}) => useUi().open("apiImport", props);
 
 /** Opens a folder that already has a collection. */
 export const openLinkedFolder = safely(async () => {

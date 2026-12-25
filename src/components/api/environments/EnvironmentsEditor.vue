@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { save } from "@tauri-apps/plugin-dialog";
-import { Copy, Download, Globe, Plus, Trash2 } from "@lucide/vue";
+import { Copy, Download, FileInput, Globe, Plus, Trash2 } from "@lucide/vue";
 import { computed, ref, shallowReactive, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import EnvBadge from "@/components/EnvBadge.vue";
@@ -14,6 +14,7 @@ import UiSelect from "@/components/ui/UiSelect.vue";
 import type { ApiEnvironment } from "@/ipc/bindings/ApiEnvironment";
 import type { Environment } from "@/ipc/bindings/Environment";
 import { apiEnvironmentExport } from "@/ipc/commands";
+import { importApis } from "@/lib/api/collections/actions";
 import { newApiEnvironment } from "@/lib/api/collections/defaults";
 import { fileName } from "@/lib/api/collections/formats";
 import { localChanges, sameValue, tidyVariables, type LocalValues } from "@/lib/api/collections/variables";
@@ -74,6 +75,7 @@ function create(value = newApiEnvironment(null)) {
   drafts.set(NEW, { value: { ...value, id: NEW, name: value.name || t("api.shell.environment.new") }, local: {} });
   chosen.value = NEW;
 }
+const bring = () => importApis({ environments: true, collectionId: props.collectionId ?? undefined, done: ([first]) => first && (chosen.value = first) });
 const duplicate = (e: ApiEnvironment) =>
   // Secrets belong to a single record: the copy asks for its own.
   create({ ...e, name: t("common.copyOf", { name: e.name }), variables: e.variables.map((v) => (v.secret && !v.value.credential ? { ...v, value: { value: "", secretId: null, credential: null } } : v)) });
@@ -137,6 +139,7 @@ defineExpose({ canClose: async () => !dirty.value || (await mayDiscard()) });
     <nav class="flex w-48 shrink-0 flex-col border-r border-line bg-panel" :aria-label="t('api.shell.environment.list')">
       <div class="flex h-9 shrink-0 items-center pl-3 pr-1.5">
         <h2 class="flex-1 text-xs font-semibold text-muted">{{ t("api.shell.environment.list") }}</h2>
+        <IconButton :icon="FileInput" :size="14" :label="t('api.shell.import.environments')" @click="bring" />
         <IconButton :icon="Plus" :size="14" :label="t('api.shell.environment.new')" @click="create({ ...newApiEnvironment(collectionId) })" />
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">

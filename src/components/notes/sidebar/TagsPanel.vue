@@ -7,6 +7,7 @@ import type { NoteTag } from "@/ipc/bindings/NoteTag";
 import { notesTags } from "@/ipc/commands";
 import { includes } from "@/lib/fuzzy";
 import { searchNotes } from "@/lib/notes/actions";
+import { vTip } from "@/lib/tooltip";
 import { useNotes } from "@/stores/notes";
 import { useUi } from "@/stores/ui";
 import { tagTree, type TagNode } from "./tree";
@@ -111,7 +112,7 @@ function onKey(e: KeyboardEvent, row: Row) {
           <span v-if="row.tag.children.length" class="grid h-full w-4 place-items-center" @click.stop="toggle(row.tag.name)"><ChevronRight :size="13" class="text-faint transition-transform" :class="row.open && 'rotate-90'" aria-hidden="true" /></span>
           <span v-else class="w-4" />
           <Hash :size="13" class="shrink-0 text-faint" aria-hidden="true" />
-          <span class="min-w-0 flex-1 truncate" :title="`#${row.tag.name}`">{{ row.tag.label }}</span>
+          <span v-tip="{ text: `#${row.tag.name}`, side: 'right' }" class="min-w-0 flex-1 truncate">{{ row.tag.label }}</span>
           <span class="text-xs tabular-nums text-faint">{{ row.tag.count }}</span>
         </div>
         <p v-if="tags && !rows.length" class="px-2 py-2 text-muted">{{ $t("notes.shell.tags.nothing") }}</p>

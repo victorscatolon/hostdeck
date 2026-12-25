@@ -256,6 +256,8 @@ record! {
         /// Markdown.
         pub description: String,
         pub group_id: Option<String>,
+        /// Order chosen by hand within the group. 0 is none: after the others, by name.
+        pub sort: f64,
         pub color: Option<String>,
         pub favorite: bool,
         /// Production marks the whole collection, whatever the environment chosen.
@@ -410,7 +412,7 @@ record! {
 record! {
     /// What the files of a linked collection do not have. Used only by the core.
     ApiLinkLocal {
-        /// Only its host, proxy, certificates, settings, colour, environment and favourite.
+        /// Only its host, proxy, certificates, settings, colour, environment, favourite and order.
         pub collection: ApiCollection,
         /// Folder id to its settings.
         pub settings: BTreeMap<String, ApiSettings>,
@@ -943,6 +945,12 @@ choice! {
         OpenCollection,
         Bruno,
         HttpFile,
+        /// These have only environments.
+        Hoppscotch,
+        ThunderClient,
+        /// `http-client.env.json`, of the clients of JetBrains and VS Code.
+        HttpEnvironment,
+        Dotenv,
     }
 }
 

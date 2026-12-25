@@ -265,6 +265,8 @@ export function apiMock({ emit, fail, sender, cancelled, locked, history: keepsH
     if (source.type === "text") {
       const curl = parseCurl(source.value);
       if (curl) return [{ ...BLANK, id: "curl", format: "curl", name: curl.name, requests: 1, sample: [`${curl.method} ${curl.url}`], notes: curl.headers.some((h) => /authorization/i.test(h.key)) ? [{ level: "info", code: "secretInPlainField", place: curl.name, detail: "Authorization" }] : [] }];
+      const lines = source.value.trim().split("\n");
+      if (lines.every((l) => /^\w+=/.test(l))) return [{ ...BLANK, id: "env", format: "dotenv", name: "Environment", variables: lines.length, environments: 1 }];
       if (!/openapi|swagger|"info"/.test(source.value)) return fail("unsupported", "the text is not in a known format");
     }
     if (source.type === "url" && !/^https?:\/\//.test(source.value)) return fail("invalidInput", source.value);
@@ -294,7 +296,7 @@ export function apiMock({ emit, fail, sender, cancelled, locked, history: keepsH
     const summary: ApiImportSummary = { collectionIds: [], environmentIds: [], requests: 0, notes: chosen.flatMap((i) => i.notes) };
     for (const item of chosen) {
       if (item.environments) {
-        summary.environmentIds.push(put(state.environments, { ...newApiEnvironment(), name: item.name, variables: [newApiVariable("base", "https://sandbox.billing.example.com"), { ...newApiVariable("key"), secret: true, value: seal({ value: "imported", secretId: null, credential: null }) }] }, "e").id);
+        summary.environmentIds.push(put(state.environments, { ...newApiEnvironment(options.collectionId), name: item.name, variables: [newApiVariable("base", "https://sandbox.billing.example.com"), { ...newApiVariable("key"), secret: true, value: seal({ value: "imported", secretId: null, credential: null }) }] }, "e").id);
         continue;
       }
       const collection = options.collectionId ? collectionOf(options.collectionId) : put(state.collections, { ...newApiCollection(options.groupId), name: item.name, hostId: options.hostId, variables: [newApiVariable("base", "https://billing.example.com")] }, "a");

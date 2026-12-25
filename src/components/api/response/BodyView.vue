@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Copy, FileDown, ListFilter, Search, WrapText } from "@lucide/vue";
+import { Braces, Copy, FileDown, KeyRound, ListFilter, Search, WrapText } from "@lucide/vue";
 import { save } from "@tauri-apps/plugin-dialog";
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
+import type { MenuItem } from "@/components/ui/types";
+import UiContextMenu from "@/components/ui/UiContextMenu.vue";
 import UiEmpty from "@/components/ui/UiEmpty.vue";
 import UiError from "@/components/ui/UiError.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
@@ -140,6 +142,24 @@ onBeforeUnmount(() => {
 });
 
 const copy = () => copyText(text.value).then(() => ui.ok(t("secret.copied"), truncated.value ? t("api.pane.response.copiedPart") : undefined), failApi);
+const copyPart = (part: string) => copyText(part).then(() => ui.ok(t("secret.copied")), failApi);
+/** Made when the menu opens, for the line under the pointer. */
+const lineMenu = shallowRef<MenuItem[]>([]);
+function readLine(e: MouseEvent) {
+  const found = editor.value?.at(e.clientX, e.clientY);
+  if (!found) return void (lineMenu.value = []);
+  const { selected, line, json } = found;
+  const whole = selected || (json?.text ?? line);
+  lineMenu.value = [
+    ...(json
+      ? [
+          { label: t("api.pane.response.copyKey"), icon: KeyRound, disabled: json.key === null, run: () => void copyPart(json.key ?? "") },
+          { label: t("api.pane.response.copyValue"), icon: Braces, disabled: json.value === null, run: () => void copyPart(json.value ?? "") },
+        ]
+      : []),
+    { label: t("common.copy"), icon: Copy, disabled: !whole, run: () => void copyPart(whole) },
+  ];
+}
 async function toFile() {
   try {
     const path = await save({ defaultPath: fileName(props.response, props.title) });
@@ -185,6 +205,6 @@ defineExpose({ find: () => editor.value?.find(), toFile });
       <UiEmpty v-else small :title="t(visualizer ? 'api.pane.response.visualizer' : 'api.pane.response.html')" :body="t('api.pane.response.htmlBody')"><button type="button" class="btn" @click="openPreview">{{ t("api.pane.response.openPreview") }}</button></UiEmpty>
     </div>
     <UiEmpty v-else-if="!isText" small :title="t('api.pane.response.binary')" :body="t('api.pane.response.binaryBody', { type: response.contentType || '?', size: formatBytes(response.size) })"><button v-if="inCore" type="button" class="btn" @click="toFile">{{ t("api.pane.response.saveFile") }}</button></UiEmpty>
-    <div v-else class="min-h-0 flex-1"><LazyCodeEditor ref="editor" :model-value="text" :language="mode === 'raw' ? 'text' : language" readonly :wrap="wrap" :label="t('api.pane.response.body')" /></div>
+    <UiContextMenu v-else :items="lineMenu"><div class="min-h-0 flex-1" @contextmenu.capture="readLine"><LazyCodeEditor ref="editor" :model-value="text" :language="mode === 'raw' ? 'text' : language" readonly :wrap="wrap" :label="t('api.pane.response.body')" /></div></UiContextMenu>
   </div>
 </template>

@@ -102,10 +102,12 @@ onMounted(() => {
 });
 
 const isSpec = (i: ApiImportItem) => /^(openapi|swagger)/.test(i.format);
-const isEnvironment = (i: ApiImportItem) => i.format === "postmanEnvironment" || i.format === "postmanGlobals";
+const isEnvironment = (i: ApiImportItem) => i.environments > 0 && !i.requests && !i.folders;
 const specs = computed(() => preview.value?.items.some(isSpec) ?? false);
 const hasRefs = computed(() => options.externalRefs || (preview.value?.items.some((i) => i.notes.some((n) => n.code === "externalRef")) ?? false));
 const hasCollections = computed(() => preview.value?.items.some((i) => !i.error && !isEnvironment(i)) ?? false);
+/** The globals belong to no collection. */
+const hasEnvironments = computed(() => preview.value?.items.some((i) => !i.error && isEnvironment(i) && i.format !== "postmanGlobals") ?? false);
 const available = computed(() => preview.value?.items.filter((i) => !i.error).length ?? 0);
 const counts = (i: ApiImportItem) =>
   (["requests", "folders", "examples", "variables", "environments", "scripts", "secrets"] as const)
@@ -119,6 +121,7 @@ function toggle(item: string, on: boolean) {
   chosen.value = next;
 }
 const targets = computed(() => [{ value: "", label: t("api.shell.import.newCollection") }, ...api.collections.filter((c) => !c.link?.error).map((c) => ({ value: c.id, label: c.name }))]);
+const owners = computed(() => [{ value: "", label: t("api.shell.environment.everywhere") }, ...targets.value.slice(1)]);
 const groups = groupOptions(() => "api");
 const hosts = hostOptions();
 const hostList = computed(() => [{ value: "", label: t("api.shell.collection.direct") }, ...hosts.value]);
@@ -128,6 +131,7 @@ const run = () =>
     if (!source.value) return;
     result.value = await apiImport(source.value, { ...options, groupId: options.collectionId ? null : options.groupId, hostId: options.collectionId ? null : options.hostId }, [...chosen.value]);
     await api.load();
+    props.done?.(result.value.environmentIds);
   });
 function finish(openIt: boolean) {
   const [first] = result.value?.collectionIds ?? [];
@@ -137,7 +141,7 @@ function finish(openIt: boolean) {
 }
 </script>
 <template>
-  <UiDialog :title="t('api.shell.import.title')" :description="t('api.shell.import.body')" :width="720" @close="emit('close')">
+  <UiDialog :title="t(environments ? 'api.shell.import.environments' : 'api.shell.import.title')" :description="t('api.shell.import.body')" :width="720" @close="emit('close')">
     <div v-if="result" role="status" class="flex flex-col gap-3">
       <p class="font-semibold">{{ t("api.shell.import.done", { list: [t("api.shell.count.requests", { n: result.requests }, result.requests), ...(result.environmentIds.length ? [t("api.shell.count.environments", { n: result.environmentIds.length }, result.environmentIds.length)] : [])].join(", ") }) }}</p>
       <ConversionNotes :notes="result.notes" :title="t('api.shell.import.review')" />
@@ -150,10 +154,10 @@ function finish(openIt: boolean) {
           <button type="button" class="btn" @click="pickFolder"><FolderOpen :size="14" aria-hidden="true" />{{ t("api.shell.import.pickFolder") }}</button>
           <span class="text-muted">{{ t("api.shell.import.dropHint") }}</span>
         </div>
-        <p v-if="!source" class="text-xs text-faint">{{ t("api.shell.import.formats", { list: "Postman, OpenAPI, Swagger, Insomnia, Bruno, OpenCollection, HAR, cURL, .http" }) }}</p>
+        <p v-if="!source" class="text-xs text-faint">{{ t("api.shell.import.formats", { list: environments ? "Postman, Insomnia, Bruno, Hoppscotch, Thunder Client, http-client.env.json, .env" : "Postman, OpenAPI, Swagger, Insomnia, Bruno, OpenCollection, HAR, cURL, .http, .env" }) }}</p>
       </template>
       <form v-else class="flex flex-col gap-2" @submit.prevent="readText">
-        <textarea v-model="text" autofocus rows="6" class="field font-mono text-xs" spellcheck="false" :placeholder="t('api.shell.import.textPlaceholder')" :aria-label="t('api.shell.import.from.text')" />
+        <textarea v-model="text" autofocus rows="6" class="field font-mono text-xs" spellcheck="false" :placeholder="t(environments ? 'api.shell.import.environmentPlaceholder' : 'api.shell.import.textPlaceholder')" :aria-label="t('api.shell.import.from.text')" />
         <div class="flex items-center gap-3">
           <button type="submit" class="btn" :disabled="!typed || reading">{{ t(typed?.type === "url" ? "api.shell.import.download" : "api.shell.import.read") }}</button>
           <span v-if="typed?.type === 'url'" class="text-xs text-muted">{{ t("api.shell.import.urlHint") }}</span>
@@ -184,6 +188,9 @@ function finish(openIt: boolean) {
             <UiField v-slot="{ id: field }" :label="t('host.group')"><UiSelect :id="field" :model-value="options.groupId ?? ''" :options="groups" @update:model-value="options.groupId = $event || null" /></UiField>
             <UiField v-slot="{ id: field }" :label="t('api.shell.collection.host')"><UiSelect :id="field" :model-value="options.hostId ?? ''" :options="hostList" @update:model-value="options.hostId = $event || null" /></UiField>
           </template>
+        </div>
+        <div v-else-if="hasEnvironments" class="grid grid-cols-3 gap-x-4">
+          <UiField v-slot="{ id: field }" :label="t('api.shell.environment.availableIn')"><UiSelect :id="field" :model-value="options.collectionId ?? ''" :options="owners" @update:model-value="options.collectionId = $event || null" /></UiField>
         </div>
         <div v-if="specs" class="flex flex-col items-start gap-2">
           <UiCheck :model-value="options.groupByPath" :label="t('api.shell.import.groupByPath')" @update:model-value="options.groupByPath = $event === true" />

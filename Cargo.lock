@@ -2811,7 +2811,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "arboard",
  "async-trait",
@@ -2840,7 +2840,6 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-global-shortcut",
  "tauri-plugin-opener",
- "tauri-plugin-process",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
@@ -2853,7 +2852,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-api"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2877,7 +2876,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-containers"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -2896,7 +2895,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "serde",
@@ -2910,7 +2909,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-db"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "bson",
@@ -2936,7 +2935,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-desktop"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "aes",
  "async-trait",
@@ -2965,7 +2964,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-formats"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "hostdeck-core",
  "jsonschema",
@@ -2980,7 +2979,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-http"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "aes",
  "async-trait",
@@ -3038,7 +3037,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-import"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "aes",
  "argon2",
@@ -3063,7 +3062,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-notes"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "hostdeck-core",
  "hostdeck-store",
@@ -3081,7 +3080,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-observe"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -3110,7 +3109,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-script"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -3143,7 +3142,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-ssh"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -3162,7 +3161,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-store"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "hostdeck-core",
  "hostdeck-vault",
@@ -3179,7 +3178,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-sync"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -3209,7 +3208,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-transfer"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "futures",
@@ -3231,7 +3230,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-vault"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "argon2",
  "base64 0.23.1",
@@ -8749,16 +8748,6 @@ dependencies = [
  "url",
  "windows",
  "zbus",
-]
-
-[[package]]
-name = "tauri-plugin-process"
-version = "2.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74ae3d8549ae564c0397377373e262f340908eb23a5b9fbe03f2a00007dc0038"
-dependencies = [
- "tauri",
- "tauri-plugin",
 ]
 
 [[package]]
