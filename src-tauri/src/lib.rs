@@ -6,6 +6,7 @@ mod events;
 mod external;
 mod global_shortcut;
 mod local;
+mod observe;
 mod pasted;
 mod resolve;
 mod state;

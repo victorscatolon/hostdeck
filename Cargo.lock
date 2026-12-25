@@ -2493,6 +2493,7 @@ dependencies = [
  "hostdeck-db",
  "hostdeck-import",
  "hostdeck-notes",
+ "hostdeck-observe",
  "hostdeck-ssh",
  "hostdeck-store",
  "hostdeck-sync",
@@ -2599,6 +2600,35 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+]
+
+[[package]]
+name = "hostdeck-observe"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "bytes",
+ "futures",
+ "hmac",
+ "hostdeck-core",
+ "hostdeck-db",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "sha2",
+ "time",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "tracing",
+ "url",
+ "zeroize",
 ]
 
 [[package]]
