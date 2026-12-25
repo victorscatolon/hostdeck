@@ -183,13 +183,18 @@ impl Screen {
             return None;
         }
         let rects = std::mem::take(&mut self.dirty);
-        let bytes = rects.iter().map(|r| 8 + r.area() * 4).sum();
+        let bytes = rects.iter().map(|r| 8 + r.area() * 3).sum();
         let count = u16::try_from(rects.len()).unwrap_or(u16::MAX);
         let mut out = wire::frame_header(count, self.width, self.height, bytes);
         for r in rects {
             wire::rect_header(&mut out, r);
             for i in 0..usize::from(r.height) {
-                out.extend_from_slice(&self.pixels[self.row(r, i)]);
+                let line = self.pixels[self.row(r, i)].as_chunks::<4>().0;
+                let start = out.len();
+                out.resize(start + line.len() * 3, 0);
+                for (to, p) in out[start..].as_chunks_mut::<3>().0.iter_mut().zip(line) {
+                    *to = [p[0], p[1], p[2]];
+                }
             }
         }
         Some(out)
@@ -220,9 +225,9 @@ mod tests {
         s.draw(Rect::new(1, 2, 2, 1), &[3, 2, 1, 0, 6, 5, 4, 0], true)
             .unwrap();
         let expected = [
-            1, 0, 1, 0, 10, 0, 5, 0, // frame, RGBA, 1 rect, 10x5
+            1, 0, 1, 0, 10, 0, 5, 0, // frame, RGB, 1 rect, 10x5
             1, 0, 2, 0, 2, 0, 1, 0, // rect
-            1, 2, 3, 255, 4, 5, 6, 255,
+            1, 2, 3, 4, 5, 6,
         ];
         assert_eq!(s.take_frame().unwrap(), expected);
         assert!(!s.changed());

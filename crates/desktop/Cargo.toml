@@ -19,6 +19,8 @@ getrandom = "0.4"
 md-5 = "0.11"
 num-bigint = "0.5"
 tokio-util.workspace = true
+# The frames on their way to the UI.
+lz4_flex = { version = "0.14", default-features = false, features = ["checked-decode", "safe-decode", "safe-encode", "std"] }
 tracing.workspace = true
 # RDP. The TLS upgrade is ours, with `ring`; `ironrdp-tokio` only reads and writes.
 ironrdp = { version = "0.19", default-features = false, features = ["cliprdr", "connector", "core", "displaycontrol", "dvc", "graphics", "pdu", "rdpsnd", "session", "svc"] }

@@ -1,5 +1,5 @@
 //! What the two protocols have in common: the shared screen, the pace of the frames and the end.
-use crate::Screen;
+use crate::{Screen, wire};
 use hostdeck_core::desktop::{DesktopEvent, DesktopInput};
 use hostdeck_core::{Error, ErrorCode, Result};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -157,6 +157,10 @@ impl Output {
             let now = Instant::now();
             due = (due + FRAME).max(now.checked_sub(FRAME).unwrap_or(now));
             self.shared.unacked.fetch_add(1, Ordering::AcqRel);
+            // Milliseconds of work on a large screen.
+            let Ok(frame) = tokio::task::spawn_blocking(|| wire::compress(frame)).await else {
+                return;
+            };
             if self.tx.send(DesktopOutput::Bytes(frame)).await.is_err() {
                 return;
             }
@@ -283,7 +287,7 @@ mod tests {
         let Some(DesktopOutput::Bytes(frame)) = next(&mut rx).await else {
             panic!("no frame after the ack");
         };
-        assert_eq!(frame[16..], [9, 9, 9, 255]);
+        assert_eq!(frame[16..], [9, 9, 9]);
         session.ack();
         session.ack();
         assert!(next(&mut rx).await.is_none());

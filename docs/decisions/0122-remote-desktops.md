@@ -17,6 +17,10 @@ that must not see passwords nor open connections, and that draws more slowly tha
 - **Certificates like server keys.** They are kept under the address and, through a host, also under the host: every server has its
   own `127.0.0.1`.
 
-**Consequences.** Pixels cross to the WebView without compression, which is what limits very large screens; see
-[performance.md](../performance.md). The message has a byte for the encoding, in case compressing becomes necessary. The core
-keeps a copy of each open screen (8 MB for 1920x1080).
+- **Frames compressed with LZ4.** Crossing to the WebView is the slowest step, and it depends on the number of bytes: without
+  compression, a whole 1920x1080 screen stayed at 27 frames per second. Large frames go as an LZ4 block, or as they are when
+  they would hardly get smaller. The transparency byte, which has no use, never goes. The interface undoes LZ4 with a small
+  function of its own.
+
+**Consequences.** A picture that does not compress, such as a full-screen video, is limited by that crossing; see
+[performance.md](../performance.md). The core keeps a copy of each open screen (8 MB for 1920x1080).

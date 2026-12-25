@@ -128,7 +128,7 @@ export function desktopMock({ fail, sender, cancelled, desktops }: Tools) {
     const g = r.canvas.getContext("2d", { willReadFrequently: true })!;
     const rects = r.dirty;
     r.dirty = [];
-    const size = rects.reduce((n, x) => n + 8 + x.width * x.height * 4, 8);
+    const size = rects.reduce((n, x) => n + 8 + x.width * x.height * 3, 8);
     r.unacked++;
     r.frames++;
     r.send(
@@ -139,8 +139,9 @@ export function desktopMock({ fail, sender, cancelled, desktops }: Tools) {
         for (const x of rects) {
           [x.x, x.y, x.width, x.height].forEach((n, i) => view.setUint16(at + i * 2, n, true));
           const { data } = g.getImageData(x.x, x.y, x.width, x.height);
-          new Uint8Array(view.buffer, at + 8, data.length).set(data);
-          at += 8 + data.length;
+          const rgb = new Uint8Array(view.buffer, at + 8, (data.length / 4) * 3);
+          for (let i = 0; i < rgb.length; i++) rgb[i] = data[Math.floor(i / 3) * 4 + (i % 3)]!;
+          at += 8 + rgb.length;
         }
       }),
     );

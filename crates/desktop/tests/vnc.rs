@@ -110,7 +110,16 @@ impl View {
             self.cursor = true;
             return;
         }
-        assert_eq!(b[..2], [1, 0]);
+        assert_eq!(b[0], 1);
+        let plain;
+        let b = if b[1] == 1 {
+            let size = u32::from_le_bytes(b[8..12].try_into().unwrap());
+            let rects = lz4_flex::block::decompress(&b[12..], size as usize).unwrap();
+            plain = [&b[..8], &rects].concat();
+            &plain[..]
+        } else {
+            b
+        };
         let n = |at: usize| usize::from(u16::from_le_bytes([b[at], b[at + 1]]));
         if self.size != (n(4), n(6)) {
             self.size = (n(4), n(6));
@@ -122,8 +131,12 @@ impl View {
             at += 8;
             for row in y..y + height {
                 let start = (row * self.size.0 + x) * 4;
-                self.pixels[start..start + width * 4].copy_from_slice(&b[at..at + width * 4]);
-                at += width * 4;
+                let line = b[at..at + width * 3].as_chunks::<3>().0;
+                let target = self.pixels[start..].as_chunks_mut::<4>().0;
+                for (to, p) in target.iter_mut().zip(line) {
+                    *to = [p[0], p[1], p[2], 255];
+                }
+                at += width * 3;
             }
         }
         assert_eq!(at, b.len());

@@ -120,7 +120,7 @@ async fn drawn(size: (u16, u16), rects: &[Vec<u8>]) -> Result<Vec<[u8; 3]>> {
         s.copy(Rect::new(0, 0, width, height), 0, 0)?;
         Ok::<_, Error>(s.take_frame().unwrap_or_default())
     })?;
-    Ok(frame[16..].chunks(4).map(|p| [p[0], p[1], p[2]]).collect())
+    Ok(frame[16..].as_chunks::<3>().0.to_vec())
 }
 
 const R: [u8; 3] = [200, 0, 1];
