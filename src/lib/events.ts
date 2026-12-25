@@ -2,6 +2,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { type AppEvents, fileExternalOverwrite } from "@/ipc/commands";
 import { i18n } from "@/i18n";
 import { useApi } from "@/stores/api";
+import { useContainers } from "@/stores/containers";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
 import { useForwards } from "@/stores/forwards";
@@ -44,6 +45,7 @@ export async function bindCoreEvents(): Promise<UnlistenFn> {
     on("ssh:host-key", (p) => connections.ask({ type: "hostKey", ...p })),
     on("ssh:auth-prompt", (p) => connections.ask({ type: "auth", ...p })),
     on("forwards:changed", useForwards().set),
+    on("containers:engines", useContainers().set),
     on("sync:status", useSync().set),
     on("files:external-edit", ({ file, status, message }) => {
       const name = baseName(file.path);

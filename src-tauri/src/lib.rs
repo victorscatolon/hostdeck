@@ -2,6 +2,7 @@
 mod api_preview;
 mod clipboard;
 mod commands;
+mod containers;
 mod delegate;
 mod events;
 mod external;

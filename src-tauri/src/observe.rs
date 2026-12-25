@@ -28,9 +28,9 @@ const MAX_FOUND: usize = 60;
 
 /// Connection of the moment of a host. Never opens one: after a manual disconnection it fails until
 /// the user connects again.
-struct OpenHost {
-    connector: Arc<Connector>,
-    host_id: String,
+pub struct OpenHost {
+    pub connector: Arc<Connector>,
+    pub host_id: String,
 }
 
 impl OpenHost {

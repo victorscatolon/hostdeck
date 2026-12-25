@@ -44,9 +44,13 @@ export function useTerminalPaste({ leafId, term, source, isOpen, shell, intoEdit
     term.focus();
   }
 
+  /** A container sees neither the files of this computer nor, in general, those of its host. */
+  const noFiles = () => void ui.toast("error", t("containers.noFiles"), t("containers.noFilesBody"));
+
   /** Local files. A program on a host cannot see them, so there they are sent first. */
   async function pasteFiles(paths: string[]) {
     const to = source();
+    if (to.type === "container") return noFiles();
     if (to.type === "ssh") {
       sending.value += paths.length;
       try {
@@ -71,6 +75,7 @@ export function useTerminalPaste({ leafId, term, source, isOpen, shell, intoEdit
 
   async function drop(items: DropItem[]) {
     const to = source();
+    if (to.type === "container") return noFiles();
     const local = items.filter((i) => i.ref.side.type === "local").map((i) => i.ref.path);
     // What is already on the host of this terminal only needs its path.
     const here = items.flatMap(({ ref: { side, path } }) =>

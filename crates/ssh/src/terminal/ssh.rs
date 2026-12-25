@@ -67,9 +67,13 @@ async fn open_shell(
         .await
         .map_err(from_russh)?;
     channel.expect_success("allocating a terminal").await?;
-    match &options.cwd {
-        None => channel.get()?.request_shell(true).await,
-        Some(cwd) => channel.get()?.exec(true, shell::login_shell_in(cwd)?).await,
+    match (&options.command, &options.cwd) {
+        (Some(command), _) => {
+            let line = shell::command_line(command)?;
+            channel.get()?.exec(true, line).await
+        }
+        (None, None) => channel.get()?.request_shell(true).await,
+        (None, Some(cwd)) => channel.get()?.exec(true, shell::login_shell_in(cwd)?).await,
     }
     .map_err(from_russh)?;
     channel.expect_success("starting the shell").await?;

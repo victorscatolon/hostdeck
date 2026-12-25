@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Containers:** a page for Docker and Podman, on this computer, in WSL and on the hosts. Containers grouped by Compose project,
+  with start, stop, restart and remove, CPU and memory, live logs, details and a terminal inside the container. Images, volumes
+  and networks can be removed one by one or cleaned after seeing exactly what goes. The page only appears where an engine is
+  found, and a WSL distribution that is off is never turned on just to look.
+
 ## [0.2.0] - 2026-12-25
 
 An API client and observability dashboards.
