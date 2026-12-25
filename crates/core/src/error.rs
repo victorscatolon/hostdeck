@@ -18,6 +18,8 @@ pub enum ErrorCode {
     Conflict,
     Cancelled,
     Timeout,
+    /// The service asked to wait; `detail` has the seconds.
+    RateLimited,
     Network,
     AuthFailed,
     HostKeyUnknown,

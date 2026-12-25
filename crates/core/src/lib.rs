@@ -6,6 +6,7 @@ pub mod hlc;
 pub mod import;
 pub mod model;
 pub mod notes;
+pub mod observe;
 pub mod secret;
 pub mod ssh;
 pub mod sync;
