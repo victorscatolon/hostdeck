@@ -1,11 +1,14 @@
+use crate::api_preview::Previews;
 use crate::clipboard::SecretClipboard;
 use crate::delegate::Delegate;
 use crate::pasted::PastedImages;
 use crate::resolve;
 use async_trait::async_trait;
+use hostdeck_api::{Api, ApiHosts, ApiOptions};
 use hostdeck_core::ssh::{ConnectionInfo, ConnectionState, LocalShell, SshChannels, SshDelegate};
 use hostdeck_core::{Error, ErrorCode, Result};
 use hostdeck_db::{DbSession, QueryHandle};
+use hostdeck_http::HostDialer;
 use hostdeck_notes::Notes;
 use hostdeck_ssh::{LocalTunnel, SshConnection, SshManager, TerminalSession, detect_shells};
 use hostdeck_store::Store;
@@ -26,6 +29,8 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 /// Maximum time to close connections and write what is pending on exit.
 const SHUTDOWN: Duration = Duration::from_secs(8);
+/// How often the folders of the linked collections are looked at.
+const LINK_POLL: Duration = Duration::from_secs(2);
 const SYNC_DEBOUNCE: Duration = Duration::from_secs(4);
 
 pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -126,6 +131,30 @@ impl SshConnector for Connector {
     }
 }
 
+/// Requests of the API client that go through a saved host.
+struct HostRoutes(Arc<Connector>);
+
+struct HostRoute {
+    connector: Arc<Connector>,
+    host_id: String,
+}
+
+impl ApiHosts for HostRoutes {
+    fn dialer(&self, host_id: &str) -> Arc<dyn HostDialer> {
+        Arc::new(HostRoute {
+            connector: self.0.clone(),
+            host_id: host_id.to_owned(),
+        })
+    }
+}
+
+#[async_trait]
+impl HostDialer for HostRoute {
+    async fn channels(&self, cancel: &CancellationToken) -> Result<Arc<dyn SshChannels>> {
+        Ok(Arc::new(self.connector.open(&self.host_id, cancel).await?))
+    }
+}
+
 pub struct OpenDb {
     pub session: Arc<dyn DbSession>,
     pub connection_id: String,
@@ -150,6 +179,8 @@ pub struct OpenTerminal {
 pub struct AppState {
     pub store: Store,
     pub notes: Notes,
+    pub api: Api,
+    pub previews: Previews,
     pub connector: Arc<Connector>,
     pub files: Files,
     pub transfers: TransferManager,
@@ -211,9 +242,17 @@ impl AppState {
         let sync = SyncEngine::new(store.clone(), providers.clone(), options);
         let scheduler = sync.start(SYNC_DEBOUNCE);
         let notes = Notes::start(store.clone());
+        let options = ApiOptions {
+            script_program: std::env::current_exe()?,
+            hosts: Arc::new(HostRoutes(connector.clone())),
+            link_poll: LINK_POLL,
+        };
+        let api = Api::start(store.clone(), options)?;
         Ok(Self {
             store,
             notes,
+            api,
+            previews: Previews::default(),
             connector,
             files,
             transfers,

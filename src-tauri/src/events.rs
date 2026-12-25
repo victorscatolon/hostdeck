@@ -1,6 +1,6 @@
 //! Passes low-volume changes on to the UI and takes care of the background tasks.
 use crate::state::{AppState, lock, now_ms};
-use hostdeck_core::model::{Forward, Host, VaultState};
+use hostdeck_core::model::{EntityKind, Forward, Host, VaultState};
 use hostdeck_core::ssh::{ConnectionInfo, ConnectionState};
 use hostdeck_store::StoreEvent;
 use serde_json::json;
@@ -26,11 +26,17 @@ fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
 pub fn forward(app: &AppHandle) {
     tauri::async_runtime::spawn(store_events(app.clone()));
     tauri::async_runtime::spawn(notes(app.clone()));
+    tauri::async_runtime::spawn(api(app.clone()));
     tauri::async_runtime::spawn(connections(app.clone()));
     tauri::async_runtime::spawn(forwards(app.clone()));
     tauri::async_runtime::spawn(sync_status(app.clone()));
     tauri::async_runtime::spawn(external_edits(app.clone()));
     tauri::async_runtime::spawn(idle_lock(app.clone()));
+}
+
+/// The notes and the API client have their own events, `notes:changed` and `api:changed`.
+fn is_generic(kind: EntityKind) -> bool {
+    !kind.is_note() && !kind.is_api()
 }
 
 async fn store_events(app: AppHandle) {
@@ -52,8 +58,7 @@ async fn store_events(app: AppHandle) {
         };
         match event {
             Ok(StoreEvent::Changed { kind, .. }) => {
-                // The notes have their own event, `notes:changed`.
-                if !kind.is_note() {
+                if is_generic(kind) {
                     kinds.insert(kind.as_str());
                 }
             }
@@ -61,6 +66,8 @@ async fn store_events(app: AppHandle) {
                 if vault == VaultState::Unlocked {
                     state.touch();
                     apply_preferences(&state).await;
+                } else {
+                    crate::api_preview::close_all(&app);
                 }
                 match state.store.vault_status().await {
                     Ok(status) => emit(&app, "vault:changed", status),
@@ -71,7 +78,8 @@ async fn store_events(app: AppHandle) {
             Ok(_) => {}
             // Missed notices: reload everything.
             Err(RecvError::Lagged(_)) => {
-                kinds.extend(hostdeck_core::model::EntityKind::ALL.map(|k| k.as_str()));
+                let all = EntityKind::ALL.into_iter().filter(|k| is_generic(*k));
+                kinds.extend(all.map(|k| k.as_str()));
             }
             Err(RecvError::Closed) => return,
         }
@@ -101,6 +109,22 @@ async fn notes(app: AppHandle) {
                 &app,
                 "notes:changed",
                 hostdeck_core::notes::NotesChanged::default(),
+            ),
+            Err(RecvError::Closed) => return,
+        }
+    }
+}
+
+async fn api(app: AppHandle) {
+    let mut events = app.state::<AppState>().api.subscribe();
+    loop {
+        match events.recv().await {
+            Ok(changed) => emit(&app, "api:changed", changed),
+            // An empty notice makes the UI reload everything.
+            Err(RecvError::Lagged(_)) => emit(
+                &app,
+                "api:changed",
+                hostdeck_core::api::ApiChanged::default(),
             ),
             Err(RecvError::Closed) => return,
         }
