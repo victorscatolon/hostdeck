@@ -11,11 +11,12 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::broadcast::error::RecvError;
 use tokio_util::sync::CancellationToken;
 
+const CONTAINER_ENGINES: &str = "containers:engines";
 /// Merges bursts of changes (import, sync) into a single notice.
 const COALESCE: Duration = Duration::from_millis(60);
 const IDLE_CHECK: Duration = Duration::from_secs(20);
 const FORWARD_STATS: Duration = Duration::from_secs(2);
-const OS_DELAY: Duration = Duration::from_millis(1500);
+const DETECT_DELAY: Duration = Duration::from_millis(1500);
 
 fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
     if let Err(e) = app.emit(event, payload) {
@@ -28,6 +29,7 @@ pub fn forward(app: &AppHandle) {
     tauri::async_runtime::spawn(notes(app.clone()));
     tauri::async_runtime::spawn(api(app.clone()));
     tauri::async_runtime::spawn(connections(app.clone()));
+    tauri::async_runtime::spawn(containers(app.clone()));
     tauri::async_runtime::spawn(forwards(app.clone()));
     tauri::async_runtime::spawn(sync_status(app.clone()));
     tauri::async_runtime::spawn(external_edits(app.clone()));
@@ -51,6 +53,9 @@ async fn store_events(app: AppHandle) {
                 Ok(event) => event,
                 Err(_) => {
                     let batch = std::mem::take(&mut kinds);
+                    if batch.contains(EntityKind::Host.as_str()) {
+                        state.containers.prune_hosts().await;
+                    }
                     emit(&app, "entities:changed", json!({ "kinds": batch }));
                     continue;
                 }
@@ -67,6 +72,9 @@ async fn store_events(app: AppHandle) {
                 if vault == VaultState::Unlocked {
                     state.touch();
                     apply_preferences(&state).await;
+                    // What was found while it was locked was not announced.
+                    state.containers.prune_hosts().await;
+                    emit(&app, CONTAINER_ENGINES, state.containers.list());
                 } else {
                     crate::api_preview::close_all(&app);
                     state.observe.forget_all();
@@ -152,13 +160,27 @@ async fn connections(app: AppHandle) {
                 // back.
                 ConnectionState::Connected if started.insert(info.host_id.clone()) => {
                     tauri::async_runtime::spawn(auto_forwards(app.clone(), info.host_id.clone()));
-                    tauri::async_runtime::spawn(detect_os(app.clone(), info.host_id.clone()));
+                    let (app, host_id) = (app.clone(), info.host_id.clone());
+                    tauri::async_runtime::spawn(async move {
+                        // What the user asked for opens its channel first: some servers only
+                        // allow one.
+                        tokio::time::sleep(DETECT_DELAY).await;
+                        detect_os(&app, &host_id).await;
+                        app.state::<AppState>()
+                            .containers
+                            .detect_host(&host_id)
+                            .await;
+                    });
                 }
                 ConnectionState::Disconnected { .. } => {
                     started.remove(&info.host_id);
                 }
                 _ => {}
             }
+            let connected = info.state == ConnectionState::Connected;
+            state
+                .containers
+                .connection_changed(&info.host_id, connected);
             emit(&app, "ssh:connection", info);
         }
     }
@@ -166,14 +188,12 @@ async fn connections(app: AppHandle) {
 
 /// Saves the system of a host that does not have one yet. Best effort: any failure only leaves the
 /// generic icon.
-async fn detect_os(app: AppHandle, host_id: String) {
-    // What the user asked for opens its channel first: some servers only allow one.
-    tokio::time::sleep(OS_DELAY).await;
+async fn detect_os(app: &AppHandle, host_id: &str) {
     let state = app.state::<AppState>();
     let known = |host: &Host| host.os.is_some();
     let (Ok(host), Some(connection)) = (
-        state.store.get::<Host>(&host_id).await,
-        state.connector.ssh.connection(&host_id),
+        state.store.get::<Host>(host_id).await,
+        state.connector.ssh.connection(host_id),
     ) else {
         return;
     };
@@ -183,7 +203,7 @@ async fn detect_os(app: AppHandle, host_id: String) {
     match hostdeck_ssh::detect_os(&connection, &CancellationToken::new()).await {
         Ok(Some(os)) => {
             // Read again: the host may have been edited in the meantime.
-            let Ok(mut host) = state.store.get::<Host>(&host_id).await else {
+            let Ok(mut host) = state.store.get::<Host>(host_id).await else {
                 return;
             };
             if !known(&host) {
@@ -196,6 +216,22 @@ async fn detect_os(app: AppHandle, host_id: String) {
         Ok(None) => {}
         Err(e) => tracing::debug!("host system not detected: {e}"),
     }
+}
+
+/// Looks for the engines in the background and announces every change. With the vault locked nothing
+/// is announced: the list goes out when it opens.
+async fn containers(app: AppHandle) {
+    let state = app.state::<AppState>();
+    let mut changes = state.containers.subscribe();
+    let announce = async {
+        while changes.changed().await.is_ok() {
+            let list = changes.borrow_and_update().clone();
+            if state.store.is_unlocked() {
+                emit(&app, CONTAINER_ENGINES, list);
+            }
+        }
+    };
+    tokio::join!(state.containers.refresh(), announce);
 }
 
 async fn auto_forwards(app: AppHandle, host_id: String) {

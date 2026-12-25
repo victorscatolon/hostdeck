@@ -1,7 +1,9 @@
 use super::{App, blocking};
+use crate::containers::remote_exec_command;
 use crate::local;
 use crate::pasted::Clip;
 use crate::state::{AppState, OpenTerminal, lock, now_ms};
+use hostdeck_core::containers::{ContainerPlace, ContainerSource};
 use hostdeck_core::model::{Host, SnippetCall};
 use hostdeck_core::ssh::{
     CommandHistoryItem, Completion, LocalShell, OpenedTerminal, ShellKind, TerminalSize,
@@ -29,6 +31,12 @@ pub enum TerminalSource {
         /// Saved profile or shell. `None` is the default one.
         #[serde(default)]
         profile: Option<String>,
+    },
+    /// The name that also comes is only for the interface.
+    #[serde(rename_all = "camelCase")]
+    Container {
+        source: ContainerSource,
+        container_id: String,
     },
 }
 
@@ -63,6 +71,28 @@ pub async fn terminal_open(
             (shell, mark) = (Some(start.shell), start.mark);
             open_local_terminal(start.options).await?
         }
+        TerminalSource::Container {
+            source,
+            container_id,
+        } => match &source.place {
+            ContainerPlace::Host { host_id } => {
+                let command = remote_exec_command(source.engine, &container_id)?;
+                let connection = app
+                    .connector
+                    .open(host_id, &CancellationToken::new())
+                    .await?;
+                let options = TerminalOptions {
+                    size,
+                    command: Some(command),
+                    ..Default::default()
+                };
+                connection.open_terminal(options).await?
+            }
+            ContainerPlace::Local | ContainerPlace::Wsl { .. } => {
+                let start = app.containers.local_terminal(&source, &container_id, size);
+                open_local_terminal(start.await?).await?
+            }
+        },
     };
     let id = new_id();
     let terminal = OpenTerminal {
@@ -81,7 +111,7 @@ pub async fn terminal_shells(app: App<'_>) -> Result<Vec<LocalShell>> {
 }
 
 /// Runs `find` with the shell of a local terminal, away from the async threads: a folder may be on
-/// a slow disk. On a host there is no answer.
+/// a slow disk. On a host or in a container there is no answer.
 async fn with_shell<T: Default + Send + 'static>(
     app: &App<'_>,
     id: &str,
