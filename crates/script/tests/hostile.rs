@@ -275,7 +275,7 @@ async fn a_program_that_is_not_ours_gives_a_clear_error() {
         if cfg!(windows) {
             "C:/Windows/System32/whoami.exe"
         } else {
-            "/bin/true"
+            "/usr/bin/true"
         }
         .into(),
     );
