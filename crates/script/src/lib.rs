@@ -2,6 +2,14 @@
 //!
 //! They run in another process: the app's own executable, started with [`ARGUMENT`]. It receives the
 //! script and what it can see, and asks for everything else through [`Bridge`].
+mod child;
+pub mod dynamic;
+mod host;
+mod protocol;
+
+pub use child::child_main;
+pub use host::{Limits, ScriptHost, Session};
+
 use async_trait::async_trait;
 use hostdeck_core::api::{
     ApiCookie, ApiHeader, ApiLog, ApiScope, ApiScriptError, ApiScriptStage, ApiTest,
@@ -149,4 +157,11 @@ pub trait Bridge: Send + Sync {
     async fn vault(&self, name: &str) -> Result<Option<Secret>>;
     /// `pm.execution.runRequest`.
     async fn run_request(&self, id: &str, variables: Map<String, Value>) -> Result<ScriptResponse>;
+}
+
+fn time_message(ms: u64) -> String {
+    format!(
+        "the script took longer than allowed ({} s)",
+        ms as f64 / 1000.0
+    )
 }

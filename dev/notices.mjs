@@ -112,6 +112,8 @@ if (missing.length) {
   console.error(`No licence text for:\n  ${missing.join("\n  ")}\nAdd it to dev/notices/ and to UPSTREAM in dev/notices.mjs.`);
   process.exit(1);
 }
+// Libraries the scripts of the API client can use, bundled by `dev/script-libs`.
+for (const { text, ...item } of JSON.parse(read(join(ROOT, "crates/script/js/licences.json")))) add(item, text);
 add({ name: "Rust standard library", version: "", licence: "MIT OR Apache-2.0", url: "https://github.com/rust-lang/rust" }, read(join(ROOT, "dev/notices/rust.txt")));
 
 const line = "=".repeat(80);
