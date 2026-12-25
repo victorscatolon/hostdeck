@@ -4,6 +4,7 @@ import { computed } from "vue";
 import type { DbDriver } from "@/ipc/bindings/DbDriver";
 import { BRANDS } from "@/lib/brand-icons";
 import { dbBrand, onBrand, osBrand, osName } from "@/lib/brands";
+import { vTip } from "@/lib/tooltip";
 
 /** Tile with the logo of the host's system or of the database's engine. */
 const props = withDefaults(defineProps<{ os?: string | null; driver?: DbDriver; size?: number }>(), { os: null, driver: undefined, size: 18 });
@@ -17,10 +18,10 @@ const glyph = computed(() => Math.round(props.size * (props.driver === "mysql" ?
 </script>
 <template>
   <span
+    v-tip="title"
     class="tile inline-flex shrink-0 items-center justify-center"
     :class="!brand && 'bg-hover text-muted'"
     :style="{ width: `${size}px`, height: `${size}px`, borderRadius: `${Math.max(4, size * 0.24)}px`, ...(brand && { background: brand.color, color: onBrand(brand.color) }) }"
-    :title="title"
   >
     <svg v-if="brand" :width="glyph" :height="glyph" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path :d="brand.path" /></svg>
     <component :is="driver ? Database : Server" v-else :size="glyph" aria-hidden="true" />

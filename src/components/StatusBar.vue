@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { formatBytes } from "@/lib/format";
 import { paneInfo } from "@/lib/pane-info";
+import { vTip } from "@/lib/tooltip";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
 import { useForwards } from "@/stores/forwards";
@@ -63,7 +64,7 @@ const phase = computed(() => sync.status?.phase.state ?? "off");
       <TriangleAlert v-if="phase === 'failed'" :size="13" class="text-danger" aria-hidden="true" />
       <RefreshCw v-else :size="13" :class="phase === 'syncing' && 'spinner'" aria-hidden="true" />{{ $t(`sync.phase.${phase}`) }}<template v-if="phase === 'idle' && sync.status?.pendingOps"> · {{ $t("status.pending", { n: sync.status.pendingOps }, sync.status.pendingOps) }}</template>
     </button>
-    <button type="button" class="status-btn" :aria-label="$t('actions.lock')" :title="$t('actions.lock')" @click="vault.lock"><Lock :size="13" aria-hidden="true" /></button>
+    <button v-tip="$t('actions.lock')" type="button" class="status-btn" :aria-label="$t('actions.lock')" @click="vault.lock"><Lock :size="13" aria-hidden="true" /></button>
   </footer>
 </template>
 <style scoped>

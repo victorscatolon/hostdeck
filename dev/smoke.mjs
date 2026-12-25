@@ -1072,11 +1072,136 @@ const flows = {
     await p.locator("aside").getByText("catalog", { exact: true }).click({ button: "right" });
     await p.getByRole("menuitem", { name: /^edit/i }).click();
     const dialog = p.getByRole("dialog");
+    // Typed in the address, it takes the form to the connection string.
     await dialog.getByLabel("Address").fill("mongodb://ana:s3cret@mongo.example.com/shop");
     await dialog.getByLabel("Address").blur();
+    assert.equal(await dialog.getByLabel("Connection string", { exact: true }).last().inputValue(), "mongodb://mongo.example.com/shop");
     await dialog.locator("button[type=submit]").click();
     const saved = JSON.stringify(await until(p, "entity_save"));
     assert.ok(saved.includes("mongodb://mongo.example.com/shop") && !saved.includes("s3cret@"), saved);
+  },
+  async "database: a new MongoDB starts from the connection string"(p) {
+    await p.locator("aside").first().getByRole("button", { name: "Add" }).click();
+    await p.getByRole("menuitem", { name: "New database" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByLabel("Type").click();
+    await p.getByRole("option", { name: "MongoDB" }).click();
+    await dialog.getByLabel("Name", { exact: true }).fill("atlas");
+    const uri = dialog.getByRole("textbox", { name: "Connection string" });
+    await uri.fill("h:27017");
+    await dialog.locator("button[type=submit]").click();
+    await dialog.getByText("Start with mongodb://").waitFor();
+    await uri.fill("mongodb+srv://ana:p%40ss@cluster0.example.net/shop?retryWrites=true");
+    await shot(p, "mongo-uri");
+    await dialog.locator("button[type=submit]").click();
+    const [{ value }] = await until(p, "entity_save");
+    assert.deepEqual([value.address, value.username], ["mongodb+srv://cluster0.example.net/shop?retryWrites=true", "ana"]);
+    assert.equal((await args(p, "secret_set"))[0].value, "p@ss");
+    // Server and port, from what the string says.
+    await p.locator("aside").getByText("atlas", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: /^edit/i }).click();
+    await uri.fill("mongodb://db.local:27018/shop");
+    await dialog.getByRole("tab", { name: "Server and port" }).click();
+    assert.deepEqual([await dialog.getByLabel("Address").inputValue(), await dialog.getByLabel("Port").inputValue()], ["db.local", "27018"]);
+  },
+  async "hosts: order by dragging, by keyboard and back to the names"(p) {
+    const side = p.locator("aside").first();
+    const row = (key) => side.locator(`[data-key='${key}']`);
+    const loose = () => side.locator("[data-key='h:h-bastion'], [data-key='h:h-ftp'], [data-key='h:h-dev']").evaluateAll((all) => all.map((x) => x.dataset.key.slice(4)).join());
+    const drag = async (from, to, at, end = true) => {
+      const [a, b] = [await row(from).boundingBox(), await row(to).boundingBox()];
+      await p.mouse.move(a.x + 60, a.y + 13);
+      await p.mouse.down();
+      await p.mouse.move(b.x + 60, b.y + b.height * at, { steps: 8 });
+      if (end) await p.mouse.up();
+    };
+    assert.equal(await loose(), "bastion,ftp,dev");
+    await drag("h:h-dev", "h:h-bastion", 0.2, false);
+    await shot(p, "sidebar-drag");
+    await p.mouse.up();
+    await p.waitForFunction(() => globalThis.__mock.args("entity_save").length === 1);
+    assert.equal(await loose(), "dev,bastion,ftp");
+    // The deck follows.
+    const cards = await p.locator("main article, article").evaluateAll((all) => all.map((x) => x.ariaLabel));
+    assert.ok(cards.indexOf("vm-local") < cards.indexOf("hosted-site"), cards.join());
+    await row("h:h-dev").focus();
+    await p.keyboard.press("Alt+ArrowDown");
+    await p.waitForFunction(() => document.activeElement?.previousElementSibling?.dataset.key === "h:h-bastion");
+    assert.equal(await loose(), "bastion,dev,ftp");
+    // Into a group; the click that ends the drag does not close it.
+    await drag("h:h-ftp", "g:g-internal", 0.5);
+    await p.waitForFunction(() => globalThis.__mock.args("entity_save").some((a) => a.value.id === "h-ftp" && a.value.groupId === "g-internal"));
+    assert.equal(await row("g:g-internal").getAttribute("aria-expanded"), "true");
+    // A host does not go into the databases.
+    const saves = (await args(p, "entity_save")).length;
+    await drag("h:h-dev", "g:g-bi", 0.5);
+    await p.waitForTimeout(200);
+    assert.equal((await args(p, "entity_save")).length, saves);
+    await drag("g:g-internal", "g:g-shop", 0.1);
+    await p.waitForFunction((n) => globalThis.__mock.args("entity_save").length > n, saves);
+    const groups = await side.locator("[data-key='g:g-internal'], [data-key='g:g-shop']").evaluateAll((all) => all.map((x) => x.dataset.key));
+    assert.deepEqual(groups, ["g:g-internal", "g:g-shop"]);
+    await row("s:hosts").click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Sort by name" }).click();
+    await p.waitForFunction(() => globalThis.__mock.args("entity_save").at(-1).value.sort === 0);
+  },
+  async "window: tooltips beside the bar"(p) {
+    const tip = p.getByRole("tooltip", { includeHidden: true });
+    await p.getByRole("navigation").first().getByRole("button", { name: "Snippets" }).hover();
+    await tip.waitFor();
+    assert.equal(await tip.textContent(), "Snippets");
+    await p.waitForTimeout(200);
+    await shot(p, "tip-rail");
+    // The neighbour shows at once, and there is only one.
+    await p.getByRole("navigation").first().getByRole("button", { name: "Preferences" }).hover();
+    await p.waitForTimeout(200);
+    assert.match(await tip.textContent(), /^PreferencesCtrl/);
+    await shot(p, "tip-rail-combo");
+    await p.locator("[data-key='h:h-bastion']").hover();
+    await p.waitForTimeout(500);
+    assert.match(await tip.textContent(), /bastion.*alex@bastion.example.com/);
+    await shot(p, "tip-row");
+    await p.keyboard.press("Escape");
+    await tip.waitFor({ state: "detached" });
+  },
+  async "api: copies the key and the value of a line of the response"(p) {
+    await apiRequest(p, "List orders");
+    await sendButton(p).click();
+    const line = p.locator(".cm-line", { hasText: /^\s*"[^"]+": / }).first();
+    await line.waitFor();
+    const text = (await line.textContent()).trim();
+    const key = /^"([^"]+)"/.exec(text)[1];
+    const copied = async (name, n) => {
+      await line.click({ button: "right", position: { x: 60, y: 8 } });
+      await p.getByRole("menuitem", { name, exact: true }).waitFor();
+      if (n === 1) await shot(p, "json-menu");
+      await p.getByRole("menuitem", { name, exact: true }).click();
+      return (await until(p, "plugin:clipboard-manager|write_text", n)).at(-1).text;
+    };
+    assert.equal(await copied("Copy key", 1), key);
+    const value = await copied("Copy value", 2);
+    const whole = await copied("Copy", 3);
+    assert.ok(whole.startsWith(`"${key}": `) && whole.includes(value.slice(0, 10)), whole);
+  },
+  async "api: environments come from other programs"(p) {
+    await apis(p, "Environments");
+    await p.getByRole("button", { name: "Import environments" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByText("Hoppscotch").waitFor();
+    await shot(p, "environment-import");
+    await dialog.getByRole("tab", { name: "Text or address" }).click();
+    await dialog.getByRole("textbox").fill("BASE=https://sandbox\nTOKEN=abc");
+    await dialog.getByRole("button", { name: "Read" }).click();
+    await dialog.getByLabel("Available in").click();
+    await p.getByRole("option", { name: "Shop API" }).click();
+    await dialog.getByRole("button", { name: "Import", exact: true }).click();
+    assert.equal((await until(p, "api_import"))[0].options.collectionId, "a-shop");
+    await dialog.getByRole("status").waitFor();
+    await shot(p, "environment-imported");
+    await dialog.getByRole("button", { name: "Close" }).last().click();
+    await dialog.waitFor({ state: "detached" });
+    // The one that came in is the one shown.
+    assert.equal(await p.getByLabel("Name", { exact: true }).first().inputValue(), "Environment");
   },
   async "database: DROP in production requires typing the name"(p) {
     await query(p, "DROP TABLE orders;");
@@ -1200,7 +1325,7 @@ const flows = {
     await install.click();
     await question.getByRole("button", { name: "Install and restart" }).click();
     await until(p, "plugin:updater|install");
-    await until(p, "plugin:process|restart");
+    await until(p, "update_restart");
   },
   async "snippet: only runs after the host list is confirmed"(p) {
     await rail(p, "Snippets");

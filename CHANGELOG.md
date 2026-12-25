@@ -5,6 +5,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Order by hand:** hosts, databases, remote connections, APIs and groups can be dragged in the sidebar, into a group or to
+  another place in the list. Alt+Up and Alt+Down do the same from the keyboard, and "Sort by name" goes back. The deck follows the
+  order, and it is synced.
+- **MongoDB:** the form of a new database takes a connection string, as Atlas and Compass give it. The user and the password go to
+  their own fields, and the password to the vault.
+- **Environments:** they can be imported from the list of environments, for one collection or for all. Besides Postman, Insomnia and
+  Bruno, it reads Hoppscotch, Thunder Client, `http-client.env.json` and `.env` files.
+- **API responses:** the right button on a line of a JSON answer copies its key, its value or both.
+
+### Changed
+
+- Tooltips in the bars, the sidebar and the icon buttons have the look of the app, with the shortcut and, for a connection, the
+  address.
+
+### Fixed
+
+- **macOS:** restarting to update opened the new version before the old one ended, which could leave two icons in the Dock. It
+  applies to updates made from this version on; an icon already repeated has to be removed from the Dock once.
+
 ## [0.3.0] - 2026-12-25
 
 Containers, remote desktops, and Telnet and serial terminals.

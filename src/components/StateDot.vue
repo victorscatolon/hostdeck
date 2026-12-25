@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { vTip } from "@/lib/tooltip";
 import type { ConnectionState } from "@/ipc/bindings/ConnectionState";
 /** Shape and fill tell the states apart, not just colour. */
 defineProps<{ state: ConnectionState["state"]; hideLabel?: boolean }>();
 </script>
 <template>
-  <span class="inline-flex shrink-0 items-center" :title="$t(`conn.${state}`)">
+  <span v-tip="$t(`conn.${state}`)" class="inline-flex shrink-0 items-center">
     <span
       class="size-2 rounded-full"
       :class="{

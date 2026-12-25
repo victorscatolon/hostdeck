@@ -11,7 +11,7 @@ import ViewPage from "@/components/ViewPage.vue";
 import type { GroupScope } from "@/ipc/bindings/GroupScope";
 import { databaseMenu, openDatabase, openRemote, remoteMenu } from "@/lib/actions";
 import { newDb, newHost, tagColor } from "@/lib/defaults";
-import { dbAddress } from "@/lib/pane-info";
+import { dbAddress, dbTarget } from "@/lib/pane-info";
 import { remoteAddress, remoteIcon } from "@/lib/remote";
 import { buildForest, flatten, scopedGroups } from "@/lib/tree";
 import { useEntities } from "@/stores/entities";
@@ -105,7 +105,7 @@ const empty = computed(() => entities.loaded && !entities.lists.host.length && !
                   <span class="flex-1" />
                   <EnvBadge :env="entities.dbEnv(d.id)" />
                 </span>
-                <span class="mt-0.5 block truncate font-mono text-xs text-muted">{{ dbAddress(d.driver === "sqlite" ? (d.filePath ?? "") : `${d.address}:${d.port}`, d.hostId ? entities.hostById.get(d.hostId)?.name : undefined) }}</span>
+                <span class="mt-0.5 block truncate font-mono text-xs text-muted">{{ dbAddress(dbTarget(d), d.hostId ? entities.hostById.get(d.hostId)?.name : undefined) }}</span>
               </span>
             </span>
           </button>

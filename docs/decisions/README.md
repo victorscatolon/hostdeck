@@ -73,6 +73,7 @@ and limits are those of the moment of the decision.
 | [0055](0055-ipc-simulator.md) | Development-only IPC simulator |
 | [0056](0056-window-closing-and-updates.md) | Window and updates |
 | [0057](0057-automatic-updates-and-releases.md) | Automatic updates and releases |
+| [0058](0058-restarting-on-macos.md) | Restarting after an update on macOS |
 
 ## Import
 
@@ -82,6 +83,7 @@ and limits are those of the moment of the decision.
 | [0061](0061-terminal-command-history.md) | Terminal command history |
 | [0062](0062-database-groups.md) | Groups for databases |
 | [0063](0063-more-database-engines.md) | SQL Server, Oracle, ClickHouse, MongoDB and Redis |
+| [0064](0064-order-by-hand.md) | Order by hand in the sidebar |
 
 ## Credentials
 

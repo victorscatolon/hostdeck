@@ -26,6 +26,7 @@ import { useUi } from "./stores/ui";
 import { useUpdates } from "./stores/updates";
 import { useVault } from "./stores/vault";
 import Toasts from "./components/Toasts.vue";
+import TooltipHost from "./components/TooltipHost.vue";
 import VaultScreen from "./views/VaultScreen.vue";
 import Shell from "./components/Shell.vue";
 import DialogHost from "./components/DialogHost.vue";
@@ -120,5 +121,6 @@ onBeforeUnmount(() => {
     <Shell v-if="started" v-show="vault.ready" :inert="!vault.ready" />
     <DialogHost v-if="vault.ready && started" />
     <Toasts />
+    <TooltipHost />
   </ConfigProvider>
 </template>

@@ -7,6 +7,7 @@ import type { Notebook } from "@/ipc/bindings/Notebook";
 import type { NoteItemRef } from "@/ipc/bindings/NoteItemRef";
 import { formatDate } from "@/lib/format";
 import { purgeItems, restoreItems } from "@/lib/notes/actions";
+import { vTip } from "@/lib/tooltip";
 import { useNotes } from "@/stores/notes";
 import { useVirtualRows } from "./virtual";
 
@@ -31,7 +32,7 @@ const { start, end, total, onScroll } = useVirtualRows(box, () => items.value.le
         <li v-for="(x, i) in items.slice(start, end)" :key="x.ref.id" class="absolute inset-x-0 flex h-10 items-center gap-1.5 rounded-sm px-1.5 hover:bg-hover" :style="{ top: `${(start + i) * HEIGHT}px` }">
           <component :is="x.ref.type === 'note' ? FileText : Paperclip" :size="14" :stroke-width="1.75" class="shrink-0 text-faint" aria-hidden="true" />
           <div class="min-w-0 flex-1">
-            <p class="truncate" :title="x.name">{{ x.name }}</p>
+            <p v-tip="{ text: x.name, side: 'right' }" class="truncate">{{ x.name }}</p>
             <p class="truncate text-2xs text-faint">{{ $t("notes.shell.trash.at", { date: formatDate(x.at) }) }}</p>
           </div>
           <IconButton :icon="Undo2" :size="14" :label="$t('notes.shell.trash.restore')" @click="restoreItems([x.ref])" />

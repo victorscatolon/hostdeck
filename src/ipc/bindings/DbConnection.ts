@@ -7,7 +7,11 @@ export type DbConnection = { id: string, name: string, driver: DbDriver,
 /**
  * SSH host of the tunnel. With it, `address` is resolved from the server.
  */
-hostId: string | null, groupId: string | null, address: string, port: number, username: string, passwordSecretId: string | null, database: string | null, 
+hostId: string | null, groupId: string | null, 
+/**
+ * Order chosen by hand within the group. 0 is none: after the others, by name.
+ */
+sort: number, address: string, port: number, username: string, passwordSecretId: string | null, database: string | null, 
 /**
  * Local path of the SQLite file.
  */

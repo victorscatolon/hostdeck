@@ -23,6 +23,7 @@ import { canMoveInto, dropPlace, folderKey, folderPath, levels, refOf, requestKe
 import { shortUrl } from "@/lib/api/url";
 import { copyText } from "@/lib/clipboard";
 import { toAppError } from "@/lib/errors";
+import { vTip } from "@/lib/tooltip";
 import { useApi } from "@/stores/api";
 import { useUi } from "@/stores/ui";
 import { requestDrag, startRequestDrag } from "./drag";
@@ -247,6 +248,7 @@ defineExpose({ newFolder });
           <div class="relative" :style="{ height: `${total}px` }">
             <UiContextMenu v-for="(row, i) in rows.slice(start, end)" :key="row.key" :items="menuFor(row)">
               <div
+                v-tip="row.type === 'request' ? { text: row.request.name, detail: `${row.request.method} ${row.request.url}`, side: 'right' } : null"
                 role="treeitem"
                 :data-key="row.key"
                 :aria-level="row.depth + 1"
@@ -256,7 +258,6 @@ defineExpose({ newFolder });
                 class="absolute inset-x-0 flex items-center gap-1 rounded-sm pr-1.5 focus-visible:-outline-offset-2"
                 :class="[row.type === 'request' && row.request.id === current ? 'bg-accent-soft' : 'hover:bg-hover', isInside(row) && 'bg-accent-soft outline-1 outline-accent', isBefore(row) && 'shadow-[inset_0_2px_0_var(--accent)]']"
                 :style="{ height: `${ROW}px`, top: `${(start + i) * ROW}px`, paddingLeft: `${2 + row.depth * 12}px` }"
-                :title="row.type === 'request' ? `${row.request.method} ${row.request.url}` : undefined"
                 @focus="focused = row.key"
                 @click="activate(row)"
                 @contextmenu.stop

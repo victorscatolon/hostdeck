@@ -88,8 +88,7 @@ pub fn api_revision(request: &ApiRequest) -> Result<String> {
 pub(crate) fn settle(kind: EntityKind, lost: &mut Vec<Lost>) {
     match kind {
         EntityKind::ApiSpec => lost.clear(),
-        k if k.is_api() => lost.retain(|l| l.field != "sort"),
-        _ => {}
+        _ => lost.retain(|l| l.field != "sort"),
     }
 }
 

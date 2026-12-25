@@ -49,7 +49,7 @@ export default {
     kitWarning: "Without the password and the kit, your data can't be recovered. Keep the kit away from this computer, on paper or in a password manager.",
     kitConfirm: "I stored the kit somewhere safe", kitSave: "Save to file", kitSaved: "Kit saved", kitCopied: "Kit copied", kitFileHeader: "Hostdeck recovery kit. Keep it away from this computer.", continue: "Continue",
   },
-  sidebar: { label: "Hosts, databases and APIs", search: "Search", hosts: "Hosts", databases: "Databases", apis: "APIs", nothing: "Nothing found.", resize: "Sidebar width" },
+  sidebar: { label: "Hosts, databases and APIs", search: "Search", hosts: "Hosts", databases: "Databases", apis: "APIs", nothing: "Nothing found.", resize: "Sidebar width", sortByName: "Sort by name" },
   deck: {
     terminal: "Terminal", files: "Files", database: "Database", addDatabase: "Database", favorites: "Favorites", clearFilters: "Clear filters", ungrouped: "No group",
     directDatabases: "Databases without a host", emptyTitle: "Your deck is empty", emptyBody: "Add a server once and open its terminal, files and databases from here.",
@@ -126,7 +126,7 @@ export default {
     parts: { attachments: "attachments", passkeys: "passkeys", passwordHistory: "password history", linkedItems: "links to other items", document: "documents", unclosedQuotes: "a value with unclosed quotes", notUtf8: "a value that is not UTF-8" },
     from: "Choose where the data comes from.", area: { hosts: "Hosts", databases: "Databases", apis: "APIs", dashboards: "Dashboards", notes: "Notes", credentials: "Keys" },
     sshConfig: { name: "SSH config", hint: "Hosts from ~/.ssh/config or a file like it" },
-    apiFiles: { name: "API files", hint: "Postman, OpenAPI, Swagger, Insomnia, Bruno, HAR, cURL and others" },
+    apiFiles: { name: "API files", hint: "Postman, OpenAPI, Swagger, Insomnia, Bruno, HAR, cURL, environments and others" },
     dashboardFile: { name: "Hostdeck dashboard", hint: "A .json file exported from another Hostdeck" },
     obsidian: { name: "Obsidian", hint: "A vault, or any folder with Markdown notes" },
     winscp: { name: "WinSCP", hint: "Sessions, tunnels and passwords", body: "Brings SFTP, SCP, FTP and FTPS sessions with their folders, tunnels and saved passwords, which go straight to the vault. Each session's starting folders are left out.", missing: "Choose a WinSCP.ini. To create one, open WinSCP and use Tools, Export/Backup Configuration." },
@@ -214,7 +214,7 @@ export default {
   runSql: { text: "Commands to run", menu: "Run on a database", title: "Run {name}", body: "Choose where to run it. Dangerous statements still ask for confirmation.", open: "Just open", run: "Open and run" },
   db: {
     new: "New database", edit: "Edit database", driverLabel: "Type", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite", sqlserver: "SQL Server", oracle: "Oracle", clickhouse: "ClickHouse", mongodb: "MongoDB", redis: "Redis" }, file: "Database file", connectBy: "Connect through", direct: "Direct connection", tunnelHint: "The address below is seen from the server. The tunnel opens by itself.",
-    database: "Initial database", service: "Service name", number: "Database number", numberInvalid: "Use a number, such as 0", mongoHint: "Also accepts mongodb:// and mongodb+srv:// addresses.", tlsLabel: "TLS", tls: { disabled: "Off", preferred: "Prefer", required: "Require, without checking the certificate", verifyCa: "Require and check the authority", verifyFull: "Require and check authority and name" },
+    database: "Initial database", service: "Service name", number: "Database number", numberInvalid: "Use a number, such as 0", mongo: { by: "How to connect", uri: "Connection string", server: "Server and port", hint: "Paste it as Atlas or Compass gives it. The user and the password go to the fields below, and the password is kept in the vault.", invalid: "Start with mongodb:// or mongodb+srv://, followed by the server.", tlsHint: "The connection string may already turn TLS on." }, tlsLabel: "TLS", tls: { disabled: "Off", preferred: "Prefer", required: "Require, without checking the certificate", verifyCa: "Require and check the authority", verifyFull: "Require and check authority and name" },
     caCert: "Authority certificate", caCertHint: "Leave empty to use the system's authorities.", readOnly: "Read-only", readOnlyHint: "Blocks changes in the app and in the database session too, where supported.", readOnlyShort: "Read-only",
     test: "Test connection", testOk: "Connected.", open: "Open database", openBeside: "Open beside", opening: "Opening {name}", openingVia: "Opening {name} through {host}", via: "via {host}",
     missing: "Deleted database", missingBody: "This entry no longer exists. Close the pane.", none: "No databases yet", noneBody: "Add a database on the deck to run the file.", deleteTitle: "Delete {name}?", deleteBody: "Only this entry is deleted. The database on the server doesn't change.",
@@ -348,7 +348,7 @@ export default {
   field: {
     name: "name", address: "address", port: "port", groupId: "group", parentId: "parent group", tags: "tags", color: "color", favorite: "favorite", environment: "environment", identityId: "identity", username: "user", auth: "authentication", jumpHostIds: "jump hosts", keepaliveSecs: "keepalive", autoReconnect: "reconnection", startupCommand: "startup command",
     notes: "notes", driver: "type", hostId: "host", database: "initial database", tls: "TLS", readOnly: "read-only", body: "command", description: "description", sql: "SQL", value: "value", kind: "type", url: "address", expiresAt: "last valid day", fields: "other secrets",
-    protocol: "protocol", domain: "domain", viewOnly: "view only", clipboard: "shared clipboard", audio: "sound", baudRate: "speed", dataBits: "data bits", stopBits: "stop bits", parity: "parity", flow: "flow control", x11: "X11",
+    protocol: "protocol", domain: "domain", viewOnly: "view only", clipboard: "shared clipboard", audio: "sound", baudRate: "speed", dataBits: "data bits", stopBits: "stop bits", parity: "parity", flow: "flow control", x11: "X11", sort: "order",
   },
   errors: {
     vaultLocked: { title: "The vault is locked", action: "Unlock it with the master password and try again." },
