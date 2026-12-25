@@ -25,6 +25,11 @@ No version has been published yet. This is what the first one will include.
   codes (TOTP) and a password generator. A key can be pasted into a terminal or fill a variable of a snippet, without going
   into the command history.
 - **Tunnels:** local, remote and dynamic (SOCKS5).
+- **Dashboards:** one screen with data from Grafana, Prometheus, Loki, Alertmanager, New Relic, SigNoz, Google Cloud, Azure, AWS,
+  any JSON API, the hosts themselves over SSH (CPU, memory, disk, Docker, systemd) and the saved databases. Sources behind a
+  server are reached through its SSH connection. Templates, variables, and export without tokens.
+- **Explore:** from an error to its stack trace, its trace, its logs and the server. The command palette also finds applications,
+  dashboards and containers by name, and the cards of connected hosts show CPU, memory and disk.
 - **Files:** two panes over SFTP, FTP and FTPS; a transfer queue with pause, resume, retry and conflict handling; search and
   permissions; editing in the app or in an external program, with a warning when the file changed on the server; folder
   comparison and synchronisation.

@@ -47,7 +47,7 @@ They run against real servers in containers:
 
 ```
 docker compose -f docker/compose.yml up -d --build
-cargo test -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -- --ignored
+cargo test -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-observe -- --ignored
 docker compose -f docker/compose.yml down
 ```
 
@@ -71,6 +71,10 @@ All ports are on 127.0.0.1:
 | SQL Server 2022 | 41433 | `sa` / `Deck-test-2026` |
 | Oracle 23ai Free | 41521 | `system` / `deck-test`, service `FREEPDB1` |
 | MinIO | 49000 | `hostdeck` / `hostdeck-test` |
+| Prometheus | 49090 | none; one alert always fires |
+| Alertmanager | 49093 | none |
+| Loki | 43100 | none; the tests send the logs |
+| Grafana | 43000 | `admin` / `hostdeck-test`; the test creates a Viewer token |
 | WebDAV | 48080 | `deck` / `deck-test` |
 
 SQL Server and Oracle need about 4 GB of memory, so they only start with `--profile heavy`, or by name:
@@ -137,6 +141,10 @@ node dev/e2e.mjs target/release/hostdeck.exe ^local   # only the local terminals
 
 It uses a disposable data folder. `KEEP=1` leaves the app open at the end and `TRACE=file.json` records the grid scrolling, to
 open in Perfetto. CI does not run it. Never distribute that build.
+
+`dev/e2e-observe.mjs` does the same for the dashboards, with the same executable: a Prometheus reached only through SSH, Grafana
+with a Viewer token, Loki, a real database, the palette, exporting and locking. It needs `ssh`, `postgres`, `prometheus`,
+`grafana`, `loki` and `alertmanager` running.
 
 `dev/e2e-notes.mjs` does the same for the notes and needs no service. It imports a small vault that it creates, edits, locks,
 syncs two devices through a folder and restores a backup:

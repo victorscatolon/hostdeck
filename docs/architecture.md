@@ -26,11 +26,12 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/sync` | Sync engine, scheduler, storage providers, OAuth, backup file | core, vault, store |
 | `crates/import` | Reads WinSCP sessions, DBeaver connections, `.env` files, Bitwarden and 1Password exports and Obsidian vaults into the store; writes a notebook to a folder | core, vault, store, notes |
 | `crates/notes` | Notes: in-memory index, links and renaming, search, graph, bases and canvas | core, store |
+| `crates/observe` | Observability: connectors for other tools, host metrics over SSH, shared queries, dashboard files, tools for agents | core |
 | `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
 | `src` | Vue interface | the IPC contract |
 | `dev` | IPC simulator and browser tests, outside the production bundle | `src` |
 
-`transfer`, `db` and `sync` do not depend on `ssh`. They use the `SshChannels` trait from `crates/core/src/ssh.rs` (open a
+`transfer`, `db`, `sync` and `observe` do not depend on `ssh`. They use the `SshChannels` trait from `crates/core/src/ssh.rs` (open a
 subsystem, open a TCP stream, run a command), which `ssh` implements. Decisions only the user can make, such as accepting a
 new server key or answering a 2FA prompt, go through the `SshDelegate` trait, implemented in `src-tauri/src/delegate.rs`.
 
@@ -98,6 +99,12 @@ Attachments are encrypted apart from the records, in parts, and the WebView rece
 [0070](decisions/0070-notes-in-the-vault.md), [0071](decisions/0071-attachments-outside-the-records.md) and
 [0072](decisions/0072-markdown-in-the-editor-and-the-core.md).
 
+**Observability.** A dashboard or the Explore pane asks for a query on a saved source, a host or a database. `Observe`, in
+`src-tauri/src/observe.rs`, reads the token, finds the SSH connection and hands over to the connector; `Engine` shares identical
+queries and respects the limits of the source. Every connector answers in the same shapes, so the interface does not know which
+tool the data came from. Automatic refresh never opens a connection. See ADRs
+[0100](decisions/0100-one-contract-for-every-source.md) and [0103](decisions/0103-shared-queries.md).
+
 **Sync.** The scheduler runs on startup, on unlocking, a few seconds after a change, at an interval and on request. The engine
 receives, merges and sends through a `SyncProvider`. See [sync-protocol.md](sync-protocol.md).
 
@@ -130,6 +137,11 @@ are split in `lexer.rs` and which commands are dangerous in `analyze.rs`. In the
 **Markdown syntax for notes.** The editor and the reading view use the Lezer extensions in `src/lib/notes/markdown/`; the
 index uses `crates/notes/src/parse.rs`. Add a case to `crates/notes/tests/fixtures/`, which both sides test against. A block
 with its own component goes in `src/lib/notes/markdown/blocks.ts`.
+
+**An observability source.** Implement `TelemetrySource` in `crates/observe/src/connectors/`, add a variant to `SourceKind`, its
+line in `connect` and `capabilities` (`crates/observe/src/source.rs`), and its fields in the source dialog. Requests go through
+`http.rs`, which keeps the token in the origin of the source. Test it with recorded answers (`testing.rs`) and, when there is an
+image, against a real server in `docker/compose.yml`.
 
 **A sync provider.** Implement `SyncProvider` (create, read, list, delete) in `crates/sync/src/provider/`, add a variant to
 `SyncProviderConfig` and to `SavedSyncConfig` in `crates/store`, and a form in `src/components/SyncProviderForm.vue`. Never
