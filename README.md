@@ -6,7 +6,7 @@ and open everything from it. A database only reachable from the server opens thr
 **[Download the latest version](https://github.com/victorscatolon/hostdeck/releases/latest)** ·
 [All releases](https://github.com/victorscatolon/hostdeck/releases) · [Changelog](CHANGELOG.md)
 
-![Host deck](docs/screenshots/deck-dark.png)
+![A tour of the modules: hosts, terminal, files, databases, containers, APIs, dashboards, remote access, keys and notes](docs/screenshots/tour.gif)
 
 ## Download
 

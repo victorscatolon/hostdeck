@@ -124,8 +124,9 @@ With it running, in another terminal:
 
 - `pnpm smoke [filter]` runs complete flows in a real browser: focus, canvas, dragging, closing sessions.
 - `pnpm shots [filter]` regenerates `docs/screenshots/`. Run it when a change affects those screens.
+- `pnpm tour` records `docs/screenshots/tour.gif`, the animation of the README. It needs `ffmpeg`.
 
-Both use the installed Chrome; `BROWSER=msedge` picks Edge. `pnpm measure` measures the grid and the terminal, on a build
+They use the installed Chrome; `BROWSER=msedge` picks Edge. `pnpm measure` measures the grid and the terminal, on a build
 served with the production CSP:
 
 ```
