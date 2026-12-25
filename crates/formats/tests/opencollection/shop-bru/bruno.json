@@ -1,0 +1,8 @@
+{
+  "version": "1",
+  "name": "Shop",
+  "type": "collection",
+  "ignore": ["ignored", ".git"],
+  "proxy": { "enabled": true, "protocol": "http", "hostname": "proxy.example", "port": 3128, "auth": { "enabled": true, "username": "u", "password": "p" }, "bypassProxy": "" },
+  "clientCertificates": { "enabled": true, "certs": [{ "domain": "api.example", "type": "cert", "certFilePath": "a.pem", "keyFilePath": "a.key", "passphrase": "" }] }
+}

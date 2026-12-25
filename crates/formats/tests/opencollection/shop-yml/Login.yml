@@ -1,0 +1,9 @@
+info: { name: Login, type: http, seq: 1 }
+http:
+  method: POST
+  url: "{{host}}/login"
+  body:
+    type: form-urlencoded
+    data:
+      - { name: user, value: ana }
+      - { name: old, value: "1", disabled: true }

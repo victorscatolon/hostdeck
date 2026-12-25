@@ -1,0 +1,17 @@
+meta {
+  name: Upload
+  type: http
+  seq: 1
+}
+
+post {
+  url: https://shop.example/upload
+  body: multipart-form
+  auth: none
+}
+
+body:multipart-form {
+  title: Mine @contentType(text/plain)
+  photo: @file(/home/ana/a.png|/home/ana/b.png)
+  ~off: x
+}

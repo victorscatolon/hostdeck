@@ -1,0 +1,43 @@
+openapi: 3.2.0
+$self: https://api.example/openapi.yaml
+info: {title: Modern, version: "1"}
+servers:
+  - {url: https://api.example, name: Live}
+tags:
+  - {name: search, summary: Searching, parent: catalog}
+  - {name: catalog, summary: Catalogue}
+paths:
+  /items:
+    query:
+      tags: [search]
+      operationId: queryItems
+      requestBody:
+        content: {application/json: {schema: {$ref: "https://api.example/openapi.yaml#/components/schemas/Filter"}}}
+      responses:
+        "200": {summary: Found, content: {application/jsonl: {itemSchema: {type: object, properties: {id: {type: integer}}}}}}
+    get:
+      tags: [catalog]
+      parameters:
+        - name: q
+          in: querystring
+          required: true
+          content: {application/x-www-form-urlencoded: {schema: {type: object, properties: {a: {type: integer, example: 1}, b: {type: string, example: z}}}}}
+      responses: {"200": {description: ok}}
+    additionalOperations:
+      COPY:
+        tags: [catalog]
+        operationId: copyItems
+        responses: {"200": {description: ok}}
+webhooks:
+  itemSold: {post: {responses: {"200": {description: ok}}}}
+components:
+  schemas:
+    Filter:
+      type: object
+      properties:
+        name: {type: [string, "null"], examples: [box]}
+        kind: {const: exact}
+        range: {type: array, prefixItems: [{type: integer}, {type: integer, exclusiveMinimum: 10}]}
+        any: true
+        owner: {$ref: "#person"}
+    Person: {$anchor: person, type: object, properties: {name: {type: string, default: Ana}}}

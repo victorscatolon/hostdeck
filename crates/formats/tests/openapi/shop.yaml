@@ -1,0 +1,193 @@
+openapi: 3.0.3
+info:
+  title: Shop API
+  description: Orders and customers of a shop.
+  version: 2.4.0
+servers:
+  - url: https://{region}.shop.example/v2
+    description: Production
+    variables:
+      region:
+        default: eu
+        enum: [eu, us]
+        description: Data centre
+  - url: http://localhost:8080/v2
+    description: Local
+tags:
+  - name: orders
+    description: Everything about orders
+  - name: unused
+  - name: files
+security:
+  - bearerAuth: []
+paths:
+  /orders:
+    parameters:
+      - $ref: "#/components/parameters/Tenant"
+    get:
+      tags: [orders]
+      operationId: listOrders
+      summary: List orders
+      parameters:
+        - {name: status, in: query, description: State of the order, schema: {type: string, enum: [paid, open]}}
+        - {name: limit, in: query, required: true, schema: {type: integer, default: 20}}
+        - {name: ids, in: query, example: [3, 4, 5], schema: {type: array, items: {type: integer}}}
+        - {name: tags, in: query, explode: false, example: [a, b], schema: {type: array, items: {type: string}}}
+        - {name: sort, in: query, style: pipeDelimited, explode: false, example: [name, age], schema: {type: array, items: {type: string}}}
+        - name: filter
+          in: query
+          style: deepObject
+          explode: true
+          schema: {type: object, properties: {from: {type: string, format: date}, max: {type: integer, minimum: 5}}}
+        - {name: X-Tenant, in: header, required: true, example: acme, schema: {type: string}}
+        - {name: session, in: cookie, required: true, example: s1, schema: {type: string}}
+        - {name: Accept, in: header, schema: {type: string}}
+      responses:
+        "200":
+          description: The orders
+          headers:
+            X-Total: {schema: {type: integer}, example: 2}
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Order"}
+        "4XX": {$ref: "#/components/responses/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+    post:
+      tags: [orders]
+      operationId: createOrder
+      summary: Create an order
+      description: Creates and charges it.
+      deprecated: true
+      externalDocs: {url: "https://docs.example/orders", description: Guide}
+      security:
+        - apiKey: []
+          tenantCookie: []
+      requestBody:
+        required: true
+        content:
+          application/xml:
+            schema: {$ref: "#/components/schemas/Order"}
+          application/json:
+            schema: {$ref: "#/components/schemas/Order"}
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Order"}
+              examples:
+                small: {summary: A small one, value: {id: 1, total: 10.5}}
+                big: {value: {id: 2, total: 99999}}
+        "204": {description: Nothing}
+  /orders/{orderId}/lines/{line}.json:
+    get:
+      tags: [orders]
+      operationId: getLine
+      security: []
+      parameters:
+        - {name: orderId, in: path, required: true, example: 42, schema: {type: integer}}
+        - {name: line, in: path, required: true, example: 7, schema: {type: integer}}
+      responses:
+        "200": {description: ok}
+  /files:
+    post:
+      tags: [files]
+      summary: Upload
+      servers: [{url: "https://upload.shop.example"}]
+      security: [{basic: []}]
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, meta]
+              properties:
+                file: {type: string, format: binary, description: The file}
+                meta: {type: object, properties: {name: {type: string, example: x}}}
+                label: {type: string}
+            encoding:
+              file: {contentType: image/png}
+      responses:
+        "200": {description: ok}
+    put:
+      tags: [files]
+      summary: Replace
+      security: [{oauth: [write]}]
+      requestBody:
+        content:
+          application/octet-stream: {schema: {type: string, format: binary}}
+      responses:
+        "200": {description: ok}
+  /tokens:
+    post:
+      summary: Get a token
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type]
+              properties:
+                grant_type: {type: string, default: password}
+                scope: {type: array, items: {type: string}, example: [a, b]}
+                extra: {type: object, properties: {deep: {type: boolean}}}
+      responses:
+        "200": {description: ok}
+components:
+  parameters:
+    Tenant: {name: X-Tenant, in: header, schema: {type: string, default: shared}}
+  responses:
+    Problem:
+      description: What went wrong
+      content:
+        application/problem+json:
+          schema: {type: object, properties: {title: {type: string}}}
+  schemas:
+    Order:
+      type: object
+      required: [id, total]
+      properties:
+        id: {type: integer, readOnly: true, minimum: 1}
+        total: {type: number, minimum: 0, exclusiveMinimum: true}
+        note: {type: string, nullable: true, maxLength: 10}
+        secret: {type: string, writeOnly: true}
+        created: {type: string, format: date-time}
+        customer: {$ref: "#/components/schemas/Customer"}
+        payment: {$ref: "#/components/schemas/Payment"}
+      xml: {name: order}
+    Customer:
+      type: object
+      properties:
+        id: {type: integer, xml: {attribute: true}}
+        email: {type: string, format: email}
+        orders: {type: array, items: {$ref: "#/components/schemas/Order"}}
+        phones: {type: array, xml: {wrapped: true}, items: {type: string, xml: {name: phone}}}
+    Payment:
+      oneOf:
+        - $ref: "#/components/schemas/Card"
+        - $ref: "#/components/schemas/Cash"
+      discriminator:
+        propertyName: kind
+        mapping: {card: "#/components/schemas/Card"}
+    Method: {type: object, required: [kind], properties: {kind: {type: string}}}
+    Card:
+      allOf:
+        - $ref: "#/components/schemas/Method"
+        - type: object
+          properties: {last4: {type: string, minLength: 4, maxLength: 4}}
+    Cash:
+      allOf: [{$ref: "#/components/schemas/Method"}]
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, description: From /tokens}
+    basic: {type: http, scheme: basic}
+    apiKey: {type: apiKey, in: header, name: X-Key}
+    tenantCookie: {type: apiKey, in: cookie, name: tenant}
+    oauth:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://id.example/authorize
+          tokenUrl: https://id.example/token
+          scopes: {read: Read, write: Write}

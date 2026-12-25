@@ -1,0 +1,5 @@
+info: { name: Orders, type: folder, seq: 1 }
+request:
+  auth: { type: basic, username: ana, password: secret-1 }
+  settings: { http: { timeout: 1000 } }
+docs: About orders

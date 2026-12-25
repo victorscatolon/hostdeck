@@ -1,0 +1,12 @@
+info: { name: Sparql, type: http, seq: 1 }
+http:
+  method: POST
+  url: "{{host}}/q"
+  body:
+    - title: One
+      body: { type: json, data: "{}" }
+    - title: Two
+      selected: true
+      body: { type: sparql, data: "SELECT * WHERE {}" }
+  auth: inherit
+settings: { followRedirects: inherit, httpVersion: "2", omitHeaders: [User-Agent] }

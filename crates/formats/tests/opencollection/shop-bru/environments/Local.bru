@@ -1,0 +1,14 @@
+vars {
+  host: http://localhost:8080
+  ~old: 1
+  @description('Many lines')
+  key: '''
+    one
+      two
+  '''
+}
+vars:secret [
+  token,
+  ~password
+]
+color: #ff0000

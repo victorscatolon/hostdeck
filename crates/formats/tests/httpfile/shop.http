@@ -1,0 +1,96 @@
+@host = https://shop.example
+@page = 2
+@apiKey = k-123456
+
+### List orders
+# All of them
+# @name list
+# @no-redirect
+# @timeout 5
+GET {{host}}/orders
+    ?page={{page}}
+    &sort=date HTTP/2
+Accept: application/json
+# X-Old: 1
+Authorization: Basic {{user}} {{password}}
+
+### Create
+< {%
+  request.variables.set("id", "1");
+%}
+POST {{host}}/orders/:id
+Content-Type: application/json
+X-Request-Id: {{$uuid}}
+
+{
+  "at": "{{$timestamp}}",
+
+  "from": "{{list.response.body.id}}"
+}
+
+> {%
+  client.test("ok", () => client.assert(response.status === 201));
+%}
+<> 2026-01-01.201.json
+
+###
+POST {{host}}/login
+Content-Type: application/x-www-form-urlencoded
+Authorization: Bearer {{token}}
+
+user=ana+maria
+&note=1%262
+
+### Photo
+POST {{host}}/photos
+Content-Type: multipart/form-data; boundary=abc
+
+--abc
+Content-Disposition: form-data; name="title"
+
+My photo
+--abc
+Content-Disposition: form-data; name="photo"; filename="a.png"
+Content-Type: image/png
+
+< ./a.png
+--abc--
+
+### File
+// @no-cookie-jar
+PUT {{host}}/file
+Content-Type: text/csv
+Authorization: Digest ana secret-1
+
+< ./data.csv
+
+### Graph
+POST {{host}}/graphql
+X-REQUEST-TYPE: GraphQL
+
+query One($id: ID!) {
+  one(id: $id) { name }
+}
+
+{ "id": 1 }
+
+### Short
+https://shop.example/health
+
+### Relative
+GET /status
+Host: http://localhost:8080
+Authorization: AWS key-1 secret-1 region:eu-west-1 service:s3
+
+### Live
+WEBSOCKET wss://shop.example/live
+
+{"hello": 1}
+
+### Call
+GRPC https://shop.example:50051/shop.v1.Orders/Get
+
+{ "id": 1 }
+
+### Only a note
+# Nothing here
