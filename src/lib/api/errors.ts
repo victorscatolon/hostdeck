@@ -4,7 +4,11 @@ import type { AppError } from "@/ipc/bindings/AppError";
 import { toAppError } from "@/lib/errors";
 import { useUi } from "@/stores/ui";
 
-const DETAILS = ["fileNotChosen", "scriptFailed", "noAddress", "responseGone", "tooLarge", "nameEmpty", "folderNotEmpty", "noRequests"] as const;
+const DETAILS = [
+  "fileNotChosen", "scriptFailed", "noAddress", "responseGone", "tooLarge", "nameEmpty", "folderNotEmpty", "noRequests",
+  "filePathVariable", "noFile", "unsupportedAuth", "signedAuth", "saveFirst",
+  "unresolved", "streamClosed", "linkMissing", "linkOverlaps", "noCollection",
+] as const;
 type Detail = (typeof DETAILS)[number];
 export const knownDetail = (error: AppError | null | undefined): Detail | null => DETAILS.find((d) => d === error?.detail) ?? null;
 

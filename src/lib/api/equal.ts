@@ -26,7 +26,7 @@ export function fieldText(request: ApiRequest, field: RequestField): string {
   return JSON.stringify(value, null, 2);
 }
 
-const SECRET = new Set(["password", "token", "value", "clientSecret", "accessToken", "refreshToken", "secretKey", "sessionToken", "authKey", "consumerSecret", "tokenSecret", "privateKey", "secret"]);
+const SECRET = new Set(["password", "token", "value", "clientSecret", "accessToken", "refreshToken", "secretKey", "sessionToken", "authKey", "consumerSecret", "tokenSecret", "privateKey", "secret", "passphrase", "clientToken"]);
 /** The same list as `secret_auth_param` in the core. */
 export const secretParam = (name: string) => SECRET.has(name);
 

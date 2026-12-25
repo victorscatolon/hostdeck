@@ -32,6 +32,11 @@ const UPSTREAM = [
   [/^(mongodb(-internal-macros)?|mongocrypt(-sys)?)$/, "mongodb.txt"],
   [/^tiberius-macros$/, "tiberius.txt"],
   [/^railroad-diagrams$/, "cc0-1.0.txt"],
+  [/^asn1-rs-impl$/, "asn1-rs.txt"],
+  [/^jsonschema-/, "jsonschema.txt"],
+  [/^p12-keystore$/, "p12-keystore.txt"],
+  [/^rquickjs-core$/, "rquickjs.txt"],
+  [/^(uuid-simd|vsimd)$/, "nugine-simd.txt"],
 ];
 
 const read = (path) => readFileSync(path, "utf8").replaceAll("\r\n", "\n").trim();

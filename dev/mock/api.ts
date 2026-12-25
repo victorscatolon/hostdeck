@@ -55,7 +55,7 @@ interface Host {
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-const SECRET_AUTH = new Set(["password", "token", "value", "clientSecret", "accessToken", "refreshToken", "secretKey", "sessionToken", "authKey", "consumerSecret", "tokenSecret", "privateKey", "secret"]);
+const SECRET_AUTH = new Set(["password", "token", "value", "clientSecret", "accessToken", "refreshToken", "secretKey", "sessionToken", "authKey", "consumerSecret", "tokenSecret", "privateKey", "secret", "passphrase", "clientToken"]);
 
 export function apiMock({ emit, fail, sender, cancelled, locked, history: keepsHistory, connect }: Host) {
   const params = new URLSearchParams(location.search);
