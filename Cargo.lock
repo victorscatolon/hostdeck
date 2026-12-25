@@ -2519,6 +2519,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "hostdeck-api"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures",
+ "hostdeck-core",
+ "hostdeck-formats",
+ "hostdeck-http",
+ "hostdeck-script",
+ "hostdeck-store",
+ "hostdeck-vault",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "hostdeck-core"
 version = "0.1.0"
 dependencies = [
@@ -2559,6 +2579,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "hostdeck-formats"
+version = "0.1.0"
+dependencies = [
+ "hostdeck-core",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "hostdeck-http"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures",
+ "hostdeck-core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "hostdeck-import"
 version = "0.1.0"
 dependencies = [
@@ -2596,6 +2640,20 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "hostdeck-script"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures",
+ "hostdeck-core",
+ "serde",
+ "serde_json",
  "tokio",
  "tokio-util",
  "tracing",

@@ -32,10 +32,19 @@ pub enum EntityKind {
     NoteFolder,
     Note,
     NoteFile,
+    /// The API client has its own commands (`crates/api`).
+    ApiCollection,
+    ApiFolder,
+    ApiRequest,
+    ApiExample,
+    ApiEnvironment,
+    ApiSpec,
+    /// Local: values, drafts and permissions of a collection on this computer.
+    ApiLocal,
 }
 
 impl EntityKind {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 24] = [
         Self::Group,
         Self::Host,
         Self::Identity,
@@ -53,6 +62,13 @@ impl EntityKind {
         Self::NoteFolder,
         Self::Note,
         Self::NoteFile,
+        Self::ApiCollection,
+        Self::ApiFolder,
+        Self::ApiRequest,
+        Self::ApiExample,
+        Self::ApiEnvironment,
+        Self::ApiSpec,
+        Self::ApiLocal,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -74,6 +90,13 @@ impl EntityKind {
             Self::NoteFolder => "noteFolder",
             Self::Note => "note",
             Self::NoteFile => "noteFile",
+            Self::ApiCollection => "apiCollection",
+            Self::ApiFolder => "apiFolder",
+            Self::ApiRequest => "apiRequest",
+            Self::ApiExample => "apiExample",
+            Self::ApiEnvironment => "apiEnvironment",
+            Self::ApiSpec => "apiSpec",
+            Self::ApiLocal => "apiLocal",
         }
     }
 
@@ -88,9 +111,22 @@ impl EntityKind {
         )
     }
 
+    pub fn is_api(self) -> bool {
+        matches!(
+            self,
+            Self::ApiCollection
+                | Self::ApiFolder
+                | Self::ApiRequest
+                | Self::ApiExample
+                | Self::ApiEnvironment
+                | Self::ApiSpec
+                | Self::ApiLocal
+        )
+    }
+
     pub fn syncs(self, include_secrets: bool) -> bool {
         match self {
-            Self::Workspace | Self::KnownHost | Self::SyncConfig => false,
+            Self::Workspace | Self::KnownHost | Self::SyncConfig | Self::ApiLocal => false,
             Self::Secret => include_secrets,
             _ => true,
         }
@@ -111,6 +147,10 @@ macro_rules! entity {
         }
     )*};
 }
+use crate::api::{
+    ApiCollection, ApiEnvironment, ApiExample, ApiFolder, ApiLocal, ApiRequest, ApiSpec,
+};
+
 entity!(
     Group,
     Host,
@@ -120,7 +160,14 @@ entity!(
     SavedQuery,
     Forward,
     Workspace,
-    Credential
+    Credential,
+    ApiCollection,
+    ApiFolder,
+    ApiRequest,
+    ApiExample,
+    ApiEnvironment,
+    ApiSpec,
+    ApiLocal
 );
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -146,7 +193,7 @@ pub struct Group {
     pub scope: GroupScope,
 }
 
-/// Hosts, databases and credentials have separate trees of groups. Those of the credentials are the
+/// Hosts, databases, credentials and API collections have separate trees of groups. Those of the credentials are the
 /// projects.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -156,6 +203,7 @@ pub enum GroupScope {
     Host,
     Database,
     Credential,
+    Api,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]

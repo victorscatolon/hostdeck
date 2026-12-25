@@ -89,7 +89,14 @@ macro_rules! editable {
             | EntityKind::Notebook
             | EntityKind::NoteFolder
             | EntityKind::Note
-            | EntityKind::NoteFile => Err(Error::invalid("this kind has its own API")),
+            | EntityKind::NoteFile
+            | EntityKind::ApiCollection
+            | EntityKind::ApiFolder
+            | EntityKind::ApiRequest
+            | EntityKind::ApiExample
+            | EntityKind::ApiEnvironment
+            | EntityKind::ApiSpec
+            | EntityKind::ApiLocal => Err(Error::invalid("this kind has its own API")),
         }
     };
 }
