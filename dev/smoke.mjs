@@ -108,6 +108,17 @@ const apis = async (p, tab) => {
 };
 const mockApi = (p, fn, ...a) => p.evaluate(([f, x]) => globalThis.__mock.api[f](...x), [fn, a]);
 
+// Containers
+const row = (p, name) => p.locator("[data-container]").filter({ has: p.getByRole("button", { name: `Show ${name}`, exact: true }) });
+const containers = async (p) => {
+  await rail(p, "Containers");
+  await p.locator("[data-container]").first().waitFor();
+};
+const engine = async (p, name) => {
+  await p.getByRole("combobox", { name: "Engine" }).click();
+  await p.getByRole("option", { name }).click();
+};
+
 const flows = {
   async "api: send, edit and save a request"(p) {
     await apiRequest(p, "List orders");
@@ -1590,6 +1601,175 @@ const flows = {
     await p.getByRole("button", { name: "Resize Orders today" }).press("ArrowDown");
     const saved = (await until(p, "entity_save", before + 1)).slice(before).filter((s) => s.kind === "widget");
     assert.ok(saved.some((s) => s.value.title === "Orders today" && s.value.place.h === 3));
+  },
+  async "containers: filter, stop, start and what fails"(p) {
+    await containers(p);
+    await p.getByPlaceholder("Search containers").fill("redis");
+    await p.waitForFunction(() => document.querySelectorAll("[data-container]").length === 1);
+    await p.getByPlaceholder("Search containers").fill("");
+    await p.getByRole("button", { name: "Running only" }).click();
+    await row(p, "shop-migrate-1").waitFor({ state: "detached" });
+    await p.getByRole("button", { name: "Running only" }).click();
+    await p.getByRole("button", { name: "Stop shop-cache-1" }).click();
+    await row(p, "shop-cache-1").getByText("Stopping").waitFor();
+    await p.getByRole("button", { name: "Start shop-cache-1", exact: true }).click();
+    await p.getByRole("button", { name: "Stop shop-cache-1" }).waitFor();
+    // Nothing to confirm on this computer.
+    assert.ok((await args(p, "container_action")).every((a) => a.confirmed === false));
+    await p.getByRole("button", { name: "Start old-registry", exact: true }).click();
+    await p.getByRole("alert").getByText("port is already allocated").waitFor();
+    // Restarting a project leaves alone what had already ended.
+    await p.getByRole("button", { name: "Restart shop", exact: true }).click();
+    const last = (await until(p, "container_action", 4)).at(-1);
+    assert.equal(last.ids.length, 5);
+    await p.getByRole("button", { name: "Open http://localhost:8080" }).click();
+    assert.equal((await until(p, "plugin:opener|open_url"))[0].url, "http://localhost:8080");
+  },
+  async "containers: a new reading keeps the menu, the focus and the rows"(p) {
+    await p.goto(`${BASE}?containers=many`);
+    await containers(p);
+    await row(p, "project-1-service-6-1").evaluate((el) => (el.dataset.same = "1"));
+    const cpu = row(p, "project-1-service-6-1").locator('[data-cell="cpu"]');
+    const before = await cpu.innerText();
+    await p.getByRole("button", { name: "Show project-1-service-6-1" }).focus();
+    await p.keyboard.press("Shift+F10");
+    await p.getByRole("menuitem", { name: "Restart" }).hover();
+    await p.waitForFunction((b) => document.querySelector('[data-same="1"] [data-cell="cpu"]').textContent !== b, before);
+    assert.equal(await p.getByRole("menuitem", { name: "Restart" }).getAttribute("data-highlighted"), "");
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(100);
+    assert.equal(await p.evaluate(() => document.activeElement.getAttribute("aria-label")), "Show project-1-service-6-1");
+    await p.keyboard.press("ArrowDown");
+    assert.equal(await p.evaluate(() => document.activeElement.getAttribute("aria-label")), "Show project-1-service-7-1");
+  },
+  async "containers: logs follow, pause, find and survive a restart"(p) {
+    await containers(p);
+    await p.getByRole("button", { name: "Show shop-api-1" }).click();
+    const log = p.getByRole("log");
+    await log.getByText("POST /orders").first().waitFor();
+    const atEnd = (when) => p.waitForFunction(() => {
+      const el = document.querySelector("[role=log]");
+      return el.scrollHeight - el.scrollTop - el.clientHeight < 4;
+    }, undefined, { timeout: 2000 }).catch(() => assert.fail(`${when}: not at the end`));
+    await atEnd("on opening");
+    await log.hover();
+    await p.mouse.wheel(0, -600);
+    const button = p.getByRole("button", { name: /new lines?$/ });
+    await button.waitFor();
+    const top = await log.evaluate((el) => el.scrollTop);
+    await p.waitForTimeout(900);
+    assert.equal(await log.evaluate((el) => el.scrollTop), top);
+    await button.click();
+    await atEnd("following again");
+    await p.getByPlaceholder("Search the logs").fill("gateway");
+    await p.keyboard.press("Enter");
+    await log.locator("mark").first().waitFor();
+    await p.getByPlaceholder("Search the logs").fill("");
+    await p.getByRole("button", { name: "Follow" }).click();
+    await p.getByRole("button", { name: "Stop shop-api-1" }).click();
+    await p.getByText("The container is not running.").waitFor();
+    await p.getByRole("button", { name: "Start shop-api-1", exact: true }).click();
+    await log.getByText("api: started").waitFor();
+    assert.equal(await log.getByText("api: shutting down").count(), 1);
+    assert.equal(await log.getByText("may be missing").count(), 0);
+    // Far more than what stays: the oldest go, and the end is still what is seen.
+    await p.evaluate(() => globalThis.__mock.containers.flood("shop-api-1", 30_000));
+    await log.getByText("flood 29999").waitFor();
+    await atEnd("after many lines");
+    assert.ok((await p.locator("[data-line]").count()) <= 10_200);
+    await p.keyboard.press("Escape");
+  },
+  async "containers: values of the environment are asked for one by one and forgotten"(p) {
+    await containers(p);
+    await p.getByRole("button", { name: "Show shop-api-1" }).click();
+    await p.getByRole("tab", { name: "Environment" }).click();
+    await p.getByText("PAYMENT_TOKEN").waitFor();
+    assert.equal((await args(p, "container_env")).length, 0);
+    await p.getByRole("button", { name: "Show the value of PAYMENT_TOKEN" }).click();
+    await p.getByText("example-token").waitFor();
+    const watches = (await args(p, "container_watch")).length;
+    await p.getByRole("button", { name: "Lock vault" }).click();
+    await p.locator("input[type=password]").waitFor();
+    assert.equal(await p.getByText("example-token").count(), 0);
+    assert.equal(await p.locator("[data-container]").count(), 0);
+    const { opId } = (await args(p, "container_watch")).at(-1);
+    assert.ok((await args(p, "op_cancel")).some((a) => a.opId === opId), "the watch was not cancelled");
+    assert.equal((await args(p, "container_watch")).length, watches);
+  },
+  async "containers: cleaning removes only what was shown and checked"(p) {
+    await containers(p);
+    await p.getByRole("tab", { name: "Images" }).click();
+    await p.getByRole("button", { name: "Clean unused" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByText("4 selected, 1.4 GB").waitFor();
+    await dialog.getByRole("checkbox", { name: "node:22-slim" }).click();
+    await dialog.getByRole("button", { name: "Remove 3" }).click();
+    const [{ kind, ids }] = await until(p, "container_resource_remove");
+    assert.deepEqual([kind, ids.length], ["image", 3]);
+    await p.getByText("shop/api:2.13.2").waitFor({ state: "detached" });
+    await p.getByText("node:22-slim").waitFor();
+    // Volumes start unchecked, and the networks of the engine cannot be chosen.
+    await p.getByRole("tab", { name: "Volumes" }).click();
+    await p.getByRole("button", { name: "Clean unused" }).click();
+    assert.ok(await dialog.getByRole("button", { name: "Remove 0" }).isDisabled());
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await p.getByRole("tab", { name: "Networks", exact: true }).click();
+    assert.ok(await p.getByRole("checkbox", { name: "Select host" }).isDisabled());
+  },
+  async "containers: production asks, and what is off waits for the user"(p) {
+    await containers(p);
+    await engine(p, /Ubuntu/);
+    await p.getByText("Ubuntu-24.04 is off").waitFor();
+    await p.waitForTimeout(300);
+    assert.ok((await args(p, "container_watch")).every((a) => a.source.place.type === "local"));
+    await p.getByRole("button", { name: "Turn on Ubuntu-24.04" }).click();
+    await row(p, "sandbox-app-1").waitFor();
+    await engine(p, /web-01/);
+    await row(p, "storefront-app-1").waitFor();
+    await p.getByRole("note", { name: "Production" }).first().waitFor();
+    await p.getByRole("button", { name: "Stop storefront-app-1" }).click();
+    await p.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    assert.equal((await args(p, "container_action")).length, 0);
+    await p.getByRole("button", { name: "Stop storefront-app-1" }).click();
+    await p.getByRole("dialog").getByRole("button", { name: "Stop" }).click();
+    assert.equal((await until(p, "container_action"))[0].confirmed, true);
+    await p.getByRole("button", { name: "Terminal: storefront-proxy-1" }).click();
+    const [{ source }] = await until(p, "terminal_open");
+    assert.deepEqual([source.type, source.source.place.hostId], ["container", "h-web1"]);
+    // A file of this computer does not exist in there, and must not be sent to the host.
+    await p.waitForTimeout(400);
+    await p.evaluate(() => globalThis.__mock.copyFiles(["C:\\x\\photo.png"]));
+    await p.keyboard.press("Control+Shift+V");
+    await p.getByText("Files can't be pasted into a container").waitFor();
+    assert.equal((await args(p, "terminal_send_files")).length, 0);
+  },
+  async "containers: a dropped connection comes back by itself"(p) {
+    await containers(p);
+    await p.evaluate(() => globalThis.__mock.containers.drop("local"));
+    await p.getByText("Connection lost.").waitFor();
+    await p.getByText("Connection lost.").waitFor({ state: "detached" });
+    // Leaving the page stops following it.
+    await p.getByRole("tab", { name: "Deck" }).click();
+    const { opId } = (await args(p, "container_watch")).at(-1);
+    await p.waitForFunction((id) => globalThis.__mock.args("op_cancel").some((a) => a.opId === id), opId);
+  },
+  async "containers: without an engine nothing leads there, and an open page stays"(p) {
+    const icon = p.getByRole("navigation").first().getByRole("button", { name: "Containers" });
+    await icon.waitFor();
+    await p.locator("article", { hasText: "web-01" }).first().click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Containers" }).click();
+    await row(p, "storefront-app-1").waitFor();
+    await p.evaluate(() => globalThis.__mock.containers.none());
+    await icon.waitFor({ state: "detached" });
+    await p.getByText("is no longer there").waitFor();
+    await p.goto(`${BASE}?containers=none`);
+    await p.locator("article").first().waitFor();
+    await until(p, "container_engines", 2);
+    assert.equal(await icon.count(), 0);
+    await p.keyboard.press("Control+K");
+    await p.getByRole("dialog").locator("input").fill("Containers");
+    await p.waitForTimeout(300);
+    assert.equal(await p.getByRole("option", { name: "Go to Containers" }).count(), 0);
   },
 };
 

@@ -17,7 +17,7 @@ import { newCredential, newDb, newForward, newGroup, newHost, newIdentity, newPr
 import { hostAddress } from "@/lib/host";
 import { score } from "@/lib/fuzzy";
 import { IMPORT_SOURCES } from "@/lib/import-sources";
-import { NAV_PAGES } from "@/lib/nav";
+import { NAV_PAGES, pageAvailable } from "@/lib/nav";
 import { dbAddress } from "@/lib/pane-info";
 import { remoteAddress, remoteIcon, remoteItems } from "@/lib/remote";
 import { createNamed, insertTemplate, newBase, newCanvas, newFolder, newNote, newNotebook, openDaily, openGraph, openNote, activeNote, randomNote, searchNotes, uniqueNote } from "@/lib/notes/actions";
@@ -327,7 +327,7 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
     const name = await ui.prompt({ title: t("workspaces.saveCurrent"), label: t("common.name") });
     if (name) await saveWorkspace(name);
   }),
-  ...NAV_PAGES.filter((k) => k !== "deck" && k !== "apis" && k !== "settings").map((k) => action(k, t("actions.goTo", { name: t(`nav.${k}`) }), () => tabs.openSingleton(k))),
+  ...NAV_PAGES.filter((k) => pageAvailable(k) && k !== "deck" && k !== "apis" && k !== "settings").map((k) => action(k, t("actions.goTo", { name: t(`nav.${k}`) }), () => tabs.openSingleton(k))),
   ...apiActions.value,
   ...noteActions.value,
   action("settings", t("actions.openSettings"), () => tabs.openSingleton("settings"), "openSettings"),

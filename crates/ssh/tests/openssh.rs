@@ -531,6 +531,39 @@ async fn terminal_cwd_resize_startup_and_exit() {
 
 #[tokio::test]
 #[ignore = "requires docker/compose.yml"]
+async fn terminal_runs_a_command_again_after_a_drop() {
+    let proxy = Proxy::new(PORT).await;
+    let (m, _) = manager();
+    let c = connect(&m, target(proxy.port, password())).await.unwrap();
+    let script = r#"test -t 0 && echo "<$1>"; read line; echo "got $line"; exit 4"#;
+    let command = ["sh", "-c", script, "sh", "it's $HOME; `id`"];
+    let (s, mut rx) = c
+        .open_terminal(TerminalOptions {
+            command: Some(command.map(str::to_owned).to_vec()),
+            ..TerminalOptions::default()
+        })
+        .await
+        .unwrap();
+    read_until(&s, &mut rx, "<it's $HOME; `id`>").await;
+    proxy.cut();
+    read_until(&s, &mut rx, "<it's $HOME; `id`>").await;
+    s.write(b"typed\r").await.unwrap();
+    read_until(&s, &mut rx, "got typed").await;
+    let code = within(5, "exit", async {
+        loop {
+            match rx.recv().await {
+                Some(TerminalOutput::Event(TerminalEvent::Exit { code })) => break code,
+                Some(_) => {}
+                None => panic!("no Exit"),
+            }
+        }
+    })
+    .await;
+    assert_eq!(code, Some(4));
+}
+
+#[tokio::test]
+#[ignore = "requires docker/compose.yml"]
 async fn terminal_flood_is_intact_and_measured() {
     let (m, _) = manager();
     let c = connect(&m, target(PORT, password())).await.unwrap();

@@ -1,5 +1,6 @@
 use crate::api_preview::Previews;
 use crate::clipboard::SecretClipboard;
+use crate::containers::Containers;
 use crate::delegate::Delegate;
 use crate::observe::Observe;
 use crate::pasted::PastedImages;
@@ -174,7 +175,7 @@ pub struct RunningQuery {
 
 pub struct OpenTerminal {
     pub session: Arc<TerminalSession>,
-    /// `None` on a host.
+    /// `None` on a host or in a container.
     pub shell: Option<LocalShell>,
 }
 
@@ -185,6 +186,7 @@ pub struct AppState {
     pub previews: Previews,
     pub connector: Arc<Connector>,
     pub observe: Observe,
+    pub containers: Arc<Containers>,
     pub files: Files,
     pub transfers: TransferManager,
     pub external: ExternalEditor,
@@ -258,6 +260,7 @@ impl AppState {
             api,
             previews: Previews::default(),
             observe: Observe::new(connector.clone()),
+            containers: Containers::new(connector.clone(), dir.join("containers.json")),
             connector,
             files,
             transfers,
@@ -308,7 +311,7 @@ impl AppState {
             .ok_or_else(|| Error::not_found("terminal"))
     }
 
-    /// Shell of a terminal of this computer; `None` on a host.
+    /// Shell of a terminal of this computer; `None` on a host or in a container.
     pub fn terminal_shell(&self, id: &str) -> Result<Option<LocalShell>> {
         lock(&self.terminals)
             .get(id)
@@ -362,6 +365,7 @@ impl AppState {
 
     async fn shutdown(&self) {
         self.clipboard.clear_now();
+        self.containers.stop();
         for op in lock(&self.ops).values() {
             op.cancel();
         }

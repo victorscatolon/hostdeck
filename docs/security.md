@@ -184,6 +184,9 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
 - **Tunnels have no authentication of their own.** Any process on the computer can use an open tunnel's local port,
   including the one opened for a database, though it still needs that service's credentials. A tunnel bound to `*` is open
   to the network.
+- **Access to Docker is access to the machine.** Whoever can use the service can usually become administrator of the computer or
+  host. The app uses the access the user already has and never exposes the API. Names of environment variables are shown and
+  their values only on request, but logs are shown as they are.
 - **SQL analysis does not see everything**, such as changes made inside a function or procedure.
 - **RSA.** The `rsa` crate used for RSA keys has a known advisory about timing, RUSTSEC-2023-0071
   ([ADR 0020](decisions/0020-russh-with-ring.md)). Prefer Ed25519.

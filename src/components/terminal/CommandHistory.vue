@@ -15,7 +15,7 @@ import { usePrefs } from "@/stores/prefs";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 
-const props = defineProps<{ hostId: string | null; stamp: number; disabled: boolean }>();
+const props = defineProps<{ hostId: string | null; /** Only the history of all of them makes sense here. */ onlyAll?: boolean; stamp: number; disabled: boolean }>();
 const emit = defineEmits<{ insert: [text: string]; run: [text: string] }>();
 const { t } = useI18n();
 const entities = useEntities();
@@ -24,7 +24,7 @@ const tabs = useTabs();
 const ui = useUi();
 const { error, submit } = useSubmit();
 const search = ref("");
-const everywhere = ref(false);
+const everywhere = ref(props.onlyAll);
 const items = ref<CommandHistoryItem[] | null>(null);
 const scope = computed((): HistoryScope => (everywhere.value ? { type: "all" } : props.hostId ? { type: "host", hostId: props.hostId } : { type: "local" }));
 const nameOf = (id: string | null) => (id ? (entities.hostById.get(id)?.name ?? t("host.missing")) : t("terminal.local"));
@@ -49,7 +49,7 @@ async function clear() {
       <input v-model="search" type="text" class="field" :placeholder="t('terminal.historySearch')" :aria-label="t('terminal.historySearch')" />
       <IconButton :icon="Trash2" :size="14" :label="t('terminal.historyClear')" :disabled="!items?.length" @click="clear" />
     </div>
-    <div role="group" class="flex gap-0.5 px-1.5 pb-1.5" :aria-label="t('terminal.history')">
+    <div v-if="!props.onlyAll" role="group" class="flex gap-0.5 px-1.5 pb-1.5" :aria-label="t('terminal.history')">
       <button v-for="all in [false, true]" :key="String(all)" type="button" class="btn btn-quiet h-6! text-xs" :class="everywhere === all && 'bg-accent-soft!'" :aria-pressed="everywhere === all" @click="everywhere = all">{{ t(all ? "terminal.historyAll" : "terminal.historyHere") }}</button>
     </div>
     <UiError v-if="error" class="m-2" :error="error" inline @retry="load" />

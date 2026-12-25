@@ -31,6 +31,7 @@ import { fillSnippet } from "@/lib/snippet";
 import { ABSENT_SECRETS, entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
 import { childrenOf, resultOf, statementAt, statementsOf, VERSIONS } from "./engines";
 import { apiMock } from "./api";
+import { containersMock } from "./containers";
 import { desktopMock } from "./desktop";
 import { notesMock } from "./notes";
 import { observeMock } from "./observe";
@@ -40,7 +41,7 @@ type Args = Record<string, any>;
 interface MockWindow {
   __TAURI_INTERNALS__: unknown;
   __TAURI_EVENT_PLUGIN_INTERNALS__: unknown;
-  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; copyFiles: (paths: string[]) => void; args: (cmd: string) => Args[]; notes: unknown; api: unknown; desktop: unknown };
+  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; copyFiles: (paths: string[]) => void; args: (cmd: string) => Args[]; notes: unknown; api: unknown; desktop: unknown; containers: unknown };
 }
 
 const fail = (code: ErrorCode, message = "", detail: string | null = null): never => {
@@ -230,6 +231,7 @@ export function install() {
   const api = apiMock({ emit, fail, sender, cancelled: (opId) => cancelled.has(opId), locked: () => vault.state === "locked", history: () => prefs.apiHistory, connect });
   const observe = observeMock({ fail, connected: (hostId) => connections.get(hostId)?.state.state === "connected", connect, entities: () => db });
   const desktop = desktopMock({ fail, sender, cancelled: (opId) => cancelled.has(opId), desktops: () => db.remoteDesktop });
+  const containers = containersMock({ params, emit, fail, wait, sender, connect, isCancelled: (opId) => cancelled.has(opId), production: (hostId) => db.host.find((h) => h.id === hostId)?.environment === "production" });
   const save = (kind: EditableKind, value: any) => {
     // As JSON, like the real IPC: forms send reactive objects, which cannot be cloned.
     const saved = { ...JSON.parse(JSON.stringify(value)), id: value.id || ids() };
@@ -360,6 +362,12 @@ export function install() {
       const id = ids();
       const cwd = source.type === "local" ? (source.cwd ?? LOCAL_DIR) : LOCAL_DIR;
       const shell = source.type === "local" ? (SHELLS.find((x) => x.id === (prefs.terminalProfiles.find((x) => x.id === source.profile)?.shell ?? source.profile)) ?? SHELLS[0]) : null;
+      if (source.type === "container") {
+        await containers.enter(source.source, source.containerId);
+        terminals.set(id, { send: sender(a.channel), line: "", prompt: `${source.containerId.slice(0, 12)}:/app# `, sent: 0, acked: 0, shell });
+        say(id, `${source.containerId.slice(0, 12)}:/app# `);
+        return { id, shell, mark: null };
+      }
       const prompt = host ? `${G}${host.username}@${host.name}${X}:${B}~/app${X}$ ` : saved ? `${saved.name.replaceAll(" ", "-")}> ` : `${mark(`cwd;${cwd}`)}${mark("A")}${B}PS ${cwd}>${X} ${mark("B")}`;
       terminals.set(id, { send: sender(a.channel), line: "", prompt, sent: 0, acked: 0, shell });
       say(id, host ? `Last login: Wed Nov 18 14:02:11 2026 from 10.8.0.4\r\n${prompt}` : saved?.kind === "telnet" ? `\r\nUser Access Verification\r\n\r\n${prompt}` : prompt);
@@ -673,7 +681,7 @@ export function install() {
     unregisterCallback: (id: number) => callbacks.delete(id),
     invoke: async (cmd: string, args: Args = {}, options?: { headers?: Record<string, string> }) => {
       calls.push({ cmd, args });
-      const run = commands[cmd] ?? observe[cmd] ?? desktop.commands[cmd];
+      const run = commands[cmd] ?? observe[cmd] ?? desktop.commands[cmd] ?? containers.commands[cmd];
       const note = notes.run(cmd, args, options?.headers) ?? api.run(cmd, args);
       if (note) return (await note).value;
       if (!run) return fail("unsupported", `mock: ${cmd}`);
@@ -681,7 +689,7 @@ export function install() {
     },
   };
   w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_: string, id: number) => listeners.delete(id) };
-  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), copyFiles: (paths) => void (clipFiles = paths), notes: notes.control, api: api.control, desktop: desktop.control, emit: (event, payload) => {
+  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), copyFiles: (paths) => void (clipFiles = paths), notes: notes.control, api: api.control, desktop: desktop.control, containers: containers.control, emit: (event, payload) => {
     if (event === "vault:changed") Object.assign(vault, payload);
     emit(event, payload);
   } };

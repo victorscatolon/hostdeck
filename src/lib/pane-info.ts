@@ -1,12 +1,15 @@
-import { Activity, ArrowLeftRight, Braces, ChartLine, Database, FileText, Folder, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Monitor, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
+import { Activity, ArrowLeftRight, Braces, ChartLine, Container, Database, FileText, Folder, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Monitor, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { t } from "@/i18n";
 import type { Environment } from "@/ipc/bindings/Environment";
 import type { FileSide } from "@/ipc/bindings/FileSide";
 import { useApi } from "@/stores/api";
+import { useContainers } from "@/stores/containers";
 import { useEntities } from "@/stores/entities";
 import { useNotes } from "@/stores/notes";
 import { useTerminals } from "@/stores/terminals";
+import { sourceHostId } from "./containers/engine";
+import { sourceEnv as engineEnv, sourceName as engineName } from "./containers/labels";
 import { hostAddress } from "./host";
 import type { PaneSpec } from "./layout";
 import { sourceEnv, sourceHost, sourceTitle } from "./observe/sources";
@@ -26,7 +29,7 @@ export const sideName = (side: FileSide) =>
 
 const NOTE_ICONS = { markdown: NotebookText, canvas: Shapes, base: Table2 };
 /** Icon of each page, the same in the rail and in the tab. */
-export const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, apis: Braces, tunnels: Network, snippets: ScrollText, dashboards: LayoutDashboard, credentials: KeySquare, identities: IdCard, sync: RefreshCw, settings: Settings };
+export const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, apis: Braces, tunnels: Network, containers: Container, snippets: ScrollText, dashboards: LayoutDashboard, credentials: KeySquare, identities: IdCard, sync: RefreshCw, settings: Settings };
 
 /** With the id of the pane, a local terminal shows the folder it is in. */
 export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
@@ -44,6 +47,10 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
       if (pane.source.type === "connection") {
         const connection = entities.connectionById.get(pane.source.connectionId);
         return { ...remoteInfo(connection, connection && connectionAddress(connection)), icon: connectionIcon(connection), title: connection?.name ?? t("remote.connection.missing") };
+      }
+      if (pane.source.type === "container") {
+        const { source, name } = pane.source;
+        return { icon: SquareTerminal, title: name, subtitle: engineName(source), env: engineEnv(source), hostId: sourceHostId(source) };
       }
       const host = entities.hostById.get(pane.source.hostId);
       return {
@@ -116,6 +123,11 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
         env: api.envOf(collectionId),
         hostId: host?.id ?? null,
       };
+    }
+    case "containers": {
+      const source = useContainers().current;
+      const page = { ...base, icon: ICONS.containers, title: t("nav.containers") };
+      return source ? { ...page, subtitle: engineName(source), env: engineEnv(source), hostId: sourceHostId(source) } : page;
     }
     default:
       return { ...base, icon: ICONS[pane.kind], title: t(`nav.${pane.kind}`) };

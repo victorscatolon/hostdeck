@@ -12,6 +12,8 @@ once and open terminal, files and databases from it. A database only reachable f
   EXPLAIN and dump/restore where the database allows it.
 - **APIs:** a client for HTTP, WebSocket and gRPC that opens Postman, OpenAPI, Swagger, Insomnia and Bruno files, runs Postman
   scripts and can send a request from inside a host. Collections can live in a git folder.
+- **Containers:** Docker and Podman on this computer, in WSL and on the hosts: start, stop, logs, terminal, CPU and memory, images,
+  volumes and networks.
 - **Notes:** Markdown with links, backlinks, search, graph, canvas and bases, compatible with Obsidian vaults. Shell and SQL
   blocks run on your hosts and databases.
 - **Dashboards:** Grafana, Prometheus, New Relic, SigNoz, the clouds, the hosts and the databases on one screen, and a path from
@@ -86,6 +88,7 @@ On Windows with Docker inside WSL, the SSH port may hang under heavy traffic: se
 | `crates/db` | drivers, execution, introspection, editing |
 | `crates/sync` | providers and protocol |
 | `crates/notes` | notes: index, links, search, graph, bases |
+| `crates/containers` | Docker and Podman |
 | `crates/observe` | dashboards, connectors for observability tools, host metrics |
 | `crates/import` | importing from WinSCP, DBeaver and Obsidian |
 | `src-tauri` | commands, events and lifecycle; a thin layer |

@@ -47,7 +47,7 @@ They run against real servers in containers:
 
 ```
 docker compose -f docker/compose.yml up -d --build
-cargo test -p hostdeck-ssh -p hostdeck-desktop -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-api -p hostdeck-observe -- --ignored
+cargo test -p hostdeck-ssh -p hostdeck-desktop -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-api -p hostdeck-observe -p hostdeck-containers -- --ignored
 docker compose -f docker/compose.yml down
 ```
 
@@ -79,6 +79,7 @@ All ports are on 127.0.0.1:
 | Loki | 43100 | none; the tests send the logs |
 | Grafana | 43000 | `admin` / `hostdeck-test`; the test creates a Viewer token |
 | WebDAV | 48080 | `deck` / `deck-test` |
+| Podman 5.8 | none | `docker exec` into the service, which runs containers of its own; the tests also use the Docker that runs Compose, on Windows the one in WSL |
 
 SQL Server and Oracle need about 4 GB of memory, so they only start with `--profile heavy`, or by name:
 `docker compose -f docker/compose.yml up -d sqlserver oracle`. Their tests fail without them.
@@ -91,6 +92,7 @@ These credentials and the key only serve the local test containers.
 | `HOSTDECK_TEST_SSH_PORT` | SSH port, in `hostdeck-db` and the end-to-end tests |
 | `HOSTDECK_TEST_SSH` | SSH `address:port`, in `hostdeck-transfer` and `hostdeck-api` |
 | `HOSTDECK_TEST_FTP` | FTP address, in `hostdeck-transfer`, with the same ports |
+| `HOSTDECK_TEST_WSL` | Distribution with Docker, in `hostdeck-containers` on Windows (default: `Ubuntu-24.04`) |
 | `HOSTDECK_SEEDS` | Number of simulations in the sync convergence test (default: 40), which needs no Docker |
 
 - The dump test also uses `mysqldump`, `mysql`, `pg_dump` and `psql` from the computer, if installed. `pg_dump` cannot be older
@@ -116,6 +118,7 @@ the app. See [ADR 0055](decisions/0055-ipc-simulator.md).
 | `transfers` | Transfers in the queue |
 | `nogpu` | Terminal without WebGL |
 | `update` | A new version is available |
+| `containers=none`, `containers=stopped`, `containers=denied` | No Docker or Podman, or the one of this computer stopped or without access; `containers=many` has 200 containers |
 
 With it running, in another terminal:
 
@@ -148,6 +151,9 @@ open in Perfetto. CI does not run it. Never distribute that build.
 `dev/e2e-observe.mjs` does the same for the dashboards, with the same executable: a Prometheus reached only through SSH, Grafana
 with a Viewer token, Loki, a real database, the palette, exporting and locking. It needs `ssh`, `postgres`, `prometheus`,
 `grafana`, `loki` and `alertmanager` running.
+
+`dev/e2e-containers.mjs` does the same for the containers, also with that executable. It uses the Docker of a WSL distribution and
+an SSH host it creates there, with Docker and Podman inside, and acts only on what it creates.
 
 `dev/e2e-notes.mjs` does the same for the notes and needs no service. It imports a small vault that it creates, edits, locks,
 syncs two devices through a folder and restores a backup:

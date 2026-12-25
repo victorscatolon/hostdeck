@@ -1,5 +1,6 @@
 //! Commands called by the UI. The contract is in `src/ipc/commands.ts`.
 mod api;
+mod containers;
 mod credentials;
 mod db;
 mod desktop;
@@ -303,6 +304,14 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         api::api_link_locate,
         api::api_run,
         api::api_run_report,
+        containers::container_engines,
+        containers::container_watch,
+        containers::container_action,
+        containers::container_inspect,
+        containers::container_env,
+        containers::container_logs,
+        containers::container_resources,
+        containers::container_resource_remove,
         observe::observe_capabilities,
         observe::observe_test,
         observe::observe_query,

@@ -11,7 +11,7 @@ import KeyList from "./KeyList.vue";
 import SnippetList from "./SnippetList.vue";
 import ThemeList from "./ThemeList.vue";
 
-const props = defineProps<{ tab: TerminalPanelTab; hostId: string | null; stamp: number; disabled: boolean; /** A saved connection has neither a shell nor a history of its own. */ bare?: boolean; tracker: BlockTracker; blocks: number }>();
+const props = defineProps<{ tab: TerminalPanelTab; hostId: string | null; /** Has no history of its own. */ onlyAll?: boolean; stamp: number; disabled: boolean; /** A saved connection has neither a shell nor a history of its own. */ bare?: boolean; tracker: BlockTracker; blocks: number }>();
 const emit = defineEmits<{ "update:tab": [tab: TerminalPanelTab]; close: []; insert: [text: string]; run: [text: string]; deliver: [item: TerminalDelivery]; scroll: [block: Block]; output: [block: Block] }>();
 const { t } = useI18n();
 const ALL = [
@@ -56,7 +56,7 @@ function move(e: KeyboardEvent, at: number) {
     <div role="tabpanel" class="min-h-0 flex-1" :aria-label="t(ALL.find((x) => x.id === tab)!.label)">
       <SnippetList v-if="tab === 'snippets'" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" @deliver="emit('deliver', $event)" />
       <KeyList v-else-if="tab === 'keys'" :disabled="disabled" @deliver="emit('deliver', $event)" />
-      <CommandHistory v-else-if="tab === 'history'" :host-id="hostId" :stamp="stamp" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" />
+      <CommandHistory v-else-if="tab === 'history'" :host-id="hostId" :only-all="onlyAll" :stamp="stamp" :disabled="disabled" @insert="emit('insert', $event)" @run="emit('run', $event)" />
       <BlockList v-else-if="tab === 'blocks'" :tracker="tracker" :stamp="blocks" @scroll="emit('scroll', $event)" @output="emit('output', $event)" />
       <ThemeList v-else />
     </div>

@@ -44,6 +44,9 @@ pub struct TerminalOptions {
     /// Accepts an absolute path, `~`, `~/...` or one relative to the home folder. Requires
     /// `/bin/sh` on the server.
     pub cwd: Option<String>,
+    /// Program and arguments to run instead of the login shell, also after a reconnection. The
+    /// terminal ends with it, and `cwd` does not apply.
+    pub command: Option<Vec<String>>,
     /// Typed into the shell on every opening, including after a reconnection.
     pub startup_command: Option<String>,
     pub term: String,
@@ -57,6 +60,7 @@ impl Default for TerminalOptions {
         Self {
             size: TerminalSize { cols: 80, rows: 24 },
             cwd: None,
+            command: None,
             startup_command: None,
             term: "xterm-256color".into(),
             x11: None,

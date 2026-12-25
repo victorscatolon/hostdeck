@@ -26,6 +26,18 @@ pub(crate) fn login_shell_in(cwd: &str) -> Result<String> {
     Ok(format!("exec /bin/sh -c {}", shell_quote(&script)))
 }
 
+/// Line that runs `command`, whatever its arguments have.
+pub(crate) fn command_line(command: &[String]) -> Result<String> {
+    if command.iter().all(String::is_empty) {
+        return Err(Error::invalid("there is no command to run"));
+    }
+    if command.iter().any(|part| part.contains('\0')) {
+        return Err(Error::invalid("the command contains a NUL character"));
+    }
+    let quoted: Vec<_> = command.iter().map(|part| shell_quote(part)).collect();
+    Ok(quoted.join(" "))
+}
+
 /// Text typed into the newly opened shell to run the startup command.
 pub(crate) fn typed_command(command: &str) -> Vec<u8> {
     let mut text = command
@@ -53,6 +65,20 @@ mod tests {
         assert!(login_shell_in("-").unwrap().contains("./-"));
         assert!(login_shell_in("~/a b").unwrap().contains("\"$HOME\"/"));
         assert!(login_shell_in("a\0b").is_err());
+    }
+
+    #[test]
+    fn commands_are_quoted_part_by_part() {
+        let line = |parts: &[&str]| {
+            let parts: Vec<_> = parts.iter().map(|p| (*p).to_owned()).collect();
+            command_line(&parts)
+        };
+        assert_eq!(
+            line(&["docker", "exec", "a;b", "it's $HOME"]).unwrap(),
+            r"'docker' 'exec' 'a;b' 'it'\''s $HOME'"
+        );
+        assert!(line(&[]).is_err());
+        assert!(line(&["a", "b\0"]).is_err());
     }
 
     #[test]

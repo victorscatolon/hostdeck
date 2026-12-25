@@ -66,6 +66,15 @@ import type { AuthPrompt } from "./bindings/AuthPrompt";
 import type { CommandHistoryItem } from "./bindings/CommandHistoryItem";
 import type { CompletionTable } from "./bindings/CompletionTable";
 import type { ConnectionInfo } from "./bindings/ConnectionInfo";
+import type { ContainerAction } from "./bindings/ContainerAction";
+import type { ContainerDetail } from "./bindings/ContainerDetail";
+import type { ContainerEngineInfo } from "./bindings/ContainerEngineInfo";
+import type { ContainerEvent } from "./bindings/ContainerEvent";
+import type { ContainerLogLine } from "./bindings/ContainerLogLine";
+import type { ContainerOutcome } from "./bindings/ContainerOutcome";
+import type { ContainerResourceKind } from "./bindings/ContainerResourceKind";
+import type { ContainerResources } from "./bindings/ContainerResources";
+import type { ContainerSource } from "./bindings/ContainerSource";
 import type { Credential } from "./bindings/Credential";
 import type { CsvImport } from "./bindings/CsvImport";
 import type { CsvPreview } from "./bindings/CsvPreview";
@@ -181,6 +190,8 @@ export interface AppEvents {
   "api:changed": ApiChanged;
   /** Code to type in the page that opens, during `apiOauth2Token`. */
   "api:device-code": { opId: string; userCode: string; verificationUrl: string; expiresAt: number };
+  /** The whole list, whenever an engine appears, goes away or changes state. */
+  "containers:engines": ContainerEngineInfo[];
   /** File open in an external editor: uploaded, or changed on the server in the meantime. */
   "files:external-edit": { file: FileRef; status: "uploaded" | "remoteChanged" | "failed"; message: string | null };
 }
@@ -262,7 +273,7 @@ export const sshForgetHostKey = (address: string, port: number) =>
   invoke<void>("ssh_forget_host_key", { address, port });
 
 // Terminal
-export type TerminalSource = { type: "ssh"; hostId: string; cwd: string | null } | { type: "local"; cwd: string | null; /** Saved profile or shell; without one, the default. */ profile?: string | null } | { /** Saved Telnet or serial connection. */ type: "connection"; connectionId: string };
+export type TerminalSource = { type: "ssh"; hostId: string; cwd: string | null } | { type: "local"; cwd: string | null; /** Saved profile or shell; without one, the default. */ profile?: string | null } | { /** Saved Telnet or serial connection. */ type: "connection"; connectionId: string } | { type: "container"; source: ContainerSource; containerId: string; /** Only for the title. */ name: string };
 /**
  * Output as `ArrayBuffer`, control as `TerminalEvent`. The consumer must acknowledge the bytes
  * already drawn with `terminalAck`; otherwise the core stops reading (backpressure).
@@ -674,3 +685,29 @@ export const observeSearch = (text: string, opId: string) => invoke<SearchResult
 export const observeHostSummary = (hostId: string) => invoke<HostSummary | null>("observe_host_summary", { hostId });
 export const dashboardExport = (id: string, path: string) => invoke<void>("dashboard_export", { id, path });
 export const dashboardImport = (path: string) => invoke<Dashboard>("dashboard_import", { path });
+
+// Containers. Those with `opId` are cancelled with `opCancel`.
+/** Engines found so far: installed ones only. `refresh` looks again before answering, without turning anything on. */
+export const containerEngines = (refresh: boolean) => invoke<ContainerEngineInfo[]>("container_engines", { refresh });
+/**
+ * Follows an engine until it is cancelled; fails if the connection drops. Turns on a distribution
+ * that is off and connects to the host, so it only runs when the user chose that engine.
+ */
+export const containerWatch = (source: ContainerSource, opId: string, onEvent: (e: ContainerEvent) => void) =>
+  invoke<void>("container_watch", { source, opId, channel: channel(onEvent) });
+/**
+ * One result per id. Without `confirmed`, removing, and stopping or restarting in production, fail
+ * with `confirmationRequired` before doing anything.
+ */
+export const containerAction = (source: ContainerSource, ids: string[], action: ContainerAction, confirmed: boolean) =>
+  invoke<ContainerOutcome[]>("container_action", { source, ids, action, confirmed });
+export const containerInspect = (source: ContainerSource, id: string) => invoke<ContainerDetail>("container_inspect", { source, id });
+/** Value of a variable. Only by explicit user action. */
+export const containerEnv = (source: ContainerSource, id: string, name: string) => invoke<string>("container_env", { source, id, name });
+/** The last `tail` lines and then the new ones, in batches. Ends when the container stops. */
+export const containerLogs = (source: ContainerSource, id: string, tail: number, opId: string, onLines: (lines: ContainerLogLine[]) => void) =>
+  invoke<void>("container_logs", { source, id, tail, opId, channel: channel(onLines) });
+export const containerResources = (source: ContainerSource) => invoke<ContainerResources>("container_resources", { source });
+/** Never forces. `ids` are the names in the case of volumes. */
+export const containerResourceRemove = (source: ContainerSource, kind: ContainerResourceKind, ids: string[]) =>
+  invoke<ContainerOutcome[]>("container_resource_remove", { source, kind, ids });

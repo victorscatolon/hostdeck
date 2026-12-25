@@ -318,6 +318,13 @@ const scenes = [
     await p.getByRole("button", { name: "Choose files" }).click();
     await p.getByRole("checkbox").first().waitFor();
   }],
+  ["containers", "dark", 1440, 900, "", async (p) => {
+    await rail(p, "Containers");
+    await p.getByRole("button", { name: "Show shop-api-1" }).click();
+    await p.getByRole("log").getByText("POST /orders").first().waitFor();
+    // The use of CPU needs two readings.
+    await p.waitForTimeout(3200);
+  }],
   ["api-environments", "dark", 1280, 800, "", async (p) => {
     await rail(p, "APIs");
     await p.getByRole("tab", { name: "Environments" }).click();
