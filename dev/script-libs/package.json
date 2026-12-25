@@ -7,7 +7,7 @@
     "build": "node build.mjs"
   },
   "dependencies": {
-    "ajv": "6.12.6",
+    "ajv": "6.14.0",
     "assert": "2.1.0",
     "buffer": "6.0.3",
     "chai": "4.5.0",
