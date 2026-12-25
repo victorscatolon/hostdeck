@@ -10,6 +10,7 @@ use std::sync::Arc;
 use tokio::sync::MutexGuard;
 use zeroize::Zeroizing;
 
+use crate::api::is_local_secret;
 use crate::change::{Cell, Change, Seen, Tombstone};
 use crate::notes::body_of;
 use crate::{Store, StoreEvent, db, get_u64, to_i64};
@@ -280,7 +281,7 @@ impl Writer<'_> {
         let mut record = current.unwrap_or_else(|| Change::new(&*change.kind, &*change.id));
         record.merge(change.clone());
         self.put(&record).await?;
-        if self.attached && self.syncs(&change.kind) {
+        if self.attached && self.syncs(&change.kind, &change.id) {
             self.enqueue(&change).await?;
         }
         self.changed(&change.kind, change.id, false);
@@ -288,8 +289,10 @@ impl Writer<'_> {
     }
 
     /// Unknown types can only have arrived through the sync, so they stay in it.
-    pub(crate) fn syncs(&self, kind: &str) -> bool {
-        EntityKind::parse(kind).is_none_or(|k| k.syncs(self.include_secrets))
+    pub(crate) fn syncs(&self, kind: &str, id: &str) -> bool {
+        EntityKind::parse(kind).is_none_or(|k| {
+            k.syncs(self.include_secrets) && !(k == EntityKind::Secret && is_local_secret(id))
+        })
     }
 
     pub(crate) async fn enqueue(&mut self, change: &Change) -> Result<()> {
@@ -316,6 +319,9 @@ impl Writer<'_> {
                 "remote change of a local-only kind",
             ));
         }
+        if change.kind == EntityKind::Secret.as_str() && is_local_secret(&change.id) {
+            return Ok(());
+        }
         let instants: Vec<Hlc> = change.instants().cloned().collect();
         for at in &instants {
             self.observe(at).await?;
@@ -341,6 +347,9 @@ impl Writer<'_> {
             lost = self
                 .settle_note_kinds(before.as_ref(), &record, lost)
                 .await?;
+        }
+        if let Some(kind) = EntityKind::parse(&kind) {
+            crate::api::settle(kind, &mut lost);
         }
         if !lost.is_empty() {
             // Text of this device that lost to a concurrent one.

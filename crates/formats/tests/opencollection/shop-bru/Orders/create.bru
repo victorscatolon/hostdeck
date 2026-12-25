@@ -1,0 +1,33 @@
+meta {
+  name: Create
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{host}}/orders
+  body: json
+  auth: oauth2
+}
+
+auth:oauth2 {
+  grant_type: authorization_code
+  callback_url: http://localhost/cb
+  authorization_url: https://id.example/authorize
+  access_token_url: https://id.example/token
+  client_id: web
+  client_secret: secret-1
+  scope: read write
+  pkce: true
+  credentials_placement: basic_auth_header
+  token_placement: header
+  token_header_prefix: Bearer
+}
+
+body:json {
+  {
+    "a": [
+      1
+    ]
+  }
+}

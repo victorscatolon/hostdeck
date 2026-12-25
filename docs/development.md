@@ -47,7 +47,7 @@ They run against real servers in containers:
 
 ```
 docker compose -f docker/compose.yml up -d --build
-cargo test -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-observe -- --ignored
+cargo test -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-api -p hostdeck-observe -- --ignored
 docker compose -f docker/compose.yml down
 ```
 
@@ -85,8 +85,8 @@ These credentials and the key only serve the local test containers.
 | Variable | Effect on the tests |
 |---|---|
 | `HOSTDECK_SSH_PORT` | Port where Compose publishes SSH |
-| `HOSTDECK_TEST_SSH_PORT` | SSH port, in `hostdeck-db` and the end-to-end test |
-| `HOSTDECK_TEST_SSH` | SSH `address:port`, in `hostdeck-transfer` |
+| `HOSTDECK_TEST_SSH_PORT` | SSH port, in `hostdeck-db` and the end-to-end tests |
+| `HOSTDECK_TEST_SSH` | SSH `address:port`, in `hostdeck-transfer` and `hostdeck-api` |
 | `HOSTDECK_TEST_FTP` | FTP address, in `hostdeck-transfer`, with the same ports |
 | `HOSTDECK_SEEDS` | Number of simulations in the sync convergence test (default: 40), which needs no Docker |
 
@@ -155,6 +155,22 @@ node dev/e2e-notes.mjs target/release/hostdeck.exe
 ```
 
 Its build has its own identifier, so it can run with the installed app open. `SHOTS_DIR=folder` saves a picture of each step.
+
+`dev/e2e-api.mjs` does it for the API client, with a server of its own. Only the step that goes through a host needs the
+services `ssh` and `webdav`, and is skipped without them:
+
+```
+pnpm tauri build --no-bundle --config dev/e2e-api.conf.json
+node dev/e2e-api.mjs target/release/hostdeck.exe
+```
+
+## Libraries of the API scripts
+
+`crates/script/js/libs` has the libraries that Postman scripts can `require`. They are generated and committed:
+
+- `dev/script-libs` bundles them: `npm ci && npm run build` in that folder, after changing a version.
+- `dev/newman-parity.mjs` runs the scripts of `crates/script/tests/parity` in Newman and records the answers that the Rust test
+  expects. Newman is only needed to change those scripts.
 
 ## Conventions
 

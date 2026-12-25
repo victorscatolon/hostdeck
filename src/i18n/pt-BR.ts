@@ -1,3 +1,4 @@
+import api from "./api/index.pt-BR";
 import notes from "./notes/index.pt-BR";
 import observe from "./observe/index.pt-BR";
 /** Arroba e barra vertical são sintaxe do vue-i18n: escreva {'@'} e {'|'}. */
@@ -10,18 +11,19 @@ export default {
     name: "Nome", optional: "opcional", removeItem: "Remover {name}", retry: "Tentar de novo", save: "Salvar",
     selectAll: "Selecionar tudo", tags: "Tags", unfavorite: "Tirar dos favoritos",
   },
-  nav: { label: "Navegação", deck: "Deck", terminals: "Terminal", tunnels: "Túneis", snippets: "Snippets", dashboards: "Painéis", credentials: "Chaves", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
+  nav: { label: "Navegação", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Túneis", snippets: "Snippets", dashboards: "Painéis", credentials: "Chaves", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
   notes,
+  api,
   observe,
   actions: {
     terminalSnippets: "Snippets no terminal", terminalHistory: "Histórico de comandos no terminal",
-    palette: "Paleta de comandos", toggleSidebar: "Mostrar ou ocultar a barra lateral", focusSearch: "Buscar hosts e bancos", openDeck: "Ir para o deck",
+    palette: "Paleta de comandos", toggleSidebar: "Mostrar ou ocultar a barra lateral", focusSearch: "Buscar hosts, bancos e APIs", openDeck: "Ir para o deck",
     newHost: "Novo host", localTerminal: "Novo terminal local", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo",
     nextTab: "Próxima aba", previousTab: "Aba anterior", paneLeft: "Focar painel à esquerda", paneRight: "Focar painel à direita", paneUp: "Focar painel acima",
     paneDown: "Focar painel abaixo", find: "Localizar no painel", toggleTransfers: "Mostrar ou ocultar transferências", openSettings: "Abrir preferências",
     terminals: "Ir para Terminal", reopenTab: "Reabrir aba fechada", blockPrevious: "Comando anterior no terminal", blockNext: "Próximo comando no terminal", copyOutput: "Copiar a saída do comando", bookmarkBlock: "Marcar o comando", toggleInput: "Editor de entrada no terminal", syncInput: "Digitar em todos os terminais da aba",
     newNote: "Nova nota", quickNote: "Buscar notas pelo nome", dailyNote: "Nota diária de hoje", noteGraph: "Grafo das notas", toggleNoteMode: "Alternar a nota entre edição e leitura",
-    toggleInspector: "Mostrar ou ocultar os detalhes da nota", searchNotes: "Buscar no texto das notas",
+    toggleInspector: "Mostrar ou ocultar os detalhes da nota", searchNotes: "Buscar no texto das notas", newRequest: "Nova requisição de API", openApis: "Abrir a página de APIs",
     lock: "Bloquear o cofre", goTo: "Ir para {name}",
   },
   colors: { none: "Sem cor", slate: "Ardósia", blue: "Azul", cyan: "Ciano", green: "Verde", olive: "Oliva", pink: "Rosa", indigo: "Índigo" },
@@ -42,7 +44,7 @@ export default {
     kitWarning: "Sem a senha e sem o kit, os dados não podem ser recuperados. Guarde o kit fora deste computador, em papel ou em um gerenciador de senhas.",
     kitConfirm: "Guardei o kit em um lugar seguro", kitSave: "Salvar em arquivo", kitSaved: "Kit salvo", kitCopied: "Kit copiado", kitFileHeader: "Kit de recuperação do Hostdeck. Guarde fora deste computador.", continue: "Continuar",
   },
-  sidebar: { label: "Hosts e bancos", search: "Buscar", hosts: "Hosts", databases: "Bancos", nothing: "Nada encontrado.", resize: "Largura da barra lateral" },
+  sidebar: { label: "Hosts, bancos e APIs", search: "Buscar", hosts: "Hosts", databases: "Bancos", apis: "APIs", nothing: "Nada encontrado.", resize: "Largura da barra lateral" },
   deck: {
     terminal: "Terminal", files: "Arquivos", database: "Banco", addDatabase: "Banco", favorites: "Favoritos", clearFilters: "Limpar filtros", ungrouped: "Sem grupo",
     directDatabases: "Bancos sem host", emptyTitle: "Seu deck está vazio", emptyBody: "Cadastre um servidor uma vez e abra terminal, arquivos e bancos a partir dele.",
@@ -86,6 +88,7 @@ export default {
   },
   group: {
     scope: "Para", newDb: "Novo banco neste grupo", deleteBodyDb: "Os bancos e subgrupos dele sobem um nível. Nenhum banco é excluído.",
+    newCollection: "Nova coleção neste grupo", deleteBodyApi: "As coleções e subgrupos dele sobem um nível. Nenhuma coleção é excluída.",
     new: "Novo grupo", edit: "Editar grupo", parent: "Dentro de", none: "Nenhum grupo", newHost: "Novo host neste grupo", newSub: "Novo subgrupo",
     deleteTitle: "Excluir o grupo {name}?", deleteBody: "Os hosts e subgrupos sobem um nível. Nenhum host é excluído.",
   },
@@ -156,8 +159,8 @@ export default {
   },
   tabs: { label: "Abas", new: "Nova aba", close: "Fechar aba", closeNamed: "Fechar {name}", closeOthers: "Fechar as outras abas", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo", resize: "Redimensionar painéis", done: "Um comando terminou", failed: "Um comando falhou" },
   palette: {
-    placeholder: "Buscar hosts, bancos, chaves, aplicações e ações", nothing: "Nada para “{text}”.",
-    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota", dashboard: "painel", application: "aplicação", container: "contêiner", unit: "serviço", resource: "recurso" },
+    placeholder: "Buscar hosts, bancos, APIs, chaves, aplicações e ações", nothing: "Nada para “{text}”.",
+    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota", collection: "API", request: "requisição", dashboard: "painel", application: "aplicação", container: "contêiner", unit: "serviço", resource: "recurso" },
   },
   workspaces: {
     title: "Workspaces", body: "Guarde o conjunto de abas e painéis abertos para voltar a ele depois.", saveCurrent: "Salvar abas atuais", namePlaceholder: "Nome do workspace", nothingOpen: "Abra um terminal, arquivos ou banco para ter o que salvar.",
@@ -279,6 +282,8 @@ export default {
     terminalNotify: "Avisar quando um comando terminar fora de vista depois de, em segundos", profiles: "Shells e perfis", restoreSession: "Abrir as últimas abas com o app", restoreSessionHint: "Os hosts só conectam quando a aba deles é mostrada.", verticalTabs: "Abas na lateral", deckMetrics: "CPU, memória e disco no deck", deckMetricsHint: "Lidos a cada 30 segundos dos hosts já conectados, enquanto o deck está na tela.",
     globalShortcut: "Mostrar o Hostdeck de qualquer programa", globalShortcutHint: "Apertar de novo minimiza a janela.", globalFailed: "Não foi possível usar {combo}", globalFailedBody: "Outro programa pode estar usando essa combinação. Escolha outra nas preferências.",
     terminalHistory: "Guardar histórico de comandos", terminalHistoryHint: "Fica criptografado neste computador e nunca é sincronizado. Senhas e comandos que começam com espaço não são guardados.",
+    apis: "APIs", apiHistory: "Guardar histórico das requisições de API", apiHistoryHint: "Requisições e respostas ficam criptografadas neste computador e nunca são sincronizadas. Tokens, cookies e variáveis secretas são mascarados.",
+    apiHistoryClear: "Limpar histórico", apiHistoryClearTitle: "Limpar o histórico de todas as APIs?", apiHistoryCleared: "Histórico de APIs limpo",
     sections: "Seções", general: "Geral", terminal: "Terminal", files: "Arquivos", databases: "Bancos", security: "Segurança", shortcuts: "Atalhos", about: "Sobre", language: "Idioma", themeLabel: "Tema", theme: { system: "Do sistema", light: "Claro", dark: "Escuro" },
     terminalTheme: { hostdeck: "Acompanhar o app", dark: "Escuro", light: "Claro", contrast: "Alto contraste" }, gpu: "Aceleração por GPU", gpuHint: "Desenha o terminal com WebGL e volta sozinho ao modo comum se a placa falhar.",
     font: "Fonte", fontHint: "JetBrains Mono vem com o app. Outras precisam estar instaladas.", fontSize: "Tamanho da fonte", scrollback: "Linhas de histórico", parallel: "Transferências simultâneas", externalEditor: "Editor externo", externalEditorHint: "Vazio usa o programa padrão do sistema.",

@@ -1,0 +1,3 @@
+syntax = "proto3";
+package test.parts;
+enum Kind { NONE = 0; SOME = 1; }

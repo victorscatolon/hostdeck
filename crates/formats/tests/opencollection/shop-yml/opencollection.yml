@@ -1,0 +1,22 @@
+opencollection: 1.0.0
+info:
+  name: Shop
+  version: 2.1.0
+config:
+  proxy:
+    inherit: false
+    config: { protocol: https, hostname: proxy.example, port: 443 }
+request:
+  headers:
+    - { name: X-All, value: "yes" }
+  auth: { type: apikey, key: X-Key, value: "{{key}}", placement: query }
+  variables:
+    - name: size
+      value: { type: number, data: "50" }
+    - name: kind
+      value:
+        - { title: A, value: a }
+        - { title: B, selected: true, value: b }
+docs: { content: "# Shop", type: text/markdown }
+bundled: false
+extensions: { bruno: { x: 1 } }

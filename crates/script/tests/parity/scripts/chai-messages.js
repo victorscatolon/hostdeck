@@ -1,0 +1,12 @@
+pm.test("a", () => pm.expect("abc").to.match(/^x/));
+pm.test("b", () => pm.expect([1, 2, 3]).to.be.empty);
+pm.test("c", () => pm.expect(5).to.be.within(1, 3));
+pm.test("d", () => pm.expect(null).to.exist);
+pm.test("e", () => pm.expect(() => {}).to.throw(TypeError));
+pm.test("f", () => pm.expect({ a: 1 }).to.have.all.keys("a", "b"));
+pm.test("g", () => pm.expect("x", "custom message").to.equal("y"));
+pm.test("h", () => pm.expect.fail("stop"));
+pm.test("i", () => pm.expect(new Date(0)).to.equal(1));
+pm.test("j", () => pm.expect([{ a: "long text ".repeat(10) }]).to.eql([]));
+pm.test("k", () => pm.expect(1).to.be.potato);
+pm.test("l", () => pm.expect(0.1 + 0.2).to.be.closeTo(0.3, 0.001));

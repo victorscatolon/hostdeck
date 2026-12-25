@@ -1,0 +1,9 @@
+info: { name: Stream, type: grpc, seq: 2 }
+grpc:
+  url: grpcs://shop.example:50051
+  method: /shop.v1.Orders/Watch
+  methodType: client-streaming
+  metadata: [{ name: x-id, value: "1" }]
+  message:
+    - { title: a, message: '{"a":1}' }
+    - { title: b, message: '{"b":2}' }

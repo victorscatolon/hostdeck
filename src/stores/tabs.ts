@@ -18,6 +18,7 @@ import {
   type SingletonKind,
   type SplitDir,
 } from "@/lib/layout";
+import type { ApiRequest } from "@/ipc/bindings/ApiRequest";
 import type { SnippetCall } from "@/ipc/bindings/SnippetCall";
 import type { SavedLayout } from "@/lib/workspace";
 
@@ -57,6 +58,8 @@ export interface PaneHooks {
   toggleMode?: () => void;
   /** Notes only: shows or hides the details at the side. */
   inspect?: () => void;
+  /** Collections only: shows a request, or opens an unsaved one. */
+  openRequest?: (requestId: string | null, draft?: ApiRequest) => void;
 }
 export type NoteAnchor = { line: number } | { subpath: string };
 export type BlockAction = "previous" | "next" | "copyOutput" | "bookmark";

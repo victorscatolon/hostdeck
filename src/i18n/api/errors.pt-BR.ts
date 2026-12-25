@@ -1,0 +1,21 @@
+/** What the core says in `detail`, when the text of the code is not enough. */
+export default {
+  fileNotChosen: { title: "Escolha o arquivo de novo", action: "Esta requisição usa um arquivo que não foi escolhido neste computador. O Hostdeck só lê os que você escolher aqui." },
+  scriptFailed: { title: "Um script parou a requisição", action: "Nada foi enviado. Leia o erro no console e corrija o script." },
+  noAddress: { title: "A requisição não tem endereço", action: "Escreva o endereço e envie de novo." },
+  responseGone: { title: "O conteúdo completo desta resposta não está mais na memória", action: "Envie a requisição de novo para tê-lo." },
+  tooLarge: { title: "Isto é grande demais", action: "Use um arquivo ou texto menor." },
+  nameEmpty: { title: "O nome está vazio", action: "Escreva um nome e tente de novo." },
+  folderNotEmpty: { title: "A pasta não está vazia", action: "Escolha uma nova ou vazia. Para usar uma pasta que já tem uma coleção, abra-a pela página de APIs." },
+  noRequests: { title: "Não há requisições para executar", action: "Escolha pelo menos uma requisição HTTP." },
+  filePathVariable: { title: "O caminho do arquivo tem uma variável", action: "Escolha o arquivo na requisição. Um script poderia mudar a variável e enviar outro arquivo." },
+  noFile: { title: "Nenhum arquivo foi escolhido", action: "Escolha o arquivo no corpo da requisição ou desative esse campo." },
+  unsupportedAuth: { title: "Autenticação não suportada", action: "A requisição não foi enviada. Escolha outra autenticação na seção Autenticação." },
+  signedAuth: { title: "Esta autenticação não cabe no código", action: "A assinatura é calculada a cada requisição. Envie por aqui ou escolha outra autenticação." },
+  saveFirst: { title: "Salve a requisição primeiro", action: "O token é guardado junto com a requisição. Salve e obtenha o token de novo." },
+  unresolved: { title: "Uma variável está sem valor", action: "Dê um valor às variáveis da autenticação e tente de novo." },
+  streamClosed: { title: "A conversa está encerrada", action: "Conecte de novo para enviar mensagens." },
+  linkMissing: { title: "Não foi possível ler a pasta da coleção", action: "Confira se a pasta existe e se você tem permissão, ou indique onde ela está agora." },
+  linkOverlaps: { title: "Esta pasta se sobrepõe à de outra coleção", action: "Ela está dentro da pasta de outra coleção, ou tem uma dentro. Escolha outra pasta." },
+  noCollection: { title: "Não há uma coleção nesta pasta", action: "Escolha a pasta que tem os arquivos da coleção do Postman." },
+};

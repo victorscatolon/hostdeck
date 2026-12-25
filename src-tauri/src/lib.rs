@@ -1,4 +1,5 @@
 //! Thin layer between the UI and the core: commands, events and lifecycle.
+mod api_preview;
 mod clipboard;
 mod commands;
 mod delegate;
@@ -13,7 +14,7 @@ mod state;
 
 use state::AppState;
 use std::path::PathBuf;
-use tauri::{Manager, RunEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 
 pub fn run() {
     init_log();
@@ -30,13 +31,23 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(window_flags())
+                .with_filter(|label| label == "main")
                 .build(),
         )
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(global_shortcut::plugin())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_process::init());
+        .plugin(tauri_plugin_process::init())
+        .register_uri_scheme_protocol(api_preview::SCHEME, |context, request| {
+            api_preview::serve(&context, &request)
+        })
+        .on_window_event(|window, event| {
+            // The previews would keep the app open.
+            if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
+                api_preview::close_all(window.app_handle());
+            }
+        });
     // Without a public key and address (only the release build has them) the plugin does not start.
     if updates {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());

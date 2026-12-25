@@ -1,0 +1,23 @@
+syntax = "proto3";
+package test.echo;
+import "google/protobuf/timestamp.proto";
+import "parts/kind.proto";
+
+service Echo {
+  rpc One(Note) returns (Note);
+  rpc Collect(stream Note) returns (Total);
+  rpc Chat(stream Note) returns (stream Note);
+  rpc Fail(Note) returns (Note);
+  rpc Hang(Note) returns (Note);
+}
+message Note {
+  string text = 1;
+  int64 big = 2;
+  repeated int32 list = 3;
+  map<string, Note> inner = 4;
+  test.parts.Kind kind = 5;
+  oneof choice { bool yes = 6; bytes raw = 7; }
+  google.protobuf.Timestamp at = 8;
+  optional double maybe = 9;
+}
+message Total { uint32 count = 1; }

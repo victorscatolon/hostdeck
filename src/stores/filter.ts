@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { score } from "@/lib/fuzzy";
+import { useApi } from "./api";
 import { useEntities } from "./entities";
 
 /** Search and filters apply to the sidebar and the deck at the same time. */
@@ -25,6 +26,8 @@ export const useFilter = defineStore("filter", () => {
       return passes(d, [d.name, d.database, d.driver, d.address, host, ...d.tags].join(" "));
     }),
   );
+  const api = useApi();
+  const collections = computed(() => api.collections.filter((c) => passes({ tags: [], favorite: c.favorite }, [c.name, api.hostOf(c.id)?.name, c.link?.path].join(" "))));
   function toggleTag(tag: string) {
     tags.value = tags.value.includes(tag) ? tags.value.filter((x) => x !== tag) : [...tags.value, tag];
   }
@@ -33,5 +36,5 @@ export const useFilter = defineStore("filter", () => {
     tags.value = [];
     favorites.value = false;
   }
-  return { text, tags, favorites, active, hosts, databases, toggleTag, clear };
+  return { text, tags, favorites, active, hosts, databases, collections, toggleTag, clear };
 });

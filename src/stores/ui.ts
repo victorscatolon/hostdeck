@@ -1,6 +1,8 @@
 import { defineStore } from "pinia";
 import { ref, shallowRef } from "vue";
 import { t } from "@/i18n";
+import type { ApiCollection } from "@/ipc/bindings/ApiCollection";
+import type { ApiFolder } from "@/ipc/bindings/ApiFolder";
 import type { AppError } from "@/ipc/bindings/AppError";
 import type { Credential } from "@/ipc/bindings/Credential";
 import type { Danger } from "@/ipc/bindings/Danger";
@@ -84,6 +86,16 @@ export interface DialogMap {
   noteHistory: { noteId: string };
   entityNotes: { kind: "host" | "database"; entity: { id: string; name: string } };
   notebook: { value: Notebook };
+  apiCollection: { value: ApiCollection };
+  apiFolder: { value: ApiFolder };
+  /** `null` shows those available to every collection. */
+  apiEnvironments: { collectionId: string | null; environmentId?: string };
+  /** `collectionId` brings the requests into that collection. */
+  apiImport: { collectionId?: string; groupId?: string | null; paths?: string[]; text?: string };
+  apiExport: { collectionId: string };
+  apiSpec: { collectionId: string };
+  apiLink: { collectionId: string };
+  apiScripts: { collectionId: string; onAllowed?: () => void };
   /** Without `value`, the tool is chosen first. */
   observeSource: { value?: ObserveSource };
   /** Without `dashboardId`, the dialog asks for the dashboard. */

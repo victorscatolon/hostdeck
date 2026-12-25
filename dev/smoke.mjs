@@ -79,7 +79,304 @@ const newNote = async (p) => {
   await editor(p).click();
 };
 
+// APIs
+const apiRequest = async (p, name) => {
+  await p.locator("aside").first().getByText("Shop API", { exact: true }).waitFor();
+  await p.keyboard.press("Control+K");
+  const dialog = p.getByRole("dialog");
+  await dialog.locator("input").first().fill(name);
+  // The search in the logs, which is there from the start, is never what Enter would open.
+  const chosen = dialog.locator('[role="option"][aria-selected="true"]');
+  await chosen.waitFor();
+  assert.match(await chosen.innerText(), new RegExp(name));
+  assert.doesNotMatch(await chosen.innerText(), /logs/);
+  await chosen.click();
+  await dialog.waitFor({ state: "detached" });
+  await p.getByRole("tab", { name: new RegExp(name) }).waitFor();
+};
+const sendButton = (p) => p.locator("[data-test=send]");
+const address = (p) => p.getByRole("combobox", { name: "Address" }).or(p.getByRole("textbox", { name: "Address" })).first();
+const apis = async (p, tab) => {
+  await rail(p, "APIs");
+  if (tab) await p.getByRole("tab", { name: tab, exact: true }).click();
+};
+const mockApi = (p, fn, ...a) => p.evaluate(([f, x]) => globalThis.__mock.api[f](...x), [fn, a]);
+
 const flows = {
+  async "api: send, edit and save a request"(p) {
+    await apiRequest(p, "List orders");
+    await sendButton(p).click();
+    await until(p, "api_send");
+    await p.getByText("200 OK").first().waitFor();
+    await p.getByText("9007199254700409930").first().waitFor();
+    await address(p).click();
+    await p.keyboard.press("End");
+    await p.keyboard.type("&page=2");
+    await p.keyboard.press("Control+S");
+    await until(p, "api_request_save");
+    const saved = await mockApi(p, "request", "ar-orders");
+    assert.ok(saved.query.some((q) => q.key === "page" && q.value === "2"), JSON.stringify(saved.query));
+  },
+  async "api: the device login shows the code to type"(p) {
+    await apiRequest(p, "Health");
+    await p.getByRole("tab", { name: "Auth", exact: false }).first().click();
+    for (const [field, value] of [["Authentication", "OAuth 2.0"], ["Grant type", "Device code"]]) {
+      await p.getByRole("combobox", { name: field, exact: true }).click();
+      await p.getByRole("option", { name: value, exact: true }).click();
+    }
+    const code = p.locator("[data-test=device-code]");
+    await p.getByRole("button", { name: "Get token" }).click();
+    await code.getByText("WDJB-MJHT").waitFor();
+    await p.getByRole("button", { name: "Cancel", exact: true }).click();
+    await code.waitFor({ state: "detached" });
+    await p.getByRole("button", { name: "Get token" }).click();
+    await code.waitFor();
+    await p.getByText("Token received and stored in the vault").waitFor();
+    await code.waitFor({ state: "detached" });
+  },
+  async "api: a draft survives closing the collection"(p) {
+    await apiRequest(p, "Health");
+    await address(p).click();
+    await p.keyboard.press("End");
+    await p.keyboard.type("/deep");
+    await p.waitForFunction(() => globalThis.__mock.api.draft("ar-health")?.url.endsWith("/deep"));
+    await closeTab(p, "Shop API");
+    await sendButton(p).waitFor({ state: "detached" });
+    await apiRequest(p, "Health");
+    await p.waitForTimeout(400);
+    assert.match(await address(p).evaluate((el) => el.value ?? el.textContent), /health\/deep$/);
+    assert.ok(!(await mockApi(p, "request", "ar-health")).url.endsWith("/deep"), "it was saved without asking");
+  },
+  async "api: import a file and open the collection"(p) {
+    await apis(p);
+    await p.getByRole("button", { name: "Import or open" }).click();
+    await p.getByRole("menuitem", { name: "Import APIs" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Choose files" }).click();
+    await dialog.getByText("Billing API").first().waitFor();
+    assert.equal((await args(p, "api_import")).length, 0);
+    await dialog.getByRole("button", { name: "Import", exact: true }).click();
+    const [call] = await until(p, "api_import");
+    assert.equal(call.ids.length, 1);
+    await dialog.getByRole("button", { name: "Open", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    await p.getByRole("button", { name: "Close Billing API" }).first().waitFor();
+  },
+  async "api: import what was dropped or pasted"(p) {
+    await apis(p);
+    await p.getByRole("button", { name: "Import or open" }).click();
+    await p.getByRole("menuitem", { name: "Import APIs" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("tab", { name: "Text or address" }).click();
+    await dialog.locator("textarea").fill("curl https://api.example.com/v1/users");
+    await dialog.getByRole("button", { name: "Read", exact: true }).click();
+    await dialog.getByRole("checkbox").first().waitFor();
+    // Unchecking everything leaves nothing to import.
+    await dialog.getByRole("checkbox").first().click();
+    assert.ok(await dialog.getByRole("button", { name: "Import", exact: true }).isDisabled());
+    await dialog.locator("textarea").fill("https://api.example.com/openapi.json");
+    await dialog.getByRole("button", { name: "Download" }).click();
+    assert.equal((await until(p, "api_import_preview", 2))[1].source.type, "url");
+  },
+  async "api: switch the environment"(p) {
+    await apis(p);
+    await p.getByRole("button", { name: "Environment of Shop API" }).click();
+    await p.getByRole("menuitemcheckbox", { name: "Local" }).or(p.getByRole("menuitem", { name: "Local" })).first().click();
+    assert.deepEqual((await until(p, "api_environment_select"))[0], { collectionId: "a-shop", environmentId: "e-local" });
+    await apiRequest(p, "Health");
+    await sendButton(p).click();
+    assert.equal((await until(p, "api_send"))[0].call.environmentId, "e-local");
+  },
+  async "api: edit an environment, with a value only of this computer"(p) {
+    await apis(p, "Environments");
+    await p.getByRole("button", { name: /^Production/ }).click();
+    await p.getByRole("button", { name: /^Staging/ }).click();
+    await p.getByLabel("Value of customerId", { exact: true }).fill("77");
+    await p.getByLabel("Value of customerId on this computer").fill("88");
+    await p.getByRole("button", { name: "Save", exact: true }).click();
+    await until(p, "api_environment_save");
+    const [own] = await until(p, "api_local_value_set");
+    assert.deepEqual([own.scope, own.key, own.value.value], ["e-staging", "customerId", "88"]);
+    const saved = (await mockApi(p, "environments")).find((e) => e.id === "e-staging");
+    assert.equal(saved.variables.find((v) => v.key === "customerId").value.value, "77");
+    assert.ok(saved.variables.find((v) => v.key === "token").value.secretId, "the secret was lost");
+    // Leaving with something not saved asks first.
+    await p.getByLabel("Value of customerId", { exact: true }).fill("99");
+    await p.getByRole("tab", { name: "Collections" }).click();
+    await p.getByRole("alertdialog").or(p.getByRole("dialog")).getByRole("button", { name: "Discard", exact: true }).click();
+    await p.getByRole("button", { name: "Run Shop API" }).waitFor();
+  },
+  async "api: production shows the stripe"(p) {
+    await apiRequest(p, "List orders");
+    const stripe = p.locator(".prod-strip:visible[role=note]");
+    assert.equal(await stripe.count(), 0);
+    await apiRequest(p, "List charges");
+    await stripe.first().waitFor();
+  },
+  async "api: the scripts from outside wait for permission"(p) {
+    await apiRequest(p, "List charges");
+    await sendButton(p).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.locator("pre").first().waitFor();
+    assert.equal((await args(p, "api_send")).length, 0);
+    await dialog.getByRole("button", { name: "Allow scripts" }).click();
+    assert.deepEqual((await until(p, "api_scripts_allow"))[0], { collectionId: "a-pay", allow: true });
+    await until(p, "api_send");
+    // The answer holds for the next ones.
+    await p.getByText("200 OK").first().waitFor();
+    await sendButton(p).click();
+    await until(p, "api_send", 2);
+    assert.equal(await dialog.count(), 0);
+  },
+  async "api: run a collection, filter the failures and export the report"(p) {
+    await apis(p);
+    await p.getByRole("button", { name: "Run Shop API" }).click();
+    await p.getByRole("checkbox", { name: "Run Import customers" }).click();
+    await p.getByLabel("Iterations").fill("2");
+    await p.getByRole("button", { name: "Run 9 requests" }).click();
+    await p.getByRole("button", { name: "Export report" }).waitFor({ timeout: 20_000 });
+    await p.getByText("18 of 18").waitFor();
+    const [{ options }] = await args(p, "api_run");
+    assert.equal(options.iterations, 2);
+    assert.equal(options.items.length, 9);
+    assert.ok(!options.items.some((i) => i.id === "ar-import"));
+    const list = p.getByRole("listbox", { name: "Results" });
+    assert.equal(await list.getByRole("option").count(), 18);
+    await p.getByRole("tab", { name: "Failures (2)" }).click();
+    assert.equal(await list.getByRole("option").count(), 2);
+    await p.getByText("expected response to have status code 200 but got 409").waitFor();
+    await p.getByRole("button", { name: "Export report" }).click();
+    await p.getByRole("menuitem", { name: "JUnit XML" }).click();
+    assert.equal((await until(p, "api_run_report"))[0].format, "junit");
+  },
+  async "api: running in production has marks and no question"(p) {
+    await apis(p);
+    await p.getByRole("button", { name: "Run Payments" }).click();
+    await p.getByRole("button", { name: /^Run \d+ requests$/ }).click();
+    const ask = p.getByRole("alertdialog").or(p.getByRole("dialog"));
+    await ask.getByRole("button", { name: "Send without scripts" }).click();
+    await until(p, "api_run");
+    assert.equal(await ask.count(), 0);
+    await p.locator("footer").getByText("Production", { exact: true }).waitFor();
+  },
+  async "api: create, edit and delete a collection"(p) {
+    await apis(p);
+    await p.getByRole("button", { name: "New collection" }).last().click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByLabel("Name").first().fill("Fresh API");
+    await dialog.getByRole("tab", { name: /^Connection/ }).click();
+    await dialog.getByLabel(/^Proxy/).fill("nonsense");
+    assert.ok(await dialog.getByRole("button", { name: "Save" }).isDisabled());
+    await dialog.getByLabel(/^Proxy/).fill("http://proxy.example.com:3128");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.waitFor({ state: "detached" });
+    await p.getByRole("button", { name: "Close Fresh API" }).first().waitFor();
+    assert.equal((await mockApi(p, "collections")).find((c) => c.name === "Fresh API").proxy, "http://proxy.example.com:3128");
+    await p.locator("aside").first().getByText("Fresh API", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Delete" }).click();
+    await p.getByRole("alertdialog").or(p.getByRole("dialog")).getByRole("button", { name: "Delete" }).click();
+    await until(p, "api_collection_delete");
+    await p.getByRole("button", { name: "Close Fresh API" }).first().waitFor({ state: "detached" });
+  },
+  async "api: export with the secrets only when asked"(p) {
+    await p.locator("aside").first().getByText("Shop API", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Export" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Choose the file" }).click();
+    assert.equal((await until(p, "api_export"))[0].options.secrets, false);
+    await dialog.getByRole("button", { name: "Close" }).last().click();
+    await dialog.waitFor({ state: "detached" });
+  },
+  async "api: update from the specification"(p) {
+    await p.locator("aside").first().getByText("Shop API", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Update from specification" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("checkbox").first().waitFor();
+    await dialog.getByRole("button", { name: /^Update \d+ request/ }).click();
+    const [call] = await until(p, "api_spec_apply");
+    assert.ok(call.choices.length > 0 && call.choices.every((c) => c.force === false));
+  },
+  async "api: keep a collection in a folder and bring it back"(p) {
+    const menu = async (name) => {
+      await p.locator("aside").first().getByText("Shop API", { exact: true }).click({ button: "right" });
+      await p.getByRole("menuitem", { name }).click();
+    };
+    await menu("Keep in a folder");
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Browse" }).click();
+    await dialog.getByRole("button", { name: "Move to the folder" }).click();
+    await until(p, "api_link_create");
+    await dialog.waitFor({ state: "detached" });
+    await menu("Bring back to the vault");
+    await p.getByRole("alertdialog").or(p.getByRole("dialog")).getByRole("button", { name: "Bring back to the vault" }).click();
+    await until(p, "api_link_detach");
+  },
+  async "api: request through a host"(p) {
+    await p.locator("aside").first().getByText("monitoring", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "New API request through this host" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("option", { name: "Shop API" }).click();
+    await sendButton(p).waitFor();
+    await sendButton(p).click();
+    assert.equal((await until(p, "api_send"))[0].call.hostId, "h-mon");
+  },
+  async "api: drag a collection to another group"(p) {
+    const side = p.locator("aside").first();
+    const from = side.getByText("Shop API", { exact: true });
+    await from.scrollIntoViewIfNeeded();
+    const to = side.locator("[data-key='g:g-a-int']");
+    const [a, b] = [await from.boundingBox(), await to.boundingBox()];
+    await p.mouse.move(a.x + 10, a.y + 8);
+    await p.mouse.down();
+    await p.mouse.move(b.x + 40, b.y + 8, { steps: 6 });
+    await p.mouse.up();
+    assert.equal((await until(p, "api_collection_save"))[0].value.groupId, "g-a-int");
+    // Escape gives up.
+    await p.mouse.move(b.x + 40, b.y + 8 + 26 * 2);
+    await p.mouse.down();
+    await p.mouse.move(b.x + 40, b.y - 60, { steps: 6 });
+    await p.keyboard.press("Escape");
+    await p.mouse.up();
+    await p.waitForTimeout(200);
+    assert.equal((await args(p, "api_collection_save")).length, 1);
+  },
+  async "api: files dropped on the page go to the import"(p) {
+    await apis(p);
+    const box = await p.locator("[data-drop-panel]").first().boundingBox();
+    await p.evaluate(({ x, y }) => {
+      const position = { x: x * devicePixelRatio, y: y * devicePixelRatio };
+      globalThis.__mock.emit("tauri://drag-drop", { paths: ["C:\\tmp\\broken.json"], position });
+    }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("alert").first().waitFor();
+    assert.deepEqual((await until(p, "api_import_preview"))[0].source, { type: "paths", value: ["C:\\tmp\\broken.json"] });
+    assert.ok(await dialog.getByRole("button", { name: "Import", exact: true }).isDisabled());
+  },
+  async "api: a folder in use says why it was refused"(p) {
+    await p.locator("aside").first().getByText("Shop API", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Keep in a folder" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByLabel("Folder", { exact: true }).fill("C:\\full");
+    await dialog.getByRole("button", { name: "Move to the folder" }).click();
+    await dialog.getByText("The folder is not empty").waitFor();
+  },
+  async "api: a block of a note opens as a request"(p) {
+    await notebook(p);
+    await newNote(p);
+    await p.keyboard.insertText("```http\nPOST https://api.example.com/orders\nX-Id: 7\n\n{\"a\": 1}\n```\n\nafter");
+    await p.getByRole("button", { name: "Open as a request" }).first().click({ force: true });
+    await p.getByRole("dialog").getByRole("option", { name: "Shop API" }).click();
+    await sendButton(p).click();
+    const [{ call }] = await until(p, "api_send");
+    assert.deepEqual([call.request.method, call.request.url, call.request.body.raw], ["POST", "https://api.example.com/orders", '{"a": 1}']);
+  },
+  async "api: locking clears what is on the screen"(p) {
+    await apiRequest(p, "List orders");
+    await p.getByRole("button", { name: /lock/i }).last().click();
+    await p.locator("input[type=password]").waitFor();
+    assert.equal(await sendButton(p).count(), 0);
+    assert.equal(await p.getByText("{{base}}").count(), 0);
+  },
   async "notes: create, type and save by itself"(p) {
     await notebook(p);
     await newNote(p);

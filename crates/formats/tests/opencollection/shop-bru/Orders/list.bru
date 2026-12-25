@@ -1,0 +1,91 @@
+meta {
+  name: List
+  type: http
+  seq: 2
+  tags: [
+    smoke
+  ]
+}
+
+get {
+  url: {{host}}/orders/:id?page={{page}}
+  body: none
+  auth: inherit
+}
+
+params:query {
+  @description("Which one")
+  page: {{page}}
+  ~sort: date
+}
+
+params:path {
+  id: 7
+}
+
+headers {
+  Accept: application/json
+}
+
+vars:pre-request {
+  local: 1
+}
+
+vars:post-response {
+  next: res.body.next
+}
+
+assert {
+  res.status: eq 200
+  ~res.body.ok: isTruthy
+}
+
+script:post-response {
+  bru.setVar("n", res.body.n);
+}
+
+tests {
+  test("ok", function() {
+    expect(res.status).to.equal(200);
+  });
+}
+
+settings {
+  encodeUrl: false
+  timeout: 5000
+  followRedirects: false
+  maxRedirects: 3
+}
+
+docs {
+  Lists **all**.
+}
+
+example {
+  name: Fine
+  description: One page
+
+  request: {
+    url: {{host}}/orders/7
+    method: get
+    mode: none
+  }
+
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+    status: {
+      code: 200
+      text: OK
+    }
+    body: {
+      type: json
+      content: '''
+        {
+          "ok": true
+        }
+      '''
+    }
+  }
+}

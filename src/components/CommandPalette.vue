@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { Activity, Box, ChartLine, Cloud, Cog, Command, Database, FileCode, FilePlus, KeySquare, LayoutDashboard, LayoutGrid, NotebookText, Plus, ScrollText, Search, Server, Shapes, SquareTerminal, Table2 } from "@lucide/vue";
+import { Activity, Box, Braces, ChartLine, Cloud, Cog, Command, Database, FileCode, FilePlus, KeySquare, LayoutDashboard, LayoutGrid, NotebookText, Plus, ScrollText, Search, Server, Shapes, SquareTerminal, Table2 } from "@lucide/vue";
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { computed, nextTick, ref, shallowRef, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
+import type { ApiSearchHit } from "@/ipc/bindings/ApiSearchHit";
 import type { DbDriver } from "@/ipc/bindings/DbDriver";
 import type { Environment } from "@/ipc/bindings/Environment";
+import { apiSearch } from "@/ipc/commands";
 import type { FoundResource } from "@/ipc/bindings/FoundResource";
 import { openDatabase, openFiles, openHost, openLocalTerminal, profileMenu, toggleSyncInput } from "@/lib/actions";
+import { importApis, newCollection, newRequest, openApi, openLinkedFolder, openRequest, openRunner } from "@/lib/api/collections/actions";
+import { methodLabel } from "@/lib/api/method";
 import { displayCombo, isMac } from "@/lib/combo";
 import { copyValue, credentialText, projectPaths } from "@/lib/credentials";
 import { newCredential, newDb, newForward, newGroup, newHost, newIdentity, newProfile, newSnippet } from "@/lib/defaults";
@@ -20,6 +24,7 @@ import { openWeb } from "@/lib/observe/explore-query";
 import { foundKey, mergeFound, MIN_TEXT, useSourceSearch } from "@/lib/observe/search";
 import { sourceEnv, sourceName } from "@/lib/observe/sources";
 import { openWorkspace, saveWorkspace } from "@/lib/workspaces";
+import { useApi } from "@/stores/api";
 import { useEntities } from "@/stores/entities";
 import { useKeymap, type ActionId } from "@/stores/keymap";
 import { useNotes } from "@/stores/notes";
@@ -32,6 +37,7 @@ import UiSpinner from "./ui/UiSpinner.vue";
 
 const ui = useUi();
 const entities = useEntities();
+const api = useApi();
 const tabs = useTabs();
 const keymap = useKeymap();
 const vault = useVault();
@@ -42,7 +48,7 @@ interface Entry {
   id: string;
   /** Logo shown instead of the icon. */
   brand?: { os?: string | null; driver?: DbDriver };
-  type: "host" | "database" | "credential" | "snippet" | "query" | "workspace" | "note" | "dashboard" | "application" | "container" | "unit" | "resource" | "action";
+  type: "host" | "database" | "credential" | "snippet" | "query" | "workspace" | "note" | "collection" | "request" | "dashboard" | "application" | "container" | "unit" | "resource" | "action";
   icon: Component;
   title: string;
   detail: string;
@@ -125,6 +131,62 @@ const noteActions = computed<Entry[]>(() => {
       : []),
   ];
 });
+/** The core searches the requests: their trees are not loaded here. */
+const hits = ref<ApiSearchHit[]>([]);
+const asking = ref(false);
+let asked = 0;
+watch(text, (query) => {
+  const mine = ++asked;
+  asking.value = !!query.trim() && !onlyNotes.value && api.collections.length > 0;
+  if (!asking.value) return void (hits.value = []);
+  setTimeout(() => {
+    if (mine !== asked) return;
+    // Without the requests the rest of the palette is still useful.
+    apiSearch(query, 30)
+      .then((found) => mine === asked && (hits.value = found), () => undefined)
+      .finally(() => mine === asked && (asking.value = false));
+  }, 90);
+});
+const requestEntries = computed<Entry[]>(() =>
+  hits.value.map(({ collectionId, collection, folder, request: r }): Entry => ({
+    id: `r:${collectionId}:${r.id}`,
+    type: "request",
+    icon: Braces,
+    title: r.name || r.url,
+    detail: `${methodLabel(r.method, r.kind)} ${[collection, folder].filter(Boolean).join(" / ")}`,
+    search: `${r.name} ${r.url}`,
+    also: `${r.method} ${collection} ${folder}`,
+    env: api.envOf(collectionId),
+    run: () => openRequest(collectionId, r.id),
+    alt: () => openRequest(collectionId, r.id, "row"),
+  })),
+);
+const apiEntries = computed<Entry[]>(() =>
+  api.collections.map((c): Entry => ({
+    id: `x:${c.id}`,
+    type: "collection",
+    icon: Braces,
+    title: c.name,
+    detail: [api.activeEnvironment(c.id)?.name, api.hostOf(c.id)?.name].filter(Boolean).join(" · "),
+    search: c.name,
+    env: api.envOf(c.id),
+    run: () => openApi(c.id),
+    alt: () => openApi(c.id, { split: "row" }),
+  })),
+);
+const apiActions = computed<Entry[]>(() => {
+  const pane = tabs.activeLeaf?.pane;
+  const collectionId = pane?.kind === "api" ? pane.collectionId : null;
+  return [
+    action("newRequest", t("actions.newRequest"), () => newRequest(), "newRequest", Plus),
+    action("newCollection", t("api.shell.collection.new"), () => newCollection(), undefined, Plus),
+    action("importApis", t("api.shell.menu.importNew"), () => importApis()),
+    action("openApiFolder", t("api.shell.link.open"), () => openLinkedFolder()),
+    action("environments", t("api.shell.environment.manage"), () => ui.open("apiEnvironments", { collectionId })),
+    ...(collectionId ? [action("runCollection", t("api.shell.menu.run"), () => openRunner(collectionId))] : []),
+    action("openApis", t("actions.openApis"), () => tabs.openSingleton("apis"), "openApis"),
+  ];
+});
 const favorites = computed(() => entities.lists.serviceLink.filter((l) => l.favorite && entities.sourceById.has(l.sourceId)));
 /** What the tool says comes first; without it, the environment of the source. */
 const applicationEnv = (name: string, source: FoundResource["source"]) => (name ? environmentOf(name) : sourceEnv(source));
@@ -156,6 +218,8 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
     env: entities.dbEnv(d.id),
     run: () => openDatabase(d.id),
   })),
+  ...apiEntries.value,
+  ...requestEntries.value,
   ...entities.lists.credential.map((c): Entry => {
     const project = projects.value.get(c.groupId ?? "");
     const { secretId } = c;
@@ -247,6 +311,7 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
     if (name) await saveWorkspace(name);
   }),
   ...(["terminals", "tunnels", "snippets", "dashboards", "credentials", "identities", "sync"] as const).map((k) => action(k, t("actions.goTo", { name: t(`nav.${k}`) }), () => tabs.openSingleton(k))),
+  ...apiActions.value,
   ...noteActions.value,
   action("settings", t("actions.openSettings"), () => tabs.openSingleton("settings"), "openSettings"),
   action("transfers", t("actions.toggleTransfers"), () => (ui.dockOpen = !ui.dockOpen), "toggleTransfers"),
@@ -303,20 +368,21 @@ const remoteAt = computed(() => local.value.length);
 
 /**
  * The selection is an entry, not a position: results that arrive later never change what Enter does. While nothing but the search
- * in the logs is there, nothing is selected, so that the first answer can be.
+ * in the logs is there, nothing is selected, so that the first answer can be. The requests, which are local, come before the sources.
  */
 const current = shallowRef<string | null>(null);
 const index = computed(() => results.value.findIndex((e) => e.id === current.value));
 function settle() {
   if (index.value >= 0) return;
   const first = results.value[0];
-  current.value = first && !(first.id === "logs" && searching.value) ? first.id : null;
+  const early = (asking.value && !local.value.length) || (first?.id === "logs" && searching.value);
+  current.value = first && !early ? first.id : null;
 }
 watch(text, () => {
   current.value = null;
   settle();
 });
-watch([results, searching], settle, { immediate: true });
+watch([results, searching, asking], settle, { immediate: true });
 watch(index, async () => {
   await nextTick();
   list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
@@ -379,7 +445,7 @@ const selected = computed(() => results.value[index.value]);
             <span v-else-if="e.type !== 'action'" class="text-xs text-faint">{{ t(`palette.type.${e.type}`) }}</span>
           </li>
           </template>
-          <li v-if="!local.length && !remote.length && !searching" class="px-3 py-6 text-muted">{{ t("palette.nothing", { text }) }}</li>
+          <li v-if="!local.length && !remote.length && !searching && !asking" class="px-3 py-6 text-muted">{{ t("palette.nothing", { text }) }}</li>
         </ul>
         <p v-if="searching || failures" class="flex shrink-0 items-center gap-1.5 px-4 pb-1.5 text-xs text-faint" role="status">
           <template v-if="searching"><UiSpinner :size="11" />{{ t("observe.explore.search.searching") }}</template>
@@ -393,6 +459,10 @@ const selected = computed(() => results.value[index.value]);
         <footer v-else-if="selected?.type === 'credential'" class="flex gap-4 border-t border-line px-4 py-1.5 text-xs text-muted">
           <span><span class="kbd">Enter</span> {{ selected.hint }}</span>
           <span v-if="selected.mod"><span class="kbd">{{ displayCombo("Mod+Enter") }}</span> {{ t("common.edit") }}</span>
+        </footer>
+        <footer v-else-if="selected?.type === 'request' || selected?.type === 'collection'" class="flex gap-4 border-t border-line px-4 py-1.5 text-xs text-muted">
+          <span><span class="kbd">Enter</span> {{ t("notes.shell.tree.open") }}</span>
+          <span><span class="kbd">{{ displayCombo("Alt+Enter") }}</span> {{ t("notes.shell.tree.openBeside") }}</span>
         </footer>
         <footer v-else-if="selected?.type === 'note'" class="flex gap-4 border-t border-line px-4 py-1.5 text-xs text-muted">
           <span><span class="kbd">Enter</span> {{ t("notes.shell.tree.open") }}</span>

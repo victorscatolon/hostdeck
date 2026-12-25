@@ -1,4 +1,5 @@
 //! Models, errors and contracts shared by the core. No UI or platform dependency.
+pub mod api;
 pub mod db;
 pub mod error;
 pub mod files;

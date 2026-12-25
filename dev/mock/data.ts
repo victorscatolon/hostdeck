@@ -32,6 +32,8 @@ export function entities(empty: boolean): Db {
       { id: "g-internal", name: "Internal tools", scope: "host", parentId: null, color: "green", sort: 1 },
       { id: "g-bi", name: "Analytics", scope: "database", parentId: null, color: "olive", sort: 0 },
       { id: "g-bi-dev", name: "Drafts", scope: "database", parentId: "g-bi", color: null, sort: 0 },
+      { id: "g-a-shop", name: "Online shop", scope: "api", parentId: null, color: "blue", sort: 0 },
+      { id: "g-a-int", name: "Internal tools", scope: "api", parentId: null, color: "green", sort: 1 },
       { id: "g-p-shop", name: "Online shop", scope: "credential", parentId: null, color: "blue", sort: 0 },
       { id: "g-p-pay", name: "Payments", scope: "credential", parentId: "g-p-shop", color: "pink", sort: 0 },
       { id: "g-p-infra", name: "Infrastructure", scope: "credential", parentId: null, color: "green", sort: 1 },

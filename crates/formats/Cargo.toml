@@ -1,0 +1,24 @@
+[package]
+name = "hostdeck-formats"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+hostdeck-core.workspace = true
+serde.workspace = true
+# The order of the keys of a file is part of what is written back.
+serde_json.workspace = true
+# Checks responses against their schema. Without default features it has no network code.
+jsonschema = { version = "0.67", default-features = false }
+saphyr-parser = "0.4"
+tracing.workspace = true
+uuid = { workspace = true, features = ["v5"] }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+tempfile = "3"

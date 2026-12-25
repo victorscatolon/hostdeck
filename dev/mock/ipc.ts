@@ -30,6 +30,7 @@ import { baseName, dirName } from "@/lib/paths";
 import { fillSnippet } from "@/lib/snippet";
 import { ABSENT_SECRETS, entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
 import { childrenOf, resultOf, statementAt, statementsOf, VERSIONS } from "./engines";
+import { apiMock } from "./api";
 import { notesMock } from "./notes";
 import { observeMock } from "./observe";
 
@@ -38,7 +39,7 @@ type Args = Record<string, any>;
 interface MockWindow {
   __TAURI_INTERNALS__: unknown;
   __TAURI_EVENT_PLUGIN_INTERNALS__: unknown;
-  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; copyFiles: (paths: string[]) => void; args: (cmd: string) => Args[]; notes: unknown };
+  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; copyFiles: (paths: string[]) => void; args: (cmd: string) => Args[]; notes: unknown; api: unknown };
 }
 
 const fail = (code: ErrorCode, message = "", detail: string | null = null): never => {
@@ -224,6 +225,7 @@ export function install() {
     }
   };
   const notes = notesMock({ emit, fail, job, cancelled: (opId) => cancelled.has(opId), locked: () => vault.state === "locked" });
+  const api = apiMock({ emit, fail, sender, cancelled: (opId) => cancelled.has(opId), locked: () => vault.state === "locked", history: () => prefs.apiHistory, connect });
   const observe = observeMock({ fail, connected: (hostId) => connections.get(hostId)?.state.state === "connected", connect, entities: () => db });
   const save = (kind: EditableKind, value: any) => {
     // As JSON, like the real IPC: forms send reactive objects, which cannot be cloned.
@@ -638,7 +640,7 @@ export function install() {
     "plugin:updater|install": () => undefined,
     "plugin:process|restart": () => undefined,
     "plugin:resources|close": () => undefined,
-    "plugin:dialog|open": (a) => (a.options.directory ? "C:\\Users\\alex\\Sync" : "C:\\Users\\alex\\file.csv"),
+    "plugin:dialog|open": (a) => (a.options.directory ? "C:\\Users\\alex\\Sync" : a.options.multiple ? ["C:\\Users\\alex\\billing.json"] : "C:\\Users\\alex\\file.csv"),
     "plugin:dialog|save": (a) => `C:\\Users\\alex\\${a.options.defaultPath ?? "file"}`,
     "plugin:clipboard-manager|write_text": (a) => void (clipboard = a.text),
     terminal_clipboard: (): TerminalClip => (clipFiles.length ? { type: "files", paths: clipFiles } : clipboard ? { type: "text", text: clipboard } : { type: "empty" }),
@@ -656,14 +658,14 @@ export function install() {
     invoke: async (cmd: string, args: Args = {}, options?: { headers?: Record<string, string> }) => {
       calls.push({ cmd, args });
       const run = commands[cmd] ?? observe[cmd];
-      const note = notes.run(cmd, args, options?.headers);
+      const note = notes.run(cmd, args, options?.headers) ?? api.run(cmd, args);
       if (note) return (await note).value;
       if (!run) return fail("unsupported", `mock: ${cmd}`);
       return run(args);
     },
   };
   w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_: string, id: number) => listeners.delete(id) };
-  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), copyFiles: (paths) => void (clipFiles = paths), notes: notes.control, emit: (event, payload) => {
+  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), copyFiles: (paths) => void (clipFiles = paths), notes: notes.control, api: api.control, emit: (event, payload) => {
     if (event === "vault:changed") Object.assign(vault, payload);
     emit(event, payload);
   } };

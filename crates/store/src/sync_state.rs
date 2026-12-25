@@ -5,6 +5,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use sqlx::Row;
 use std::collections::{BTreeMap, HashMap};
 
+use crate::api::is_local_secret;
 use crate::change::Change;
 use crate::writer::{Writer, encode};
 use crate::{Store, StoreEvent, db, get_u64, to_i64};
@@ -39,7 +40,7 @@ impl Writer<'_> {
     async fn enqueue_existing(&mut self, only: Option<EntityKind>) -> Result<()> {
         for row in self.rows(only.map(EntityKind::as_str)).await? {
             let record = self.load_row(row).await?;
-            if self.syncs(&record.kind) {
+            if self.syncs(&record.kind, &record.id) {
                 self.enqueue(&record).await?;
             }
         }
@@ -260,7 +261,8 @@ impl Store {
         let mut out = Vec::new();
         for row in w.rows(Some(kind.as_str())).await? {
             let mut record = w.load_row(row).await?;
-            if record.deleted.is_some() {
+            let local = kind == EntityKind::Secret && is_local_secret(&record.id);
+            if record.deleted.is_some() && !local {
                 record.fields.clear();
                 out.push(record);
             }

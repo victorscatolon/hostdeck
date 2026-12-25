@@ -1,0 +1,150 @@
+{
+	"info": {
+		"_postman_id": "5c0b9a3e-7f1d-4c55-9a51-2f5b4a4f7c11",
+		"name": "Shop API",
+		"description": { "content": "Orders and **customers**.", "type": "text/markdown" },
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "1234567"
+	},
+	"item": [
+		{
+			"name": "Orders",
+			"item": [
+				{
+					"name": "Old",
+					"item": [
+						{
+							"name": "Export: all",
+							"request": "https://old.example.com/export?format=csv&all",
+							"response": []
+						}
+					],
+					"auth": null
+				},
+				{
+					"name": "List",
+					"event": [
+						{ "listen": "test", "script": { "id": "a1", "exec": ["pm.test(\"ok\", function () {", "    pm.response.to.have.status(200);", "});", ""], "type": "text/javascript", "packages": {} } },
+						{ "listen": "prerequest", "script": { "exec": [""], "type": "text/javascript" } }
+					],
+					"id": "0d8b5b43-52f6-4a51-8f0c-6a2e2c1a9c01",
+					"protocolProfileBehavior": { "followRedirects": false, "maxRedirects": 3, "disableCookies": true, "strictSSL": false, "disabledSystemHeaders": { "user-agent": true } },
+					"request": {
+						"method": "GET",
+						"header": [
+							{ "key": "Accept", "value": "application/json", "type": "text" },
+							{ "key": "X-Debug", "value": "1", "disabled": true, "description": "Only in tests" }
+						],
+						"url": {
+							"raw": "{{base}}/v1/orders/:id/items?status=paid&page=",
+							"host": ["{{base}}"],
+							"path": ["v1", "orders", ":id", "items"],
+							"query": [
+								{ "key": "status", "value": "paid", "description": "One of paid, open" },
+								{ "key": "page", "value": "" },
+								{ "key": "size", "value": "50", "disabled": true }
+							],
+							"variable": [{ "key": "id", "value": "42", "description": "Order", "type": "string" }]
+						},
+						"description": "First page.\n\nMore below."
+					},
+					"response": [
+						{
+							"name": "OK",
+							"originalRequest": {
+								"method": "GET",
+								"header": [],
+								"url": { "raw": "{{base}}/v1/orders/1/items", "host": ["{{base}}"], "path": ["v1", "orders", "1", "items"] }
+							},
+							"status": "OK",
+							"code": 200,
+							"_postman_previewlanguage": "json",
+							"header": [{ "key": "Content-Type", "value": "application/json" }],
+							"cookie": [],
+							"body": "{\n  \"items\": [1, 12345678901234567890]\n}"
+						},
+						{ "name": "Gone", "status": "Gone", "code": 410, "_postman_previewlanguage": "text", "header": null, "cookie": [], "body": null }
+					]
+				},
+				{
+					"name": "list",
+					"request": {
+						"auth": { "type": "noauth" },
+						"method": "PURGE",
+						"header": [],
+						"url": { "raw": "https://user.example.com:8443/a//b/?q#top", "protocol": "https", "host": ["user", "example", "com"], "port": "8443", "path": ["a", "", "b", ""], "query": [{ "key": "q", "value": null }], "hash": "top" }
+					},
+					"response": []
+				}
+			],
+			"description": "What was sold",
+			"auth": { "type": "basic", "basic": [{ "key": "username", "value": "ana", "type": "string" }, { "key": "password", "value": "{{password}}", "type": "string" }] },
+			"event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["console.log('folder');"] } }],
+			"variable": [{ "key": "kind", "value": "order" }]
+		},
+		{
+			"name": "Create",
+			"request": {
+				"auth": { "type": "oauth2", "oauth2": [{ "key": "clientId", "value": "app", "type": "string" }, { "key": "useBrowser", "value": true, "type": "boolean" }, { "key": "accessTokenUrl", "value": "https://id.example.com/token", "type": "string" }, { "key": "addTokenTo", "value": "header", "type": "string" }] },
+				"method": "POST",
+				"header": [{ "key": "Content-Type", "name": "Content-Type", "value": "application/json", "type": "text" }],
+				"body": { "mode": "raw", "raw": "{\r\n  \"id\": \"{{$guid}}\",\r\n  \"note\": \"São Paulo 🚀\"\r\n}", "options": { "raw": { "language": "json" } } },
+				"url": { "raw": "{{base}}/v1/orders", "host": ["{{base}}"], "path": ["v1", "orders"] }
+			},
+			"response": []
+		},
+		{
+			"name": "Upload",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{ "key": "title", "value": "Photo", "type": "text", "contentType": "text/plain" },
+						{ "key": "tag", "value": "a", "type": "text", "disabled": true },
+						{ "key": "file", "type": "file", "src": "/C:/Users/ana/photo.png" },
+						{ "key": "more", "type": "file", "src": ["/a.txt", "/b.txt"], "description": "Any number" }
+					]
+				},
+				"url": { "raw": "{{base}}/upload", "host": ["{{base}}"], "path": ["upload"] }
+			},
+			"response": []
+		},
+		{
+			"name": "Login",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": { "mode": "urlencoded", "urlencoded": [{ "key": "user", "value": "ana", "type": "text" }, { "key": "keep", "value": "1", "type": "text", "disabled": true }] },
+				"url": { "raw": "{{base}}/login", "host": ["{{base}}"], "path": ["login"] }
+			},
+			"response": []
+		},
+		{
+			"name": "Binary",
+			"request": { "method": "PUT", "header": [], "body": { "mode": "file", "file": { "src": "/tmp/data.bin" } }, "url": { "raw": "http://localhost:3000/", "protocol": "http", "host": ["localhost"], "port": "3000", "path": [""] } },
+			"response": []
+		},
+		{
+			"name": "Search",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": { "mode": "graphql", "graphql": { "query": "query Find($q: String!) {\n  find(q: $q) { id }\n}", "variables": "{\n  \"q\": \"x\"\n}" } },
+				"url": { "raw": "{{base}}/graphql", "host": ["{{base}}"], "path": ["graphql"] }
+			},
+			"response": []
+		}
+	],
+	"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+	"event": [
+		{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.variables.set('now', Date.now());"] } },
+		{ "listen": "test", "disabled": true, "script": { "type": "text/javascript", "exec": ["never();"] } }
+	],
+	"variable": [
+		{ "key": "base", "value": "https://api.example.com", "type": "string" },
+		{ "key": "retries", "value": 3 },
+		{ "key": "off", "value": "x", "disabled": true }
+	]
+}

@@ -42,6 +42,8 @@ export const DEFAULT_KEYMAP = {
   toggleNoteMode: "Mod+Shift+R",
   toggleInspector: "Mod+Shift+I",
   searchNotes: "Mod+Shift+P",
+  newRequest: "Mod+Alt+R",
+  openApis: "Mod+Alt+H",
   openSettings: "Mod+,",
   lock: "Mod+Shift+X",
 } as const;

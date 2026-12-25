@@ -27,6 +27,10 @@ terminalInput: boolean,
  */
 terminalNotifySeconds: number, 
 /**
+ * Keeps the requests sent by the API client, encrypted and only on this device.
+ */
+apiHistory: boolean, 
+/**
  * Opens the last tabs with the app.
  */
 restoreSession: boolean, verticalTabs: boolean, 

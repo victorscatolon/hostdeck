@@ -11,6 +11,7 @@ This describes what the code does today, including what it does not protect. To 
 | The Rust core | Trusted. Holds the keys and opens every connection |
 | The WebView | Runs only bundled code. Gets a saved secret only on an explicit request, but it can make that request |
 | SSH, FTP and database servers | Not trusted with anything beyond their own session. Names, listings and output are hostile input |
+| API collections, specifications and responses | Not trusted. Scripts only run after the user allows them, in another process |
 | The sync storage | Not trusted with content. Sees sizes, counts and times |
 | Other synced devices | Fully trusted. Whoever has the sync key can read and change everything that syncs |
 
@@ -79,6 +80,27 @@ Details: [ADR 0010](decisions/0010-key-hierarchy.md).
   ([ADR 0033](decisions/0033-hostile-names-and-folder-sync.md)). Remote files open in a text editor, never in the program
   associated with the extension.
 
+## API client
+
+- **Certificates** are always verified. One that fails can only be approved by its fingerprint, for that address; a collection
+  cannot turn the check off.
+- **Redirects** to another origin lose authentication, cookies and any header with a known secret.
+- **Scripts** of an imported collection run only after the user allows them, once per collection and again if they change from
+  outside the app. They run in a separate process without access to files, network or the vault, with limits of time, memory and
+  output. It is not a sandbox of the operating system ([ADR 0090](decisions/0090-scripts-in-a-separate-process.md)).
+- **An allowed script can read the variables of its collection and send them anywhere.** That is how Postman scripts work. The
+  console shows every request a script makes.
+- **Local files** are only sent if the user chose them in a dialog. An import, a pasted cURL command, a script or a change in a
+  linked folder cannot name one.
+- **HTML** of a response opens in a window without commands, network or navigation
+  ([ADR 0093](decisions/0093-isolated-window-for-html.md)).
+- **History** of requests and responses is encrypted, limited, never synced and can be turned off. Authentication, cookies and
+  secret variables are masked. **What the server answers is not**, so a token in the body of a response is kept.
+- **Linked folders** never get the value of a secret, and paths and links cannot lead out of them
+  ([ADR 0094](decisions/0094-collections-in-a-folder.md)).
+- **Exports** leave the secrets out unless the user asks for them.
+- Production is only marked. **Sending a request to production asks for no confirmation**, whatever the method.
+
 ## Protection against mistakes
 
 - `UPDATE` and `DELETE` without an effective `WHERE`, `DROP` and `TRUNCATE` require typing a confirmation, on every
@@ -126,7 +148,7 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
   are allowed because the terminal and the editor need them ([ADR 0054](decisions/0054-csp-and-frozen-prototype.md)).
 - The window's permissions are listed one by one in `src-tauri/capabilities/main.json`.
 - There is no telemetry and no crash reporting. The app connects to the servers the user opens, to the sync provider if there
-  is one, to the observability sources the user adds, and to GitHub to look for a new version when it opens and once a day. A preference turns that off.
+  is one, to the observability sources the user adds, to the addresses of the API requests the user sends, and to GitHub to look for a new version when it opens and once a day. A preference turns that off.
 - Updates are verified with the public key embedded in the build ([release.md](release.md)).
 - Cryptography comes from established crates (`argon2`, `chacha20poly1305`, `rustls` with `ring`, `russh`). `unsafe` is denied
   in the workspace.
@@ -140,6 +162,8 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
 - **A secret in a shell is out of the vault.** It may stay on the screen, in the shell's own history and, while a command runs, in
   the server's process list. Very short values and plain lower-case words are not recognised by the command history.
 - **A password and its one-time code in the same vault are a single factor** for whoever opens the vault.
+- **Secrets typed in the wrong place stay in the open.** A token written in an address, a body or an ordinary variable of a request is
+  saved, exported and written to a linked folder as it is. The import points out the ones it recognises.
 - **Memory wiping is partial.** What is typed or revealed also exists as JavaScript strings, which cannot be wiped, and
   libraries may keep copies. Mermaid, for one, may keep the last diagram of a note until the app closes.
 - **An old password still opens an old copy.** The data key does not change with the password, so someone with an old copy of

@@ -9,6 +9,8 @@ once and open terminal, files and databases from it. A database only reachable f
 - **Files:** two panes, a queue with pause and resume, editing that warns about changes on the server, folder comparison.
 - **Databases:** MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, ClickHouse, MongoDB and Redis. Transactional editing, import,
   EXPLAIN and dump/restore where the database allows it.
+- **APIs:** a client for HTTP, WebSocket and gRPC that opens Postman, OpenAPI, Swagger, Insomnia and Bruno files, runs Postman
+  scripts and can send a request from inside a host. Collections can live in a git folder.
 - **Notes:** Markdown with links, backlinks, search, graph, canvas and bases, compatible with Obsidian vaults. Shell and SQL
   blocks run on your hosts and databases.
 - **Dashboards:** Grafana, Prometheus, New Relic, SigNoz, the clouds, the hosts and the databases on one screen, and a path from

@@ -25,6 +25,43 @@ import type { TimeRange } from "./bindings/TimeRange";
 import type { Trace } from "./bindings/Trace";
 import type { Widget } from "./bindings/Widget";
 import type { ActiveForward } from "./bindings/ActiveForward";
+import type { ApiAuth } from "./bindings/ApiAuth";
+import type { ApiBodyText } from "./bindings/ApiBodyText";
+import type { ApiCall } from "./bindings/ApiCall";
+import type { ApiChanged } from "./bindings/ApiChanged";
+import type { ApiCodeTarget } from "./bindings/ApiCodeTarget";
+import type { ApiCollection } from "./bindings/ApiCollection";
+import type { ApiCookie } from "./bindings/ApiCookie";
+import type { ApiEnvironment } from "./bindings/ApiEnvironment";
+import type { ApiExample } from "./bindings/ApiExample";
+import type { ApiExportOptions } from "./bindings/ApiExportOptions";
+import type { ApiExportSummary } from "./bindings/ApiExportSummary";
+import type { ApiFolder } from "./bindings/ApiFolder";
+import type { ApiGrpcService } from "./bindings/ApiGrpcService";
+import type { ApiHistoryEntry } from "./bindings/ApiHistoryEntry";
+import type { ApiHistoryItem } from "./bindings/ApiHistoryItem";
+import type { ApiImportOptions } from "./bindings/ApiImportOptions";
+import type { ApiImportPreview } from "./bindings/ApiImportPreview";
+import type { ApiImportSource } from "./bindings/ApiImportSource";
+import type { ApiImportSummary } from "./bindings/ApiImportSummary";
+import type { ApiItemRef } from "./bindings/ApiItemRef";
+import type { ApiLocal } from "./bindings/ApiLocal";
+import type { ApiReportFormat } from "./bindings/ApiReportFormat";
+import type { ApiRequest } from "./bindings/ApiRequest";
+import type { ApiRequestDoc } from "./bindings/ApiRequestDoc";
+import type { ApiResult } from "./bindings/ApiResult";
+import type { ApiRunEvent } from "./bindings/ApiRunEvent";
+import type { ApiRunOptions } from "./bindings/ApiRunOptions";
+import type { ApiRunSummary } from "./bindings/ApiRunSummary";
+import type { ApiScriptText } from "./bindings/ApiScriptText";
+import type { ApiSearchHit } from "./bindings/ApiSearchHit";
+import type { ApiSendEvent } from "./bindings/ApiSendEvent";
+import type { ApiSpecChange } from "./bindings/ApiSpecChange";
+import type { ApiSpecChoice } from "./bindings/ApiSpecChoice";
+import type { ApiStreamEvent } from "./bindings/ApiStreamEvent";
+import type { ApiTree } from "./bindings/ApiTree";
+import type { ApiValue } from "./bindings/ApiValue";
+import type { ApiVisibleVariable } from "./bindings/ApiVisibleVariable";
 import type { AuthPrompt } from "./bindings/AuthPrompt";
 import type { CommandHistoryItem } from "./bindings/CommandHistoryItem";
 import type { CompletionTable } from "./bindings/CompletionTable";
@@ -132,6 +169,10 @@ export interface AppEvents {
   "sync:status": SyncStatus;
   /** Already in the index. With every field empty, reload everything. */
   "notes:changed": NotesChanged;
+  /** Collections or environments changed, here, by the sync or in a linked folder. */
+  "api:changed": ApiChanged;
+  /** Code to type in the page that opens, during `apiOauth2Token`. */
+  "api:device-code": { opId: string; userCode: string; verificationUrl: string; expiresAt: number };
   /** File open in an external editor: uploaded, or changed on the server in the meantime. */
   "files:external-edit": { file: FileRef; status: "uploaded" | "remoteChanged" | "failed"; message: string | null };
 }
@@ -435,6 +476,112 @@ export const obsidianImport = (options: ObsidianImport, opId: string, onProgress
 /** To a new or empty folder, which Obsidian can open. */
 export const notesExport = (notebookId: string, path: string, opId: string, onProgress: (p: JobProgress) => void) =>
   invoke<ObsidianReport>("notes_export", { notebookId, path, opId, channel: channel(onProgress) });
+
+// API client
+/** Those of the vault and those linked to a folder. */
+export const apiCollections = () => invoke<ApiCollection[]>("api_collections");
+/** An empty id creates. Literal values of secret fields are moved to the vault and come back empty, with `secretId`. */
+export const apiCollectionSave = (value: ApiCollection) => invoke<ApiCollection>("api_collection_save", { value });
+/** A linked collection is only unlinked: its files stay. */
+export const apiCollectionDelete = (id: string) => invoke<void>("api_collection_delete", { id });
+export const apiCollectionDuplicate = (id: string) => invoke<ApiCollection>("api_collection_duplicate", { id });
+export const apiTree = (collectionId: string) => invoke<ApiTree>("api_tree", { collectionId });
+export const apiFolderSave = (value: ApiFolder) => invoke<ApiFolder>("api_folder_save", { value });
+export const apiRequestGet = (collectionId: string, id: string) => invoke<ApiRequestDoc>("api_request_get", { collectionId, id });
+/** Fails with `conflict` if the request changed since `revision`; `null` overwrites. The draft goes away. */
+export const apiRequestSave = (value: ApiRequest, revision: string | null) => invoke<ApiRequestDoc>("api_request_save", { value, revision });
+/** Unsaved edit, which survives closing the app. `null` drops it. */
+export const apiDraftSet = (collectionId: string, id: string, draft: ApiRequest | null) => invoke<void>("api_draft_set", { collectionId, id, draft });
+/** Moves within a collection, before `before` or to the end. */
+export const apiItemsMove = (collectionId: string, items: ApiItemRef[], folderId: string | null, before: ApiItemRef | null) =>
+  invoke<void>("api_items_move", { collectionId, items, folderId, before });
+export const apiItemsDelete = (collectionId: string, items: ApiItemRef[]) => invoke<void>("api_items_delete", { collectionId, items });
+export const apiItemDuplicate = (collectionId: string, item: ApiItemRef) => invoke<ApiItemRef>("api_item_duplicate", { collectionId, item });
+/** Requests of every collection, by name, address or method. */
+export const apiSearch = (query: string, limit: number) => invoke<ApiSearchHit[]>("api_search", { query, limit });
+export const apiExamples = (collectionId: string, requestId: string) => invoke<ApiExample[]>("api_examples", { collectionId, requestId });
+export const apiExampleSave = (value: ApiExample) => invoke<ApiExample>("api_example_save", { value });
+export const apiExampleDelete = (collectionId: string, id: string) => invoke<void>("api_example_delete", { collectionId, id });
+/** Those of a collection come with the ones available to all, globals included. `null` lists every one. */
+export const apiEnvironments = (collectionId: string | null) => invoke<ApiEnvironment[]>("api_environments", { collectionId });
+export const apiEnvironmentSave = (value: ApiEnvironment) => invoke<ApiEnvironment>("api_environment_save", { value });
+export const apiEnvironmentDelete = (id: string) => invoke<void>("api_environment_delete", { id });
+/** Active environment and values of this computer. */
+export const apiLocalGet = (collectionId: string) => invoke<ApiLocal>("api_local_get", { collectionId });
+export const apiEnvironmentSelect = (collectionId: string, environmentId: string | null) => invoke<void>("api_environment_select", { collectionId, environmentId });
+/** `scope`: "collection", "globals" or the id of an environment. `null` goes back to the shared value. */
+export const apiLocalValueSet = (collectionId: string, scope: string, key: string, value: ApiValue | null, secret: boolean) =>
+  invoke<void>("api_local_value_set", { collectionId, scope, key, value, secret });
+/** Those a request sees, already in order of precedence and without repeated names. */
+export const apiVariables = (collectionId: string, folderId: string | null, environmentId: string | null) =>
+  invoke<ApiVisibleVariable[]>("api_variables", { collectionId, folderId, environmentId });
+/** Scripts that came from outside, to read before allowing. */
+export const apiScripts = (collectionId: string) => invoke<ApiScriptText[]>("api_scripts", { collectionId });
+export const apiScriptsAllow = (collectionId: string, allow: boolean) => invoke<void>("api_scripts_allow", { collectionId, allow });
+
+/** Resolves even when the network fails: see `ApiResult.failure`. Rejects only if there was nothing to send. */
+export const apiSend = (call: ApiCall, opId: string, onEvent: (e: ApiSendEvent) => void) =>
+  invoke<ApiResult>("api_send", { call, opId, channel: channel(onEvent) });
+/** Local files picked in the system dialog, for a form, a body or a `.proto`. In a linked collection, only these are read. */
+export const apiFilesAllow = (collectionId: string, paths: string[]) => invoke<void>("api_files_allow", { collectionId, paths });
+/** Body kept by the core: formatted, filtered by JSONPath or XPath, cut at `limit` characters. */
+export const apiResponseText = (responseId: string, pretty: boolean, filter: string, limit: number) =>
+  invoke<ApiBodyText>("api_response_text", { responseId, pretty, filter, limit });
+export const apiResponseBytes = (responseId: string) => invoke<ArrayBuffer>("api_response_bytes", { responseId });
+export const apiResponseSave = (responseId: string, path: string) => invoke<void>("api_response_save", { responseId, path });
+export const apiResponseClose = (responseId: string) => invoke<void>("api_response_close", { responseId });
+/** Shows the HTML of the response, or that of `pm.visualizer`, in a window without access to the app. */
+export const apiPreviewOpen = (responseId: string) => invoke<void>("api_preview_open", { responseId });
+export const apiCertificateTrust = (collectionId: string, address: string, fingerprint: string | null) =>
+  invoke<void>("api_certificate_trust", { collectionId, address, fingerprint });
+/** Gets a token through the browser or directly, as `auth` says, and keeps it in the vault. */
+export const apiOauth2Token = (call: ApiCall, opId: string) => invoke<ApiAuth>("api_oauth2_token", { call, opId });
+
+/** WebSocket or gRPC. The conversation lasts until it is closed by one of the sides. */
+export const apiStreamOpen = (call: ApiCall, opId: string, onEvent: (e: ApiStreamEvent) => void) =>
+  invoke<string>("api_stream_open", { call, opId, channel: channel(onEvent) });
+export const apiStreamSend = (streamId: string, data: string, binary: boolean) => invoke<void>("api_stream_send", { streamId, data, binary });
+/** `finish` only says there is nothing else to send, for a gRPC client stream. */
+export const apiStreamClose = (streamId: string, finish: boolean) => invoke<void>("api_stream_close", { streamId, finish });
+export const apiGrpcServices = (call: ApiCall, opId: string) => invoke<ApiGrpcService[]>("api_grpc_services", { call, opId });
+
+export const apiHistory = (collectionId: string | null, search: string, limit: number) => invoke<ApiHistoryItem[]>("api_history", { collectionId, search, limit });
+export const apiHistoryGet = (id: string) => invoke<ApiHistoryEntry>("api_history_get", { id });
+export const apiHistoryClear = (collectionId: string | null) => invoke<void>("api_history_clear", { collectionId });
+export const apiCookies = (collectionId: string) => invoke<ApiCookie[]>("api_cookies", { collectionId });
+export const apiCookieSet = (collectionId: string, cookie: ApiCookie) => invoke<void>("api_cookie_set", { collectionId, cookie });
+/** `null` deletes all. */
+export const apiCookieDelete = (collectionId: string, cookie: ApiCookie | null) => invoke<void>("api_cookie_delete", { collectionId, cookie });
+
+export const apiCodeTargets = () => invoke<ApiCodeTarget[]>("api_code_targets");
+/** Variables are replaced; secrets only with `secrets`, and as `***` otherwise. */
+export const apiCode = (call: ApiCall, target: string, secrets: boolean) => invoke<string>("api_code", { call, target, secrets });
+/** Request described by a cURL command, or `null` if the text is not one. */
+export const apiParseCurl = (text: string) => invoke<ApiRequest | null>("api_parse_curl", { text });
+
+export const apiImportPreview = (source: ApiImportSource, options: ApiImportOptions) => invoke<ApiImportPreview>("api_import_preview", { source, options });
+export const apiImport = (source: ApiImportSource, options: ApiImportOptions, ids: string[]) => invoke<ApiImportSummary>("api_import", { source, options, ids });
+/** `path`: a file, or a folder in the formats made of several files. */
+export const apiExport = (collectionId: string, path: string, options: ApiExportOptions) => invoke<ApiExportSummary>("api_export", { collectionId, path, options });
+export const apiEnvironmentExport = (id: string, path: string, secrets: boolean) => invoke<ApiExportSummary>("api_environment_export", { id, path, secrets });
+/** Compares the collection with a newer version of its specification. `null` reads it again from where it came. */
+export const apiSpecCompare = (collectionId: string, source: ApiImportSource | null) => invoke<ApiSpecChange[]>("api_spec_compare", { collectionId, source });
+export const apiSpecApply = (collectionId: string, source: ApiImportSource | null, choices: ApiSpecChoice[]) =>
+  invoke<ApiImportSummary>("api_spec_apply", { collectionId, source, choices });
+
+/** Moves a collection of the vault to a new or empty folder. */
+export const apiLinkCreate = (collectionId: string, path: string) => invoke<ApiCollection>("api_link_create", { collectionId, path });
+/** Opens a folder that already has a collection. */
+export const apiLinkOpen = (path: string) => invoke<ApiCollection>("api_link_open", { path });
+/** Brings the collection to the vault. The files stay. */
+export const apiLinkDetach = (collectionId: string) => invoke<ApiCollection>("api_link_detach", { collectionId });
+export const apiLinkLocate = (collectionId: string, path: string) => invoke<ApiCollection>("api_link_locate", { collectionId, path });
+
+/** Runs a collection. Resolves at the end, also when cancelled. */
+export const apiRun = (options: ApiRunOptions, opId: string, onEvent: (e: ApiRunEvent) => void) =>
+  invoke<ApiRunSummary>("api_run", { options, opId, channel: channel(onEvent) });
+/** Last run with this id, while the app is open. */
+export const apiRunReport = (runId: string, path: string, format: ApiReportFormat) => invoke<void>("api_run_report", { runId, path, format });
 
 // Sync
 export const syncStatus = () => invoke<SyncStatus>("sync_status");
