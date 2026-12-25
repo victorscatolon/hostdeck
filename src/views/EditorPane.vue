@@ -41,6 +41,13 @@ let view: EditorView | undefined;
 let saved: EditorState["doc"] | undefined;
 const language = new Compartment();
 
+/** The line asked for only counts the first time the file is read. */
+let placed = false;
+function goTo(number: number) {
+  if (!view) return;
+  const { from } = view.state.doc.line(Math.min(Math.max(1, number), view.state.doc.lines));
+  view.dispatch({ selection: { anchor: from }, effects: EditorView.scrollIntoView(from, { y: "center" }) });
+}
 async function load() {
   loading.value = true;
   error.value = null;
@@ -72,6 +79,8 @@ async function load() {
     else view = new EditorView({ state, parent: box.value });
     const ext = await languageFor(name);
     if (ext) view?.dispatch({ effects: language.reconfigure(ext) });
+    if (props.pane.line && !placed) goTo(props.pane.line);
+    placed = true;
     if (props.active) view?.focus();
   } catch (e) {
     error.value = toAppError(e);
@@ -101,6 +110,7 @@ const off = tabs.register(props.leafId, {
   focus: () => view?.focus(),
   find: () => view && openSearchPanel(view),
   snapshot: () => props.pane,
+  goTo,
   canClose: () => !dirty.value || ui.confirm({ title: t("editor.discardTitle", { name }), body: t("editor.discardBody"), confirmLabel: t("editor.discard"), danger: true }),
 });
 async function runSql() {

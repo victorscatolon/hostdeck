@@ -34,4 +34,4 @@ zeroize.workspace = true
 russh = { version = "0.67.1", default-features = false, features = ["ring"] }
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.31", default-features = false, features = ["user"] }
+nix = { version = "0.32", default-features = false, features = ["user"] }

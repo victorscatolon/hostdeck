@@ -1,20 +1,25 @@
 <script setup lang="ts">
-import { Command, Database, FileCode, LayoutGrid, Plus, ScrollText, Server } from "@lucide/vue";
+import { Command, Database, FileCode, FilePlus, KeySquare, LayoutGrid, NotebookText, Plus, ScrollText, Server, Shapes, SquareTerminal, Table2 } from "@lucide/vue";
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { computed, nextTick, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
+import type { DbDriver } from "@/ipc/bindings/DbDriver";
 import type { Environment } from "@/ipc/bindings/Environment";
-import { openDatabase, openFiles, openHost, openLocalTerminal } from "@/lib/actions";
+import { openDatabase, openFiles, openHost, openLocalTerminal, profileMenu, toggleSyncInput } from "@/lib/actions";
 import { displayCombo, isMac } from "@/lib/combo";
-import { newDb, newForward, newGroup, newHost, newIdentity, newSnippet } from "@/lib/defaults";
+import { copyValue, credentialText, projectPaths } from "@/lib/credentials";
+import { newCredential, newDb, newForward, newGroup, newHost, newIdentity, newProfile, newSnippet } from "@/lib/defaults";
 import { hostAddress } from "@/lib/host";
 import { score } from "@/lib/fuzzy";
+import { createNamed, insertTemplate, newBase, newCanvas, newFolder, newNote, newNotebook, openDaily, openGraph, openNote, activeNote, randomNote, searchNotes, uniqueNote } from "@/lib/notes/actions";
 import { openWorkspace, saveWorkspace } from "@/lib/workspaces";
 import { useEntities } from "@/stores/entities";
 import { useKeymap, type ActionId } from "@/stores/keymap";
+import { useNotes } from "@/stores/notes";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 import { useVault } from "@/stores/vault";
+import BrandIcon from "./BrandIcon.vue";
 import EnvBadge from "./EnvBadge.vue";
 
 const ui = useUi();
@@ -22,20 +27,27 @@ const entities = useEntities();
 const tabs = useTabs();
 const keymap = useKeymap();
 const vault = useVault();
+const notes = useNotes();
 const { t } = useI18n();
 
 interface Entry {
   id: string;
-  type: "host" | "database" | "snippet" | "query" | "workspace" | "action";
+  /** Logo shown instead of the icon. */
+  brand?: { os?: string | null; driver?: DbDriver };
+  type: "host" | "database" | "credential" | "snippet" | "query" | "workspace" | "note" | "action";
   icon: Component;
   title: string;
   detail: string;
   search: string;
+  /** What else finds it, worth less than the name. */
+  also?: string;
   env?: Environment;
   shortcut?: string;
   run: () => unknown;
-  /** Mod+Enter and Alt+Enter: files and database of the host. */
+  /** Mod+Enter and Alt+Enter: files and database of the host; Mod+Enter edits a credential. */
   mod?: () => unknown;
+  /** What Enter does, for the footer. */
+  hint?: string;
   alt?: () => unknown;
 }
 const text = ref("");
@@ -52,13 +64,68 @@ const action = (id: string, title: string, run: () => unknown, key?: ActionId, i
   shortcut: key && displayCombo(keymap.combos[key]),
   run,
 });
-const entries = computed<Entry[]>(() => [
+const projects = computed(() => projectPaths(entities.lists.group));
+const onlyNotes = computed(() => ui.paletteScope === "notes");
+const NOTE_ICONS = { markdown: NotebookText, canvas: Shapes, base: Table2 };
+const noteEntries = computed<Entry[]>(() => {
+  const many = notes.notebooks.length > 1;
+  return [...notes.noteById.values()]
+    .filter((n) => n.trashedAt === null)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .map((n): Entry => ({
+      id: `n:${n.id}`,
+      type: "note",
+      icon: NOTE_ICONS[n.format],
+      title: n.name,
+      detail: [...(many ? [notes.notebooks.find((b) => b.id === n.notebookId)?.name] : []), ...n.path.split("/").slice(0, -1)].join(" / "),
+      search: n.name,
+      also: [...n.aliases, n.path].join(" "),
+      run: () => openNote(n.id),
+      mod: () => openNote(n.id, { newTab: true }),
+      alt: () => openNote(n.id, { split: "row" }),
+    }));
+});
+const noteActions = computed<Entry[]>(() => {
+  const note = activeNote();
+  const leafHooks = tabs.hooks.get(tabs.active.activeLeaf);
+  return [
+    action("newNote", t("notes.shell.tree.newNote"), () => newNote(), "newNote", Plus),
+    action("newCanvas", t("notes.shell.tree.newCanvas"), () => newCanvas(), undefined, Plus),
+    action("newBase", t("notes.shell.tree.newBase"), () => newBase(), undefined, Plus),
+    action("newNoteFolder", `${t("notes.shell.title")}: ${t("notes.shell.tree.newFolder")}`, () => newFolder(), undefined, Plus),
+    action("newNotebook", t("notes.shell.notebook.new"), newNotebook, undefined, Plus),
+    action("quickNote", t("actions.quickNote"), () => ui.togglePalette("notes"), "quickNote"),
+    action("dailyNote", t("actions.dailyNote"), () => openDaily(), "dailyNote"),
+    action("uniqueNote", t("notes.shell.tree.unique"), uniqueNote),
+    action("randomNote", t("notes.shell.tree.random"), randomNote),
+    action("noteGraph", t("actions.noteGraph"), () => openGraph(), "noteGraph"),
+    action("searchNotes", t("actions.searchNotes"), () => searchNotes(), "searchNotes"),
+    ...(note
+      ? [
+          action("localGraph", t("notes.shell.tree.localGraph"), () => openGraph(note.id)),
+          action("noteHistory", t("notes.shell.history.title"), () => ui.open("noteHistory", { noteId: note.id })),
+          action("toggleInspector", t("actions.toggleInspector"), () => leafHooks?.inspect?.(), "toggleInspector"),
+          ...(leafHooks?.toggleMode ? [action("toggleNoteMode", t("actions.toggleNoteMode"), leafHooks.toggleMode, "toggleNoteMode")] : []),
+          ...(note.format === "markdown" ? [action("insertTemplate", t("notes.shell.insertTemplate"), insertTemplate)] : []),
+        ]
+      : []),
+    action("obsidianImport", t("notes.shell.notebook.import"), () => ui.open("obsidianImport", {})),
+    ...(notes.current
+      ? [
+          action("notesExport", t("notes.shell.notebook.export"), () => notes.current && ui.open("notesExport", { notebookId: notes.current.id })),
+          action("notebook", t("notes.shell.notebook.settings"), () => notes.current && ui.open("notebook", { value: notes.current })),
+        ]
+      : []),
+  ];
+});
+const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
   ...entities.lists.host.map((h): Entry => {
     const db = entities.dbsByHost.get(h.id)?.[0];
     return {
       id: `h:${h.id}`,
       type: "host",
       icon: Server,
+      brand: { os: h.os },
       title: h.name,
       detail: hostAddress(h, entities.userOf(h)),
       search: `${h.name} ${h.address} ${entities.userOf(h)} ${h.tags.join(" ")}`,
@@ -72,12 +139,30 @@ const entries = computed<Entry[]>(() => [
     id: `d:${d.id}`,
     type: "database",
     icon: Database,
+    brand: { driver: d.driver },
     title: d.name,
     detail: t(`db.driver.${d.driver}`),
     search: `${d.name} ${d.database ?? ""} ${d.driver} ${d.tags.join(" ")}`,
     env: entities.dbEnv(d.id),
     run: () => openDatabase(d.id),
   })),
+  ...entities.lists.credential.map((c): Entry => {
+    const project = projects.value.get(c.groupId ?? "");
+    const { secretId } = c;
+    const edit = () => ui.open("credential", { value: c });
+    return {
+      id: `c:${c.id}`,
+      type: "credential",
+      icon: KeySquare,
+      title: c.name,
+      detail: [project, c.username].filter(Boolean).join(" · "),
+      search: credentialText(c, project),
+      // Without a main value there is nothing to copy.
+      hint: secretId ? t("credential.copyShort") : t("common.edit"),
+      run: secretId ? () => copyValue(secretId) : edit,
+      mod: secretId ? edit : undefined,
+    };
+  }),
   ...entities.lists.snippet.map((s): Entry => ({
     id: `s:${s.id}`,
     type: "snippet",
@@ -109,32 +194,49 @@ const entries = computed<Entry[]>(() => [
     run: () => openWorkspace(w),
   })),
   action("localTerminal", t("actions.localTerminal"), () => openLocalTerminal(), "localTerminal"),
+  ...profileMenu().filter((m) => m.run).map((m) => action(`profile:${m.label}`, t("profile.openNamed", { name: m.label }), m.run!, undefined, SquareTerminal)),
+  action("newProfile", t("profile.new"), () => ui.open("profile", { value: newProfile() }), undefined, Plus),
+  action("reopenTab", t("actions.reopenTab"), tabs.reopen, "reopenTab"),
+  action("syncInput", t("actions.syncInput"), toggleSyncInput, "syncInput"),
   action("newHost", t("host.new"), () => ui.open("host", { value: newHost() }), "newHost", Plus),
   action("newDb", t("db.new"), () => ui.open("database", { value: newDb() }), undefined, Plus),
   action("newGroup", t("group.new"), () => ui.open("group", { value: newGroup() }), undefined, Plus),
+  action("newCredential", t("credential.new"), () => ui.open("credential", { value: newCredential() }), undefined, Plus),
+  action("newProject", t("project.new"), () => ui.open("group", { value: newGroup("credential") }), undefined, Plus),
   action("newIdentity", t("identity.new"), () => ui.open("identity", { value: newIdentity() }), undefined, Plus),
   action("newForward", t("tunnel.new"), () => ui.open("forward", { value: newForward() }), undefined, Plus),
   action("newSnippet", t("snippet.new"), () => ui.open("snippet", { value: newSnippet() }), undefined, Plus),
   action("import", t("sshImport.title"), () => ui.open("sshImport", {})),
-  ...(["winscp", "dbeaver"] as const).map((source) => action(`import:${source}`, t("import.title", { name: t(`import.${source}.name`) }), () => ui.open("import", { source }))),
+  ...(["winscp", "dbeaver", "dotenv", "bitwarden", "onepassword"] as const).map((source) => action(`import:${source}`, t("import.title", { name: t(`import.${source}.name`) }), () => ui.open("import", { source }))),
   action("saveWorkspace", t("workspaces.saveCurrent"), async () => {
     const name = await ui.prompt({ title: t("workspaces.saveCurrent"), label: t("common.name") });
     if (name) await saveWorkspace(name);
   }),
-  ...(["tunnels", "snippets", "identities", "sync"] as const).map((k) => action(k, t("actions.goTo", { name: t(`nav.${k}`) }), () => tabs.openSingleton(k))),
+  ...(["terminals", "tunnels", "snippets", "credentials", "identities", "sync"] as const).map((k) => action(k, t("actions.goTo", { name: t(`nav.${k}`) }), () => tabs.openSingleton(k))),
+  ...noteActions.value,
   action("settings", t("actions.openSettings"), () => tabs.openSingleton("settings"), "openSettings"),
   action("transfers", t("actions.toggleTransfers"), () => (ui.dockOpen = !ui.dockOpen), "toggleTransfers"),
   action("sidebar", t("actions.toggleSidebar"), ui.toggleSidebar, "toggleSidebar"),
   action("lock", t("actions.lock"), vault.lock, "lock"),
+  // Last: there may be thousands.
+  ...noteEntries.value,
 ]);
+const rank = (e: Entry) => Math.max(score(text.value, e.search), e.also ? score(text.value, `${e.search} ${e.also}`) * 0.7 : 0);
+/** Offered when no note has exactly this name. */
+const creation = computed<Entry[]>(() => {
+  const name = text.value.trim();
+  if (!name || !onlyNotes.value || noteEntries.value.some((e) => e.title.toLowerCase() === name.toLowerCase())) return [];
+  return [{ id: "create", type: "action", icon: FilePlus, title: t("notes.shell.palette.create", { name }), detail: "", search: "", run: () => createNamed(name) }];
+});
 const results = computed(() => {
   if (!text.value.trim()) return entries.value.slice(0, 60);
-  return entries.value
-    .map((e) => ({ e, s: score(text.value, e.search) }))
+  const found = entries.value
+    .map((e) => ({ e, s: rank(e) }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s)
     .slice(0, 60)
     .map((x) => x.e);
+  return [...found, ...creation.value];
 });
 watch(text, () => (index.value = 0));
 watch(index, async () => {
@@ -156,6 +258,7 @@ function onKey(e: KeyboardEvent) {
   else return;
   e.preventDefault();
 }
+const placeholder = computed(() => t(onlyNotes.value ? "notes.shell.palette.placeholder" : "palette.placeholder"));
 const selected = computed(() => results.value[index.value]);
 </script>
 <template>
@@ -164,7 +267,7 @@ const selected = computed(() => results.value[index.value]);
       <DialogOverlay class="fixed inset-0 z-40 bg-black/35" />
       <DialogContent class="fixed left-1/2 top-[12vh] z-50 flex max-h-[62vh] w-[620px] max-w-[94vw] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-line bg-raised shadow-pop">
         <DialogTitle class="sr-only">{{ t("actions.palette") }}</DialogTitle>
-        <DialogDescription class="sr-only">{{ t("palette.placeholder") }}</DialogDescription>
+        <DialogDescription class="sr-only">{{ placeholder }}</DialogDescription>
         <input
           v-model="text"
           type="text"
@@ -172,8 +275,8 @@ const selected = computed(() => results.value[index.value]);
           aria-expanded="true"
           aria-controls="palette-list"
           :aria-activedescendant="selected ? `p-${index}` : undefined"
-          :aria-label="t('palette.placeholder')"
-          :placeholder="t('palette.placeholder')"
+          :aria-label="placeholder"
+          :placeholder="placeholder"
           class="h-11 shrink-0 border-b border-line bg-transparent px-4 text-base outline-none"
           @keydown="onKey"
         />
@@ -189,7 +292,8 @@ const selected = computed(() => results.value[index.value]);
             @pointermove="index = i"
             @click="pick(e)"
           >
-            <component :is="e.icon" :size="15" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
+            <BrandIcon v-if="e.brand" v-bind="e.brand" />
+            <component :is="e.icon" v-else :size="15" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
             <span class="max-w-[60%] shrink-0 truncate">{{ e.title }}</span>
             <EnvBadge v-if="e.env" :env="e.env" />
             <span class="min-w-0 flex-1 truncate font-mono text-xs text-muted">{{ e.detail }}</span>
@@ -202,6 +306,15 @@ const selected = computed(() => results.value[index.value]);
           <span><span class="kbd">Enter</span> {{ t("deck.terminal") }}</span>
           <span><span class="kbd">{{ displayCombo("Mod+Enter") }}</span> {{ t("deck.files") }}</span>
           <span v-if="selected.alt"><span class="kbd">{{ displayCombo("Alt+Enter") }}</span> {{ t("deck.database") }}</span>
+        </footer>
+        <footer v-else-if="selected?.type === 'credential'" class="flex gap-4 border-t border-line px-4 py-1.5 text-xs text-muted">
+          <span><span class="kbd">Enter</span> {{ selected.hint }}</span>
+          <span v-if="selected.mod"><span class="kbd">{{ displayCombo("Mod+Enter") }}</span> {{ t("common.edit") }}</span>
+        </footer>
+        <footer v-else-if="selected?.type === 'note'" class="flex gap-4 border-t border-line px-4 py-1.5 text-xs text-muted">
+          <span><span class="kbd">Enter</span> {{ t("notes.shell.tree.open") }}</span>
+          <span><span class="kbd">{{ displayCombo("Mod+Enter") }}</span> {{ t("notes.shell.tree.openTab") }}</span>
+          <span><span class="kbd">{{ displayCombo("Alt+Enter") }}</span> {{ t("notes.shell.tree.openBeside") }}</span>
         </footer>
       </DialogContent>
     </DialogPortal>

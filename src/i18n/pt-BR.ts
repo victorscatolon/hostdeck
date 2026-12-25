@@ -1,3 +1,4 @@
+import notes from "./notes/index.pt-BR";
 /** Arroba e barra vertical são sintaxe do vue-i18n: escreva {'@'} e {'|'}. */
 export default {
   common: {
@@ -8,12 +9,17 @@ export default {
     name: "Nome", optional: "opcional", removeItem: "Remover {name}", retry: "Tentar de novo", save: "Salvar",
     selectAll: "Selecionar tudo", tags: "Tags", unfavorite: "Tirar dos favoritos",
   },
-  nav: { label: "Navegação", deck: "Deck", tunnels: "Túneis", snippets: "Snippets", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
+  nav: { label: "Navegação", deck: "Deck", terminals: "Terminal", tunnels: "Túneis", snippets: "Snippets", credentials: "Chaves", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
+  notes,
   actions: {
+    terminalSnippets: "Snippets no terminal", terminalHistory: "Histórico de comandos no terminal",
     palette: "Paleta de comandos", toggleSidebar: "Mostrar ou ocultar a barra lateral", focusSearch: "Buscar hosts e bancos", openDeck: "Ir para o deck",
     newHost: "Novo host", localTerminal: "Novo terminal local", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo",
     nextTab: "Próxima aba", previousTab: "Aba anterior", paneLeft: "Focar painel à esquerda", paneRight: "Focar painel à direita", paneUp: "Focar painel acima",
     paneDown: "Focar painel abaixo", find: "Localizar no painel", toggleTransfers: "Mostrar ou ocultar transferências", openSettings: "Abrir preferências",
+    terminals: "Ir para Terminal", reopenTab: "Reabrir aba fechada", blockPrevious: "Comando anterior no terminal", blockNext: "Próximo comando no terminal", copyOutput: "Copiar a saída do comando", bookmarkBlock: "Marcar o comando", toggleInput: "Editor de entrada no terminal", syncInput: "Digitar em todos os terminais da aba",
+    newNote: "Nova nota", quickNote: "Buscar notas pelo nome", dailyNote: "Nota diária de hoje", noteGraph: "Grafo das notas", toggleNoteMode: "Alternar a nota entre edição e leitura",
+    toggleInspector: "Mostrar ou ocultar os detalhes da nota", searchNotes: "Buscar no texto das notas",
     lock: "Bloquear o cofre", goTo: "Ir para {name}",
   },
   colors: { none: "Sem cor", slate: "Ardósia", blue: "Azul", cyan: "Ciano", green: "Verde", olive: "Oliva", pink: "Rosa", indigo: "Índigo" },
@@ -56,7 +62,28 @@ export default {
     disconnect: "Desconectar", disconnectTitle: "Desconectar de {name}?", disconnectBody: "O que estiver aberto neste host, como terminais, transferências e túneis, será interrompido.",
     deleteTitle: "Excluir {name}?", deleteAffected: "Estes itens usam o host e deixarão de conectar:",
   },
+  credential: {
+    new: "Nova chave", edit: "Editar chave", empty: "Nenhuma chave", emptyBody: "Guarde aqui tokens, chaves de API e senhas, separados por projeto, e copie quando precisar. Os valores ficam cifrados.",
+    all: "Todas", search: "Buscar chaves", everywhere: "Buscar em todos os projetos", elsewhere: "Mostrar {n} de outros projetos | Mostrar {n} de outros projetos", noneHere: "Nenhuma chave aqui ainda",
+    kind: "Tipo", kinds: { token: "Token", apiKey: "Chave de API", password: "Senha", privateKey: "Chave privada", other: "Outro" }, url: "Endereço", value: "Valor", noValue: "Sem valor",
+    copyShort: "Copiar valor", copyValue: "Copiar o valor de {name}", showNamed: "Mostrar {name}", hideNamed: "Ocultar {name}", copyUsername: "Copiar o usuário de {name}", usernameCopied: "Usuário copiado", openUrl: "Abrir o endereço de {name} no navegador", editNamed: "Editar {name}", deleteNamed: "Excluir {name}",
+    fields: "Outros segredos", fieldsHint: "Códigos de recuperação, uma segunda chave ou o que mais precisar ficar oculto.", fieldNumber: "Segredo {n}", addField: "Adicionar segredo",
+    totp: "Código temporário", showTotp: "Mostrar o código temporário de {name}", hideTotp: "Ocultar o código temporário de {name}", copyTotp: "Copiar o código temporário de {name}", totpLeft: "Falta {n} segundo | Faltam {n} segundos",
+    totpKey: "Chave do código temporário (2FA)", totpHint: "A chave em texto que o site mostra junto do QR code, ou um endereço otpauth://.", totpInvalid: "Esta chave não é válida. Cole o texto em Base32 ou o endereço otpauth:// inteiro.",
+    expiresAt: "Último dia de validade", expired: "Venceu em {date}", expiresIn: "Vence em {n} dia | Vence em {n} dias", expiresToday: "Vence hoje", validUntil: "Válida até {date}",
+    notesHint: "As anotações aparecem na lista e entram na busca. O que for secreto vai em outros segredos.", favorite: "Favorita", favoriteHint: "Aparece primeiro na lista.",
+    deleteTitle: "Excluir {name}?", deleteBody: "Os valores dela também são excluídos. Esta ação não pode ser desfeita.", deleteUsed: "Os valores dela também são excluídos. Estes snippets a usam e passarão a perguntar o valor:",
+  },
+  project: {
+    label: "Projeto", list: "Projetos", none: "Sem projeto", new: "Novo projeto", edit: "Editar projeto", delete: "Excluir projeto", newSub: "Novo subprojeto", newKey: "Nova chave neste projeto",
+    deleteTitle: "Excluir o projeto {name}?", deleteBody: "As chaves e subprojetos dele sobem um nível. Nenhuma chave é excluída.",
+  },
+  generator: {
+    title: "Gerar senha", length: "Tamanho", lengthInvalid: "De {min} a {max}.", lowercase: "Minúsculas", uppercase: "Maiúsculas", digits: "Números", symbols: "Símbolos", avoidAmbiguous: "Evitar parecidos (l, 1, O, 0)",
+    noSets: "Escolha ao menos um tipo de caractere.", use: "Usar esta senha", again: "Gerar outra",
+  },
   group: {
+    scope: "Para", newDb: "Novo banco neste grupo", deleteBodyDb: "Os bancos e subgrupos dele sobem um nível. Nenhum banco é excluído.",
     new: "Novo grupo", edit: "Editar grupo", parent: "Dentro de", none: "Nenhum grupo", newHost: "Novo host neste grupo", newSub: "Novo subgrupo",
     deleteTitle: "Excluir o grupo {name}?", deleteBody: "Os hosts e subgrupos sobem um nível. Nenhum host é excluído.",
   },
@@ -67,7 +94,7 @@ export default {
     method: { agent: "Agente SSH", privateKey: "Chave privada", password: "Senha", keyboardInteractive: "Interativo (2FA)" },
     moveUp: "Subir {name}", moveDown: "Descer {name}",
   },
-  secret: { stored: "Salva no cofre", reveal: "Mostrar", hide: "Ocultar", copy: "Copiar", replace: "Substituir", remove: "Remover do cofre", copied: "Copiada", willClear: "A área de transferência será limpa em {s} s." },
+  secret: { stored: "Salva no cofre", reveal: "Mostrar", hide: "Ocultar", copy: "Copiar", replace: "Substituir", remove: "Remover do cofre", copied: "Copiada", willClear: "A área de transferência será limpa em {s} s.", missing: "Este valor não está neste dispositivo", missingBody: "A sincronização só envia senhas e chaves se você pedir. Ligue “Sincronizar senhas e chaves privadas” no dispositivo que tem o valor, ou edite este item e preencha-o." },
   identity: {
     new: "Nova identidade", edit: "Editar identidade", hint: "Usuário e credenciais que vários hosts podem compartilhar.", body: "Um usuário com suas credenciais, usado por vários hosts. Mude aqui e todos acompanham.",
     empty: "Nenhuma identidade", emptyBody: "Crie uma quando o mesmo usuário e chave servirem a mais de um host.", usedBy: "{n} host | {n} hosts",
@@ -82,9 +109,16 @@ export default {
     title: "Importar do {name}", action: "Importar", pick: "Escolher arquivo", missing: "{name} não encontrado neste computador", empty: "Nada para importar neste arquivo",
     selected: "{n} de {total} selecionados", exists: "já cadastrado", via: "via {hosts}", ignored: "Não importado: {list}", unsupported: "O Hostdeck não atende {kind}",
     unreadable: "A senha está protegida por uma senha mestra e não será importada", run: "Importar {n} item | Importar {n} itens", done: "Importado: {list}",
-    hosts: "{n} host | {n} hosts", databases: "{n} banco | {n} bancos",
+    hosts: "{n} host | {n} hosts", databases: "{n} banco | {n} bancos", credentials: "{n} chave | {n} chaves",
+    choose: "Escolha o arquivo para importar", project: "Importar para o projeto", password: "Senha do arquivo", passwordHint: "A que foi definida ao exportar do {name}.", open: "Abrir",
+    plainTitle: "Apague o arquivo exportado", plainBody: "Ele ainda tem todas as senhas em texto puro, e o Hostdeck não o apaga. Esvazie também a lixeira e remova as cópias.",
+    plainEnv: "O arquivo ainda tem os valores em texto puro. Se não precisar mais dele, apague.",
+    parts: { attachments: "anexos", passkeys: "chaves de acesso", passwordHistory: "histórico de senhas", linkedItems: "ligações com outros itens", document: "documentos", unclosedQuotes: "um valor com aspas não fechadas", notUtf8: "um valor que não é UTF-8" },
     winscp: { name: "WinSCP", body: "Traz as sessões SFTP, SCP, FTP e FTPS com pastas, túneis e senhas salvas, que vão direto para o cofre. As pastas iniciais de cada sessão não vêm.", missing: "Escolha um WinSCP.ini. Para gerar um, abra o WinSCP e use Ferramentas, Exportar/Fazer backup da configuração." },
     dbeaver: { name: "DBeaver", body: "Traz as conexões MySQL, MariaDB, PostgreSQL e SQLite com túneis SSH e senhas salvas, que vão direto para o cofre.", missing: "Escolha o data-sources.json, que fica na pasta .dbeaver do projeto." },
+    dotenv: { name: ".env", body: "Traz cada variável como uma chave. Os valores vão direto para o cofre. Referências como ${'{'}OUTRA{'}'} ficam como estão.", missing: "Qualquer arquivo .env, como .env.local." },
+    bitwarden: { name: "Bitwarden", body: "Traz logins, notas, chaves SSH e cartões, com as pastas como projetos. Os segredos vão direto para o cofre.", missing: "No Bitwarden, exporte o cofre como .json, ou como .json (Criptografado) com o tipo protegido por senha.", restricted: "Esta exportação só abre na conta do Bitwarden que a criou", restrictedBody: "Exporte de novo como .json, ou como .json (Criptografado) com o tipo protegido por senha." },
+    onepassword: { name: "1Password", body: "Traz logins, notas, credenciais de API, chaves SSH e cartões, com os cofres como projetos. Os segredos vão direto para o cofre.", missing: "No aplicativo do 1Password para computador, exporte a conta no formato 1PUX." },
   },
   hostKey: {
     newTitle: "Primeira conexão com este servidor", newBody: "Confira se a impressão digital é a do servidor antes de confiar nele.", certificate: "certificado",
@@ -96,14 +130,32 @@ export default {
   },
   authPrompt: { title: "{name} pede uma verificação", body: "Responda para concluir a autenticação.", send: "Enviar" },
   terminal: {
+    keys: "Chaves", keysSearch: "Buscar chaves", keysEmpty: "Nenhuma chave com valor", keysEmptyBody: "Guarde um token ou senha em Chaves e cole daqui.", keysHint: "Cola sem Enter. Se o shell mostrar o valor, o histórico dele no servidor pode guardá-lo.", pasteNamed: "Colar {name}",
+    linesTitle: "Não foi colado: tem várias linhas", linesBody: "Este programa executaria cada linha assim que chegasse.",
+    input: "Comando", inputPlaceholder: "Digite um comando", inputToggle: "Editor de entrada", synced: "O que você digitar vai para todos os terminais desta aba.", syncStop: "Parar", syncStart: "Digitar em todos", syncAlone: "Só há um terminal nesta aba", syncAloneBody: "Divida o painel para digitar em vários de uma vez.", syncProduction: "Digitar também em produção?", syncProductionBody: "Cada tecla vai para estes hosts ao mesmo tempo:",
+    panel: "Snippets, chaves, histórico, comandos e temas", insertNamed: "Inserir {name}", runNamed: "Executar {name}", noSnippetsBody: "Guarde um comando que você repete e envie por aqui.",
+    themes: "Temas", themeCurrent: "Em uso", themeHint: "Vale para todos os terminais.",
+    history: "Histórico", historyHere: "Aqui", historyAll: "Todos os terminais", historySearch: "Buscar comandos", historyEmpty: "Nenhum comando ainda", historyEmptyBody: "Os comandos enviados aparecem aqui. O que não é ecoado, como senhas, nunca é guardado.", historyOff: "O histórico está desligado", historyOffBody: "Ligue nas preferências para guardar os comandos enviados.",
+    historyClear: "Limpar histórico", historyClearTitle: "Limpar o histórico de comandos?", historyClearHere: "Os comandos enviados em {name} serão apagados.", historyClearAll: "Os comandos de todos os terminais serão apagados.",
     local: "Terminal local", opening: "Conectando a {name}", reconnecting: "Conexão perdida. Tentativa {n} de reconexão", reconnect: "Abrir de novo", ended: "Sessão encerrada.", endedCode: "Sessão encerrada com código {code}.",
-    paste: "Colar", pasteTitle: "Colar {n} linha? | Colar {n} linhas?", pasteBody: "O shell pode executar cada linha assim que for colada.", pasteMore: "e mais {n}",
+    paste: "Colar", pasteTitle: "Colar {n} linha? | Colar {n} linhas?", pasteBody: "O shell pode executar cada linha assim que for colada.", pasteMore: "e mais {n}", sendingFiles: "Enviando {n} arquivo para {name} | Enviando {n} arquivos para {name}", dropOtherHost: "Esses arquivos estão em outro host", dropOtherHostBody: "Copie-os antes para este, no painel de arquivos.",
     find: "Localizar", findPlaceholder: "Localizar no histórico", caseSensitive: "Diferenciar maiúsculas", regex: "Expressão regular", previous: "Anterior", next: "Próxima", clear: "Limpar tela",
   },
-  tabs: { label: "Abas", new: "Nova aba", close: "Fechar aba", closeNamed: "Fechar {name}", closeOthers: "Fechar as outras abas", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo", resize: "Redimensionar painéis" },
+  blocks: {
+    title: "Comandos", empty: "Nenhum comando ainda", emptyBody: "Cada comando e a saída dele aparecem aqui, nos shells que informam onde começam e terminam.", running: "Executando", exit: "Código {code}", unknown: "Comando", marked: "Marcados", failed: "Com falha",
+    select: "Selecionar {name}", actions: "Ações do comando", goToStart: "Ir para o início do comando", copyCommand: "Copiar comando", copyOutput: "Copiar saída", outputCopied: "Saída copiada", again: "Executar de novo", bookmark: "Marcar", unbookmark: "Desmarcar",
+    filter: "Filtrar saída", filterPlaceholder: "Filtrar a saída de {name}", filterCount: "{n} de {total}", copyFiltered: "Copiar estas linhas", badPattern: "A expressão está incompleta.",
+    show: "Mostrar", endedOk: "Terminou em {time}", endedFailed: "Falhou com código {code} depois de {time}",
+  },
+  profile: {
+    pageBody: "Terminais deste computador. Um perfil guarda o shell, a pasta e o que executar ao abrir.", new: "Novo perfil", edit: "Editar perfil", saved: "Perfis", shells: "Shells deste computador", searching: "Procurando shells", open: "Terminais abertos", wsl: "Subsistema do Windows para Linux",
+    default: "Padrão", makeDefault: "Usar como padrão", defaultShell: "Shell padrão", missingShell: "{name} (não está neste computador)", editNamed: "Editar {name}", deleteNamed: "Excluir {name}", deleteTitle: "Excluir {name}?", openNamed: "Novo terminal: {name}",
+    shell: "Shell", cwd: "Pasta inicial", startup: "Comando ao abrir", startupHint: "É executado sempre que um terminal abre com este perfil.", env: "Variáveis de ambiente", envName: "Nome", envValue: "Valor", envAdd: "Adicionar variável", envBad: "Use letras, números e _ nos nomes.",
+  },
+  tabs: { label: "Abas", new: "Nova aba", close: "Fechar aba", closeNamed: "Fechar {name}", closeOthers: "Fechar as outras abas", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo", resize: "Redimensionar painéis", done: "Um comando terminou", failed: "Um comando falhou" },
   palette: {
-    placeholder: "Buscar hosts, bancos, snippets e ações", nothing: "Nada para “{text}”.",
-    type: { host: "host", database: "banco", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação" },
+    placeholder: "Buscar hosts, bancos, chaves, snippets e ações", nothing: "Nada para “{text}”.",
+    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota" },
   },
   workspaces: {
     title: "Workspaces", body: "Guarde o conjunto de abas e painéis abertos para voltar a ele depois.", saveCurrent: "Salvar abas atuais", namePlaceholder: "Nome do workspace", nothingOpen: "Abra um terminal, arquivos ou banco para ter o que salvar.",
@@ -111,7 +163,7 @@ export default {
     deleteTitle: "Excluir {name}?", saved: "Workspace {name} salvo", invalid: "Não foi possível abrir {name}", invalidAction: "O formato não é reconhecido. Atualize o Hostdeck ou salve o workspace de novo.",
   },
   status: {
-    label: "Barra de status", online: "Nenhum host conectado | {n} host conectado | {n} hosts conectados", tunnels: "Sem túneis | {n} túnel | {n} túneis", tunnelError: "Há túnel com erro",
+    update: "Atualização {version}", label: "Barra de status", online: "Nenhum host conectado | {n} host conectado | {n} hosts conectados", tunnels: "Sem túneis | {n} túnel | {n} túneis", tunnelError: "Há túnel com erro",
     transfers: "{n} transferência | {n} transferências", noTransfers: "Sem transferências", conflicts: "{n} conflito | {n} conflitos", failed: "{n} falha | {n} falhas", pending: "{n} pendente | {n} pendentes",
   },
   transfers: {
@@ -144,10 +196,10 @@ export default {
     externalUploaded: "{name} enviado ao servidor", externalRemoteChanged: "{name} mudou no servidor e não foi enviado", externalFailed: "{name} não foi enviado", externalAction: "Sua cópia local continua no editor externo. Abra o arquivo de novo para comparar.", externalOverwrite: "Substituir no servidor",
   },
   cm: { Find: "Localizar", Replace: "Substituir", next: "próxima", previous: "anterior", all: "todas", match_case: "maiúsculas", regexp: "regex", by_word: "palavra inteira", replace: "substituir", replace_all: "substituir todas", close: "fechar", Go_to_line: "Ir para a linha", go: "ir" },
-  runSql: { menu: "Executar em um banco", title: "Executar {name}", body: "Escolha onde executar. Comandos perigosos ainda pedem confirmação.", open: "Só abrir", run: "Abrir e executar" },
+  runSql: { text: "Comandos a executar", menu: "Executar em um banco", title: "Executar {name}", body: "Escolha onde executar. Comandos perigosos ainda pedem confirmação.", open: "Só abrir", run: "Abrir e executar" },
   db: {
-    new: "Novo banco", edit: "Editar banco", driverLabel: "Tipo", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite" }, file: "Arquivo do banco", connectBy: "Conectar por", direct: "Conexão direta", tunnelHint: "O endereço abaixo é visto a partir do servidor. O túnel abre sozinho.",
-    database: "Banco inicial", tlsLabel: "TLS", tls: { disabled: "Desligado", preferred: "Preferir", required: "Exigir, sem validar o certificado", verifyCa: "Exigir e validar a autoridade", verifyFull: "Exigir e validar autoridade e nome" },
+    new: "Novo banco", edit: "Editar banco", driverLabel: "Tipo", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite", sqlserver: "SQL Server", oracle: "Oracle", clickhouse: "ClickHouse", mongodb: "MongoDB", redis: "Redis" }, file: "Arquivo do banco", connectBy: "Conectar por", direct: "Conexão direta", tunnelHint: "O endereço abaixo é visto a partir do servidor. O túnel abre sozinho.",
+    database: "Banco inicial", service: "Nome do serviço", number: "Número do banco", numberInvalid: "Use um número, como 0", mongoHint: "Também aceita endereços mongodb:// e mongodb+srv://.", tlsLabel: "TLS", tls: { disabled: "Desligado", preferred: "Preferir", required: "Exigir, sem validar o certificado", verifyCa: "Exigir e validar a autoridade", verifyFull: "Exigir e validar autoridade e nome" },
     caCert: "Certificado da autoridade", caCertHint: "Vazio usa as autoridades do sistema.", readOnly: "Somente leitura", readOnlyHint: "Bloqueia alterações no app e também na sessão do banco, quando houver suporte.", readOnlyShort: "Somente leitura",
     test: "Testar conexão", testOk: "Conexão feita.", open: "Abrir banco", openBeside: "Abrir ao lado", opening: "Abrindo {name}", openingVia: "Abrindo {name} por {host}", via: "por {host}",
     missing: "Banco excluído", missingBody: "Este cadastro não existe mais. Feche o painel.", none: "Nenhum banco cadastrado", noneBody: "Cadastre um banco no deck para executar o arquivo.", deleteTitle: "Excluir {name}?", deleteBody: "Só o cadastro é excluído. O banco no servidor não muda.",
@@ -155,7 +207,7 @@ export default {
   },
   tree: {
     label: "Estrutura do banco", filter: "Filtrar tabelas", empty: "vazio", openData: "Abrir dados", ddl: "Ver DDL", copyName: "Copiar nome",
-    tableFolder: "Tabelas", viewFolder: "Views", routineFolder: "Rotinas", columnFolder: "Colunas", indexFolder: "Índices", keyFolder: "Chaves",
+    tableFolder: "Tabelas", collectionFolder: "Coleções", redisKeyFolder: "Chaves", viewFolder: "Views", routineFolder: "Rotinas", columnFolder: "Colunas", indexFolder: "Índices", keyFolder: "Chaves",
   },
   query: {
     tabs: "Queries", new: "Nova query", untitled: "Query {n}", run: "Executar", runHint: "Executa a seleção ou a instrução sob o cursor", runAll: "Executar o script inteiro", stop: "Parar no servidor", running: "Executando", rerun: "Executar de novo",
@@ -200,6 +252,7 @@ export default {
     autoStart: "Iniciar com o app", autoStartHint: "Abre assim que o cofre for desbloqueado.", anyPort: "livre", automatic: "aberto pelo app", copyAddress: "Copiar endereço", connections: "{n} conexão | {n} conexões", stopped: "Parado", start: "Iniciar", stop: "Parar", deleteTitle: "Excluir o túnel {name}?",
   },
   snippet: {
+    askValue: "Perguntar ao usar", valueOf: "Valor de {name}", keysHint: "A chave entra já entre aspas. Enquanto o comando roda, outros usuários do servidor podem vê-la na lista de processos.", usesKeys: "Preenchido com chaves salvas:",
     new: "Novo snippet", edit: "Editar snippet", pageBody: "Comandos prontos, com variáveis, para um ou vários hosts.", empty: "Nenhum snippet", emptyBody: "Guarde um comando que você repete e execute em vários hosts de uma vez.", search: "Buscar snippets",
     description: "Descrição", body: "Comando", varsHint: "Use {a} para uma variável e {b} para dar um valor inicial.", variables: "Variáveis", insert: "Inserir no terminal", run: "Executar", deleteTitle: "Excluir {name}?",
     targets: "Hosts: {n} selecionado | Hosts: {n} selecionados", filterHosts: "Filtrar hosts", review: "Revisar", command: "Comando final", missing: "Variáveis em branco: {names}", willRun: "Será executado em {n} host | Será executado em {n} hosts",
@@ -220,17 +273,28 @@ export default {
   },
   backup: { title: "Backup em arquivo", body: "Um arquivo cifrado com senha própria, para guardar ou levar a outro computador.", export: "Exportar backup", import: "Importar backup", password: "Senha do backup", passwordHint: "Sem ela o arquivo não pode ser aberto.", importHint: "A senha definida ao exportar.", exported: "Backup exportado", imported: "Backup importado" },
   settings: {
+    terminalBlocks: "Separar a saída de cada comando", terminalBlocksHint: "Mostra como cada um terminou, quanto demorou e a pasta atual. Vale para novos terminais locais; os arquivos do seu shell não são alterados.", terminalInput: "Editor de entrada", terminalInputHint: "Escreva os comandos em um editor de texto na base dos terminais locais, com sugestões do histórico.",
+    terminalNotify: "Avisar quando um comando terminar fora de vista depois de, em segundos", profiles: "Shells e perfis", restoreSession: "Abrir as últimas abas com o app", restoreSessionHint: "Os hosts só conectam quando a aba deles é mostrada.", verticalTabs: "Abas na lateral",
+    globalShortcut: "Mostrar o Hostdeck de qualquer programa", globalShortcutHint: "Apertar de novo minimiza a janela.", globalFailed: "Não foi possível usar {combo}", globalFailedBody: "Outro programa pode estar usando essa combinação. Escolha outra nas preferências.",
+    terminalHistory: "Guardar histórico de comandos", terminalHistoryHint: "Fica criptografado neste computador e nunca é sincronizado. Senhas e comandos que começam com espaço não são guardados.",
     sections: "Seções", general: "Geral", terminal: "Terminal", files: "Arquivos", databases: "Bancos", security: "Segurança", shortcuts: "Atalhos", about: "Sobre", language: "Idioma", themeLabel: "Tema", theme: { system: "Do sistema", light: "Claro", dark: "Escuro" },
     terminalTheme: { hostdeck: "Acompanhar o app", dark: "Escuro", light: "Claro", contrast: "Alto contraste" }, gpu: "Aceleração por GPU", gpuHint: "Desenha o terminal com WebGL e volta sozinho ao modo comum se a placa falhar.",
     font: "Fonte", fontHint: "JetBrains Mono vem com o app. Outras precisam estar instaladas.", fontSize: "Tamanho da fonte", scrollback: "Linhas de histórico", parallel: "Transferências simultâneas", externalEditor: "Editor externo", externalEditorHint: "Vazio usa o programa padrão do sistema.",
     pageSize: "Linhas por página", pageSizeHint: "Mais linhas são buscadas conforme você rola.", lockAfter: "Bloquear após inatividade, em minutos", clearClipboard: "Limpar senha copiada após, em segundos", syncInterval: "Sincronizar a cada, em minutos", zeroOff: "0 desliga.",
     keychain: "Desbloquear pelo chaveiro do sistema", keychainHint: "Quem entrar na sua conta do sistema também abre o cofre.", keychainMissing: "O chaveiro deste sistema não está disponível.", changePassword: "Trocar senha mestra", currentPassword: "Senha atual", passwordChanged: "Senha mestra trocada",
     shortcutsHint: "Clique em um atalho e pressione a nova combinação. Backspace remove, Esc cancela.", changeShortcut: "Mudar o atalho de {name}", press: "Pressione as teclas", unassigned: "Sem atalho", shortcutConflict: "Também em: {name}", resetOne: "Voltar ao padrão", resetAll: "Restaurar todos",
-    update: { idle: "O app só procura atualizações quando você pede.", latest: "Você já usa a versão mais recente.", available: "A versão {version} está disponível.", installed: "Versão {version} instalada. Reinicie para usar.", check: "Procurar atualização", install: "Baixar e instalar", restart: "Reiniciar", disabled: "Esta versão foi compilada sem servidor de atualização." },
+    licenses: { title: "Licenças", body: "O Hostdeck é um software livre, sob a licença MIT. Ele inclui programas e fontes de outros projetos.", show: "Ver licenças de terceiros", missing: "Esta versão de desenvolvimento não inclui os textos. Rode `pnpm notices` para gerá-los." },
+  },
+  update: {
+    title: "Hostdeck {version}", view: "Ver atualização", check: "Procurar atualização", download: "Baixar", install: "Instalar e reiniciar", restart: "Reiniciar", later: "Depois", disabled: "Esta versão foi compilada sem servidor de atualização.",
+    automatic: "Procurar atualizações automaticamente", automaticHint: "Ao abrir o app e uma vez por dia. Consulta a versão mais recente no GitHub e não envia dados sobre você.",
+    interruptTitle: "Reiniciar para atualizar?", interruptBody: "Conexões abertas e transferências em andamento serão interrompidas.",
+    state: { idle: "Ainda não verificado.", latest: "Você já usa a versão mais recente.", available: "A versão {version} está disponível.", ready: "A versão {version} está pronta para instalar.", restart: "Reinicie para concluir." },
+    hint: { idle: "Ainda não verificado.", latest: "Você já usa a versão mais recente.", available: "Há uma nova versão disponível.", ready: "Download concluído. O app fecha para instalar.", restart: "Reinicie o Hostdeck para concluir. Se a versão não mudar, tente de novo." },
   },
   field: {
     name: "nome", address: "endereço", port: "porta", groupId: "grupo", parentId: "grupo pai", tags: "tags", color: "cor", favorite: "favorito", environment: "ambiente", identityId: "identidade", username: "usuário", auth: "autenticação", jumpHostIds: "hosts de salto", keepaliveSecs: "keepalive", autoReconnect: "reconexão", startupCommand: "comando inicial",
-    notes: "anotações", driver: "tipo", hostId: "host", database: "banco inicial", tls: "TLS", readOnly: "somente leitura", body: "comando", description: "descrição", sql: "SQL", value: "valor",
+    notes: "anotações", driver: "tipo", hostId: "host", database: "banco inicial", tls: "TLS", readOnly: "somente leitura", body: "comando", description: "descrição", sql: "SQL", value: "valor", kind: "tipo", url: "endereço", expiresAt: "último dia de validade", fields: "outros segredos",
   },
   errors: {
     vaultLocked: { title: "O cofre está bloqueado", action: "Desbloqueie com a senha mestra e tente de novo." },

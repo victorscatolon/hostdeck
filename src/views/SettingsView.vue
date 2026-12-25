@@ -12,11 +12,13 @@ import UiSwitch from "@/components/ui/UiSwitch.vue";
 import ViewPage from "@/components/ViewPage.vue";
 import type { Preferences } from "@/ipc/bindings/Preferences";
 import { vaultChangePassword } from "@/ipc/commands";
+import { APP_THEMES } from "@/lib/app-themes";
 import { comboFromEvent, displayCombo, isValidCombo } from "@/lib/combo";
-import { TERMINAL_THEMES, terminalTheme } from "@/lib/terminal-themes";
+import { TERMINAL_THEMES, terminalTheme, themeName } from "@/lib/terminal-themes";
 import { useSubmit } from "@/lib/use-form";
 import { ACTIONS, defaultCombo, useKeymap, type ActionId } from "@/stores/keymap";
 import { usePrefs } from "@/stores/prefs";
+import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 import { useVault } from "@/stores/vault";
 const { t } = useI18n();
@@ -24,15 +26,16 @@ const prefs = usePrefs();
 const keymap = useKeymap();
 const vault = useVault();
 const ui = useUi();
+const tabs = useTabs();
 const p = computed(() => prefs.value);
 const set = (patch: Partial<Preferences>) => prefs.update(patch).catch(ui.fail);
 
 const locales = [{ value: "pt-BR", label: "Português (Brasil)" }, { value: "en", label: "English" }];
-const themes = computed(() => ["system", "light", "dark"].map((v) => ({ value: v, label: t(`settings.theme.${v}`) })));
-const termThemes = computed(() => TERMINAL_THEMES.map((v) => ({ value: v, label: t(`settings.terminalTheme.${v}`) })));
-const swatch = computed(() => terminalTheme(p.value.terminalTheme, prefs.dark));
+const themes = computed(() => [...["system", "light", "dark"].map((v) => ({ value: v, label: t(`settings.theme.${v}`) })), ...APP_THEMES.map((v) => ({ value: v.id, label: v.name }))]);
+const termThemes = computed(() => TERMINAL_THEMES.map((v) => ({ value: v, label: themeName(v) })));
+const swatch = computed(() => terminalTheme(p.value.terminalTheme, prefs.theme));
 type NumKey = { [K in keyof Preferences]: Preferences[K] extends number ? K : never }[keyof Preferences];
-const LIMITS: Record<NumKey, [number, number]> = { terminalFontSize: [8, 32], terminalScrollback: [0, 200000], transferParallelism: [1, 16], lockAfterMinutes: [0, 1440], clearClipboardSeconds: [0, 600], syncIntervalMinutes: [0, 1440], queryPageSize: [50, 10000] };
+const LIMITS: Record<NumKey, [number, number]> = { terminalFontSize: [8, 32], terminalScrollback: [0, 200000], terminalNotifySeconds: [0, 3600], transferParallelism: [1, 16], lockAfterMinutes: [0, 1440], clearClipboardSeconds: [0, 600], syncIntervalMinutes: [0, 1440], queryPageSize: [50, 10000] };
 /** Saves on leaving the field, already within the limits. */
 function setNumber(key: NumKey, e: Event) {
   const input = e.target as HTMLInputElement;
@@ -73,6 +76,20 @@ function record(e: KeyboardEvent, action: ActionId) {
   recording.value = null;
   keymap.assign(action, combo).catch(ui.fail);
 }
+const recordingGlobal = ref(false);
+/** Works outside the app, so a plain key or Shift+key would take typing away from the other programs. */
+function recordGlobal(e: KeyboardEvent) {
+  if (!recordingGlobal.value) return;
+  if (e.key === "Tab") return void (recordingGlobal.value = false);
+  e.preventDefault();
+  e.stopPropagation();
+  const combo = e.key === "Backspace" || e.key === "Delete" ? "" : comboFromEvent(e);
+  if (e.key !== "Escape") {
+    if (combo === null || (combo && !isValidCombo(combo))) return;
+    void set({ globalShortcut: combo });
+  }
+  recordingGlobal.value = false;
+}
 const SECTIONS = ["general", "terminal", "files", "databases", "security", "shortcuts", "about"] as const;
 const page = ref<HTMLElement | null>(null);
 const jump = (s: string) => page.value?.querySelector(`#set-${s}`)?.scrollIntoView({ block: "start" });
@@ -88,6 +105,8 @@ const jump = (s: string) => page.value?.querySelector(`#set-${s}`)?.scrollIntoVi
           <UiField v-slot="{ id }" :label="t('settings.themeLabel')"><UiSelect :id="id" :model-value="p.theme" :options="themes" @update:model-value="set({ theme: $event })" /></UiField>
         </div>
         <UiSwitch :model-value="p.gpuAcceleration" :label="t('settings.gpu')" :hint="t('settings.gpuHint')" @update:model-value="set({ gpuAcceleration: $event })" />
+        <UiSwitch :model-value="p.restoreSession" :label="t('settings.restoreSession')" :hint="t('settings.restoreSessionHint')" @update:model-value="set({ restoreSession: $event })" />
+        <UiSwitch :model-value="p.verticalTabs" :label="t('settings.verticalTabs')" @update:model-value="set({ verticalTabs: $event })" />
       </section>
       <section id="set-terminal" class="group-set">
         <h2>{{ t("settings.terminal") }}</h2>
@@ -99,6 +118,11 @@ const jump = (s: string) => page.value?.querySelector(`#set-${s}`)?.scrollIntoVi
         </div>
         <pre class="overflow-hidden rounded-md border border-line px-3 py-2.5" aria-hidden="true" :style="{ background: swatch.background, color: swatch.foreground, fontFamily: `'${p.terminalFontFamily}', 'JetBrains Mono', monospace`, fontSize: `${p.terminalFontSize}px`, lineHeight: 1.35 }"><span :style="{ color: swatch.green }">deploy@web-01</span>:<span :style="{ color: swatch.blue }">~/app</span>$ systemctl status nginx
 <span :style="{ color: swatch.green }">●</span> nginx.service <span :style="{ color: swatch.brightBlack }">active (running)</span>  <span :style="{ color: swatch.yellow }">warn</span> <span :style="{ color: swatch.red }">error</span></pre>
+        <UiSwitch :model-value="p.terminalHistory" :label="t('settings.terminalHistory')" :hint="t('settings.terminalHistoryHint')" @update:model-value="set({ terminalHistory: $event })" />
+        <UiSwitch :model-value="p.terminalBlocks" :label="t('settings.terminalBlocks')" :hint="t('settings.terminalBlocksHint')" @update:model-value="set({ terminalBlocks: $event })" />
+        <UiSwitch :model-value="p.terminalInput" :disabled="!p.terminalBlocks" :label="t('settings.terminalInput')" :hint="t('settings.terminalInputHint')" @update:model-value="set({ terminalInput: $event })" />
+        <UiField v-slot="{ id }" class="max-w-64" :label="t('settings.terminalNotify')" :hint="t('settings.zeroOff')"><input :id="id" :value="p.terminalNotifySeconds" type="number" min="0" max="3600" class="field" @change="setNumber('terminalNotifySeconds', $event)" /></UiField>
+        <button type="button" class="btn self-start" @click="tabs.openSingleton('terminals')">{{ t("settings.profiles") }}</button>
       </section>
       <section id="set-files" class="group-set">
         <h2>{{ t("settings.files") }}</h2>
@@ -129,6 +153,10 @@ const jump = (s: string) => page.value?.querySelector(`#set-${s}`)?.scrollIntoVi
         <div class="flex items-center"><h2 class="flex-1">{{ t("settings.shortcuts") }}</h2><button type="button" class="btn btn-quiet" :disabled="!Object.keys(keymap.overrides).length" @click="keymap.reset().catch(ui.fail)">{{ t("settings.resetAll") }}</button></div>
         <p class="text-muted">{{ t("settings.shortcutsHint") }}</p>
         <ul class="border-t border-line">
+          <li class="flex min-h-9 items-center gap-2 border-b border-line py-1">
+            <span class="flex-1">{{ t("settings.globalShortcut") }}<span class="block text-xs text-muted">{{ t("settings.globalShortcutHint") }}</span></span>
+            <button type="button" data-capture-keys class="btn min-w-36 font-mono text-xs" :class="recordingGlobal && 'border-accent! bg-accent-soft!'" :aria-label="t('settings.changeShortcut', { name: t('settings.globalShortcut') })" @click="recordingGlobal = !recordingGlobal" @keydown="recordGlobal" @blur="recordingGlobal = false">{{ recordingGlobal ? t("settings.press") : displayCombo(p.globalShortcut) || t("settings.unassigned") }}</button>
+          </li>
           <li v-for="a in ACTIONS" :key="a" class="flex h-9 items-center gap-2 border-b border-line">
             <span class="flex-1">{{ t(`actions.${a}`) }}</span>
             <span v-if="keymap.conflictOf(a)" class="text-xs text-danger">{{ t("settings.shortcutConflict", { name: t(`actions.${keymap.conflictOf(a)}`) }) }}</span>

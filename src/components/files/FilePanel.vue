@@ -255,7 +255,7 @@ function stopSearch() {
 const chmod = ref<FileEntry[] | null>(null);
 /** An FTP host has no terminal. */
 const hasTerminal = computed(() => side.value.type === "local" || isSsh(entities.hostById.get(side.value.hostId)));
-const terminalHere = (dir: string) => (side.value.type === "remote" ? openTerminal(side.value.hostId, dir) : openLocalTerminal(dir));
+const terminalHere = (dir: string) => (side.value.type === "remote" ? openTerminal(side.value.hostId, dir) : openLocalTerminal(null, dir));
 const menu = computed<MenuItem[]>(() => {
   const list = chosen.value;
   const one = list.length === 1 ? list[0] : undefined;

@@ -1,6 +1,7 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use async_trait::async_trait;
 use hostdeck_core::model::Host;
+use hostdeck_core::notes::{Note, NoteFile, NoteRecord};
 use hostdeck_core::sync::SyncProviderConfig;
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use hostdeck_store::Store;
@@ -63,6 +64,12 @@ pub struct Link {
     pub crash: Mutex<CancellationToken>,
     pub before_get: Mutex<Option<Hook>>,
     pub written: Mutex<Vec<String>>,
+    /// Runs before the first write of a name that contains the text.
+    pub before_put: Mutex<Option<(&'static str, Hook)>>,
+    /// Writes of names with this text fail.
+    pub deny: Mutex<Option<&'static str>>,
+    /// Operations until a certain interruption, and which one (see [`Link::interrupt`]).
+    interruption: Mutex<Option<(usize, usize)>>,
 }
 
 impl Link {
@@ -75,7 +82,23 @@ impl Link {
             crash: Mutex::default(),
             before_get: Mutex::default(),
             written: Mutex::default(),
+            before_put: Mutex::default(),
+            deny: Mutex::default(),
+            interruption: Mutex::default(),
         })
+    }
+
+    /// Kinds of interruption accepted by [`Link::interrupt`].
+    pub const INTERRUPTIONS: usize = 3;
+
+    /// Interrupts the operation number `step` from now, leaving everything before it done.
+    pub fn interrupt(&self, step: usize, kind: usize) {
+        *self.interruption.lock().unwrap() = Some((step, kind));
+    }
+
+    /// Whether the interruption had not happened yet.
+    pub fn uninterrupt(&self) -> bool {
+        self.interruption.lock().unwrap().take().is_some()
     }
 }
 
@@ -95,6 +118,19 @@ struct MemoryProvider {
 
 impl MemoryProvider {
     fn fault(&self) -> Fault {
+        let mut planned = self.link.interruption.lock().unwrap();
+        if let Some((step, kind)) = planned.take() {
+            if step > 0 {
+                *planned = Some((step - 1, kind));
+                return Fault::None;
+            }
+            return match kind {
+                0 => Fault::After,
+                1 => Fault::Truncated,
+                // A crash before an operation is the same as one after the previous.
+                _ => Fault::CrashAfter,
+            };
+        }
         let mut rng = self.link.rng.lock().unwrap();
         if rng.below(100) >= self.link.fault_rate.load(Ordering::SeqCst) {
             return Fault::None;
@@ -146,6 +182,22 @@ impl MemoryProvider {
 #[async_trait]
 impl SyncProvider for MemoryProvider {
     async fn put(&self, name: &str, data: Vec<u8>) -> Result<()> {
+        let hook = {
+            let mut hook = self.link.before_put.lock().unwrap();
+            hook.take_if(|(text, _)| name.contains(*text))
+        };
+        if let Some((_, hook)) = hook {
+            hook().await;
+        }
+        if self
+            .link
+            .deny
+            .lock()
+            .unwrap()
+            .is_some_and(|d| name.contains(d))
+        {
+            return Err(Error::new(ErrorCode::Network, "simulated refusal"));
+        }
         self.link.written.lock().unwrap().push(name.into());
         self.run(|objects, truncate| {
             if objects.contains_key(name) {
@@ -311,6 +363,37 @@ impl Device {
         });
         edit(&mut host);
         self.store.save(&host).await.unwrap()
+    }
+
+    pub async fn add_file(&self, id: &str, data: &[u8]) -> NoteFile {
+        let file = NoteFile {
+            id: id.into(),
+            notebook_id: "book".into(),
+            name: format!("{id}.bin"),
+            ..NoteFile::default()
+        };
+        self.store.note_file_add(file, data).await.unwrap()
+    }
+
+    /// Content of an attachment, through its record.
+    pub async fn read_file(&self, id: &str) -> Option<Vec<u8>> {
+        let file = self.store.get::<NoteFile>(id).await.unwrap();
+        let data = self.store.blob(&file.content_id).await.unwrap();
+        data.map(|d| d.to_vec())
+    }
+
+    pub async fn save_note(&self, id: &str, edit: impl FnOnce(&mut Note)) {
+        let mut note = self.store.get::<Note>(id).await.unwrap_or(Note {
+            id: id.into(),
+            notebook_id: "book".into(),
+            ..Note::default()
+        });
+        edit(&mut note);
+        note.updated_at = self.clock.load(Ordering::SeqCst);
+        self.store
+            .notes_save(&[NoteRecord::Note(note)])
+            .await
+            .unwrap();
     }
 
     pub async fn host_names(&self) -> Vec<String> {

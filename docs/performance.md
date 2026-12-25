@@ -12,7 +12,7 @@ even if it misses the target.
 | Startup until the screen is usable | < 1 s | 0.44 to 0.73 s; 1.2 s with the machine loaded | met under normal conditions |
 | First start with a new WebView profile | < 1 s | 0.6 to 2.2 s | **not always met** |
 | Idle memory, with the WebView | < 200 MB | 82 to 94 MB (7 processes) | met |
-| Installer | < 20 MB | 12.6 MB | met |
+| Installer | < 20 MB | 16.4 MB, with the notes | met |
 | Grid scrolling, 100 thousand rows | 60 fps | 117 to 213 fps; p99 from 5.6 to 80 ms | met; see below |
 | Idle CPU | close to 0% | 0.2 to 1.6% of one core | met |
 
@@ -23,5 +23,8 @@ even if it misses the target.
 - 20 MB of terminal output (WebGL): 2 to 6 s, depending on the machine's load.
 - Databases, 1 million rows (about 200 MB) with a peak of 18 MB in the process: reading 218 thousand (PostgreSQL), 432
   thousand (MySQL) and 766 thousand rows/s (SQLite). CSV import runs at 18 to 19 thousand rows/s in PostgreSQL and MySQL.
+- Notes, 10 thousand synthetic ones (48 MB), measured in the core with other programs running: 1.6 s from unlocking to the
+  first tree, in the background; search 24 to 334 ms; saving 5 to 25 ms; renaming with 18 notes to rewrite 110 ms; graph
+  231 ms; base 512 ms. Importing 2 thousand notes takes 4.5 s and exporting them 2.5 s.
 
 WKWebView (macOS) and WebKitGTK (Linux) have not been measured yet.

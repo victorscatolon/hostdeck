@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { asLocale, setLocale } from "@/i18n";
 import type { Preferences } from "@/ipc/bindings/Preferences";
 import { preferencesGet, preferencesSet } from "@/ipc/commands";
+import { appTheme, isDark, resolveTheme } from "@/lib/app-themes";
 import { defaultPreferences } from "@/lib/defaults";
 import { setNativeTheme } from "@/lib/window";
 
@@ -27,12 +28,13 @@ export const usePrefs = defineStore("prefs", () => {
   const systemDark = ref(media.matches);
   media.addEventListener("change", (e) => (systemDark.value = e.matches));
 
-  const dark = computed(() => (value.value.theme === "system" ? systemDark.value : value.value.theme === "dark"));
-  watch(dark, (d) => (document.documentElement.dataset.theme = d ? "dark" : "light"), {
-    immediate: true,
-    flush: "sync",
-  });
-  watch(() => value.value.theme, (theme) => void setNativeTheme(theme).catch(() => undefined), { immediate: true });
+  /** Theme on screen, with "system" already resolved. */
+  const theme = computed(() => resolveTheme(value.value.theme, systemDark.value));
+  const dark = computed(() => isDark(theme.value));
+  watch(theme, (id) => (document.documentElement.dataset.theme = id), { immediate: true, flush: "sync" });
+  /** The title bar only knows light and dark. */
+  const native = computed(() => (appTheme(value.value.theme) ? (dark.value ? "dark" : "light") : value.value.theme));
+  watch(native, (v) => void setNativeTheme(v).catch(() => undefined), { immediate: true });
   watch(() => value.value.locale, (l) => setLocale(asLocale(l)), { immediate: true, flush: "sync" });
 
   const cache = () =>
@@ -54,5 +56,5 @@ export const usePrefs = defineStore("prefs", () => {
       throw e;
     }
   }
-  return { value, dark, load, update };
+  return { value, theme, dark, load, update };
 });

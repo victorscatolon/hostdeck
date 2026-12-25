@@ -1,3 +1,4 @@
+import notes from "./notes/index.en";
 import type { Messages } from "./index";
 
 export default {
@@ -9,12 +10,17 @@ export default {
     name: "Name", optional: "optional", removeItem: "Remove {name}", retry: "Try again", save: "Save",
     selectAll: "Select all", tags: "Tags", unfavorite: "Remove from favorites",
   },
-  nav: { label: "Navigation", deck: "Deck", tunnels: "Tunnels", snippets: "Snippets", identities: "Identities", sync: "Sync", settings: "Preferences" },
+  nav: { label: "Navigation", deck: "Deck", terminals: "Terminal", tunnels: "Tunnels", snippets: "Snippets", credentials: "Keys", identities: "Identities", sync: "Sync", settings: "Preferences" },
+  notes,
   actions: {
+    terminalSnippets: "Snippets in the terminal", terminalHistory: "Command history in the terminal",
     palette: "Command palette", toggleSidebar: "Show or hide sidebar", focusSearch: "Search hosts and databases", openDeck: "Go to deck",
     newHost: "New host", localTerminal: "New local terminal", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down",
     nextTab: "Next tab", previousTab: "Previous tab", paneLeft: "Focus pane on the left", paneRight: "Focus pane on the right", paneUp: "Focus pane above",
     paneDown: "Focus pane below", find: "Find in pane", toggleTransfers: "Show or hide transfers", openSettings: "Open preferences",
+    terminals: "Go to Terminal", reopenTab: "Reopen closed tab", blockPrevious: "Previous command in the terminal", blockNext: "Next command in the terminal", copyOutput: "Copy the output of the command", bookmarkBlock: "Bookmark the command", toggleInput: "Input editor in the terminal", syncInput: "Type in every terminal of the tab",
+    newNote: "New note", quickNote: "Search notes by name", dailyNote: "Today's daily note", noteGraph: "Notes graph", toggleNoteMode: "Switch note between editing and reading",
+    toggleInspector: "Show or hide note details", searchNotes: "Search the text of the notes",
     lock: "Lock vault", goTo: "Go to {name}",
   },
   colors: { none: "No color", slate: "Slate", blue: "Blue", cyan: "Cyan", green: "Green", olive: "Olive", pink: "Pink", indigo: "Indigo" },
@@ -57,7 +63,28 @@ export default {
     disconnect: "Disconnect", disconnectTitle: "Disconnect from {name}?", disconnectBody: "Anything open on this host, such as terminals, transfers and tunnels, will stop.",
     deleteTitle: "Delete {name}?", deleteAffected: "These items use the host and will stop connecting:",
   },
+  credential: {
+    new: "New key", edit: "Edit key", empty: "No keys", emptyBody: "Keep tokens, API keys and passwords here, separated by project, and copy them when you need them. The values stay encrypted.",
+    all: "All", search: "Search keys", everywhere: "Search all projects", elsewhere: "Show {n} from other projects | Show {n} from other projects", noneHere: "No keys here yet",
+    kind: "Type", kinds: { token: "Token", apiKey: "API key", password: "Password", privateKey: "Private key", other: "Other" }, url: "Address", value: "Value", noValue: "No value",
+    copyShort: "Copy value", copyValue: "Copy the value of {name}", showNamed: "Show {name}", hideNamed: "Hide {name}", copyUsername: "Copy the user of {name}", usernameCopied: "User copied", openUrl: "Open the address of {name} in the browser", editNamed: "Edit {name}", deleteNamed: "Delete {name}",
+    fields: "Other secrets", fieldsHint: "Recovery codes, a second key or anything else that has to stay hidden.", fieldNumber: "Secret {n}", addField: "Add secret",
+    totp: "One-time code", showTotp: "Show the one-time code of {name}", hideTotp: "Hide the one-time code of {name}", copyTotp: "Copy the one-time code of {name}", totpLeft: "{n} second left | {n} seconds left",
+    totpKey: "One-time code key (2FA)", totpHint: "The text key the site shows beside the QR code, or an otpauth:// address.", totpInvalid: "This isn't a valid key. Paste the Base32 text or the whole otpauth:// address.",
+    expiresAt: "Last valid day", expired: "Expired on {date}", expiresIn: "Expires in {n} day | Expires in {n} days", expiresToday: "Expires today", validUntil: "Valid until {date}",
+    notesHint: "Notes are shown in the list and searched. Put anything secret in the other secrets.", favorite: "Favorite", favoriteHint: "Shown first in the list.",
+    deleteTitle: "Delete {name}?", deleteBody: "Its values are deleted too. This can't be undone.", deleteUsed: "Its values are deleted too. These snippets use it and will ask for the value instead:",
+  },
+  project: {
+    label: "Project", list: "Projects", none: "No project", new: "New project", edit: "Edit project", delete: "Delete project", newSub: "New subproject", newKey: "New key in this project",
+    deleteTitle: "Delete project {name}?", deleteBody: "Its keys and subprojects move up one level. No key is deleted.",
+  },
+  generator: {
+    title: "Generate password", length: "Length", lengthInvalid: "From {min} to {max}.", lowercase: "Lowercase", uppercase: "Uppercase", digits: "Digits", symbols: "Symbols", avoidAmbiguous: "Avoid look-alikes (l, 1, O, 0)",
+    noSets: "Choose at least one type of character.", use: "Use this password", again: "Generate another",
+  },
   group: {
+    scope: "For", newDb: "New database in this group", deleteBodyDb: "Its databases and subgroups move up one level. No database is deleted.",
     new: "New group", edit: "Edit group", parent: "Inside", none: "No group", newHost: "New host in this group", newSub: "New subgroup",
     deleteTitle: "Delete group {name}?", deleteBody: "Its hosts and subgroups move up one level. No host is deleted.",
   },
@@ -68,7 +95,7 @@ export default {
     method: { agent: "SSH agent", privateKey: "Private key", password: "Password", keyboardInteractive: "Interactive (2FA)" },
     moveUp: "Move {name} up", moveDown: "Move {name} down",
   },
-  secret: { stored: "Stored in the vault", reveal: "Show", hide: "Hide", copy: "Copy", replace: "Replace", remove: "Remove from vault", copied: "Copied", willClear: "The clipboard will be cleared in {s} s." },
+  secret: { stored: "Stored in the vault", reveal: "Show", hide: "Hide", copy: "Copy", replace: "Replace", remove: "Remove from vault", copied: "Copied", willClear: "The clipboard will be cleared in {s} s.", missing: "This value isn't on this device", missingBody: "The sync doesn't send passwords and keys unless you ask. Turn on “Sync passwords and private keys” on the device that has it, or edit this entry and fill in the value." },
   identity: {
     new: "New identity", edit: "Edit identity", hint: "A user and credentials that several hosts can share.", body: "A user with its credentials, shared by several hosts. Change it here and they all follow.",
     empty: "No identities", emptyBody: "Create one when the same user and key work on more than one host.", usedBy: "{n} host | {n} hosts",
@@ -83,9 +110,16 @@ export default {
     title: "Import from {name}", action: "Import", pick: "Choose file", missing: "{name} was not found on this computer", empty: "Nothing to import in this file",
     selected: "{n} of {total} selected", exists: "already added", via: "via {hosts}", ignored: "Not imported: {list}", unsupported: "Hostdeck does not support {kind}",
     unreadable: "The password is protected by a master password and will not be imported", run: "Import {n} item | Import {n} items", done: "Imported: {list}",
-    hosts: "{n} host | {n} hosts", databases: "{n} database | {n} databases",
+    hosts: "{n} host | {n} hosts", databases: "{n} database | {n} databases", credentials: "{n} key | {n} keys",
+    choose: "Choose the file to import", project: "Import into the project", password: "File password", passwordHint: "The one set when exporting from {name}.", open: "Open",
+    plainTitle: "Delete the exported file", plainBody: "It still has every password in plain text, and Hostdeck does not delete it. Empty the recycle bin too, and remove any copies.",
+    plainEnv: "The file still has the values in plain text. If you no longer need it, delete it.",
+    parts: { attachments: "attachments", passkeys: "passkeys", passwordHistory: "password history", linkedItems: "links to other items", document: "documents", unclosedQuotes: "a value with unclosed quotes", notUtf8: "a value that is not UTF-8" },
     winscp: { name: "WinSCP", body: "Brings SFTP, SCP, FTP and FTPS sessions with their folders, tunnels and saved passwords, which go straight to the vault. Each session's starting folders are left out.", missing: "Choose a WinSCP.ini. To create one, open WinSCP and use Tools, Export/Backup Configuration." },
     dbeaver: { name: "DBeaver", body: "Brings MySQL, MariaDB, PostgreSQL and SQLite connections with their SSH tunnels and saved passwords, which go straight to the vault.", missing: "Choose data-sources.json, found in the project's .dbeaver folder." },
+    dotenv: { name: ".env", body: "Brings each variable as a key. The values go straight to the vault. References such as ${'{'}OTHER{'}'} are kept as they are.", missing: "Any .env file, such as .env.local." },
+    bitwarden: { name: "Bitwarden", body: "Brings logins, notes, SSH keys and cards, with the folders as projects. The secrets go straight to the vault.", missing: "In Bitwarden, export the vault as .json, or as .json (Encrypted) with the Password protected type.", restricted: "This export only opens in the Bitwarden account that made it", restrictedBody: "Export again as .json, or as .json (Encrypted) with the Password protected type." },
+    onepassword: { name: "1Password", body: "Brings logins, notes, API credentials, SSH keys and cards, with the vaults as projects. The secrets go straight to the vault.", missing: "In the 1Password app for computers, export the account in the 1PUX format." },
   },
   hostKey: {
     newTitle: "First connection to this server", newBody: "Check that the fingerprint belongs to the server before trusting it.", certificate: "certificate",
@@ -97,14 +131,32 @@ export default {
   },
   authPrompt: { title: "{name} asks for verification", body: "Answer to finish signing in.", send: "Send" },
   terminal: {
+    keys: "Keys", keysSearch: "Search keys", keysEmpty: "No keys with a value", keysEmptyBody: "Keep a token or password in Keys and paste it from here.", keysHint: "Pasted without Enter. If the shell shows it, its own history on the server may keep it.", pasteNamed: "Paste {name}",
+    linesTitle: "Not pasted: it has several lines", linesBody: "This program would run each line as soon as it arrived.",
+    input: "Command", inputPlaceholder: "Type a command", inputToggle: "Input editor", synced: "What you type goes to every terminal in this tab.", syncStop: "Stop", syncStart: "Type in all", syncAlone: "Only one terminal in this tab", syncAloneBody: "Split the pane to type in several at once.", syncProduction: "Type in production too?", syncProductionBody: "Every key goes to these hosts at the same time:",
+    panel: "Snippets, keys, history, commands and themes", insertNamed: "Insert {name}", runNamed: "Run {name}", noSnippetsBody: "Keep a command you repeat and send it from here.",
+    themes: "Themes", themeCurrent: "In use", themeHint: "Applies to every terminal.",
+    history: "History", historyHere: "Here", historyAll: "All terminals", historySearch: "Search commands", historyEmpty: "No commands yet", historyEmptyBody: "Commands you send show up here. What isn't echoed, such as passwords, is never kept.", historyOff: "The history is off", historyOffBody: "Turn it on in the preferences to keep the commands you send.",
+    historyClear: "Clear history", historyClearTitle: "Clear the command history?", historyClearHere: "Commands sent on {name} will be erased.", historyClearAll: "Commands from every terminal will be erased.",
     local: "Local terminal", opening: "Connecting to {name}", reconnecting: "Connection lost. Reconnection attempt {n}", reconnect: "Open again", ended: "Session ended.", endedCode: "Session ended with code {code}.",
-    paste: "Paste", pasteTitle: "Paste {n} line? | Paste {n} lines?", pasteBody: "The shell may run each line as soon as it is pasted.", pasteMore: "and {n} more",
+    paste: "Paste", pasteTitle: "Paste {n} line? | Paste {n} lines?", pasteBody: "The shell may run each line as soon as it is pasted.", pasteMore: "and {n} more", sendingFiles: "Sending {n} file to {name} | Sending {n} files to {name}", dropOtherHost: "These files are on another host", dropOtherHostBody: "Copy them to this one first, in the files panel.",
     find: "Find", findPlaceholder: "Find in scrollback", caseSensitive: "Match case", regex: "Regular expression", previous: "Previous", next: "Next", clear: "Clear screen",
   },
-  tabs: { label: "Tabs", new: "New tab", close: "Close tab", closeNamed: "Close {name}", closeOthers: "Close other tabs", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down", resize: "Resize panes" },
+  blocks: {
+    title: "Commands", empty: "No commands yet", emptyBody: "Each command and its output show up here, in shells that tell where they start and end.", running: "Running", exit: "Exit {code}", unknown: "Command", marked: "Bookmarked", failed: "Failed",
+    select: "Select {name}", actions: "Command actions", goToStart: "Go to the start of the command", copyCommand: "Copy command", copyOutput: "Copy output", outputCopied: "Output copied", again: "Run again", bookmark: "Bookmark", unbookmark: "Remove bookmark",
+    filter: "Filter output", filterPlaceholder: "Filter the output of {name}", filterCount: "{n} of {total}", copyFiltered: "Copy these lines", badPattern: "The expression isn't complete.",
+    show: "Show", endedOk: "Finished in {time}", endedFailed: "Failed with code {code} after {time}",
+  },
+  profile: {
+    pageBody: "Terminals on this computer. A profile keeps the shell, the folder and what to run on opening.", new: "New profile", edit: "Edit profile", saved: "Profiles", shells: "Shells on this computer", searching: "Looking for shells", open: "Open terminals", wsl: "Windows Subsystem for Linux",
+    default: "Default", makeDefault: "Use as default", defaultShell: "Default shell", missingShell: "{name} (not on this computer)", editNamed: "Edit {name}", deleteNamed: "Delete {name}", deleteTitle: "Delete {name}?", openNamed: "New terminal: {name}",
+    shell: "Shell", cwd: "Starting folder", startup: "Command on opening", startupHint: "Runs every time a terminal opens with this profile.", env: "Environment variables", envName: "Name", envValue: "Value", envAdd: "Add variable", envBad: "Use letters, numbers and _ in the names.",
+  },
+  tabs: { label: "Tabs", new: "New tab", close: "Close tab", closeNamed: "Close {name}", closeOthers: "Close other tabs", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down", resize: "Resize panes", done: "A command finished", failed: "A command failed" },
   palette: {
-    placeholder: "Search hosts, databases, snippets and actions", nothing: "Nothing for “{text}”.",
-    type: { host: "host", database: "database", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action" },
+    placeholder: "Search hosts, databases, keys, snippets and actions", nothing: "Nothing for “{text}”.",
+    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note" },
   },
   workspaces: {
     title: "Workspaces", body: "Keep the current set of tabs and panes to come back to later.", saveCurrent: "Save current tabs", namePlaceholder: "Workspace name", nothingOpen: "Open a terminal, files or a database to have something to save.",
@@ -112,7 +164,7 @@ export default {
     deleteTitle: "Delete {name}?", saved: "Workspace {name} saved", invalid: "Couldn't open {name}", invalidAction: "The format isn't recognized. Update Hostdeck or save the workspace again.",
   },
   status: {
-    label: "Status bar", online: "No hosts connected | {n} host connected | {n} hosts connected", tunnels: "No tunnels | {n} tunnel | {n} tunnels", tunnelError: "A tunnel has an error",
+    update: "Update {version}", label: "Status bar", online: "No hosts connected | {n} host connected | {n} hosts connected", tunnels: "No tunnels | {n} tunnel | {n} tunnels", tunnelError: "A tunnel has an error",
     transfers: "{n} transfer | {n} transfers", noTransfers: "No transfers", conflicts: "{n} conflict | {n} conflicts", failed: "{n} failure | {n} failures", pending: "{n} pending | {n} pending",
   },
   transfers: {
@@ -145,10 +197,10 @@ export default {
     externalUploaded: "{name} uploaded to the server", externalRemoteChanged: "{name} changed on the server and wasn't uploaded", externalFailed: "{name} wasn't uploaded", externalAction: "Your local copy is still in the external editor. Open the file again to compare.", externalOverwrite: "Replace on server",
   },
   cm: { Find: "Find", Replace: "Replace", next: "next", previous: "previous", all: "all", match_case: "match case", regexp: "regex", by_word: "whole word", replace: "replace", replace_all: "replace all", close: "close", Go_to_line: "Go to line", go: "go" },
-  runSql: { menu: "Run on a database", title: "Run {name}", body: "Choose where to run it. Dangerous statements still ask for confirmation.", open: "Just open", run: "Open and run" },
+  runSql: { text: "Commands to run", menu: "Run on a database", title: "Run {name}", body: "Choose where to run it. Dangerous statements still ask for confirmation.", open: "Just open", run: "Open and run" },
   db: {
-    new: "New database", edit: "Edit database", driverLabel: "Type", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite" }, file: "Database file", connectBy: "Connect through", direct: "Direct connection", tunnelHint: "The address below is seen from the server. The tunnel opens by itself.",
-    database: "Initial database", tlsLabel: "TLS", tls: { disabled: "Off", preferred: "Prefer", required: "Require, without checking the certificate", verifyCa: "Require and check the authority", verifyFull: "Require and check authority and name" },
+    new: "New database", edit: "Edit database", driverLabel: "Type", driver: { postgres: "PostgreSQL", mysql: "MySQL / MariaDB", sqlite: "SQLite", sqlserver: "SQL Server", oracle: "Oracle", clickhouse: "ClickHouse", mongodb: "MongoDB", redis: "Redis" }, file: "Database file", connectBy: "Connect through", direct: "Direct connection", tunnelHint: "The address below is seen from the server. The tunnel opens by itself.",
+    database: "Initial database", service: "Service name", number: "Database number", numberInvalid: "Use a number, such as 0", mongoHint: "Also accepts mongodb:// and mongodb+srv:// addresses.", tlsLabel: "TLS", tls: { disabled: "Off", preferred: "Prefer", required: "Require, without checking the certificate", verifyCa: "Require and check the authority", verifyFull: "Require and check authority and name" },
     caCert: "Authority certificate", caCertHint: "Leave empty to use the system's authorities.", readOnly: "Read-only", readOnlyHint: "Blocks changes in the app and in the database session too, where supported.", readOnlyShort: "Read-only",
     test: "Test connection", testOk: "Connected.", open: "Open database", openBeside: "Open beside", opening: "Opening {name}", openingVia: "Opening {name} through {host}", via: "via {host}",
     missing: "Deleted database", missingBody: "This entry no longer exists. Close the pane.", none: "No databases yet", noneBody: "Add a database on the deck to run the file.", deleteTitle: "Delete {name}?", deleteBody: "Only this entry is deleted. The database on the server doesn't change.",
@@ -156,7 +208,7 @@ export default {
   },
   tree: {
     label: "Database structure", filter: "Filter tables", empty: "empty", openData: "Open data", ddl: "View DDL", copyName: "Copy name",
-    tableFolder: "Tables", viewFolder: "Views", routineFolder: "Routines", columnFolder: "Columns", indexFolder: "Indexes", keyFolder: "Keys",
+    tableFolder: "Tables", collectionFolder: "Collections", redisKeyFolder: "Keys", viewFolder: "Views", routineFolder: "Routines", columnFolder: "Columns", indexFolder: "Indexes", keyFolder: "Keys",
   },
   query: {
     tabs: "Queries", new: "New query", untitled: "Query {n}", run: "Run", runHint: "Runs the selection or the statement under the cursor", runAll: "Run the whole script", stop: "Stop on server", running: "Running", rerun: "Run again",
@@ -201,6 +253,7 @@ export default {
     autoStart: "Start with the app", autoStartHint: "Opens as soon as the vault is unlocked.", anyPort: "any", automatic: "opened by the app", copyAddress: "Copy address", connections: "{n} connection | {n} connections", stopped: "Stopped", start: "Start", stop: "Stop", deleteTitle: "Delete tunnel {name}?",
   },
   snippet: {
+    askValue: "Ask when using", valueOf: "Value of {name}", keysHint: "The key goes in already quoted. While the command runs, other users of the server may see it in the process list.", usesKeys: "Filled with saved keys:",
     new: "New snippet", edit: "Edit snippet", pageBody: "Ready-made commands, with variables, for one or many hosts.", empty: "No snippets", emptyBody: "Keep a command you repeat and run it on many hosts at once.", search: "Search snippets",
     description: "Description", body: "Command", varsHint: "Use {a} for a variable and {b} to give it an initial value.", variables: "Variables", insert: "Insert in terminal", run: "Run", deleteTitle: "Delete {name}?",
     targets: "Hosts: {n} selected | Hosts: {n} selected", filterHosts: "Filter hosts", review: "Review", command: "Final command", missing: "Empty variables: {names}", willRun: "Will run on {n} host | Will run on {n} hosts",
@@ -221,17 +274,28 @@ export default {
   },
   backup: { title: "Backup file", body: "A file encrypted with its own password, to store or take to another computer.", export: "Export backup", import: "Import backup", password: "Backup password", passwordHint: "The file can't be opened without it.", importHint: "The password set when exporting.", exported: "Backup exported", imported: "Backup imported" },
   settings: {
+    terminalBlocks: "Separate the output of each command", terminalBlocksHint: "Shows how each one ended, how long it took and the current folder. Applies to new local terminals; your shell's files aren't changed.", terminalInput: "Input editor", terminalInputHint: "Write commands in a text editor at the bottom of the local terminals, with suggestions from the history.",
+    terminalNotify: "Tell when a command ends out of sight after, in seconds", profiles: "Shells and profiles", restoreSession: "Open the last tabs with the app", restoreSessionHint: "Hosts only connect when their tab is shown.", verticalTabs: "Tabs on the side",
+    globalShortcut: "Show Hostdeck from any program", globalShortcutHint: "Pressing it again minimizes the window.", globalFailed: "Couldn't use {combo}", globalFailedBody: "Another program may be using it. Choose a different combination in the preferences.",
+    terminalHistory: "Keep a history of commands", terminalHistoryHint: "Stays encrypted on this computer and never syncs. Passwords and commands starting with a space aren't kept.",
     sections: "Sections", general: "General", terminal: "Terminal", files: "Files", databases: "Databases", security: "Security", shortcuts: "Shortcuts", about: "About", language: "Language", themeLabel: "Theme", theme: { system: "System", light: "Light", dark: "Dark" },
     terminalTheme: { hostdeck: "Follow the app", dark: "Dark", light: "Light", contrast: "High contrast" }, gpu: "GPU acceleration", gpuHint: "Draws the terminal with WebGL and falls back by itself if the graphics card fails.",
     font: "Font", fontHint: "JetBrains Mono ships with the app. Others must be installed.", fontSize: "Font size", scrollback: "Scrollback lines", parallel: "Simultaneous transfers", externalEditor: "External editor", externalEditorHint: "Leave empty to use the system's default program.",
     pageSize: "Rows per page", pageSizeHint: "More rows are fetched as you scroll.", lockAfter: "Lock after inactivity, in minutes", clearClipboard: "Clear copied password after, in seconds", syncInterval: "Sync every, in minutes", zeroOff: "0 turns it off.",
     keychain: "Unlock with the system keychain", keychainHint: "Anyone who signs in to your system account can open the vault too.", keychainMissing: "This system's keychain isn't available.", changePassword: "Change master password", currentPassword: "Current password", passwordChanged: "Master password changed",
     shortcutsHint: "Click a shortcut and press the new combination. Backspace removes it, Esc cancels.", changeShortcut: "Change the shortcut for {name}", press: "Press the keys", unassigned: "No shortcut", shortcutConflict: "Also used by: {name}", resetOne: "Back to default", resetAll: "Reset all",
-    update: { idle: "The app only looks for updates when you ask.", latest: "You already have the latest version.", available: "Version {version} is available.", installed: "Version {version} is installed. Restart to use it.", check: "Check for updates", install: "Download and install", restart: "Restart", disabled: "This build has no update server." },
+    licenses: { title: "Licenses", body: "Hostdeck is open source, under the MIT license. It includes software and fonts from other projects.", show: "View third-party licenses", missing: "This development build does not include the texts. Run `pnpm notices` to generate them." },
+  },
+  update: {
+    title: "Hostdeck {version}", view: "See update", check: "Check for updates", download: "Download", install: "Install and restart", restart: "Restart", later: "Later", disabled: "This build has no update server.",
+    automatic: "Check for updates automatically", automaticHint: "When the app opens and once a day. It asks GitHub for the latest version and sends no data about you.",
+    interruptTitle: "Restart to update?", interruptBody: "Open connections and running transfers will be interrupted.",
+    state: { idle: "Not checked yet.", latest: "You already have the latest version.", available: "Version {version} is available.", ready: "Version {version} is ready to install.", restart: "Restart to finish." },
+    hint: { idle: "Not checked yet.", latest: "You already have the latest version.", available: "A new version is available.", ready: "Downloaded. The app closes to install it.", restart: "Restart Hostdeck to finish. If the version does not change, try again." },
   },
   field: {
     name: "name", address: "address", port: "port", groupId: "group", parentId: "parent group", tags: "tags", color: "color", favorite: "favorite", environment: "environment", identityId: "identity", username: "user", auth: "authentication", jumpHostIds: "jump hosts", keepaliveSecs: "keepalive", autoReconnect: "reconnection", startupCommand: "startup command",
-    notes: "notes", driver: "type", hostId: "host", database: "initial database", tls: "TLS", readOnly: "read-only", body: "command", description: "description", sql: "SQL", value: "value",
+    notes: "notes", driver: "type", hostId: "host", database: "initial database", tls: "TLS", readOnly: "read-only", body: "command", description: "description", sql: "SQL", value: "value", kind: "type", url: "address", expiresAt: "last valid day", fields: "other secrets",
   },
   errors: {
     vaultLocked: { title: "The vault is locked", action: "Unlock it with the master password and try again." },

@@ -1,12 +1,16 @@
-use super::App;
-use crate::state::{AppState, lock};
-use hostdeck_core::model::Host;
-use hostdeck_core::ssh::TerminalSize;
-use hostdeck_core::{Result, new_id};
-use hostdeck_ssh::{
-    LocalTerminalOptions, TerminalOptions, TerminalOutput, TerminalReceiver, open_local_terminal,
+use super::{App, blocking};
+use crate::local;
+use crate::pasted::Clip;
+use crate::state::{AppState, OpenTerminal, lock, now_ms};
+use hostdeck_core::model::{Host, SnippetCall};
+use hostdeck_core::ssh::{
+    CommandHistoryItem, Completion, LocalShell, OpenedTerminal, ShellKind, TerminalSize,
 };
+use hostdeck_core::template::{Shell, paste};
+use hostdeck_core::{Result, new_id};
+use hostdeck_ssh::{TerminalOptions, TerminalOutput, TerminalReceiver, open_local_terminal};
 use serde::Deserialize;
+use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager};
@@ -22,6 +26,9 @@ pub enum TerminalSource {
     },
     Local {
         cwd: Option<String>,
+        /// Saved profile or shell. `None` is the default one.
+        #[serde(default)]
+        profile: Option<String>,
     },
 }
 
@@ -32,8 +39,9 @@ pub async fn terminal_open(
     source: TerminalSource,
     size: TerminalSize,
     channel: Channel<InvokeResponseBody>,
-) -> Result<String> {
+) -> Result<OpenedTerminal> {
     app.require_unlocked()?;
+    let (mut shell, mut mark) = (None, None);
     let (session, output) = match source {
         TerminalSource::Ssh { host_id, cwd } => {
             let host: Host = app.store.get(&host_id).await?;
@@ -50,20 +58,74 @@ pub async fn terminal_open(
             };
             connection.open_terminal(options).await?
         }
-        TerminalSource::Local { cwd } => {
-            let cwd = cwd.map(Into::into).or_else(crate::resolve::home);
-            open_local_terminal(LocalTerminalOptions {
-                size,
-                cwd,
-                ..Default::default()
-            })
-            .await?
+        TerminalSource::Local { cwd, profile } => {
+            let start = local::prepare(&app, cwd, profile, size).await?;
+            (shell, mark) = (Some(start.shell), start.mark);
+            open_local_terminal(start.options).await?
         }
     };
     let id = new_id();
-    lock(&app.terminals).insert(id.clone(), Arc::new(session));
+    let terminal = OpenTerminal {
+        session: Arc::new(session),
+        shell: shell.clone(),
+    };
+    lock(&app.terminals).insert(id.clone(), terminal);
     tauri::async_runtime::spawn(pump(handle, id.clone(), output, channel));
-    Ok(id)
+    Ok(OpenedTerminal { id, shell, mark })
+}
+
+/// Shells found on this computer, looking for them again.
+#[tauri::command]
+pub async fn terminal_shells(app: App<'_>) -> Result<Vec<LocalShell>> {
+    app.shells(true).await
+}
+
+/// Runs `find` with the shell of a local terminal, away from the async threads: a folder may be on
+/// a slow disk. On a host there is no answer.
+async fn with_shell<T: Default + Send + 'static>(
+    app: &App<'_>,
+    id: &str,
+    find: impl FnOnce(LocalShell) -> T + Send + 'static,
+) -> Result<T> {
+    app.require_unlocked()?;
+    match app.terminal_shell(id)? {
+        Some(shell) => blocking(move || Ok(find(shell))).await,
+        None => Ok(T::default()),
+    }
+}
+
+/// Git branch of a folder of a local terminal.
+#[tauri::command]
+pub async fn terminal_branch(app: App<'_>, id: String, cwd: String) -> Result<Option<String>> {
+    with_shell(&app, &id, move |shell| local::branch(&shell, &cwd)).await
+}
+
+/// Path on this computer of a file named by the output of a local terminal, if it exists.
+#[tauri::command]
+pub async fn terminal_file(
+    app: App<'_>,
+    id: String,
+    cwd: Option<String>,
+    path: String,
+) -> Result<Option<String>> {
+    with_shell(&app, &id, move |shell| {
+        local::existing_file(&shell, cwd.as_deref(), &path)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn terminal_complete(
+    app: App<'_>,
+    id: String,
+    cwd: Option<String>,
+    word: String,
+    wanted: local::Wanted,
+) -> Result<Vec<Completion>> {
+    with_shell(&app, &id, move |shell| {
+        local::complete(&shell, cwd.as_deref(), &word, wanted)
+    })
+    .await
 }
 
 /// Raw bytes and JSON events on the same channel, in the order they happened.
@@ -93,6 +155,40 @@ pub async fn terminal_write(app: App<'_>, id: String, data: String) -> Result<()
     app.terminal(&id)?.write(data.as_bytes()).await
 }
 
+/// Writes a saved secret without going through the UI. Never sends Enter.
+#[tauri::command]
+pub async fn terminal_paste_secret(
+    app: App<'_>,
+    id: String,
+    secret_id: String,
+    bracketed: bool,
+) -> Result<()> {
+    let terminal = app.terminal(&id)?;
+    let value = app.store.secret_get(&secret_id).await?;
+    terminal
+        .write(paste(&value, bracketed, false)?.expose().as_bytes())
+        .await
+}
+
+#[tauri::command]
+pub async fn terminal_send_snippet(
+    app: App<'_>,
+    id: String,
+    call: SnippetCall,
+    bracketed: bool,
+    submit: bool,
+) -> Result<()> {
+    let terminal = app.terminal(&id)?;
+    let shell = match app.terminal_shell(&id)?.map(|s| s.kind) {
+        Some(ShellKind::PowerShell | ShellKind::Cmd) => Shell::PowerShell,
+        _ => Shell::Posix,
+    };
+    let filled = super::credentials::fill(&app, &call, shell).await?;
+    terminal
+        .write(paste(&filled.text, bracketed, submit)?.expose().as_bytes())
+        .await
+}
+
 #[tauri::command]
 pub fn terminal_resize(app: App<'_>, id: String, size: TerminalSize) -> Result<()> {
     app.terminal(&id)?.resize(size);
@@ -110,4 +206,86 @@ pub fn terminal_ack(app: App<'_>, id: String, bytes: usize) {
 #[tauri::command]
 pub fn terminal_close(app: App<'_>, id: String) {
     lock(&app.terminals).remove(&id);
+}
+
+/// Which terminals a history command is about.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", tag = "type")]
+pub enum HistoryScope {
+    All,
+    Local,
+    #[serde(rename_all = "camelCase")]
+    Host {
+        host_id: String,
+    },
+}
+
+impl HistoryScope {
+    fn filter(&self) -> Option<Option<&str>> {
+        match self {
+            Self::All => None,
+            Self::Local => Some(None),
+            Self::Host { host_id } => Some(Some(host_id)),
+        }
+    }
+}
+
+/// Does nothing with the history turned off or the vault locked: the terminal goes on either way.
+#[tauri::command]
+pub async fn terminal_history_add(
+    app: App<'_>,
+    host_id: Option<String>,
+    command: String,
+) -> Result<()> {
+    if !app.store.is_unlocked() || !app.store.preferences().await?.terminal_history {
+        return Ok(());
+    }
+    if app.store.reveals_secret(&command).await? {
+        return Ok(());
+    }
+    let item = CommandHistoryItem {
+        id: String::new(),
+        host_id,
+        command,
+        executed_at: now_ms(),
+    };
+    app.store.command_history_add(&item).await
+}
+
+#[tauri::command]
+pub async fn terminal_history(
+    app: App<'_>,
+    scope: HistoryScope,
+    search: String,
+    limit: u32,
+) -> Result<Vec<CommandHistoryItem>> {
+    app.store
+        .command_history(scope.filter(), &search, limit)
+        .await
+}
+
+#[tauri::command]
+pub async fn terminal_history_clear(app: App<'_>, scope: HistoryScope) -> Result<()> {
+    app.store.command_history_clear(scope.filter()).await
+}
+
+/// What a paste brings. An image becomes a file, because programs in a terminal only receive text.
+#[tauri::command]
+pub async fn terminal_clipboard(app: App<'_>) -> Result<Clip> {
+    app.require_unlocked()?;
+    let images = app.pasted.clone();
+    blocking(move || images.read_clipboard()).await
+}
+
+/// Copies local files to the host and returns the paths to use there.
+#[tauri::command]
+pub async fn terminal_send_files(
+    app: App<'_>,
+    host_id: String,
+    paths: Vec<PathBuf>,
+) -> Result<Vec<String>> {
+    app.require_unlocked()?;
+    app.files
+        .send_to_inbox(&host_id, &paths, &CancellationToken::new())
+        .await
 }

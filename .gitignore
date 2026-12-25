@@ -1,5 +1,6 @@
 /target
 /dist
+/src/generated
 node_modules
 /src-tauri/gen/schemas
 *.log

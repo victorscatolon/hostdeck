@@ -1,8 +1,10 @@
 //! Commands called by the UI. The contract is in `src/ipc/commands.ts`.
+mod credentials;
 mod db;
 mod entities;
 mod files;
 mod import;
+mod notes;
 mod ssh;
 mod sync;
 mod terminal;
@@ -25,6 +27,22 @@ fn op_cancel(app: App<'_>, op_id: String) {
 #[tauri::command]
 fn updates_enabled(app: App<'_>) -> bool {
     app.updates
+}
+
+/// Combination that brings the window to the front from any program. Empty turns it off.
+#[tauri::command]
+fn global_shortcut_set(handle: tauri::AppHandle, combo: String) -> Result<()> {
+    crate::global_shortcut::set(&handle, &combo)
+}
+
+/// On Windows the updater ends the process without `RunEvent::Exit`, so the core closes before it.
+/// The other systems replace the files and restart, which goes through the normal exit.
+#[tauri::command]
+async fn update_prepare(app: App<'_>) -> Result<bool> {
+    if cfg!(windows) {
+        app.shutdown_in_time().await;
+    }
+    Ok(cfg!(windows))
 }
 
 /// Carries the progress of a core task to the UI's channel.
@@ -51,6 +69,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         op_cancel,
         updates_enabled,
+        update_prepare,
         vault::vault_status,
         vault::vault_create,
         vault::vault_unlock,
@@ -67,10 +86,17 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         entities::secret_reveal,
         entities::secret_copy,
         entities::secret_delete,
+        credentials::credential_totp,
+        credentials::credential_totp_copy,
+        credentials::credential_totp_check,
+        credentials::password_generate,
         entities::preferences_get,
         entities::preferences_set,
         entities::keymap_get,
         entities::keymap_set,
+        entities::session_get,
+        entities::session_set,
+        global_shortcut_set,
         import::import_preview,
         import::import_run,
         ssh::ssh_config_preview,
@@ -85,10 +111,21 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         ssh::forward_start,
         ssh::forward_stop,
         terminal::terminal_open,
+        terminal::terminal_shells,
+        terminal::terminal_branch,
+        terminal::terminal_file,
+        terminal::terminal_complete,
         terminal::terminal_write,
         terminal::terminal_resize,
         terminal::terminal_ack,
         terminal::terminal_close,
+        terminal::terminal_paste_secret,
+        terminal::terminal_send_snippet,
+        terminal::terminal_history_add,
+        terminal::terminal_history,
+        terminal::terminal_history_clear,
+        terminal::terminal_clipboard,
+        terminal::terminal_send_files,
         files::file_list,
         files::file_create_dir,
         files::file_create,
@@ -116,6 +153,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         db::db_children,
         db::db_completion,
         db::db_ddl,
+        db::db_statement_at,
         db::db_inspect,
         db::db_execute,
         db::db_fetch_more,
@@ -130,6 +168,42 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         db::db_history_clear,
         db::db_dump,
         db::db_restore,
+        notes::notebook_list,
+        notes::notebook_save,
+        notes::notebook_delete,
+        notes::notes_tree,
+        notes::note_get,
+        notes::note_create,
+        notes::note_save,
+        notes::note_folder_ensure,
+        notes::notes_rename,
+        notes::notes_move,
+        notes::notes_trash,
+        notes::notes_restore,
+        notes::notes_purge,
+        notes::note_links,
+        notes::note_unlinked,
+        notes::note_anchors,
+        notes::notes_resolve,
+        notes::notes_link_text,
+        notes::notes_tags,
+        notes::notes_properties,
+        notes::notes_property_values,
+        notes::notes_search,
+        notes::notes_graph,
+        notes::notes_for_entity,
+        notes::notes_base_query,
+        notes::note_file_add,
+        notes::note_file_add_path,
+        notes::note_file_read,
+        notes::note_file_export,
+        notes::note_versions,
+        notes::note_version,
+        notes::note_version_keep,
+        notes::obsidian_vaults,
+        notes::obsidian_preview,
+        notes::obsidian_import,
+        notes::notes_export,
         sync::sync_status,
         sync::sync_configure,
         sync::sync_join,

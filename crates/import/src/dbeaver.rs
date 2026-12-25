@@ -182,6 +182,16 @@ impl Source<'_> {
                         ignored.push("SSL client certificate".to_owned());
                     }
                 }
+                other
+                    if other.ends_with("ssl")
+                        && !matches!(connection.driver, DbDriver::Mysql | DbDriver::Postgres) =>
+                {
+                    connection.tls = TlsMode::VerifyFull;
+                    connection.ca_cert_path = text(&p["ssl.ca.cert"]);
+                    if text(&p["ssl.client.cert"]).is_some() {
+                        ignored.push("SSL client certificate".to_owned());
+                    }
+                }
                 other => ignored.push(other.to_owned()),
             }
         }
@@ -307,6 +317,12 @@ fn driver(value: &Value) -> Option<DbDriver> {
         ("mysql", _) => Some(DbDriver::Mysql),
         ("postgresql", _) => Some(DbDriver::Postgres),
         ("sqlite", _) | (_, Some("sqlite_jdbc")) => Some(DbDriver::Sqlite),
+        ("sqlserver" | "mssql", Some(d)) if d.contains("sybase") => None,
+        ("sqlserver" | "mssql", _) => Some(DbDriver::Sqlserver),
+        ("oracle", _) => Some(DbDriver::Oracle),
+        ("clickhouse", _) => Some(DbDriver::Clickhouse),
+        ("mongodb", _) => Some(DbDriver::Mongodb),
+        ("redis", _) => Some(DbDriver::Redis),
         _ => None,
     }
 }
@@ -334,6 +350,13 @@ fn connection(value: &Value) -> DbConnection {
             .or_else(|| url.strip_prefix("jdbc:sqlite:").map(str::to_owned));
         return out;
     }
+    if !matches!(
+        kind,
+        DbDriver::Mysql | DbDriver::Postgres | DbDriver::Sqlserver
+    ) {
+        // The others do not negotiate: it is one or the other, and TLS comes in a handler.
+        out.tls = TlsMode::Disabled;
+    }
     let from_url = parse_url(&url);
     // Connection described only by its URL: the other fields may be leftovers of an earlier edit.
     let by_url = config["configurationType"] == "URL" || text(&config["host"]).is_none();
@@ -346,20 +369,29 @@ fn connection(value: &Value) -> DbConnection {
         ),
     };
     out.address = address;
-    out.port = port_number.unwrap_or(if kind == DbDriver::Postgres {
-        5432
-    } else {
-        3306
-    });
+    out.port = port_number.unwrap_or(kind.default_port());
     out.database = database;
     out
 }
 
-/// `jdbc:<driver>://host[:port][/database][?options]`
+/// `jdbc:<driver>://host[:port][/database][?options]`, `jdbc:sqlserver://host;databaseName=x` and
+/// `jdbc:oracle:thin:@[//]host[:port]/service`
 fn parse_url(url: &str) -> Option<(String, Option<u16>, Option<String>)> {
-    let rest = url.strip_prefix("jdbc:")?.split_once("://")?.1;
+    let rest = match url.strip_prefix("jdbc:oracle:thin:@") {
+        Some(rest) => rest.trim_start_matches('/'),
+        None => url.strip_prefix("jdbc:")?.split_once("://")?.1,
+    };
+    let named = rest.split(';').skip(1).find_map(|p| {
+        let (name, value) = p.split_once('=')?;
+        let name = name.trim().to_ascii_lowercase();
+        ["databasename", "database"]
+            .contains(&name.as_str())
+            .then_some(value)
+    });
     let rest = rest.split(['?', ';']).next()?;
-    let (server, database) = rest.split_once('/').unwrap_or((rest, ""));
+    let (server, database) = rest
+        .split_once('/')
+        .unwrap_or((rest, named.unwrap_or_default()));
     let (host, port) = match server.strip_prefix('[').and_then(|s| s.split_once(']')) {
         Some((v6, port)) => (v6, port.strip_prefix(':')),
         None => match server.split_once(':') {
@@ -479,6 +511,25 @@ mod tests {
             ("internal", 3310)
         );
         assert_eq!(d.connection.environment, Environment::Production);
+    }
+
+    #[test]
+    fn urls_of_other_drivers() {
+        let parsed = |url: &str| {
+            parse_url(url)
+                .map(|(h, p, d)| format!("{h} {} {}", p.unwrap_or(0), d.unwrap_or_default()))
+        };
+        for (url, expected) in [
+            (
+                "jdbc:sqlserver://db:1434;encrypt=true;databaseName=shop",
+                "db 1434 shop",
+            ),
+            ("jdbc:oracle:thin:@//db:1521/FREEPDB1", "db 1521 FREEPDB1"),
+            ("jdbc:oracle:thin:@db/SALES", "db 0 SALES"),
+            ("jdbc:clickhouse://ch:8443/logs?ssl=true", "ch 8443 logs"),
+        ] {
+            assert_eq!(parsed(url).as_deref(), Some(expected), "{url}");
+        }
     }
 
     #[test]

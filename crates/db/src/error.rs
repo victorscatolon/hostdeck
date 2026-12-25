@@ -1,4 +1,4 @@
-//! Translation of `sqlx` errors into the core error.
+//! Translation of `sqlx` errors into the core error. The other drivers translate their own.
 use hostdeck_core::{Error, ErrorCode};
 use sqlx::mysql::MySqlDatabaseError;
 use sqlx::postgres::{PgDatabaseError, PgErrorPosition};
@@ -39,6 +39,14 @@ impl Fail {
             ),
             lost: true,
             interrupted: false,
+        }
+    }
+    /// Stopped on request, with the connection still good.
+    pub fn interrupted() -> Self {
+        Self {
+            error: Error::cancelled(),
+            lost: false,
+            interrupted: true,
         }
     }
     pub fn sqlstate(&self) -> &str {

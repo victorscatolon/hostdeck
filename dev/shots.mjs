@@ -33,6 +33,34 @@ const database = async (p, sql = "SELECT * FROM public.orders;") => {
   await p.locator("canvas").first().waitFor();
 };
 
+const notebook = async (p) => {
+  await rail(p, "Notes");
+  await p.getByRole("treeitem", { name: "Welcome", exact: true }).waitFor();
+};
+const note = async (p, name) => {
+  await notebook(p);
+  await p.keyboard.press("Control+Shift+O");
+  const dialog = p.getByRole("dialog");
+  await dialog.locator("input").first().fill(name);
+  await dialog.getByRole("option", { name }).first().waitFor();
+  await p.keyboard.press("Enter");
+  await dialog.waitFor({ state: "detached" });
+  await p.waitForTimeout(600);
+};
+
+const openDb = async (p, name) => {
+  await p.locator("aside").getByText(name, { exact: true }).dblclick();
+  await p.locator(".cm-content").first().waitFor();
+  await p.getByRole("treeitem").first().waitFor();
+};
+const openNode = async (p, ...names) => {
+  for (const name of names) {
+    await p.getByRole("treeitem", { name }).first().click();
+    await p.keyboard.press("ArrowRight");
+    await p.waitForTimeout(250);
+  }
+};
+
 /** [name, theme, width, height, query, steps] */
 const scenes = [
   ["vault-create", "light", 1280, 800, "state=missing"],
@@ -46,6 +74,7 @@ const scenes = [
   ["vault-locked", "dark", 1280, 800, "state=locked"],
   ["deck-dark", "dark", 1440, 900, ""],
   ["deck-light", "light", 1440, 900, ""],
+  ...["claude", "github-dark", "dracula", "ayu-dark"].flatMap((v) => [[`theme-${v}-deck`, v, 1280, 800, ""], [`theme-${v}-terminal`, v, 1280, 800, "", terminal]]),
   ["deck-narrow", "dark", 860, 640, ""],
   ["deck-empty", "light", 1280, 800, "empty"],
   ["deck-pt", "light", 1280, 800, "locale=pt-BR"],
@@ -55,7 +84,29 @@ const scenes = [
     await p.waitForTimeout(900);
     await p.keyboard.type("ls\r");
   }],
+  ...[["snippets", "Snippets"], ["history", "History"], ["themes", "Themes"]].map(([name, tab]) => [`terminal-${name}`, "dark", 1280, 800, "", async (p) => {
+    await terminal(p);
+    await p.keyboard.press("Control+Shift+S");
+    await p.getByRole("tab", { name: tab }).click();
+    if (name === "themes") await p.getByRole("radio", { name: "Kanagawa Wave" }).click();
+  }]),
   ["terminal-light", "light", 1280, 800, "", terminal],
+  ...[["terminal-blocks", "dark", ""], ["terminal-blocks-pt", "light", "locale=pt-BR"]].map(([name, theme, extra]) => [name, theme, 1280, 800, extra, async (p) => {
+    await p.keyboard.press("Control+Shift+T");
+    await p.locator(".xterm-helper-textarea").first().waitFor({ state: "attached" });
+    await p.waitForTimeout(700);
+    await p.keyboard.type("ls\r");
+    await p.waitForTimeout(200);
+    await p.keyboard.type("fail\r");
+    await p.waitForTimeout(200);
+    await p.keyboard.press("Control+Shift+K");
+    await p.locator("[data-test=terminal-input] .cm-content").click();
+    await p.keyboard.type("git che");
+    await p.keyboard.press("Tab");
+    await p.waitForTimeout(300);
+    await p.keyboard.press("Alt+ArrowUp");
+  }]),
+  ["terminal-profiles", "light", 1280, 800, "", (p) => rail(p, "Terminal")],
   ["files-dark", "dark", 1440, 900, "transfers", files],
   ["files-light", "light", 1280, 800, "transfers", files],
   ["files-narrow", "dark", 900, 640, "", files],
@@ -67,6 +118,40 @@ const scenes = [
     await p.keyboard.press("Control+A");
     await p.keyboard.type("SELECT * FROM broken;");
     await p.keyboard.press("Control+Enter");
+  }],
+  ["notes-dark", "dark", 1440, 900, "", (p) => note(p, "Database primary")],
+  ["notes-light", "light", 1440, 900, "", (p) => note(p, "Web servers")],
+  ["notes-reading", "light", 1280, 900, "", async (p) => {
+    await note(p, "Markdown examples");
+    await p.locator(".cm-content").first().waitFor();
+    await p.keyboard.press("Control+Shift+R");
+  }],
+  ["notes-canvas", "dark", 1440, 900, "", (p) => note(p, "Infrastructure map")],
+  ["notes-graph", "dark", 1280, 800, "", async (p) => {
+    await notebook(p);
+    await p.keyboard.press("Control+Alt+G");
+    await p.waitForTimeout(1500);
+  }],
+  ["notes-base", "light", 1280, 800, "", async (p) => {
+    await notebook(p);
+    await p.getByRole("treeitem", { name: "Runbooks", exact: true }).last().click();
+  }],
+  ["notes-search", "dark", 1280, 800, "", async (p) => {
+    await notebook(p);
+    await p.keyboard.press("Control+Shift+P");
+    await p.getByRole("textbox", { name: "Search in the notes" }).fill("tag:runbook nginx");
+  }],
+  ["notes-pt", "light", 1280, 800, "locale=pt-BR", async (p) => {
+    await rail(p, "Notas");
+    await p.getByRole("treeitem", { name: "Welcome", exact: true }).click();
+  }],
+  ["notes-empty", "light", 1280, 800, "empty", (p) => rail(p, "Notes")],
+  ["notes-import", "light", 1280, 900, "", async (p) => {
+    await notebook(p);
+    await p.getByRole("button", { name: "Notebook: Infrastructure" }).click();
+    await p.getByRole("menuitem", { name: "Import from Obsidian" }).click();
+    await p.getByRole("dialog").getByLabel("Vault", { exact: true }).click();
+    await p.getByRole("option", { name: /Work vault/ }).click();
   }],
   ["tunnels", "dark", 1280, 800, "", (p) => rail(p, /tunnels/i)],
   ["snippets", "light", 1280, 800, "", (p) => rail(p, /snippets/i)],
@@ -109,6 +194,21 @@ const scenes = [
       await p.keyboard.press("ArrowRight");
       await p.waitForTimeout(250);
     }
+  }],
+  ["database-redis", "dark", 1280, 800, "", async (p) => {
+    await openDb(p, "cache");
+    await openNode(p, "db0", /^keys/i);
+    await p.getByRole("treeitem", { name: /cart:1042/ }).dblclick();
+  }],
+  ["database-mongodb", "light", 1280, 800, "", async (p) => {
+    await openDb(p, "catalog");
+    await openNode(p, "shop", /collections/i);
+    await p.getByRole("treeitem", { name: /orders/ }).dblclick();
+  }],
+  ["database-mongodb-form", "dark", 1280, 900, "", async (p) => {
+    await p.locator("aside").getByText("catalog", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: /^edit/i }).click();
+    await p.getByRole("dialog").getByRole("combobox", { name: "Type" }).click();
   }],
   ["database-export", "dark", 1280, 800, "", async (p) => {
     await database(p);
@@ -173,7 +273,7 @@ await Promise.all(
   Array.from({ length: 4 }, async () => {
     for (let s = queue.shift(); s; s = queue.shift()) {
       const [name, theme, width, height, query, steps] = s;
-      const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce", colorScheme: theme, locale: "en-US" });
+      const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce", colorScheme: theme === "light" ? "light" : "dark", locale: "en-US" });
       await context.addInitScript(() => Object.freeze(Object.prototype));
       const page = await context.newPage();
       const problems = [];

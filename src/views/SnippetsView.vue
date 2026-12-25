@@ -6,11 +6,11 @@ import IconButton from "@/components/ui/IconButton.vue";
 import UiEmpty from "@/components/ui/UiEmpty.vue";
 import ViewPage from "@/components/ViewPage.vue";
 import type { Snippet } from "@/ipc/bindings/Snippet";
+import { snippetInput } from "@/lib/actions";
 import { newSnippet } from "@/lib/defaults";
 import { score } from "@/lib/fuzzy";
 import { leaves } from "@/lib/layout";
 import { paneInfo } from "@/lib/pane-info";
-import { fillSnippet, snippetVars } from "@/lib/snippet";
 import { useEntities } from "@/stores/entities";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
@@ -24,16 +24,13 @@ const list = computed(() => entities.lists.snippet.filter((s) => !search.value.t
 const terminals = computed(() => tabs.tabs.flatMap((x) => leaves(x.root)).filter((l) => l.pane.kind === "terminal"));
 /** Pastes into the chosen terminal without running: the paste goes through the same multi-line warning. */
 async function insert(s: Snippet, leafId: string) {
-  const values: Record<string, string> = {};
-  for (const v of snippetVars(s.body)) {
-    const value = await ui.prompt({ title: s.name, label: v.name, value: v.initial, confirmLabel: t("common.continue") });
-    if (value === null) return;
-    values[v.name] = value;
-  }
+  const input = await snippetInput(s);
+  if (!input) return;
   tabs.focusLeaf(leafId);
-  tabs.hooks.get(leafId)?.insert?.(fillSnippet(s.body, values).replace(/\n+$/, ""));
+  if ("call" in input) tabs.hooks.get(leafId)?.deliver?.({ type: "snippet", call: input.call, submit: false });
+  else tabs.hooks.get(leafId)?.insert?.(input.text);
 }
-const insertItems = (s: Snippet) => terminals.value.map((l) => ({ label: paneInfo(l.pane).title, icon: SquareTerminal, run: () => void insert(s, l.id) }));
+const insertItems = (s: Snippet) => terminals.value.map((l) => ({ label: paneInfo(l.pane, l.id).title, icon: SquareTerminal, run: () => void insert(s, l.id) }));
 async function remove(s: Snippet) {
   if (await ui.confirm({ title: t("snippet.deleteTitle", { name: s.name }), body: t("common.cannotUndo"), confirmLabel: t("common.delete"), danger: true })) await entities.remove("snippet", s.id);
 }

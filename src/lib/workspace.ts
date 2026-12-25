@@ -29,15 +29,17 @@ function parseRef(v: unknown): FileRef | null {
 function parseSource(v: unknown): TerminalSource | null {
   if (!isObj(v)) return null;
   const cwd = str(v.cwd) ? v.cwd : null;
-  if (v.type === "local") return { type: "local", cwd };
+  if (v.type === "local") return { type: "local", cwd, profile: str(v.profile) ? v.profile : null };
   return v.type === "ssh" && str(v.hostId) ? { type: "ssh", hostId: v.hostId, cwd } : null;
 }
 
 function parsePane(v: unknown): PaneSpec | null {
   if (!isObj(v)) return null;
   switch (v.kind) {
+    case "terminals":
     case "tunnels":
     case "snippets":
+    case "credentials":
     case "identities":
     case "sync":
     case "settings":
@@ -55,6 +57,12 @@ function parsePane(v: unknown): PaneSpec | null {
       const file = parseRef(v.file);
       return file && { kind: "editor", file };
     }
+    case "note":
+      return str(v.noteId) ? { kind: "note", noteId: v.noteId, mode: v.mode === "source" || v.mode === "read" ? v.mode : "live" } : null;
+    case "noteGraph":
+      return str(v.notebookId) ? { kind: "noteGraph", notebookId: v.notebookId, noteId: str(v.noteId) ? v.noteId : null } : null;
+    case "noteFile":
+      return str(v.fileId) ? { kind: "noteFile", fileId: v.fileId } : null;
     case "database": {
       if (!str(v.connectionId)) return null;
       const queries: QueryDraft[] = (Array.isArray(v.queries) ? v.queries : []).filter(isObj).map((q) => ({

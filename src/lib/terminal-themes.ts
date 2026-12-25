@@ -1,4 +1,7 @@
 import type { ITheme } from "@xterm/xterm";
+import { t } from "@/i18n";
+import { PALETTES } from "./terminal-palettes";
+import { appTheme } from "@/lib/app-themes";
 
 const dark: ITheme = {
   background: "#0f1516",
@@ -58,12 +61,20 @@ const contrast: ITheme = {
   brightWhite: "#ffffff",
 };
 
-/** "hostdeck" follows the app's theme; the others are fixed. */
-export const TERMINAL_THEMES = ["hostdeck", "dark", "light", "contrast"] as const;
+const ANSI = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"] as const;
+const bright = (name: string) => `bright${name[0].toUpperCase()}${name.slice(1)}`;
+const fromPalette = (colors: string): ITheme => {
+  const [background, foreground, cursor, selectionBackground, ...ansi] = colors.split(" ").map((c) => `#${c}`);
+  return { background, foreground, cursor, cursorAccent: background, selectionBackground, ...Object.fromEntries([...ANSI, ...ANSI.map(bright)].map((name, i) => [name, ansi[i]])) };
+};
+const THEMES = new Map<string, ITheme>([["dark", dark], ["light", light], ["contrast", contrast], ...PALETTES.map(([id, , colors]) => [id, fromPalette(colors)] as const)]);
 
-export function terminalTheme(name: string, appDark: boolean): ITheme {
-  if (name === "dark") return dark;
-  if (name === "light") return light;
-  if (name === "contrast") return contrast;
-  return appDark ? dark : light;
-}
+/** "hostdeck" follows the app's theme; the others are fixed. */
+export const OWN_THEMES = ["hostdeck", "dark", "light", "contrast"] as const;
+export const TERMINAL_THEMES: readonly string[] = [...OWN_THEMES, ...PALETTES.map(([id]) => id)];
+const NAMES = new Map(PALETTES.map(([id, name]) => [id, name]));
+/** Themes with an author keep their name; the app's own ones are translated. */
+export const themeName = (id: string) => NAMES.get(id) ?? t(`settings.terminalTheme.${(OWN_THEMES as readonly string[]).includes(id) ? id : "hostdeck"}`);
+
+/** An unknown name, from another version, falls back to the app's theme. */
+export const terminalTheme = (name: string, app: string): ITheme => THEMES.get(name) ?? appTheme(app)?.terminal ?? (app === "dark" ? dark : light);

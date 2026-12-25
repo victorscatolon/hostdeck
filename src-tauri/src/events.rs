@@ -1,6 +1,6 @@
 //! Passes low-volume changes on to the UI and takes care of the background tasks.
 use crate::state::{AppState, lock, now_ms};
-use hostdeck_core::model::{Forward, VaultState};
+use hostdeck_core::model::{Forward, Host, VaultState};
 use hostdeck_core::ssh::{ConnectionInfo, ConnectionState};
 use hostdeck_store::StoreEvent;
 use serde_json::json;
@@ -9,11 +9,13 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::broadcast::error::RecvError;
+use tokio_util::sync::CancellationToken;
 
 /// Merges bursts of changes (import, sync) into a single notice.
 const COALESCE: Duration = Duration::from_millis(60);
 const IDLE_CHECK: Duration = Duration::from_secs(20);
 const FORWARD_STATS: Duration = Duration::from_secs(2);
+const OS_DELAY: Duration = Duration::from_millis(1500);
 
 fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
     if let Err(e) = app.emit(event, payload) {
@@ -23,6 +25,7 @@ fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
 
 pub fn forward(app: &AppHandle) {
     tauri::async_runtime::spawn(store_events(app.clone()));
+    tauri::async_runtime::spawn(notes(app.clone()));
     tauri::async_runtime::spawn(connections(app.clone()));
     tauri::async_runtime::spawn(forwards(app.clone()));
     tauri::async_runtime::spawn(sync_status(app.clone()));
@@ -49,7 +52,10 @@ async fn store_events(app: AppHandle) {
         };
         match event {
             Ok(StoreEvent::Changed { kind, .. }) => {
-                kinds.insert(kind.as_str());
+                // The notes have their own event, `notes:changed`.
+                if !kind.is_note() {
+                    kinds.insert(kind.as_str());
+                }
             }
             Ok(StoreEvent::Vault(vault)) => {
                 if vault == VaultState::Unlocked {
@@ -84,6 +90,23 @@ async fn apply_preferences(state: &AppState) {
     }
 }
 
+/// The index merges the bursts of an import or a sync; here they are only passed on.
+async fn notes(app: AppHandle) {
+    let mut events = app.state::<AppState>().notes.subscribe();
+    loop {
+        match events.recv().await {
+            Ok(changed) => emit(&app, "notes:changed", changed),
+            // An empty notice makes the UI reload everything.
+            Err(RecvError::Lagged(_)) => emit(
+                &app,
+                "notes:changed",
+                hostdeck_core::notes::NotesChanged::default(),
+            ),
+            Err(RecvError::Closed) => return,
+        }
+    }
+}
+
 async fn connections(app: AppHandle) {
     let state = app.state::<AppState>();
     let ssh = &state.connector.ssh;
@@ -101,6 +124,7 @@ async fn connections(app: AppHandle) {
                 // back.
                 ConnectionState::Connected if started.insert(info.host_id.clone()) => {
                     tauri::async_runtime::spawn(auto_forwards(app.clone(), info.host_id.clone()));
+                    tauri::async_runtime::spawn(detect_os(app.clone(), info.host_id.clone()));
                 }
                 ConnectionState::Disconnected { .. } => {
                     started.remove(&info.host_id);
@@ -109,6 +133,40 @@ async fn connections(app: AppHandle) {
             }
             emit(&app, "ssh:connection", info);
         }
+    }
+}
+
+/// Saves the system of a host that does not have one yet. Best effort: any failure only leaves the
+/// generic icon.
+async fn detect_os(app: AppHandle, host_id: String) {
+    // What the user asked for opens its channel first: some servers only allow one.
+    tokio::time::sleep(OS_DELAY).await;
+    let state = app.state::<AppState>();
+    let known = |host: &Host| host.os.is_some();
+    let (Ok(host), Some(connection)) = (
+        state.store.get::<Host>(&host_id).await,
+        state.connector.ssh.connection(&host_id),
+    ) else {
+        return;
+    };
+    if known(&host) {
+        return;
+    }
+    match hostdeck_ssh::detect_os(&connection, &CancellationToken::new()).await {
+        Ok(Some(os)) => {
+            // Read again: the host may have been edited in the meantime.
+            let Ok(mut host) = state.store.get::<Host>(&host_id).await else {
+                return;
+            };
+            if !known(&host) {
+                host.os = Some(os);
+                if let Err(e) = state.store.save(&host).await {
+                    tracing::debug!("host system not saved: {e}");
+                }
+            }
+        }
+        Ok(None) => {}
+        Err(e) => tracing::debug!("host system not detected: {e}"),
     }
 }
 

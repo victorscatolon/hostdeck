@@ -3,14 +3,21 @@
  * name in snake_case and the same arguments. Errors arrive as `AppError`.
  */
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { JsonValue } from "@/ipc/bindings/serde_json/JsonValue";
+import type { OpenedTerminal } from "@/ipc/bindings/OpenedTerminal";
+import type { LocalShell } from "@/ipc/bindings/LocalShell";
+import type { Completion } from "@/ipc/bindings/Completion";
 import type { ActiveForward } from "./bindings/ActiveForward";
 import type { AuthPrompt } from "./bindings/AuthPrompt";
+import type { CommandHistoryItem } from "./bindings/CommandHistoryItem";
 import type { CompletionTable } from "./bindings/CompletionTable";
 import type { ConnectionInfo } from "./bindings/ConnectionInfo";
+import type { Credential } from "./bindings/Credential";
 import type { CsvImport } from "./bindings/CsvImport";
 import type { CsvPreview } from "./bindings/CsvPreview";
 import type { Danger } from "./bindings/Danger";
 import type { DbConnection } from "./bindings/DbConnection";
+import type { DbDriver } from "./bindings/DbDriver";
 import type { DbNode } from "./bindings/DbNode";
 import type { DirListing } from "./bindings/DirListing";
 import type { ExportFormat } from "./bindings/ExportFormat";
@@ -25,14 +32,40 @@ import type { Host } from "./bindings/Host";
 import type { HostKeyInfo } from "./bindings/HostKeyInfo";
 import type { Identity } from "./bindings/Identity";
 import type { JobProgress } from "./bindings/JobProgress";
+import type { BaseResult } from "./bindings/BaseResult";
+import type { Notebook } from "./bindings/Notebook";
+import type { NoteAnchors } from "./bindings/NoteAnchors";
+import type { NoteDoc } from "./bindings/NoteDoc";
+import type { NoteFile } from "./bindings/NoteFile";
+import type { NoteFolder } from "./bindings/NoteFolder";
+import type { NoteFormat } from "./bindings/NoteFormat";
+import type { NoteGraph } from "./bindings/NoteGraph";
+import type { NoteGraphOptions } from "./bindings/NoteGraphOptions";
+import type { NoteItemRef } from "./bindings/NoteItemRef";
+import type { NoteLinks } from "./bindings/NoteLinks";
+import type { NoteMatches } from "./bindings/NoteMatches";
+import type { NoteMeta } from "./bindings/NoteMeta";
+import type { NoteProperty } from "./bindings/NoteProperty";
+import type { NoteSaved } from "./bindings/NoteSaved";
+import type { NotesChanged } from "./bindings/NotesChanged";
+import type { NotesTree } from "./bindings/NotesTree";
+import type { NoteTag } from "./bindings/NoteTag";
+import type { NoteTarget } from "./bindings/NoteTarget";
+import type { NoteVersion } from "./bindings/NoteVersion";
+import type { ObsidianImport } from "./bindings/ObsidianImport";
+import type { ObsidianPreview } from "./bindings/ObsidianPreview";
+import type { ObsidianReport } from "./bindings/ObsidianReport";
+import type { ObsidianVault } from "./bindings/ObsidianVault";
 import type { OAuthService } from "./bindings/OAuthService";
 import type { OverwritePolicy } from "./bindings/OverwritePolicy";
+import type { PasswordOptions } from "./bindings/PasswordOptions";
 import type { Preferences } from "./bindings/Preferences";
 import type { QueryEvent } from "./bindings/QueryEvent";
 import type { QueryHistoryItem } from "./bindings/QueryHistoryItem";
 import type { RowEdit } from "./bindings/RowEdit";
 import type { SavedQuery } from "./bindings/SavedQuery";
 import type { Snippet } from "./bindings/Snippet";
+import type { SnippetCall } from "./bindings/SnippetCall";
 import type { ImportPreview } from "./bindings/ImportPreview";
 import type { ImportSource } from "./bindings/ImportSource";
 import type { ImportSummary } from "./bindings/ImportSummary";
@@ -46,6 +79,7 @@ import type { TableRef } from "./bindings/TableRef";
 import type { TerminalEvent } from "./bindings/TerminalEvent";
 import type { TerminalSize } from "./bindings/TerminalSize";
 import type { TextFile } from "./bindings/TextFile";
+import type { TotpCode } from "./bindings/TotpCode";
 import type { TransferInfo } from "./bindings/TransferInfo";
 import type { TransferRequest } from "./bindings/TransferRequest";
 import type { VaultStatus } from "./bindings/VaultStatus";
@@ -61,6 +95,7 @@ export interface EntityMap {
   savedQuery: SavedQuery;
   forward: Forward;
   workspace: Workspace;
+  credential: Credential;
 }
 export type EditableKind = keyof EntityMap;
 
@@ -74,6 +109,8 @@ export interface AppEvents {
   "ssh:auth-prompt": { requestId: string; prompt: AuthPrompt };
   "forwards:changed": ActiveForward[];
   "sync:status": SyncStatus;
+  /** Already in the index. With every field empty, reload everything. */
+  "notes:changed": NotesChanged;
   /** File open in an external editor: uploaded, or changed on the server in the meantime. */
   "files:external-edit": { file: FileRef; status: "uploaded" | "remoteChanged" | "failed"; message: string | null };
 }
@@ -113,21 +150,36 @@ export const secretReveal = (id: string) => invoke<string>("secret_reveal", { id
 /** Copies without going through the UI and clears the clipboard afterwards. */
 export const secretCopy = (id: string) => invoke<void>("secret_copy", { id });
 export const secretDelete = (id: string) => invoke<void>("secret_delete", { id });
+/** Current one-time code. The key never leaves the core. */
+export const credentialTotp = (secretId: string) => invoke<TotpCode>("credential_totp", { secretId });
+export const credentialTotpCopy = (secretId: string) => invoke<void>("credential_totp_copy", { secretId });
+/** Fails with `invalidInput` if it is neither a Base32 key nor an `otpauth://totp` address. */
+export const credentialTotpCheck = (value: string) => invoke<void>("credential_totp_check", { value });
+export const passwordGenerate = (options: PasswordOptions) => invoke<string>("password_generate", { options });
 export const preferencesGet = () => invoke<Preferences>("preferences_get");
 export const preferencesSet = (value: Preferences) => invoke<void>("preferences_set", { value });
 export const keymapGet = () => invoke<Record<string, string>>("keymap_get");
 export const keymapSet = (value: Record<string, string>) => invoke<void>("keymap_set", { value });
+/** Tabs of the last run, in the format of `lib/workspace.ts`. Stays on this device. */
+export const sessionGet = () => invoke<JsonValue>("session_get");
+export const sessionSet = (value: JsonValue) => invoke<void>("session_set", { value });
+/** Combination that brings the window to the front from any program. Empty turns it off. */
+export const globalShortcutSet = (combo: string) => invoke<void>("global_shortcut_set", { combo });
 
 // SSH
 export const sshConfigPreview = (path: string | null) => invoke<SshConfigEntry[]>("ssh_config_preview", { path });
 /** Imports the chosen aliases, also creating the jump hosts they need. */
 export const sshConfigImport = (path: string | null, aliases: string[]) =>
   invoke<Host[]>("ssh_config_import", { path, aliases });
-/** WinSCP hosts or DBeaver databases; a null `path` searches the program's default location. */
-export const importPreview = (source: ImportSource, path: string | null) => invoke<ImportPreview>("import_preview", { source, path });
+/**
+ * WinSCP hosts, DBeaver databases or credentials; a null `path` searches the program's default location.
+ * Fails with `wrongPassword` if the file needs a password. `groupId` is the project of what has no folder.
+ */
+export const importPreview = (source: ImportSource, path: string | null, password: string | null, groupId: string | null) =>
+  invoke<ImportPreview>("import_preview", { source, path, password, groupId });
 /** Creates the chosen ones, with folders, jump hosts and passwords (which go straight to the vault). */
-export const importRun = (source: ImportSource, path: string | null, ids: string[]) =>
-  invoke<ImportSummary>("import_run", { source, path, ids });
+export const importRun = (source: ImportSource, path: string | null, ids: string[], password: string | null, groupId: string | null) =>
+  invoke<ImportSummary>("import_run", { source, path, ids, password, groupId });
 export const sshConnections = () => invoke<ConnectionInfo[]>("ssh_connections");
 export const sshDisconnect = (hostId: string) => invoke<void>("ssh_disconnect", { hostId });
 export const sshAnswerHostKey = (requestId: string, accept: boolean) =>
@@ -140,7 +192,7 @@ export const sshForgetHostKey = (address: string, port: number) =>
   invoke<void>("ssh_forget_host_key", { address, port });
 
 // Terminal
-export type TerminalSource = { type: "ssh"; hostId: string; cwd: string | null } | { type: "local"; cwd: string | null };
+export type TerminalSource = { type: "ssh"; hostId: string; cwd: string | null } | { type: "local"; cwd: string | null; /** Saved profile or shell; without one, the default. */ profile?: string | null };
 /**
  * Output as `ArrayBuffer`, control as `TerminalEvent`. The consumer must acknowledge the bytes
  * already drawn with `terminalAck`; otherwise the core stops reading (backpressure).
@@ -149,11 +201,40 @@ export const terminalOpen = (
   source: TerminalSource,
   size: TerminalSize,
   onMessage: (message: ArrayBuffer | TerminalEvent) => void,
-) => invoke<string>("terminal_open", { source, size, channel: channel(onMessage) });
+) => invoke<OpenedTerminal>("terminal_open", { source, size, channel: channel(onMessage) });
+/** Looks for the shells of this computer again. */
+export const terminalShells = () => invoke<LocalShell[]>("terminal_shells");
+/** Git branch of a folder. `null` outside a repository and on a host, like the two below. */
+export const terminalBranch = (id: string, cwd: string) => invoke<string | null>("terminal_branch", { id, cwd });
+/** Path on this computer of a file named in the output, if it exists. */
+export const terminalFile = (id: string, cwd: string | null, path: string) => invoke<string | null>("terminal_file", { id, cwd, path });
+export type CompletionSource = "command" | "path" | "folder" | "branch";
+export const terminalComplete = (id: string, cwd: string | null, word: string, wanted: CompletionSource) =>
+  invoke<Completion[]>("terminal_complete", { id, cwd, word, wanted });
 export const terminalWrite = (id: string, data: string) => invoke<void>("terminal_write", { id, data });
+/** Pastes a saved secret without going through the UI and without Enter. Several lines require bracketed paste. */
+export const terminalPasteSecret = (id: string, secretId: string, bracketed: boolean) =>
+  invoke<void>("terminal_paste_secret", { id, secretId, bracketed });
+/** Fills the snippet in the core, quoting the credentials for the shell. `submit` also sends Enter. */
+export const terminalSendSnippet = (id: string, call: SnippetCall, bracketed: boolean, submit: boolean) =>
+  invoke<void>("terminal_send_snippet", { id, call, bracketed, submit });
 export const terminalResize = (id: string, size: TerminalSize) => invoke<void>("terminal_resize", { id, size });
 export const terminalAck = (id: string, bytes: number) => invoke<void>("terminal_ack", { id, bytes });
 export const terminalClose = (id: string) => invoke<void>("terminal_close", { id });
+/** Terminals a history request refers to. */
+export type HistoryScope = { type: "all" } | { type: "local" } | { type: "host"; hostId: string };
+/** `null` is the local terminal. Ignored by the core when the history is turned off. */
+export const terminalHistoryAdd = (hostId: string | null, command: string) =>
+  invoke<void>("terminal_history_add", { hostId, command });
+/** Most recent first, without repeated commands. */
+export const terminalHistory = (scope: HistoryScope, search: string, limit: number) =>
+  invoke<CommandHistoryItem[]>("terminal_history", { scope, search, limit });
+export const terminalHistoryClear = (scope: HistoryScope) => invoke<void>("terminal_history_clear", { scope });
+export type TerminalClip = { type: "empty" } | { type: "text"; text: string } | { type: "files"; paths: string[] };
+/** What to paste in a terminal. An image in the clipboard is saved and comes as the path of its file. */
+export const terminalClipboard = () => invoke<TerminalClip>("terminal_clipboard");
+/** Copies local files to a private folder of the host; answers with their paths there, in the same order. */
+export const terminalSendFiles = (hostId: string, paths: string[]) => invoke<string[]>("terminal_send_files", { hostId, paths });
 export interface SnippetResult {
   hostId: string;
   exitCode: number | null;
@@ -162,8 +243,8 @@ export interface SnippetResult {
   error: string | null;
 }
 /** One result per host, as they finish. Cancelling ends those still running. */
-export const snippetRun = (command: string, hostIds: string[], opId: string, onResult: (r: SnippetResult) => void) =>
-  invoke<void>("snippet_run", { command, hostIds, opId, channel: channel(onResult) });
+export const snippetRun = (call: SnippetCall, hostIds: string[], opId: string, onResult: (r: SnippetResult) => void) =>
+  invoke<void>("snippet_run", { call, hostIds, opId, channel: channel(onResult) });
 
 // Tunnels
 export const forwardList = () => invoke<ActiveForward[]>("forward_list");
@@ -217,6 +298,8 @@ export const dbChildren = (sessionId: string, path: string[]) =>
   invoke<DbNode[]>("db_children", { sessionId, path });
 export const dbCompletion = (sessionId: string) => invoke<CompletionTable[]>("db_completion", { sessionId });
 export const dbDdl = (sessionId: string, table: TableRef) => invoke<string>("db_ddl", { sessionId, table });
+/** Start and end of the statement at `offset` (or the last one before it), as the core splits it. */
+export const dbStatementAt = (driver: DbDriver, sql: string, offset: number) => invoke<[number, number] | null>("db_statement_at", { driver, sql, offset });
 /** Statements that require typed confirmation. */
 export const dbInspect = (sessionId: string, sql: string) => invoke<Danger[]>("db_inspect", { sessionId, sql });
 /** `confirmations` carries the typed texts, in the order of `dbInspect`; the core checks again. */
@@ -263,6 +346,75 @@ export const dbRestore = (
   onProgress: (p: JobProgress) => void,
 ) => invoke<void>("db_restore", { connectionId, path, confirmation, opId, channel: channel(onProgress) });
 
+// Notes
+export const notebookList = () => invoke<Notebook[]>("notebook_list");
+/** An empty id creates. */
+export const notebookSave = (value: Notebook) => invoke<Notebook>("notebook_save", { value });
+/** Permanent, with everything in it. */
+export const notebookDelete = (id: string) => invoke<void>("notebook_delete", { id });
+export const notesTree = (notebookId: string) => invoke<NotesTree>("notes_tree", { notebookId });
+export const noteGet = (id: string) => invoke<NoteDoc>("note_get", { id });
+/** A name already in use in the folder gets a number. */
+export const noteCreate = (notebookId: string, folderId: string | null, name: string, format: NoteFormat, body: string) =>
+  invoke<NoteDoc>("note_create", { notebookId, folderId, name, format, body });
+/** Fails with `remoteChanged` if the text is no longer that of `revision`. */
+export const noteSave = (id: string, body: string, revision: string) => invoke<NoteSaved>("note_save", { id, body, revision });
+/** Creates the missing folders of a path such as `Daily/2026`. `null` is the root. */
+export const noteFolderEnsure = (notebookId: string, path: string) => invoke<NoteFolder | null>("note_folder_ensure", { notebookId, path });
+/** Returns how many notes had links rewritten. */
+export const notesRename = (item: NoteItemRef, name: string, updateLinks: boolean) => invoke<number>("notes_rename", { item, name, updateLinks });
+export const notesMove = (items: NoteItemRef[], folderId: string | null) => invoke<number>("notes_move", { items, folderId });
+export const notesTrash = (items: NoteItemRef[]) => invoke<void>("notes_trash", { items });
+/** To `folderId`; with `null`, to where each one was, or to the root if that folder is gone. */
+export const notesRestore = (items: NoteItemRef[], folderId: string | null = null) => invoke<void>("notes_restore", { items, folderId });
+/** Permanently deletes items of the trash. */
+export const notesPurge = (items: NoteItemRef[]) => invoke<void>("notes_purge", { items });
+export const noteLinks = (id: string) => invoke<NoteLinks>("note_links", { id });
+/** Mentions of the name or of an alias that are not links. */
+export const noteUnlinked = (id: string) => invoke<NoteMatches[]>("note_unlinked", { id });
+export const noteAnchors = (id: string) => invoke<NoteAnchors>("note_anchors", { id });
+/** Targets as `path#subpath`, without the alias. One answer per target. */
+export const notesResolve = (notebookId: string, from: string | null, targets: string[]) =>
+  invoke<(NoteTarget | null)[]>("notes_resolve", { notebookId, from, targets });
+/** Shortest text for a `[[link]]` to the item. */
+export const notesLinkText = (from: string | null, item: NoteItemRef) => invoke<string>("notes_link_text", { from, item });
+export const notesTags = (notebookId: string) => invoke<NoteTag[]>("notes_tags", { notebookId });
+export const notesProperties = (notebookId: string) => invoke<NoteProperty[]>("notes_properties", { notebookId });
+export const notesPropertyValues = (notebookId: string, name: string) => invoke<string[]>("notes_property_values", { notebookId, name });
+/** Obsidian's search syntax. `null` searches every notebook. */
+export const notesSearch = (notebookId: string | null, query: string, limit: number) =>
+  invoke<NoteMatches[]>("notes_search", { notebookId, query, limit });
+export const notesGraph = (notebookId: string, options: NoteGraphOptions) => invoke<NoteGraph>("notes_graph", { notebookId, options });
+/** Notes with a `hostdeck://host/<id>` or `hostdeck://database/<id>` link. */
+export const notesForEntity = (kind: "host" | "database", id: string) => invoke<NoteMeta[]>("notes_for_entity", { kind, id });
+/** `source` is the YAML of the base; `view` null is the first; `context` is the note that shows it. */
+export const notesBaseQuery = (notebookId: string, source: string, view: string | null, context: string | null) =>
+  invoke<BaseResult>("notes_base_query", { notebookId, source, view, context, offsetMinutes: -new Date().getTimezoneOffset() });
+export const noteFileAdd = (notebookId: string, folderId: string | null, name: string, data: Uint8Array) =>
+  invoke<NoteFile>("note_file_add", data, {
+    headers: { "x-notebook": encodeURIComponent(notebookId), "x-name": encodeURIComponent(name), ...(folderId ? { "x-folder": encodeURIComponent(folderId) } : {}) },
+  });
+/** Attaches a file from the disk. */
+export const noteFileAddPath = (notebookId: string, folderId: string | null, path: string) =>
+  invoke<NoteFile>("note_file_add_path", { notebookId, folderId, path });
+/** `notFound` with detail `contentPending` when the content has not been synced yet. */
+export const noteFileRead = (id: string) => invoke<ArrayBuffer>("note_file_read", { id });
+/** Writes a decrypted copy to the disk. */
+export const noteFileExport = (id: string, path: string) => invoke<void>("note_file_export", { id, path });
+export const noteVersions = (id: string) => invoke<NoteVersion[]>("note_versions", { id });
+export const noteVersion = (versionId: string) => invoke<string>("note_version", { versionId });
+/** Keeps the current text in the history, before replacing it. */
+export const noteVersionKeep = (id: string) => invoke<void>("note_version_keep", { id });
+/** Vaults registered in the Obsidian of this computer. */
+export const obsidianVaults = () => invoke<ObsidianVault[]>("obsidian_vaults");
+export const obsidianPreview = (path: string, notebookId: string | null, opId: string) =>
+  invoke<ObsidianPreview>("obsidian_preview", { path, notebookId, opId });
+export const obsidianImport = (options: ObsidianImport, opId: string, onProgress: (p: JobProgress) => void) =>
+  invoke<ObsidianReport>("obsidian_import", { options, opId, channel: channel(onProgress) });
+/** To a new or empty folder, which Obsidian can open. */
+export const notesExport = (notebookId: string, path: string, opId: string, onProgress: (p: JobProgress) => void) =>
+  invoke<ObsidianReport>("notes_export", { notebookId, path, opId, channel: channel(onProgress) });
+
 // Sync
 export const syncStatus = () => invoke<SyncStatus>("sync_status");
 /** Sets up or changes the provider. `migrate` copies the data from the current provider. */
@@ -292,3 +444,5 @@ export const backupImport = (path: string, password: string) => invoke<void>("ba
 export const opCancel = (opId: string) => invoke<void>("op_cancel", { opId });
 /** False when this version was built without an update server. */
 export const updatesEnabled = () => invoke<boolean>("updates_enabled");
+/** Closes the core when the installer is going to end the process. True if it closed: only a restart is left. */
+export const updatePrepare = () => invoke<boolean>("update_prepare");

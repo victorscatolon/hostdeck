@@ -1,0 +1,85 @@
+{
+  "aliases": [],
+  "blocks": [],
+  "headings": [
+    {
+      "level": 1,
+      "line": 1,
+      "text": "One"
+    },
+    {
+      "level": 2,
+      "line": 2,
+      "text": "Two **bold** and `code`"
+    },
+    {
+      "level": 3,
+      "line": 3,
+      "text": "[[Link|alias]] in it"
+    },
+    {
+      "level": 1,
+      "line": 5,
+      "text": "Tab after it"
+    },
+    {
+      "level": 1,
+      "line": 8,
+      "text": "Setext one"
+    },
+    {
+      "level": 2,
+      "line": 11,
+      "text": "Setext *two*"
+    },
+    {
+      "level": 1,
+      "line": 14,
+      "text": "In a quote"
+    },
+    {
+      "level": 1,
+      "line": 16,
+      "text": "In a list"
+    },
+    {
+      "level": 1,
+      "line": 18,
+      "text": "Trailing # hash"
+    },
+    {
+      "level": 1,
+      "line": 19,
+      "text": "C#"
+    },
+    {
+      "level": 2,
+      "line": 20,
+      "text": ""
+    },
+    {
+      "level": 4,
+      "line": 21,
+      "text": "Dup"
+    },
+    {
+      "level": 4,
+      "line": 22,
+      "text": "Dup"
+    }
+  ],
+  "links": [
+    {
+      "embed": false,
+      "line": 3,
+      "raw": "[[Link|alias]]",
+      "target": "Link"
+    }
+  ],
+  "propertyLinks": [],
+  "propertyTags": [],
+  "tags": [
+    "not"
+  ],
+  "tasks": []
+}

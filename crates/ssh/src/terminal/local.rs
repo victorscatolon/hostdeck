@@ -1,15 +1,16 @@
 use super::{FlowOptions, Source, TerminalReceiver, TerminalSession, create};
 use crate::session::lock;
 use crate::shell::typed_command;
-use bytes::Bytes;
+use bytes::{Bytes, BytesMut};
 use hostdeck_core::ssh::{TerminalEvent, TerminalSize};
 use hostdeck_core::{Error, Result};
 use portable_pty::{Child, ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Mutex};
-use tokio::sync::{mpsc, oneshot};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use tokio::sync::{Notify, mpsc, oneshot};
 
 #[derive(Debug, Clone)]
 pub struct LocalTerminalOptions {
@@ -17,6 +18,7 @@ pub struct LocalTerminalOptions {
     /// `None` uses the default shell: PowerShell on Windows, `$SHELL` elsewhere.
     pub program: Option<String>,
     pub args: Vec<String>,
+    pub env: Vec<(String, OsString)>,
     /// `None` uses the user's folder.
     pub cwd: Option<PathBuf>,
     pub startup_command: Option<String>,
@@ -29,6 +31,7 @@ impl Default for LocalTerminalOptions {
             size: TerminalSize { cols: 80, rows: 24 },
             program: None,
             args: Vec::new(),
+            env: Vec::new(),
             cwd: None,
             startup_command: None,
             flow: FlowOptions::default(),
@@ -66,6 +69,9 @@ fn command(options: &LocalTerminalOptions) -> Result<CommandBuilder> {
     #[cfg(not(windows))]
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
+    for (key, value) in &options.env {
+        command.env(key, value);
+    }
     Ok(command)
 }
 
@@ -123,27 +129,73 @@ fn spawn(options: &LocalTerminalOptions) -> Result<Pty> {
     })
 }
 
-struct Chunks(mpsc::Receiver<Bytes>);
+/// Output read and not taken yet beyond which the reading stops: the backpressure reaches the process.
+const MAX_PENDING: usize = 128 * 1024;
+
+/// What the reading thread leaves for the session. The pseudoconsole of Windows delivers line by
+/// line, and handing over each one would cost a thread switch: whoever takes it takes all there is.
+#[derive(Default)]
+struct Shared {
+    pending: Mutex<Pending>,
+    space: Condvar,
+    data: Notify,
+}
+
+#[derive(Default)]
+struct Pending {
+    bytes: BytesMut,
+    finished: bool,
+    abandoned: bool,
+}
+
+struct Chunks(Arc<Shared>);
 
 impl Source for Chunks {
     async fn next(&mut self) -> Option<Bytes> {
-        self.0.recv().await
+        loop {
+            {
+                let mut pending = lock(&self.0.pending);
+                if !pending.bytes.is_empty() {
+                    self.0.space.notify_one();
+                    return Some(pending.bytes.split().freeze());
+                }
+                if pending.finished {
+                    return None;
+                }
+            }
+            self.0.data.notified().await;
+        }
     }
 }
 
-/// The PTY only has blocking reads. The short queue carries the backpressure to the process.
-fn read_loop(mut reader: Box<dyn Read + Send>, tx: mpsc::Sender<Bytes>) {
+impl Drop for Chunks {
+    fn drop(&mut self) {
+        lock(&self.0.pending).abandoned = true;
+        self.0.space.notify_one();
+    }
+}
+
+/// The PTY only has blocking reads.
+fn read_loop(mut reader: Box<dyn Read + Send>, shared: &Shared) {
     let mut buf = vec![0; 32 * 1024];
-    let mut listening = true;
     while let Ok(n @ 1..) = reader.read(&mut buf) {
-        if listening {
-            listening = tx.blocking_send(Bytes::copy_from_slice(&buf[..n])).is_ok();
-        }
-        // On Windows, closing the pseudoconsole hangs if nobody consumes the rest of the output.
-        if !listening && !cfg!(windows) {
+        let mut pending = shared
+            .space
+            .wait_while(lock(&shared.pending), |p| {
+                !p.abandoned && p.bytes.len() >= MAX_PENDING
+            })
+            .unwrap_or_else(PoisonError::into_inner);
+        if !pending.abandoned {
+            pending.bytes.extend_from_slice(&buf[..n]);
+            drop(pending);
+            shared.data.notify_one();
+        } else if !cfg!(windows) {
+            // On Windows, closing the pseudoconsole hangs if nobody consumes the rest of the output.
             break;
         }
     }
+    lock(&shared.pending).finished = true;
+    shared.data.notify_one();
 }
 
 /// Opens a shell on the local machine, with the same interface as the SSH terminal.
@@ -163,7 +215,8 @@ pub async fn open_local_terminal(
     } = pty;
     let (session, receiver, mut io) = create(options.size, options.flow);
 
-    let (chunk_tx, chunks) = mpsc::channel(4);
+    let shared = Arc::new(Shared::default());
+    let chunks = Chunks(shared.clone());
     let (write_tx, mut write_rx) = mpsc::channel::<Vec<u8>>(4);
     let (exit_tx, exit_rx) = oneshot::channel();
     let thread = |name: &str, body: Box<dyn FnOnce() + Send>| {
@@ -171,7 +224,7 @@ pub async fn open_local_terminal(
             .name(format!("hostdeck-pty-{name}"))
             .spawn(body)
     };
-    thread("read", Box::new(move || read_loop(reader, chunk_tx)))?;
+    thread("read", Box::new(move || read_loop(reader, &shared)))?;
     thread(
         "write",
         Box::new(move || {
@@ -205,7 +258,7 @@ pub async fn open_local_terminal(
     tokio::spawn(async move {
         let stop = io.stop.clone();
         let gone = io.output.tx.clone();
-        let mut chunks = Chunks(chunks);
+        let mut chunks = chunks;
         let startup = options.startup_command.filter(|c| !c.trim().is_empty());
         let feed = async {
             if let Some(command) = startup {
@@ -253,4 +306,59 @@ pub async fn open_local_terminal(
         }
     });
     Ok((session, receiver))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One line per read, like the pseudoconsole of Windows.
+    struct Lines(usize);
+    impl Read for Lines {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            if self.0 == 0 {
+                return Ok(0);
+            }
+            self.0 -= 1;
+            buf[..8].copy_from_slice(b"a line\r\n");
+            Ok(8)
+        }
+    }
+
+    #[tokio::test]
+    async fn joins_the_lines_and_waits_for_whoever_reads() {
+        let shared = Arc::new(Shared::default());
+        let mut chunks = Chunks(shared.clone());
+        let total = 5 * MAX_PENDING;
+        let reader = std::thread::spawn({
+            let shared = shared.clone();
+            move || read_loop(Box::new(Lines(total / 8)), &shared)
+        });
+        while lock(&shared.pending).bytes.len() < MAX_PENDING {
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+        let first = chunks.next().await.unwrap();
+        assert_eq!(first.len(), MAX_PENDING);
+        let mut got = first.to_vec();
+        while let Some(chunk) = chunks.next().await {
+            got.extend_from_slice(&chunk);
+        }
+        assert_eq!(got, b"a line\r\n".repeat(total / 8));
+        reader.join().unwrap();
+    }
+
+    #[test]
+    fn giving_up_releases_the_reader() {
+        let shared = Arc::new(Shared::default());
+        let chunks = Chunks(shared.clone());
+        let reader = std::thread::spawn({
+            let shared = shared.clone();
+            move || read_loop(Box::new(Lines(MAX_PENDING)), &shared)
+        });
+        while lock(&shared.pending).bytes.len() < MAX_PENDING {
+            std::thread::yield_now();
+        }
+        drop(chunks);
+        reader.join().unwrap();
+    }
 }

@@ -37,8 +37,9 @@ impl Writer<'_> {
     }
 
     async fn enqueue_existing(&mut self, only: Option<EntityKind>) -> Result<()> {
-        for record in self.load_all().await? {
-            if self.syncs(&record.kind) && only.is_none_or(|k| k.as_str() == record.kind) {
+        for row in self.rows(only.map(EntityKind::as_str)).await? {
+            let record = self.load_row(row).await?;
+            if self.syncs(&record.kind) {
                 self.enqueue(&record).await?;
             }
         }
@@ -87,6 +88,7 @@ impl Store {
         let mut w = self.writer().await?;
         w.exec("DELETE FROM outbox").await?;
         w.exec("DELETE FROM cursors").await?;
+        w.exec("DELETE FROM blob_sync").await?;
         w.state_put(key, value).await?;
         w.set_flag("sync_attached", true).await?;
         w.attached = true;
@@ -99,6 +101,7 @@ impl Store {
         let mut w = self.writer().await?;
         w.exec("DELETE FROM outbox").await?;
         w.exec("DELETE FROM cursors").await?;
+        w.exec("DELETE FROM blob_sync").await?;
         for key in keys {
             sqlx::query("DELETE FROM state WHERE key = ?")
                 .bind(*key)
@@ -137,7 +140,7 @@ impl Store {
         w.commit().await
     }
 
-    async fn meta_flag(&self, key: &str) -> Result<bool> {
+    pub(crate) async fn meta_flag(&self, key: &str) -> Result<bool> {
         Ok(sqlx::query("SELECT 1 FROM meta WHERE key = ?")
             .bind(key)
             .fetch_optional(&self.0.pool)
@@ -162,7 +165,8 @@ impl Store {
         let (mut last, mut size) = (0i64, 0usize);
         'pages: loop {
             let rows = sqlx::query(
-                "SELECT seq, uid, data FROM outbox WHERE seq > ? ORDER BY seq LIMIT 200",
+                // Few at a time: a note can have megabytes.
+                "SELECT seq, uid, data FROM outbox WHERE seq > ? ORDER BY seq LIMIT 16",
             )
             .bind(last)
             .fetch_all(&self.0.pool)
@@ -253,15 +257,15 @@ impl Store {
     /// Local tombstones, so that the compaction does not carry secrets already deleted.
     pub async fn tombstones(&self, kind: EntityKind) -> Result<Vec<Change>> {
         let mut w = self.writer().await?;
-        Ok(w.load_all()
-            .await?
-            .into_iter()
-            .filter(|c| c.kind == kind.as_str() && c.deleted.is_some())
-            .map(|mut c| {
-                c.fields.clear();
-                c
-            })
-            .collect())
+        let mut out = Vec::new();
+        for row in w.rows(Some(kind.as_str())).await? {
+            let mut record = w.load_row(row).await?;
+            if record.deleted.is_some() {
+                record.fields.clear();
+                out.push(record);
+            }
+        }
+        Ok(out)
     }
 
     /// Raw state of all syncable records, in a stable order. For diagnostics and for comparing

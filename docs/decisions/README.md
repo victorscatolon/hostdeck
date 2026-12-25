@@ -30,6 +30,10 @@ and limits are those of the moment of the decision.
 | [0023](0023-terminal-backpressure.md) | Terminal backpressure by acknowledged bytes |
 | [0024](0024-local-terminal.md) | Local terminal with `portable-pty` |
 | [0025](0025-initial-folder-and-command.md) | Initial folder and command of the remote terminal |
+| [0026](0026-pasting-images-in-the-terminal.md) | Images and files pasted in the terminal |
+| [0027](0027-command-blocks.md) | Command blocks in the terminal |
+| [0028](0028-terminal-input-editor.md) | Input editor of the terminal |
+| [0029](0029-terminal-profiles-and-session.md) | Terminal profiles, last session and global shortcut |
 
 ## Files
 
@@ -68,12 +72,33 @@ and limits are those of the moment of the decision.
 | [0054](0054-csp-and-frozen-prototype.md) | Strict CSP and frozen prototype |
 | [0055](0055-ipc-simulator.md) | Development-only IPC simulator |
 | [0056](0056-window-closing-and-updates.md) | Window and updates |
+| [0057](0057-automatic-updates-and-releases.md) | Automatic updates and releases |
 
 ## Import
 
 | ADR | Decision |
 |---|---|
 | [0060](0060-importing-from-other-programs.md) | Importing from WinSCP and DBeaver |
+| [0061](0061-terminal-command-history.md) | Terminal command history |
+| [0062](0062-database-groups.md) | Groups for databases |
+| [0063](0063-more-database-engines.md) | SQL Server, Oracle, ClickHouse, MongoDB and Redis |
+
+## Credentials
+
+| ADR | Decision |
+|---|---|
+| [0080](0080-credentials.md) | Credentials as records of their own |
+| [0081](0081-secrets-in-a-shell.md) | Secrets in a shell |
+| [0082](0082-importing-credentials.md) | Importing credentials |
+
+## Notes
+
+| ADR | Decision |
+|---|---|
+| [0070](0070-notes-in-the-vault.md) | Notes as encrypted records, with the index in memory |
+| [0071](0071-attachments-outside-the-records.md) | Attachments outside the records |
+| [0072](0072-markdown-in-the-editor-and-the-core.md) | Markdown read by the editor and by the core |
+| [0073](0073-mermaid-and-katex.md) | Mermaid and KaTeX, loaded on demand |
 
 ## Adding one
 

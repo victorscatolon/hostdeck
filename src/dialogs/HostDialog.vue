@@ -44,7 +44,7 @@ const invalid = computed(() => ({
 const valid = computed(() => !Object.values(invalid.value).some(Boolean));
 
 const envs = envOptions();
-const groups = groupOptions();
+const groups = groupOptions(() => "host");
 const identities = computed(() => [{ value: "", label: t("host.ownAuth") }, ...entities.lists.identity.map((i) => ({ value: i.id, label: i.name }))]);
 const jumps = hostOptions(() => [form.id, ...form.jumpHostIds]);
 const text = (v: string | null) => v ?? "";
@@ -74,6 +74,8 @@ const save = () => {
   if (!valid.value) return;
   void submit(async () => {
     const base = { ...form, name: form.name.trim(), address: form.address.trim(), username: form.username.trim(), startupCommand: form.startupCommand?.trim() || null };
+    // Another server: the system is detected again on the next connection.
+    if (base.address !== props.value.address || base.port !== props.value.port || base.protocol !== props.value.protocol) base.os = null;
     // What does not exist in FTP is not kept hidden.
     if (!ssh.value) Object.assign(base, { jumpHostIds: [], startupCommand: null });
     // With an identity, the host's own authentication no longer applies and the old secrets are

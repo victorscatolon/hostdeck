@@ -1,0 +1,53 @@
+{
+  "aliases": [],
+  "blocks": [
+    {
+      "id": "para",
+      "line": 1
+    },
+    {
+      "id": "two-lines",
+      "line": 4
+    },
+    {
+      "id": "item1",
+      "line": 10
+    },
+    {
+      "id": "item2",
+      "line": 11
+    },
+    {
+      "id": "item3",
+      "line": 13
+    },
+    {
+      "id": "quote",
+      "line": 16
+    },
+    {
+      "id": "table",
+      "line": 22
+    },
+    {
+      "id": "head",
+      "line": 24
+    },
+    {
+      "id": "last",
+      "line": 31
+    }
+  ],
+  "headings": [
+    {
+      "level": 2,
+      "line": 24,
+      "text": "Heading ^head"
+    }
+  ],
+  "links": [],
+  "propertyLinks": [],
+  "propertyTags": [],
+  "tags": [],
+  "tasks": []
+}

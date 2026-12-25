@@ -25,9 +25,23 @@ This describes what the code does today, including what it does not protect. To 
 - The vault locks after 15 minutes without activity by default; time suspended counts. The value is configurable, and 0 turns
   it off.
 - Query history is encrypted, limited to the last 5,000 items and never synced.
+- Terminal command history follows the same rules and can be turned off. It reads what the shell shows, so a password that is
+  not echoed is never recorded ([ADR 0061](decisions/0061-terminal-command-history.md)).
+- The open tabs, with their folders and unsaved queries, are encrypted and never synced.
+- What a program prints cannot pass for a command or a folder of a local shell: the marks carry a random value
+  ([ADR 0027](decisions/0027-command-blocks.md)). Paths in the output are only opened after a Ctrl+click, and network paths are
+  refused.
+
+- Notes are encrypted records. The content of the attachments is encrypted in chunks of 1 MiB, whose order and end are
+  authenticated. The local versions of a note are encrypted too and never leave the device. Any text replaced other than by
+  typing, such as by a restore or a backup, goes to them.
+- Deleting a note permanently erases its text and its versions; other devices do the same on syncing. The sync
+  storage keeps the encrypted text until the device that sent it compacts its log. A text that lost to a
+  concurrent edit stays, encrypted, in the list of conflicts until it is restored or dismissed.
 
 The database file, `hostdeck.db`, does not expose names, addresses or credentials. It does show record kinds and random ids,
-device ids, clock values and how many records there are.
+device ids, clock values and how many records there are. For notes, it also shows the size of each attachment and the date and
+size of each version.
 
 Details: [ADR 0010](decisions/0010-key-hierarchy.md).
 
@@ -35,6 +49,11 @@ Details: [ADR 0010](decisions/0010-key-hierarchy.md).
 
 - Passwords, keys and passphrases are separate records. A host or a database only refers to them by id.
 - In Rust they use the `Secret` type, which is wiped from memory when dropped, prints as `***` and cannot be serialized.
+- A credential keeps its name, user, address, tags and notes as ordinary fields: encrypted on disk, but shown and searched in the
+  interface. Only its values are secrets. See [ADR 0080](decisions/0080-credentials.md).
+- One-time codes are computed in the core; the interface gets the code, not the key.
+- A secret pasted into a terminal or used in a snippet goes from the core to the session, quoted for the shell. A command that
+  contains a saved secret is not kept in the history. See [ADR 0081](decisions/0081-secrets-in-a-shell.md).
 - `secret_reveal` is the only command that returns a saved secret, and the UI calls it when the user clicks to show it. The
   recovery kit is returned once, because it is not stored. The generic entity commands refuse secrets, accepted server keys
   and the sync configuration.
@@ -78,9 +97,12 @@ for that.
 
 - Off by default. Everything is encrypted before leaving the device; the provider never gets a name, address or credential.
   The object name is authenticated, so one object cannot be passed off as another.
+- Attachments of notes are sent encrypted, without name or type. The provider can see how many there are and their approximate
+  size. A deleted one stays in the storage, encrypted, for at least 30 days.
 - Passwords and keys only sync if the user turns that on, per device.
 - Removing a device does not take back what it downloaded, nor its key. Rotate the key after removing one you do not trust.
-- The backup file has its own password and **always includes passwords and private keys**, encrypted.
+- The backup file has its own password and **always includes passwords and private keys**, encrypted, and the notes with their
+  attachments. A file that was cut, reordered or changed is refused before anything is restored.
 - OAuth uses PKCE in the system browser. Tokens are kept encrypted in the local database.
 
 The format and what the provider can learn are in [sync-protocol.md](sync-protocol.md).
@@ -91,7 +113,7 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
   are allowed because the terminal and the editor need them ([ADR 0054](decisions/0054-csp-and-frozen-prototype.md)).
 - The window's permissions are listed one by one in `src-tauri/capabilities/main.json`.
 - There is no telemetry and no crash reporting. The app connects to the servers the user opens, to the sync provider if there
-  is one, and to the update server only when the user asks to check.
+  is one, and to GitHub to look for a new version when it opens and once a day. A preference turns that off.
 - Updates are verified with the public key embedded in the build ([release.md](release.md)).
 - Cryptography comes from established crates (`argon2`, `chacha20poly1305`, `rustls` with `ring`, `russh`). `unsafe` is denied
   in the workspace.
@@ -102,16 +124,20 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
   keychain unlocking on, the vault is only as safe as the system session.
 - **Locking does not disconnect.** It wipes the data key and hides the interface. Open terminals, database sessions, tunnels
   and transfers go on, and their credentials may still be in memory for reconnecting.
+- **A secret in a shell is out of the vault.** It may stay on the screen, in the shell's own history and, while a command runs, in
+  the server's process list. Very short values and plain lower-case words are not recognised by the command history.
+- **A password and its one-time code in the same vault are a single factor** for whoever opens the vault.
 - **Memory wiping is partial.** What is typed or revealed also exists as JavaScript strings, which cannot be wiped, and
-  libraries may keep copies.
+  libraries may keep copies. Mermaid, for one, may keep the last diagram of a note until the app closes.
 - **An old password still opens an old copy.** The data key does not change with the password, so someone with an old copy of
   the database and the old password can read it, and newer copies too.
 - **The sync provider can try to guess the password.** The repository metadata contains a key encrypted with the master
   password. Argon2id makes each attempt expensive, but a weak password can fall. The interface asks for at least 10
   characters and does not measure strength.
 - **The provider can withhold data.** It can delete or hide objects, and omitting the newest ones is not detectable.
-- **Joined devices are trusted.** One of them can change a host's address or its startup command for the others.
-- **Files outside the vault are not encrypted**: exports, dumps, downloads and remote files open in an external editor. The
+- **Joined devices are trusted.** One of them can change a host's address, or the startup command of a host or a
+  terminal profile, for the others.
+- **Files outside the vault are not encrypted**: exports, including those of a password manager after importing them, dumps, downloads and remote files open in an external editor. The
   latter sit in `external-edit` in the data folder until the app closes, or longer if a change could not be uploaded.
 - **The recovery kit, when copied, is not cleared from the clipboard.** Only secrets copied from the vault are.
 - **Tunnels have no authentication of their own.** Any process on the computer can use an open tunnel's local port,

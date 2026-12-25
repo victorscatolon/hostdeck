@@ -1,6 +1,9 @@
 /** Core simulator to see the UI in the browser. Never goes into the production bundle. */
+import type { Completion } from "@/ipc/bindings/Completion";
+import type { LocalShell } from "@/ipc/bindings/LocalShell";
 import type { ActiveForward } from "@/ipc/bindings/ActiveForward";
 import type { AppError } from "@/ipc/bindings/AppError";
+import type { CommandHistoryItem } from "@/ipc/bindings/CommandHistoryItem";
 import type { ConnectionInfo } from "@/ipc/bindings/ConnectionInfo";
 import type { Danger } from "@/ipc/bindings/Danger";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
@@ -16,21 +19,25 @@ import type { Preferences } from "@/ipc/bindings/Preferences";
 import type { QueryEvent } from "@/ipc/bindings/QueryEvent";
 import type { QueryHistoryItem } from "@/ipc/bindings/QueryHistoryItem";
 import type { RowEdit } from "@/ipc/bindings/RowEdit";
+import type { SnippetCall } from "@/ipc/bindings/SnippetCall";
 import type { SyncStatus } from "@/ipc/bindings/SyncStatus";
 import type { TransferInfo } from "@/ipc/bindings/TransferInfo";
 import type { TransferRequest } from "@/ipc/bindings/TransferRequest";
 import type { VaultStatus } from "@/ipc/bindings/VaultStatus";
-import type { EditableKind, TerminalSource } from "@/ipc/commands";
+import type { EditableKind, HistoryScope, TerminalClip, TerminalSource } from "@/ipc/commands";
 import { defaultPreferences } from "@/lib/defaults";
 import { baseName, dirName } from "@/lib/paths";
-import { entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
+import { fillSnippet } from "@/lib/snippet";
+import { ABSENT_SECRETS, entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
+import { childrenOf, resultOf, statementAt, statementsOf, VERSIONS } from "./engines";
+import { notesMock } from "./notes";
 
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/only-throw-error, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/restrict-plus-operands, @typescript-eslint/require-await, no-control-regex, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/only-throw-error, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/restrict-plus-operands, no-control-regex, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
 type Args = Record<string, any>;
 interface MockWindow {
   __TAURI_INTERNALS__: unknown;
   __TAURI_EVENT_PLUGIN_INTERNALS__: unknown;
-  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; args: (cmd: string) => Args[] };
+  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; copyFiles: (paths: string[]) => void; args: (cmd: string) => Args[]; notes: unknown };
 }
 
 const fail = (code: ErrorCode, message = "", detail: string | null = null): never => {
@@ -115,7 +122,10 @@ export function install() {
   const startTicking = () => (ticking ??= setInterval(tick, 200));
 
   // Terminal
-  const terminals = new Map<string, { send: (m: unknown) => void; line: string; prompt: string; sent: number; acked: number }>();
+  let session: unknown = null;
+  let sentCommands: CommandHistoryItem[] = ["docker compose ps", "tail -f storage/logs/app.log", "git pull --ff-only", "df -h", "journalctl -u nginx --since today"].map((command, i) => ({ id: `c-${i}`, hostId: i === 3 ? null : "h-web1", command, executedAt: now - i * 3_700_000 }));
+  const inScope = (c: CommandHistoryItem, scope: HistoryScope) => scope.type === "all" || c.hostId === (scope.type === "host" ? scope.hostId : null);
+  const terminals = new Map<string, { send: (m: unknown) => void; line: string; prompt: string; sent: number; acked: number; shell: LocalShell | null }>();
   const encoder = new TextEncoder();
   const say = (id: string, text: string) => {
     const term = terminals.get(id);
@@ -124,10 +134,22 @@ export function install() {
     term.sent += bytes.byteLength;
     term.send(bytes.buffer);
   };
+  const SHELLS: LocalShell[] = [
+    { id: "powershell", name: "Windows PowerShell", kind: "powerShell", program: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", distro: null },
+    { id: "gitbash", name: "Git Bash", kind: "bash", program: "C:\\Program Files\\Git\\bin\\bash.exe", distro: null },
+    { id: "cmd", name: "Command Prompt", kind: "cmd", program: "C:\\Windows\\System32\\cmd.exe", distro: null },
+    { id: "wsl:Ubuntu", name: "Ubuntu", kind: "wsl", program: "C:\\Windows\\System32\\wsl.exe", distro: "Ubuntu" },
+  ];
+  /** The marks of the scripts in `crates/ssh/src/shells`. */
+  const mark = (kind: string) => `\x1b]633;m;${kind}\x07`;
+  const LOCAL_DIR = "C:\\Users\\alex\\hostdeck";
   const G = "\x1b[32m", B = "\x1b[34m", Y = "\x1b[33m", R = "\x1b[31m", D = "\x1b[90m", X = "\x1b[0m";
   const runShell = (id: string, line: string) => {
     if (line === "exit") return terminals.get(id)?.send({ type: "exit", code: 0 });
-    if (line.startsWith("flood")) for (let i = 0; i < 400; i++) say(id, `${D}${i}${X} ${"abcdefghij".repeat(9)}\r\n`);
+    if (line.startsWith("fail")) say(id, `${R}error${X}: 2 tests failed\r\n  src/lib/blocks.ts:42:7\r\n`);
+    else if (line.startsWith("flood")) for (let i = 0; i < 400; i++) say(id, `${D}${i}${X} ${"abcdefghij".repeat(9)}\r\n`);
+    // Like the coding agents: from here on, a paste comes marked.
+    else if (line === "agent") say(id, "\x1b[?2004h");
     else if (line === "ls") say(id, `${B}app${X}  ${B}bootstrap${X}  ${B}public${X}  ${B}storage${X}  artisan  composer.json  nginx.conf\r\n`);
     else if (line === "systemctl status nginx") {
       say(id, `${G}●${X} nginx.service - A high performance web server and a reverse proxy server\r\n     Loaded: loaded (/lib/systemd/system/nginx.service; ${G}enabled${X})\r\n     Active: ${G}active (running)${X} since Mon 2026-11-16 03:12:44 UTC; 2 days ago\r\n   Main PID: 812 (nginx)\r\n      Tasks: 9 (limit: 9421)\r\n     Memory: 41.7M\r\n`);
@@ -159,6 +181,7 @@ export function install() {
   };
   const quote = (v: string | null) => (v === null ? "NULL" : `'${v.replaceAll("'", "''")}'`);
   const node = (path: string[], kind: DbNodeKind, hasChildren = true, detail: string | null = null): DbNode => ({ path, name: path.at(-1)!, kind, detail, hasChildren });
+  const driverOf = (a: Args) => sessions.get(a.sessionId)?.driver ?? "postgres";
   const children = (path: string[]): DbNode[] => {
     const at = path.at(-1);
     if (!path.length) return [node(["public"], "schema"), node(["audit"], "schema")];
@@ -199,13 +222,26 @@ export function install() {
       await wait(120);
     }
   };
+  const notes = notesMock({ emit, fail, job, cancelled: (opId) => cancelled.has(opId), locked: () => vault.state === "locked" });
   const save = (kind: EditableKind, value: any) => {
-    const saved = { ...structuredClone(value), id: value.id || ids() };
+    // As JSON, like the real IPC: forms send reactive objects, which cannot be cloned.
+    const saved = { ...JSON.parse(JSON.stringify(value)), id: value.id || ids() };
     const list = db[kind] as { id: string }[];
     const at = list.findIndex((x) => x.id === saved.id);
     if (at >= 0) list[at] = saved;
     else list.push(saved);
     return structuredClone(saved);
+  };
+
+  const absent = new Set(ABSENT_SECRETS);
+  const typed = new Map<string, string>();
+  const secret = (id: string): string => (absent.has(id) ? fail("notFound", "not found: secret") : (typed.get(id) ?? "example-secret"));
+  /** Not a real code: it only changes with the period, like one. */
+  const totp = (id: string) => {
+    secret(id);
+    const secs = Math.floor(Date.now() / 1000);
+    const seed = Array.from(id).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 1_000_003, Math.floor(secs / 30) % 1_000_003);
+    return { code: String((seed * 7919) % 1_000_000).padStart(6, "0"), periodSecs: 30, remainingSecs: 30 - (secs % 30) };
   };
 
   const commands: Record<string, (a: Args) => unknown> = {
@@ -225,10 +261,23 @@ export function install() {
     entity_list: (a) => structuredClone(db[a.kind as EditableKind]),
     entity_save: (a) => save(a.kind, a.value),
     entity_delete: (a) => void ((db as Args)[a.kind] = (db as Args)[a.kind].filter((x: { id: string }) => x.id !== a.id)),
-    secret_set: (a) => a.id ?? `s-${ids()}`,
-    secret_reveal: () => "example-secret",
-    secret_copy: () => undefined,
-    secret_delete: () => undefined,
+    secret_set: (a) => {
+      const id: string = a.id ?? `s-${ids()}`;
+      absent.delete(id);
+      typed.set(id, a.value);
+      return id;
+    },
+    secret_reveal: (a) => secret(a.id),
+    secret_copy: (a) => void secret(a.id),
+    secret_delete: (a) => (secret(a.id), void absent.add(a.id)),
+    credential_totp: (a) => totp(a.secretId),
+    credential_totp_copy: (a) => void totp(a.secretId),
+    credential_totp_check: (a) => !/^(otpauth:\/\/totp[/?].*secret=[a-z2-7]+|[a-z2-7\s-]{8,}=*$)/i.test(a.value) && fail("invalidInput", "not a valid one-time code key"),
+    password_generate: (a) => {
+      const all = [a.options.lowercase && "abcdefghijklmnopqrstuvwxyz", a.options.uppercase && "ABCDEFGHIJKLMNOPQRSTUVWXYZ", a.options.digits && "0123456789", a.options.symbols && "!#$%&*+-.:;=?@^_~|"].filter(Boolean).join("");
+      const chars = a.options.avoidAmbiguous ? all.replace(/[Il1|O0o]/g, "") : all;
+      return Array.from({ length: a.options.length }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    },
     preferences_get: () => ({ ...prefs }),
     preferences_set: (a) => void (prefs = a.value),
     keymap_get: () => ({ ...keymap }),
@@ -244,26 +293,45 @@ export function install() {
       await wait(150);
       if (params.has("noimport") && !a.path) fail("notFound", "not found: data-sources.json");
       const entry = (e: Partial<ImportEntry> & Pick<ImportEntry, "id" | "name" | "target">): ImportEntry => ({ folder: null, via: [], password: "saved", unsupported: null, ignored: [], exists: false, ...e });
+      if (["dotenv", "bitwarden", "onepassword"].includes(a.source)) {
+        if (!a.path) fail("notFound", "not found: import file");
+        if (a.source === "bitwarden" && a.password !== "demo") fail("wrongPassword", "the export needs its password");
+        return a.source === "dotenv"
+          ? { path: a.path, plainText: true, entries: [
+              entry({ id: "STRIPE_API_KEY", name: "STRIPE_API_KEY", target: "" }),
+              entry({ id: "DB_PASSWORD", name: "DB_PASSWORD", target: "", exists: !!a.groupId }),
+              entry({ id: "MOTD", name: "MOTD", target: "", unsupported: "unclosedQuotes" }),
+            ] }
+          : { path: a.path, plainText: a.source === "onepassword", entries: [
+              entry({ id: "c1", name: "Registrar", folder: "Clients / Shop", target: "alex · registrar.example.com", ignored: ["passwordHistory", "passkeys"] }),
+              entry({ id: "c2", name: "Mail API", folder: "Clients / Shop", target: "api.example.com" }),
+              entry({ id: "c3", name: "Contract", target: "", password: "none", unsupported: "document", ignored: ["attachments"] }),
+            ] };
+      }
       return a.source === "winscp"
-        ? { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\WinSCP.ini", entries: [
+        ? { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\WinSCP.ini", plainText: false, entries: [
             entry({ id: "w1", name: "shop-web", folder: "Clients / Shop", target: "deploy@203.0.113.10:22" }),
             entry({ id: "w2", name: "shop-internal", folder: "Clients / Shop", target: "root@10.0.0.5:22", via: ["deploy@203.0.113.10:22"], ignored: ["Proxy"] }),
             entry({ id: "w3", name: "old-site", target: "ftp://site@ftp.example.com:21", password: "saved" }),
             entry({ id: "w5", name: "cloud-backup", target: "key@s3.example.com:443", unsupported: "S3" }),
             entry({ id: "w4", name: "web-01", target: "deploy@web-01:22", exists: true }),
           ] }
-        : { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\DBeaverData", entries: [
+        : { path: a.path ?? "C:\\Users\\alex\\AppData\\Roaming\\DBeaverData", plainText: false, entries: [
             entry({ id: "d1", name: "reports", folder: "Clients", target: "readonly@db.example.com:5432/reports" }),
             entry({ id: "d2", name: "legacy", target: "root@localhost:3306", via: ["bob@gw.example.com:22"], password: "unreadable" }),
-            entry({ id: "d3", name: "erp", target: "erp@10.0.0.9:1521", unsupported: "oracle_thin" }),
+            entry({ id: "d3", name: "erp", target: "erp@10.0.0.9:50000", unsupported: "db2" }),
           ] };
     },
     import_run: (a) => {
+      if (["dotenv", "bitwarden", "onepassword"].includes(a.source)) {
+        for (const id of a.ids) save("credential", { ...db.credential[0], id: "", name: a.source === "dotenv" ? id : `imported-${id}`, groupId: a.groupId, favorite: false });
+        return { hosts: 0, databases: 0, credentials: a.ids.length };
+      }
       for (const id of a.ids) {
         if (a.source === "winscp") save("host", { ...db.host[0], id: "", name: `imported-${id}`, groupId: null, identityId: null, favorite: false });
         else save("dbConnection", { ...db.dbConnection[0], id: "", name: `imported-${id}`, hostId: null, favorite: false });
       }
-      return a.source === "winscp" ? { hosts: a.ids.length, databases: 0 } : { hosts: 0, databases: a.ids.length };
+      return a.source === "winscp" ? { hosts: a.ids.length, databases: 0, credentials: 0 } : { hosts: 0, databases: a.ids.length, credentials: 0 };
     },
     ssh_connections: () => [...connections.values()],
     ssh_disconnect: (a) => {
@@ -280,10 +348,11 @@ export function install() {
       if (source.type === "ssh") await connect(source.hostId);
       const host = source.type === "ssh" ? db.host.find((h) => h.id === source.hostId) : undefined;
       const id = ids();
-      const prompt = host ? `${G}${host.username}@${host.name}${X}:${B}~/app${X}$ ` : `${B}PS C:\\Users\\alex>${X} `;
-      terminals.set(id, { send: sender(a.channel), line: "", prompt, sent: 0, acked: 0 });
+      const shell = source.type === "local" ? (SHELLS.find((x) => x.id === (prefs.terminalProfiles.find((x) => x.id === source.profile)?.shell ?? source.profile)) ?? SHELLS[0]) : null;
+      const prompt = host ? `${G}${host.username}@${host.name}${X}:${B}~/app${X}$ ` : `${mark(`cwd;${source.cwd ?? LOCAL_DIR}`)}${mark("A")}${B}PS ${source.cwd ?? LOCAL_DIR}>${X} ${mark("B")}`;
+      terminals.set(id, { send: sender(a.channel), line: "", prompt, sent: 0, acked: 0, shell });
       say(id, host ? `Last login: Wed Nov 18 14:02:11 2026 from 10.8.0.4\r\n${prompt}` : prompt);
-      return id;
+      return { id, shell, mark: shell && "m" };
     },
     terminal_write: (a) => {
       const term = terminals.get(a.id);
@@ -293,8 +362,16 @@ export function install() {
           const { line } = term;
           term.line = "";
           say(a.id, "\r\n");
-          runShell(a.id, line.trim());
-          if (line.trim() !== "exit") say(a.id, term.prompt);
+          const local = term.shell && line.trim();
+          if (local) say(a.id, mark(`C;${line.replaceAll("\\", "\\\\")}`));
+          const wait = Number(/^sleep (\d+)/.exec(line)?.[1] ?? 0) * 1000;
+          const end = () => {
+            runShell(a.id, line.trim());
+            if (local && line.trim() !== "exit") say(a.id, mark(`D;${line.startsWith("fail") ? 1 : 0}`));
+            if (line.trim() !== "exit") say(a.id, term.prompt);
+          };
+          if (wait) setTimeout(end, wait);
+          else end();
         } else if (ch === "\x7f") {
           if (term.line) say(a.id, "\b \b");
           term.line = term.line.slice(0, -1);
@@ -304,9 +381,39 @@ export function install() {
         }
       }
     },
+    terminal_shells: () => wait(150).then(() => SHELLS),
+    terminal_branch: () => "feature/local-terminal",
+    terminal_file: (a) => (/^(src|crates)\//.test(a.path) || a.path === "composer.json" ? `${LOCAL_DIR}\\${a.path.replaceAll("/", "\\")}` : null),
+    terminal_complete: (a): Completion[] => {
+      const all: Completion[] =
+        a.wanted === "branch"
+          ? ["develop", "feature/local-terminal", "main"].map((text) => ({ text, kind: "branch" }))
+          : a.wanted === "command"
+            ? ["node", "notepad", "npm", "npx"].map((text) => ({ text, kind: "command" }))
+            : [...["crates\\", "docs\\", "my notes\\", "src\\"].map((text) => ({ text, kind: "folder" as const })), ...(a.wanted === "folder" ? [] : ["composer.json", "README.md"].map((text) => ({ text, kind: "file" as const })))];
+      return all.filter((c) => c.text.toLowerCase().startsWith((a.word as string).toLowerCase()));
+    },
+    session_get: () => session,
+    session_set: (a) => void (session = a.value),
+    global_shortcut_set: (a) => (a.combo === "Mod+Alt+T" ? fail("io") : undefined),
     terminal_resize: () => undefined,
+    terminal_history_add: (a) => {
+      if (prefs.terminalHistory) sentCommands.unshift({ id: ids(), hostId: a.hostId, command: a.command, executedAt: Date.now() });
+    },
+    terminal_history: (a) => {
+      const seen = new Set<string>();
+      return sentCommands.filter((c) => inScope(c, a.scope) && c.command.toLowerCase().includes((a.search as string).toLowerCase()) && !seen.has(c.command) && seen.add(c.command)).slice(0, a.limit);
+    },
+    terminal_history_clear: (a) => void (sentCommands = sentCommands.filter((c) => !inScope(c, a.scope))),
     terminal_ack: (a) => void (terminals.get(a.id)!.acked += a.bytes),
     terminal_close: (a) => void terminals.delete(a.id),
+    // The value is not shown: the simulator has none of the core's quoting.
+    terminal_paste_secret: (a) => commands.terminal_write({ id: a.id, data: "••••••••" }),
+    terminal_send_snippet: (a) => {
+      const call = a.call as SnippetCall;
+      const hidden = Object.fromEntries(Object.keys(call.credentials).map((k) => [k, "'••••••••'"]));
+      return commands.terminal_write({ id: a.id, data: fillSnippet(call.body, { ...call.values, ...hidden }) + (a.submit ? "\r" : "") });
+    },
     snippet_run: async (a) => {
       const send = sender<unknown>(a.channel);
       for (const hostId of a.hostIds as string[]) {
@@ -359,6 +466,7 @@ export function install() {
     file_edit_external: () => undefined,
     file_external_overwrite: () => undefined,
     updates_enabled: () => true,
+    update_prepare: () => false,
     folder_compare: async (a): Promise<FolderChange[]> => {
       await wait(400);
       const s = fs(a.source).get(a.source.path)!.filter((e) => e.kind === "file");
@@ -406,7 +514,7 @@ export function install() {
     transfer_resolve: (a) => (put({ ...transfers.get(a.id)!, state: a.policy === "skip" ? "skipped" : "queued" }), void startTicking()),
     transfer_clear_finished: () => [...transfers.values()].filter((t) => ["done", "skipped", "failed", "cancelled"].includes(t.state)).forEach((t) => transfers.delete(t.id)),
 
-    db_test: async () => (await wait(400), "PostgreSQL 17.2"),
+    db_test: async (a) => (await wait(400), VERSIONS[(a.connection as DbConnection).driver]),
     db_open: async (a) => {
       const c = db.dbConnection.find((d) => d.id === a.connectionId) ?? fail("notFound");
       if (c.hostId) await connect(c.hostId);
@@ -416,14 +524,16 @@ export function install() {
       return id;
     },
     db_close: (a) => void sessions.delete(a.sessionId),
-    db_children: async (a) => (await wait(60), children(a.path)),
+    db_children: async (a) => (await wait(60), childrenOf(driverOf(a), a.path) ?? children(a.path)),
+    db_statement_at: (a) => statementAt(a.driver, a.sql, a.offset),
     db_completion: () => ["customers", "coupons", "stock", "events", "order_items", "payments", "orders", "products"].map((name) => ({ schema: "public", name, columns: ORDERS.map((c) => c.name) })),
     db_ddl: () => "CREATE TABLE public.orders (\n  id bigint PRIMARY KEY,\n  customer varchar(120) NOT NULL,\n  status varchar(20) NOT NULL,\n  total numeric(12, 2) NOT NULL\n);",
     db_inspect: (a) => dangersOf(a.sql),
     db_execute: (a) => {
       const id = ids();
       const send = sender<QueryEvent>(a.channel);
-      const list = (a.sql as string).split(";").map((s) => s.trim()).filter(Boolean);
+      const driver = driverOf(a);
+      const list = statementsOf(driver, a.sql);
       setTimeout(() => {
         for (const [index, sql] of list.entries()) {
           send({ type: "statement", index, sql });
@@ -432,7 +542,12 @@ export function install() {
             send({ type: "failed", index, error: { code: "database", message: 'relation "broken" does not exist', detail: "SQLSTATE 42P01, position 15" } });
             return send({ type: "finished" });
           }
-          if (/^(select|with)\b/i.test(sql)) {
+          const own = resultOf(driver, sql);
+          if (own) {
+            send({ type: "columns", index, columns: own.columns, editable: null });
+            send({ type: "rows", index, rows: own.rows });
+            send({ type: "statementDone", index, rowsAffected: 0, rowsReturned: own.rows.length, elapsedMs: 4 });
+          } else if (/^(select|with)\b/i.test(sql)) {
             send({ type: "columns", index, columns: ORDERS, editable: /\borders\b/i.test(sql) ? { table: { schema: "public", name: "orders" }, keyColumns: ["id"] } : null });
             const q: Query = { send, sql, at: 0, total: totalFor(sql), size: params.has("all") ? 1e9 : a.pageSize, index };
             if (last) {
@@ -508,27 +623,46 @@ export function install() {
     "plugin:window|set_theme": () => undefined,
     "plugin:window|destroy": () => undefined,
     "plugin:app|version": () => "0.1.0",
-    "plugin:updater|check": () => wait(300).then(() => null),
+    "plugin:updater|check": () => wait(300).then(() => (params.has("update") ? { rid: 9001, currentVersion: "0.1.0", version: "0.2.0", body: "Added\n- Terminal: search in the scrollback.\n\nFixed\n- Files: the queue keeps its order after a retry.", rawJson: {} } : null)),
+    "plugin:updater|download": async (a) => {
+      const send = sender(a.onEvent);
+      send({ event: "Started", data: { contentLength: 4 } });
+      for (let i = 0; i < 4; i++) {
+        await wait(100);
+        send({ event: "Progress", data: { chunkLength: 1 } });
+      }
+      return 9002;
+    },
+    "plugin:updater|install": () => undefined,
+    "plugin:process|restart": () => undefined,
+    "plugin:resources|close": () => undefined,
     "plugin:dialog|open": (a) => (a.options.directory ? "C:\\Users\\alex\\Sync" : "C:\\Users\\alex\\file.csv"),
     "plugin:dialog|save": (a) => `C:\\Users\\alex\\${a.options.defaultPath ?? "file"}`,
     "plugin:clipboard-manager|write_text": (a) => void (clipboard = a.text),
-    "plugin:clipboard-manager|read_text": () => clipboard,
+    terminal_clipboard: (): TerminalClip => (clipFiles.length ? { type: "files", paths: clipFiles } : clipboard ? { type: "text", text: clipboard } : { type: "empty" }),
+    terminal_send_files: (a) => wait(300).then(() => (a.paths as string[]).map((p) => `/home/deck/.cache/hostdeck/inbox/1f2e3d4c-${p.split(/[\\/]/).pop()}`)),
     "plugin:opener|open_url": () => undefined,
   };
   let clipboard = "";
+  let clipFiles: string[] = [];
 
   const w = window as unknown as MockWindow;
   w.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
     transformCallback: (cb: (data: unknown) => void) => (callbacks.set(nextCallback, cb), nextCallback++),
     unregisterCallback: (id: number) => callbacks.delete(id),
-    invoke: async (cmd: string, args: Args = {}) => {
+    invoke: async (cmd: string, args: Args = {}, options?: { headers?: Record<string, string> }) => {
       calls.push({ cmd, args });
       const run = commands[cmd];
+      const note = notes.run(cmd, args, options?.headers);
+      if (note) return (await note).value;
       if (!run) return fail("unsupported", `mock: ${cmd}`);
       return run(args);
     },
   };
   w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_: string, id: number) => listeners.delete(id) };
-  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), emit };
+  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), copyFiles: (paths) => void (clipFiles = paths), notes: notes.control, emit: (event, payload) => {
+    if (event === "vault:changed") Object.assign(vault, payload);
+    emit(event, payload);
+  } };
 }

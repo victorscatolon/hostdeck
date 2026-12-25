@@ -9,10 +9,18 @@ use std::time::Duration;
 fn editable(kind: &str) -> Result<EntityKind> {
     use EntityKind as K;
     match EntityKind::parse(kind) {
-        Some(k) if !matches!(k, K::Secret | K::KnownHost | K::SyncConfig | K::Setting) => Ok(k),
+        Some(k)
+            if !k.is_note()
+                && !matches!(k, K::Secret | K::KnownHost | K::SyncConfig | K::Setting) =>
+        {
+            Ok(k)
+        }
         _ => Err(Error::invalid(format!("kind not allowed: {kind}"))),
     }
 }
+
+/// Key of the open tabs in the local state of the database.
+const SESSION: &str = "session";
 
 #[tauri::command]
 pub async fn entity_list(app: App<'_>, kind: String) -> Result<Vec<Value>> {
@@ -75,7 +83,10 @@ pub async fn secret_reveal(app: App<'_>, id: String) -> Result<String> {
 
 #[tauri::command]
 pub async fn secret_copy(app: App<'_>, id: String) -> Result<()> {
-    let value = app.store.secret_get(&id).await?;
+    copy_secret(&app, app.store.secret_get(&id).await?).await
+}
+
+pub async fn copy_secret(app: &App<'_>, value: Secret) -> Result<()> {
     let seconds = app.store.preferences().await?.clear_clipboard_seconds;
     let clipboard = app.clipboard.clone();
     let after = (seconds > 0).then(|| Duration::from_secs(seconds.into()));
@@ -105,4 +116,15 @@ pub async fn keymap_get(app: App<'_>) -> Result<Keymap> {
 #[tauri::command]
 pub async fn keymap_set(app: App<'_>, value: Keymap) -> Result<()> {
     app.store.set_keymap(&value).await
+}
+
+/// Tabs open when the app last ran, in the format of the UI. Stays on this device.
+#[tauri::command]
+pub async fn session_get(app: App<'_>) -> Result<Option<serde_json::Value>> {
+    app.store.state_get(SESSION).await
+}
+
+#[tauri::command]
+pub async fn session_set(app: App<'_>, value: serde_json::Value) -> Result<()> {
+    app.store.state_set(SESSION, &value).await
 }

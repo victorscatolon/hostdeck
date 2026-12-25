@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref, shallowRef } from "vue";
 import { t } from "@/i18n";
 import type { AppError } from "@/ipc/bindings/AppError";
+import type { Credential } from "@/ipc/bindings/Credential";
 import type { Danger } from "@/ipc/bindings/Danger";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import type { FileRef } from "@/ipc/bindings/FileRef";
@@ -10,7 +11,9 @@ import type { Group } from "@/ipc/bindings/Group";
 import type { Host } from "@/ipc/bindings/Host";
 import type { Identity } from "@/ipc/bindings/Identity";
 import type { ImportSource } from "@/ipc/bindings/ImportSource";
+import type { Notebook } from "@/ipc/bindings/Notebook";
 import type { Snippet } from "@/ipc/bindings/Snippet";
+import type { TerminalProfile } from "@/ipc/bindings/TerminalProfile";
 import { toAppError } from "@/lib/errors";
 
 /** Button in the notice, which is dismissed when used. */
@@ -52,8 +55,10 @@ export interface DialogMap {
   host: { value: Host };
   group: { value: Group };
   identity: { value: Identity };
+  credential: { value: Credential };
   database: { value: DbConnection };
   forward: { value: Forward };
+  profile: { value: TerminalProfile };
   snippet: { value: Snippet };
   runSnippet: { snippet: Snippet; hostIds: string[] };
   sshImport: Record<string, never>;
@@ -62,9 +67,20 @@ export interface DialogMap {
   prompt: PromptOptions & { resolve: (value: string | null) => void };
   danger: { dangers: Danger[]; connection: DbConnection; resolve: (typed: string[] | null) => void };
   hostKeyChanged: { host: Host; error: AppError; retry?: () => void };
-  pickDatabase: { file: FileRef };
+  /** A file of a server or this computer, or text that is already here. */
+  pickDatabase: { file?: FileRef; sql?: { name: string; text: string } };
   dumpRestore: { mode: "dump" | "restore"; connection: DbConnection; path?: string };
   workspaces: Record<string, never>;
+  update: Record<string, never>;
+  obsidianImport: Record<string, never>;
+  notesExport: { notebookId: string };
+  /** Chooses one item from a list, with a filter. */
+  notesPick: { title: string; items: { id: string; label: string; detail?: string }[]; resolve: (id: string | null) => void };
+  /** `null` cancels the rename. */
+  noteLinksUpdate: { count: number; resolve: (update: boolean | null) => void };
+  noteHistory: { noteId: string };
+  entityNotes: { kind: "host" | "database"; entity: { id: string; name: string } };
+  notebook: { value: Notebook };
 }
 export type DialogName = keyof DialogMap;
 export interface OpenDialog<K extends DialogName = DialogName> {
@@ -79,8 +95,23 @@ export const useUi = defineStore("ui", () => {
   const toasts = ref<Toast[]>([]);
   const dialogs = shallowRef<OpenDialog[]>([]);
   const paletteOpen = ref(false);
+  /** `notes`: only searches the notes, and offers to create one. */
+  const paletteScope = ref<"all" | "notes">("all");
+  /** Asking again in the same scope closes it. */
+  function togglePalette(scope: "all" | "notes" = "all") {
+    paletteOpen.value = !(paletteOpen.value && paletteScope.value === scope);
+    paletteScope.value = scope;
+  }
   const dockOpen = ref(false);
   const sidebarOpen = ref(localStorage.getItem("ui.sidebar") !== "0");
+
+  /** The side bar shows either hosts and databases or the notes. */
+  const sidebarMode = ref<"hosts" | "notes">(localStorage.getItem("ui.sidebarMode") === "notes" ? "notes" : "hosts");
+  function showSidebar(mode: "hosts" | "notes") {
+    sidebarMode.value = mode;
+    localStorage.setItem("ui.sidebarMode", mode);
+    if (!sidebarOpen.value) toggleSidebar();
+  }
 
   function toggleSidebar() {
     sidebarOpen.value = !sidebarOpen.value;
@@ -125,8 +156,12 @@ export const useUi = defineStore("ui", () => {
     toasts,
     dialogs,
     paletteOpen,
+    paletteScope,
+    togglePalette,
     dockOpen,
     sidebarOpen,
+    sidebarMode,
+    showSidebar,
     toggleSidebar,
     toast,
     ok,

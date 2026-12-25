@@ -19,8 +19,10 @@ const DIALOGS: Record<DialogName, Component> = {
   host: defineAsyncComponent(() => import("@/dialogs/HostDialog.vue")),
   group: defineAsyncComponent(() => import("@/dialogs/GroupDialog.vue")),
   identity: defineAsyncComponent(() => import("@/dialogs/IdentityDialog.vue")),
+  credential: defineAsyncComponent(() => import("@/dialogs/CredentialDialog.vue")),
   database: defineAsyncComponent(() => import("@/dialogs/DatabaseDialog.vue")),
   forward: defineAsyncComponent(() => import("@/dialogs/ForwardDialog.vue")),
+  profile: defineAsyncComponent(() => import("@/dialogs/ProfileDialog.vue")),
   snippet: defineAsyncComponent(() => import("@/dialogs/SnippetDialog.vue")),
   runSnippet: defineAsyncComponent(() => import("@/dialogs/RunSnippetDialog.vue")),
   sshImport: defineAsyncComponent(() => import("@/dialogs/SshImportDialog.vue")),
@@ -29,6 +31,14 @@ const DIALOGS: Record<DialogName, Component> = {
   pickDatabase: defineAsyncComponent(() => import("@/dialogs/PickDatabaseDialog.vue")),
   dumpRestore: defineAsyncComponent(() => import("@/dialogs/DumpRestoreDialog.vue")),
   workspaces: defineAsyncComponent(() => import("@/dialogs/WorkspacesDialog.vue")),
+  update: defineAsyncComponent(() => import("@/dialogs/UpdateDialog.vue")),
+  obsidianImport: defineAsyncComponent(() => import("@/dialogs/notes/ObsidianImportDialog.vue")),
+  notesExport: defineAsyncComponent(() => import("@/dialogs/notes/NotesExportDialog.vue")),
+  notesPick: defineAsyncComponent(() => import("@/dialogs/notes/PickDialog.vue")),
+  noteLinksUpdate: defineAsyncComponent(() => import("@/dialogs/notes/LinksUpdateDialog.vue")),
+  noteHistory: defineAsyncComponent(() => import("@/dialogs/notes/HistoryDialog.vue")),
+  entityNotes: defineAsyncComponent(() => import("@/dialogs/notes/EntityNotesDialog.vue")),
+  notebook: defineAsyncComponent(() => import("@/dialogs/notes/NotebookDialog.vue")),
 };
 </script>
 <template>

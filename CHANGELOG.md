@@ -5,25 +5,49 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-No version has been published yet. This is what the first one will include.
+## [0.1.0] - 2026-12-24
+
+The first published version.
 
 ### Added
 
 - **Hosts:** a deck where each server is saved once and opens terminal, files and databases. Groups, shared identities, saved
-  workspaces and custom keyboard shortcuts.
+  workspaces and custom keyboard shortcuts. Each host shows the logo of its operating system, detected on the first connection.
 - **Terminal:** SSH and local terminals in tabs and panes, drawn with WebGL when available. Authentication by agent, private
-  key, password or keyboard-interactive; jump hosts; snippets that run on several hosts.
+  key, password or keyboard-interactive; jump hosts; snippets that run on several hosts. A side
+  panel with snippets, the commands sent on each host and 31 colour themes. Pasting an image or dropping files gives their paths to the program running in
+  the terminal, such as a coding agent; on a host, the files are sent there first.
+- **Local terminal:** a screen with the shells found on the computer, WSL included, and profiles with folder, startup command and
+  variables. Each command and its output form a block, with exit code and duration, to copy, filter, bookmark or run again; the
+  end of a long command is announced. Tabs show the folder and the git branch. Optional input editor with suggestions,
+  completion and history search. Ctrl+click opens a file named in the output, and typing can go to every terminal of a tab.
+- **Tabs:** reopen the last closed one, keep them on the side and, optionally, find them again when the app opens. A global
+  shortcut can show and hide the window.
+- **Keys:** tokens, API keys, passwords and other secrets, by project and with search. Extra secret fields, expiry dates, one-time
+  codes (TOTP) and a password generator. A key can be pasted into a terminal or fill a variable of a snippet, without going
+  into the command history.
 - **Tunnels:** local, remote and dynamic (SOCKS5).
 - **Files:** two panes over SFTP, FTP and FTPS; a transfer queue with pause, resume, retry and conflict handling; search and
   permissions; editing in the app or in an external program, with a warning when the file changed on the server; folder
   comparison and synchronisation.
-- **Databases:** MySQL/MariaDB, PostgreSQL and SQLite, directly or through an SSH tunnel. SQL editor with completion, history
-  and saved queries; row editing in a transaction; EXPLAIN; export to CSV, JSON and SQL; CSV import; dump and restore.
+- **Databases:** MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, ClickHouse, MongoDB and Redis, directly or through an
+  SSH tunnel. Editor with completion, history and saved queries; row editing in a transaction; EXPLAIN; export to CSV, JSON and
+  SQL; CSV import; dump and restore. Editing, EXPLAIN and dump depend on the database.
+  Databases have their own groups and show the logo of their engine.
+- **Notes:** notebooks of Markdown notes, stored encrypted with everything else. Editor with live preview, source and reading
+  views; `[[links]]`, backlinks, embeds, tags, properties, callouts, tasks, templates, daily notes, version history and a trash.
+  Search with the operators of Obsidian, graph, canvas (JSON Canvas) and bases. Formulas and Mermaid diagrams. Images and other
+  attachments up to 100 MB. Notes can be linked to hosts, and their shell and SQL blocks run on a host or a database.
+- **Notes import and export:** an Obsidian vault comes in with its attachments and settings, and a notebook goes out as a
+  folder of files.
 - **Import:** hosts from `~/.ssh/config`, WinSCP sessions and DBeaver connections, with the passwords the source program does
-  not protect with a master password.
+  not protect with a master password. Keys from `.env` files, Bitwarden and 1Password.
 - **Sync:** optional and end-to-end encrypted, over a local folder, S3, WebDAV, SFTP, Google Drive, Dropbox or OneDrive.
   Encrypted backup to a file.
-- **Interface:** light and dark themes, in English and Brazilian Portuguese.
+- **Interface:** light and dark themes, plus Claude, GitHub Dark, Dracula and Ayu Dark, in English and Brazilian Portuguese.
+  The licenses of the third-party software and fonts are in Preferences, under About.
+- **Updates:** the app tells when there is a new version, and downloads and installs it when you ask. The automatic check can be
+  turned off in Preferences, under About.
 
 ### Security
 
@@ -33,4 +57,5 @@ No version has been published yet. This is what the first one will include.
 - Destructive database commands ask for a typed confirmation, and connections can be read-only.
 - Copied secrets are cleared from the clipboard.
 
-[Unreleased]: https://github.com/victorscatolon/hostdeck/commits/develop
+[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.1.0...develop
+[0.1.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.1.0

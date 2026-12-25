@@ -4,19 +4,19 @@ mod commands;
 mod delegate;
 mod events;
 mod external;
+mod global_shortcut;
+mod local;
+mod pasted;
 mod resolve;
 mod state;
 
 use state::AppState;
 use std::path::PathBuf;
-use std::time::Duration;
 use tauri::{Manager, RunEvent};
-
-/// Maximum time to close connections and write what is pending on exit.
-const SHUTDOWN: Duration = Duration::from_secs(8);
 
 pub fn run() {
     init_log();
+    hostdeck_db::install_crypto();
     let context = tauri::generate_context!();
     let updates = context.config().plugins.0.contains_key("updater");
     let mut builder = tauri::Builder::default()
@@ -33,6 +33,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(global_shortcut::plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init());
     // Without a public key and address (only the release build has them) the plugin does not start.
@@ -55,14 +56,7 @@ pub fn run() {
             if let RunEvent::Exit = event
                 && let Some(state) = app.try_state::<AppState>()
             {
-                tauri::async_runtime::block_on(async {
-                    if tokio::time::timeout(SHUTDOWN, state.shutdown())
-                        .await
-                        .is_err()
-                    {
-                        tracing::warn!("shutdown took too long");
-                    }
-                });
+                tauri::async_runtime::block_on(state.shutdown_in_time());
             }
         }),
         Err(e) => {

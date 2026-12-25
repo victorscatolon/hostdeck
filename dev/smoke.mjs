@@ -20,6 +20,12 @@ const terminal = async (p, host = "web-01") => {
   await p.locator("[data-renderer]").first().waitFor();
   await p.waitForTimeout(500);
 };
+const local = async (p) => {
+  await p.keyboard.press("Control+Shift+T");
+  await until(p, "terminal_open");
+  await p.waitForTimeout(500);
+};
+const shot = async (p, name) => process.env.SHOTS_DIR && p.screenshot({ path: `${process.env.SHOTS_DIR}/${name}.png` });
 const query = async (p, sql) => {
   await card(p, "db-primary", "Database");
   await p.locator(".cm-content").first().click();
@@ -32,7 +38,278 @@ const type = async (p, sql) => {
   await p.keyboard.press("Control+Enter");
 };
 
+// Notes
+const inspector = async (p, tab) => {
+  const details = p.getByRole("complementary", { name: "Note details" });
+  if (!(await details.count())) await p.getByRole("button", { name: "Note details" }).click();
+  await details.getByRole("tab", { name: tab }).click();
+  return details;
+};
+const editor = (p) => p.locator(".cm-content:visible").first();
+const treeItem = (p, name) => p.getByRole("treeitem", { name, exact: true });
+const notebook = async (p) => {
+  await rail(p, "Notes");
+  await treeItem(p, "Welcome").waitFor();
+};
+/** Opens by name with the palette and waits for the text. */
+const openNote = async (p, name) => {
+  await p.keyboard.press("Control+Shift+O");
+  const dialog = p.getByRole("dialog");
+  await dialog.locator("input").first().fill(name);
+  await dialog.getByRole("option", { name }).first().waitFor();
+  await p.keyboard.press("Enter");
+  await dialog.waitFor({ state: "detached" });
+};
+const openText = async (p, name) => {
+  await openNote(p, name);
+  await editor(p).waitFor();
+};
+const noteBody = (p, ref) => p.evaluate((r) => globalThis.__mock.notes.get(r).body, ref);
+const noteHas = (p, ref, text) =>
+  p.waitForFunction(([r, t]) => globalThis.__mock.notes.list().some((n) => (n.id === r || n.name === r) && globalThis.__mock.notes.get(n.id).body.includes(t)), [ref, text], { timeout: 8000 })
+    .catch(async () => assert.fail(`${ref} has no "${text}": ${JSON.stringify((await noteBody(p, ref).catch(() => "no such note")).slice(0, 300))}`));
+const newNote = async (p) => {
+  const before = (await args(p, "note_create")).length;
+  await p.getByRole("button", { name: "New note", exact: true }).first().click();
+  await until(p, "note_create", before + 1);
+  // The name comes first: Enter accepts it and goes to the text.
+  await p.waitForTimeout(300);
+  if (await p.evaluate(() => document.activeElement?.tagName === "INPUT")) await p.keyboard.press("Enter");
+  await editor(p).waitFor();
+  await editor(p).click();
+};
+
 const flows = {
+  async "notes: create, type and save by itself"(p) {
+    await notebook(p);
+    await newNote(p);
+    await p.keyboard.type("Fresh text of the smoke test");
+    const [saved] = await until(p, "note_save");
+    assert.ok(saved.revision);
+    await noteHas(p, saved.id, "Fresh text of the smoke test");
+  },
+  async "notes: [[ completes, and following a missing link creates the note"(p) {
+    await notebook(p);
+    await newNote(p);
+    await p.keyboard.type("See [[Bast");
+    await p.locator(".cm-tooltip-autocomplete li", { hasText: "Bastion" }).first().waitFor();
+    // CodeMirror ignores Enter right after opening the list.
+    await p.waitForTimeout(150);
+    await p.keyboard.press("Enter");
+    const [{ id }] = await until(p, "note_save");
+    await noteHas(p, id, "[[Bastion]]");
+    await p.keyboard.press("Control+End");
+    await p.keyboard.type(" and [[Brand new page]] here");
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(300);
+    const before = (await args(p, "note_create")).length;
+    await editor(p).getByText("Brand new page").click({ modifiers: ["Control"] });
+    const created = (await until(p, "note_create", before + 1)).at(-1);
+    assert.equal(created.name, "Brand new page");
+  },
+  async "notes: renaming updates the links"(p) {
+    await notebook(p);
+    await treeItem(p, "Bastion").click();
+    await editor(p).waitFor();
+    await treeItem(p, "Bastion").click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Rename" }).click();
+    const input = p.getByRole("textbox", { name: "New name of Bastion" });
+    await input.fill("Jump server");
+    await input.press("Enter");
+    await p.getByRole("button", { name: "Update links" }).click();
+    const [rename] = await until(p, "notes_rename");
+    assert.deepEqual([rename.name, rename.updateLinks], ["Jump server", true]);
+    await noteHas(p, "Welcome", "[[Jump server]]");
+    await treeItem(p, "Jump server").waitFor();
+  },
+  async "notes: backlinks and mentions open the other note"(p) {
+    await notebook(p);
+    await openText(p, "Larkspur rollout");
+    const linked = await inspector(p, "Backlinks");
+    await linked.getByText("Ana Lima").first().waitFor();
+    await linked.getByRole("button", { name: "Turn the mention in Fernanda Rocha into a link" }).click();
+    await noteHas(p, "Fernanda Rocha", "[[Larkspur rollout]]");
+    await linked.getByText("2026-11-18").first().waitFor();
+  },
+  async "notes: the live preview hides the marks except on the line of the cursor"(p) {
+    await notebook(p);
+    await newNote(p);
+    await p.keyboard.type("This is **important** text");
+    await p.keyboard.press("Enter");
+    await p.keyboard.type("other line");
+    await p.waitForTimeout(200);
+    const first = () => p.evaluate(() => [...document.querySelectorAll(".cm-line")].find((l) => l.checkVisibility() && l.textContent.includes("important"))?.textContent);
+    assert.equal(await first(), "This is important text");
+    await p.keyboard.press("ArrowUp");
+    await p.waitForTimeout(200);
+    assert.equal(await first(), "This is **important** text");
+  },
+  async "notes: a click on the checkbox changes the task"(p) {
+    await notebook(p);
+    await openText(p, "Restart Nginx");
+    const box = editor(p).getByRole("checkbox", { name: "Mark task" }).first();
+    await box.scrollIntoViewIfNeeded();
+    assert.equal(await box.isChecked(), false);
+    await box.click();
+    await noteHas(p, "Restart Nginx", "- [x] Check the configuration");
+  },
+  async "notes: an edit from another device merges, and one on the same line asks"(p) {
+    await notebook(p);
+    await newNote(p);
+    await p.keyboard.type("first line\nsecond line\nthird line");
+    const { id } = (await until(p, "note_save"))[0];
+    await noteHas(p, id, "third line");
+    const remote = (from, to) => p.evaluate(([i, a, b]) => {
+      const { notes } = globalThis.__mock;
+      notes.remoteEdit(i, notes.get(i).body.replace(a, b));
+    }, [id, from, to]);
+    await p.keyboard.type(" typed here");
+    await remote("first line", "first line from afar");
+    await noteHas(p, id, "typed here");
+    assert.match(await noteBody(p, id), /first line from afar[^]*third line typed here/);
+    await p.keyboard.type(" mine");
+    await remote("third line typed here", "third line theirs");
+    const alert = p.getByRole("alert").filter({ hasText: "also changed on another device" });
+    await alert.waitFor();
+    assert.match(await noteBody(p, id), /theirs/, "nothing may be replaced before the answer");
+    await alert.getByRole("button", { name: "Keep mine" }).click();
+    await noteHas(p, id, "third line typed here mine");
+  },
+  async "notes: locking with text not saved yet does not lose it"(p) {
+    await notebook(p);
+    await openText(p, "Bastion");
+    await editor(p).click();
+    await p.keyboard.press("Control+End");
+    await p.keyboard.type(" typed before locking");
+    await p.evaluate(() => globalThis.__mock.emit("vault:changed", { state: "locked", keychainAvailable: true, keychainEnabled: false }));
+    await p.locator("input[type=password]").waitFor();
+    assert.ok(!(await noteBody(p, "Bastion")).includes("typed before locking"));
+    assert.equal(await p.getByText("The only machine reachable").count(), 0, "the text of the notes leaves the page");
+    await p.locator("input[type=password]").fill("right");
+    await p.keyboard.press("Enter");
+    await noteHas(p, "Bastion", "typed before locking");
+  },
+  async "notes: the search shows the line and opens the note"(p) {
+    await notebook(p);
+    await p.keyboard.press("Control+Shift+P");
+    await p.getByRole("textbox", { name: "Search in the notes" }).fill('tag:runbook "error rate"');
+    await until(p, "notes_search");
+    await p.getByText("1 note", { exact: true }).waitFor();
+    await p.locator("aside").getByText("error rate").first().click();
+    await editor(p).waitFor();
+    await p.getByRole("tab", { name: /Restart Nginx/ }).waitFor();
+  },
+  async "notes: the daily note is created once, from the template"(p) {
+    await notebook(p);
+    await p.keyboard.press("Control+Shift+A");
+    const [created] = await until(p, "note_create");
+    const today = await p.evaluate(() => {
+      const d = new Date();
+      return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+    });
+    assert.equal(created.name, today);
+    await noteHas(p, today, "## Pending");
+    assert.ok((await noteBody(p, today)).includes(`# ${today}`), "the template variables are replaced");
+    await closeTab(p, today);
+    await p.keyboard.press("Control+Shift+A");
+    await p.getByRole("tab", { name: new RegExp(today) }).waitFor();
+    assert.equal((await args(p, "note_create")).length, 1);
+  },
+  async "notes: canvas creates, moves, connects and undoes"(p) {
+    await notebook(p);
+    await p.getByRole("button", { name: "More actions" }).first().click();
+    await p.getByRole("menuitem", { name: "New canvas" }).click();
+    const id = "Untitled canvas";
+    const board = p.getByRole("application", { name: /^Canvas/ });
+    await board.waitFor();
+    if (await p.evaluate(() => document.activeElement?.tagName === "INPUT")) await p.keyboard.press("Enter");
+    const doc = async () => JSON.parse(await noteBody(p, id));
+    const settled = (test) => p.waitForFunction(([i, t]) => new Function("d", `return ${t}`)(JSON.parse(globalThis.__mock.notes.get(i).body)), [id, test], { timeout: 8000 }).catch(async () => assert.fail(`${test}: ${await noteBody(p, id)}`));
+    const area = await board.boundingBox();
+    await p.mouse.dblclick(area.x + 200, area.y + 200);
+    // The focus a tab asks for on opening may arrive when the card is already being edited.
+    await p.evaluate(() => {
+      const tabs = document.querySelector("#app").__vue_app__.config.globalProperties.$pinia._s.get("tabs");
+      tabs.focusLeaf(tabs.activeLeaf.id, true);
+      return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    });
+    await p.keyboard.type("First card");
+    await p.keyboard.press("Escape");
+    await p.mouse.dblclick(area.x + 600, area.y + 420);
+    await p.keyboard.type("Second card");
+    await p.keyboard.press("Escape");
+    await settled("d.nodes.map((n) => n.text).join() === 'First card,Second card'");
+    const start = (await doc()).nodes[0];
+    const card = await p.locator(`[data-node="${start.id}"]`).first().boundingBox();
+    await p.mouse.move(card.x + 60, card.y + card.height - 12);
+    await p.mouse.down();
+    await p.mouse.move(card.x + 60, card.y + card.height + 60, { steps: 6 });
+    await p.mouse.up();
+    await settled(`d.nodes.find((n) => n.id === "${start.id}").y > ${start.y}`);
+    await board.press("Control+a");
+    await p.getByRole("button", { name: "Connect the two cards" }).click();
+    await settled("d.edges.length === 1");
+    await p.getByRole("button", { name: "Undo", exact: true }).click();
+    await settled("d.edges.length === 0");
+    await p.getByRole("button", { name: "Undo", exact: true }).click();
+    await settled(`d.nodes.find((n) => n.id === "${start.id}").y === ${start.y}`);
+  },
+  async "notes: the graph opens a note, also from its list"(p) {
+    await notebook(p);
+    await p.keyboard.press("Control+Alt+G");
+    await until(p, "notes_graph");
+    await p.getByRole("button", { name: "Show as a list" }).click();
+    await p.getByLabel("Search in the list").fill("Bastion");
+    await p.getByRole("option", { name: /^Bastion/ }).click();
+    await editor(p).waitFor();
+    await p.getByText("The only machine reachable").first().waitFor();
+  },
+  async "notes: a base shows a table and changes view"(p) {
+    await notebook(p);
+    await treeItem(p, "Runbooks").last().click();
+    const [first] = await until(p, "notes_base_query");
+    assert.match(first.source, /hasTag/);
+    await p.getByRole("columnheader", { name: /Hours/ }).first().waitFor();
+    await p.getByText("Restore a backup").first().waitFor();
+    assert.equal(await p.getByText("Larkspur rollout").count(), 0, "only the runbooks");
+  },
+  async "notes: import from Obsidian compares, cancels and imports"(p) {
+    const dialog = p.getByRole("dialog");
+    await notebook(p);
+    await p.getByRole("button", { name: "Notebook: Infrastructure" }).click();
+    await p.getByRole("menuitem", { name: "Import from Obsidian" }).click();
+    await dialog.getByLabel("Vault", { exact: true }).click();
+    await p.getByRole("option", { name: /Work vault/ }).click();
+    await dialog.getByText(/^Found: /).waitFor();
+    const run = dialog.getByRole("button", { name: "Import", exact: true });
+    await run.click();
+    await until(p, "obsidian_import");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await until(p, "op_cancel");
+    await run.click();
+    await dialog.getByText(/^Imported: /).waitFor();
+    assert.deepEqual((await args(p, "obsidian_import")).at(-1).options.notebookId, null);
+    await dialog.getByRole("button", { name: "Open notebook" }).click();
+    await treeItem(p, "Networks").waitFor();
+  },
+  async "notes: a pasted image becomes an attachment"(p) {
+    await notebook(p);
+    await newNote(p);
+    const id = await p.evaluate(() => globalThis.__mock.notes.list().at(-1).id);
+    await p.evaluate(async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 8;
+      const blob = await new Promise((done) => canvas.toBlob(done));
+      const data = new DataTransfer();
+      data.items.add(new File([blob], "image.png", { type: "image/png" }));
+      [...document.querySelectorAll(".cm-content")].find((e) => e.checkVisibility()).dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await until(p, "note_file_add");
+    await noteHas(p, id, "![[");
+    const files = await p.evaluate(() => globalThis.__mock.notes.files());
+    assert.equal(files.at(-1).mime, "image/png");
+    await p.locator(".cm-content:visible img:not(.cm-widgetBuffer)").first().waitFor();
+  },
   async "import: chooses among WinSCP sessions and DBeaver databases"(p) {
     const dialog = p.getByRole("dialog");
     const start = async (name) => {
@@ -64,6 +341,30 @@ const flows = {
     await closeTab(p, "web-01");
     await until(p, "terminal_close");
   },
+  async "terminal: the side panel records, inserts and runs commands"(p) {
+    await terminal(p);
+    await p.keyboard.type("ls\r");
+    await until(p, "terminal_history_add");
+    assert.equal((await args(p, "terminal_history_add"))[0].command, "ls");
+    await p.keyboard.press("Control+Shift+Y");
+    await p.getByRole("button", { name: "Run ls", exact: true }).click();
+    await until(p, "terminal_history_add", 2);
+    await p.getByRole("tab", { name: "Themes" }).click();
+    await p.getByRole("radio", { name: "Nord" }).click();
+    await until(p, "preferences_set");
+  },
+  async "databases: a group and a database inside it"(p) {
+    const dialog = p.getByRole("dialog");
+    await p.locator("aside").getByText("Databases", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "New group" }).click();
+    await dialog.locator("input").first().fill("Reports");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await until(p, "entity_save");
+    assert.equal((await args(p, "entity_save"))[0].value.scope, "database");
+    await p.locator("aside").getByText("Reports", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "New database in this group" }).click();
+    await dialog.waitFor();
+  },
   async "terminal: pasting several lines asks for confirmation"(p) {
     await terminal(p);
     await p.evaluate(() => {
@@ -75,6 +376,212 @@ const flows = {
     await p.getByRole("dialog").getByRole("button", { name: "Paste" }).click();
     const writes = await until(p, "terminal_write", before + 1);
     assert.match(writes.map((w) => w.data).join(""), /echo a[\r\n]+echo b/);
+  },
+  async "terminal: Ctrl+V pastes an image as the path of a file"(p) {
+    await p.keyboard.press("Control+Shift+T");
+    await until(p, "terminal_open");
+    await p.waitForTimeout(400);
+    await p.evaluate(() => globalThis.__mock.copyFiles(["C:\\Users\\Ana Maria\\image-1.png"]));
+    await p.keyboard.press("Control+V");
+    const [write] = await until(p, "terminal_write");
+    assert.equal(write.data, '"C:\\Users\\Ana Maria\\image-1.png"');
+    assert.equal((await args(p, "terminal_send_files")).length, 0);
+  },
+  async "terminal: on a host the image is sent first"(p) {
+    await terminal(p);
+    await p.evaluate(() => globalThis.__mock.copyFiles(["C:\\tmp\\shot one.png"]));
+    await p.keyboard.press("Control+V");
+    const [write] = await until(p, "terminal_write");
+    assert.equal((await args(p, "terminal_send_files"))[0].hostId, "h-web1");
+    assert.equal(write.data, "'/home/deck/.cache/hostdeck/inbox/1f2e3d4c-shot one.png'");
+  },
+  async "terminal: a program with bracketed paste takes several lines and Shift+Enter"(p) {
+    await terminal(p);
+    await p.keyboard.press("Shift+Enter");
+    assert.equal((await until(p, "terminal_write")).at(-1).data, "\r");
+    await p.keyboard.type("agent\r");
+    await p.waitForTimeout(300);
+    const before = (await args(p, "terminal_write")).length;
+    await p.keyboard.press("Shift+Enter");
+    assert.equal((await until(p, "terminal_write", before + 1)).slice(before).map((w) => w.data).join(""), "\n");
+    await p.evaluate(() => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "one\ntwo\n");
+      document.querySelector(".xterm-helper-textarea").dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    const pasted = (await until(p, "terminal_write", before + 2)).at(-1).data;
+    assert.equal(pasted, "\x1b[200~one\rtwo\r\x1b[201~");
+    assert.equal(await p.getByRole("dialog").count(), 0);
+  },
+  async "terminal: files dropped from the system arrive as paths"(p) {
+    await p.keyboard.press("Control+Shift+T");
+    await until(p, "terminal_open");
+    await p.waitForTimeout(400);
+    const box = await p.locator("[data-renderer]").first().boundingBox();
+    await p.evaluate(([x, y]) => {
+      const position = { x: x * devicePixelRatio, y: y * devicePixelRatio };
+      globalThis.__mock.emit("tauri://drag-over", { position });
+    }, [box.x + 80, box.y + 80]);
+    await p.locator("[data-test=terminal-drop]").waitFor();
+    await p.evaluate(([x, y]) => {
+      const position = { x: x * devicePixelRatio, y: y * devicePixelRatio };
+      globalThis.__mock.emit("tauri://drag-drop", { paths: ["C:\\tmp\\a.png", "C:\\tmp\\b c.png"], position });
+    }, [box.x + 80, box.y + 80]);
+    const [write] = await until(p, "terminal_write");
+    assert.equal(write.data, 'C:\\tmp\\a.png "C:\\tmp\\b c.png"');
+    assert.equal(await p.locator("[data-test=terminal-drop]").count(), 0);
+  },
+  async "terminals: a profile is created, becomes the default and opens"(p) {
+    const dialog = p.getByRole("dialog");
+    await rail(p, "Terminal");
+    await p.getByText("Git Bash", { exact: true }).waitFor();
+    await p.getByRole("button", { name: "New profile" }).click();
+    await dialog.locator("input").first().fill("Work");
+    await dialog.getByRole("button", { name: "Add variable" }).click();
+    await dialog.getByRole("textbox", { name: "Name", exact: true }).last().fill("1BAD");
+    assert.ok(await dialog.getByRole("button", { name: "Save" }).isDisabled(), "a name no shell accepts");
+    await dialog.getByRole("textbox", { name: "Name", exact: true }).last().fill("APP_ENV");
+    await dialog.getByRole("textbox", { name: "Value", exact: true }).fill("dev");
+    await shot(p, "term-profile");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.waitFor({ state: "detached" });
+    const saved = (await args(p, "preferences_set")).at(-1).value.terminalProfiles[0];
+    assert.deepEqual([saved.name, saved.env], ["Work", { APP_ENV: "dev" }]);
+    await p.locator("li", { hasText: "Work" }).getByRole("button", { name: "Use as default" }).click();
+    await until(p, "preferences_set", 2);
+    await shot(p, "term-profiles");
+    await p.keyboard.press("Control+Shift+T");
+    const [open] = await until(p, "terminal_open");
+    assert.ok([null, saved.id].includes(open.source.profile), "the default is resolved in the core");
+    await rail(p, "Terminal");
+    await p.getByRole("button", { name: /Git Bash/ }).click();
+    assert.equal((await until(p, "terminal_open", 2))[1].source.profile, "gitbash");
+  },
+  async "terminals: blocks are selected, copied, filtered and bookmarked"(p) {
+    await local(p);
+    await p.keyboard.type("ls\r");
+    await until(p, "terminal_history_add");
+    // What is typed before the prompt comes back is not recorded.
+    await p.waitForTimeout(300);
+    await p.keyboard.type("fail\r");
+    await until(p, "terminal_history_add", 2);
+    await p.waitForTimeout(400);
+    await p.keyboard.press("Alt+ArrowUp");
+    const bar = p.getByRole("toolbar", { name: "Command actions" });
+    await bar.waitFor();
+    assert.match(await bar.innerText(), /exit 1/i);
+    await shot(p, "term-blocks");
+    await p.keyboard.press("Control+Shift+G");
+    assert.match((await until(p, "plugin:clipboard-manager|write_text")).at(-1).text, /^error: 2 tests failed\n {2}src/);
+    await p.keyboard.press("Control+Alt+B");
+    await bar.getByRole("button", { name: "Remove bookmark" }).waitFor();
+    await bar.getByRole("button", { name: "Filter output" }).click();
+    await p.keyboard.type("blocks.ts");
+    await p.getByText("1 of 2").waitFor();
+    await shot(p, "term-filter");
+    await p.keyboard.press("Escape");
+    await bar.getByRole("button", { name: "Run again" }).click();
+    assert.deepEqual((await until(p, "terminal_history_add", 3)).map((h) => h.command), ["ls", "fail", "fail"]);
+  },
+  async "terminals: the command stays in view above a long output"(p) {
+    await local(p);
+    await p.keyboard.type("flood\r");
+    await p.waitForTimeout(700);
+    await p.locator("[data-renderer] .xterm").hover();
+    await p.mouse.wheel(0, -600);
+    const sticky = p.locator("[data-test=sticky-command]");
+    await sticky.waitFor();
+    assert.match(await sticky.innerText(), /flood/);
+    await shot(p, "term-sticky");
+    await sticky.click();
+    await sticky.waitFor({ state: "detached" });
+  },
+  async "terminals: a file in the output opens in the editor"(p) {
+    await local(p);
+    await p.keyboard.type("fail\r");
+    await p.waitForTimeout(400);
+    // Third row: "  src/lib/blocks.ts:42:7".
+    const box = await p.locator(".xterm-screen").boundingBox();
+    const { rows } = (await args(p, "terminal_open"))[0].size;
+    const y = box.y + (box.height / rows) * 2.5;
+    await p.keyboard.down("Control");
+    await p.mouse.move(box.x + 60, y);
+    await p.waitForTimeout(300);
+    await p.mouse.move(box.x + 64, y);
+    await p.waitForTimeout(100);
+    await p.mouse.click(box.x + 64, y);
+    await p.keyboard.up("Control");
+    assert.equal((await until(p, "terminal_file"))[0].path, "src/lib/blocks.ts");
+    await p.locator(".cm-content").waitFor();
+  },
+  async "terminals: the input editor completes, suggests, searches and sends"(p) {
+    await local(p);
+    await p.keyboard.type("git status\r");
+    await p.waitForTimeout(300);
+    await p.keyboard.press("Control+Shift+K");
+    const input = p.locator("[data-test=terminal-input] .cm-content");
+    await input.waitFor();
+    await input.click();
+    const text = () => input.evaluate((el) => [...el.querySelectorAll(".cm-line")].map((l) => [...l.childNodes].filter((n) => !/cm-(ghost|placeholder|widgetBuffer)/.test(n.className ?? "")).map((n) => n.textContent).join("")).join("\n"));
+    await p.keyboard.type("git st");
+    await p.locator(".cm-ghost", { hasText: "atus" }).waitFor();
+    await shot(p, "term-input");
+    await p.keyboard.press("ArrowRight");
+    assert.equal(await text(), "git status");
+    await p.keyboard.press("Control+C");
+    await p.keyboard.type("cd my");
+    await p.keyboard.press("Tab");
+    await p.waitForTimeout(300);
+    assert.equal(await text(), "cd 'my notes\\'");
+    await p.keyboard.press("Control+C");
+    await p.keyboard.type("git checkout ");
+    await p.keyboard.press("Tab");
+    await p.locator(".cm-tooltip-autocomplete").waitFor();
+    await shot(p, "term-complete");
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Control+C");
+    await p.keyboard.press("Control+R");
+    await p.keyboard.type("stat");
+    await shot(p, "term-search");
+    await p.keyboard.press("Enter");
+    assert.equal(await text(), "git status");
+    const before = (await args(p, "terminal_write")).length;
+    await p.keyboard.press("Enter");
+    const sent = (await until(p, "terminal_write", before + 1)).slice(before).map((w) => w.data).join("");
+    await p.waitForTimeout(200);
+    assert.match(sent, /^git status/);
+    assert.equal(await text(), "");
+    // A program that keeps running takes the keys and the space back.
+    await p.keyboard.type("sleep 3");
+    await p.keyboard.press("Enter");
+    await input.waitFor({ state: "detached" });
+    await input.waitFor();
+  },
+  async "terminals: typing goes to every terminal of the tab"(p) {
+    await local(p);
+    await p.keyboard.press("Control+Shift+D");
+    await until(p, "terminal_open", 2);
+    await p.waitForTimeout(500);
+    await p.keyboard.press("Control+Shift+U");
+    await p.keyboard.type("x");
+    await p.waitForTimeout(200);
+    const writes = (await args(p, "terminal_write")).filter((w) => w.data === "x");
+    assert.equal(new Set(writes.map((w) => w.id)).size, 2);
+    assert.equal(writes.length, 2, "and does not echo back");
+    await shot(p, "term-sync");
+  },
+  async "terminals: a closed tab comes back, and tabs can go to the side"(p) {
+    await local(p);
+    await closeTab(p, "hostdeck");
+    await until(p, "terminal_close");
+    await p.keyboard.press("Control+Shift+Z");
+    const again = (await until(p, "terminal_open", 2))[1];
+    assert.equal(again.source.cwd, "C:\\Users\\alex\\hostdeck");
+    await p.keyboard.press("Control+Comma");
+    await p.getByRole("switch", { name: "Tabs on the side" }).click();
+    await p.waitForTimeout(400);
+    await shot(p, "term-vertical");
+    assert.equal((await args(p, "preferences_set")).at(-1).value.verticalTabs, true);
   },
   async "terminal: WebGL releases the hidden tab's context and recovers it"(p) {
     await terminal(p);
@@ -124,6 +631,35 @@ const flows = {
     await query(p, "select id,total from orders where total>10 order by id");
     await p.getByRole("button", { name: /format/i }).click();
     await p.waitForFunction(() => document.querySelectorAll(".cm-line").length > 5);
+  },
+  async "database: Redis key read with the command of its type"(p) {
+    await p.locator("aside").getByText("cache", { exact: true }).dblclick();
+    for (const name of ["db3", /^keys/i]) {
+      await p.getByRole("treeitem", { name }).last().click();
+      await p.keyboard.press("ArrowRight");
+      await p.waitForTimeout(200);
+    }
+    await p.getByRole("treeitem", { name: /cart:1042/ }).last().dblclick();
+    const [executed] = await until(p, "db_execute");
+    assert.equal(executed.sql, 'SELECT 3\nHGETALL "cart:1042"');
+    await p.locator("canvas").first().waitFor();
+    assert.equal(await p.getByRole("button", { name: /format/i }).count(), 0, "Redis commands are not SQL");
+    // Only the line under the cursor.
+    await p.locator(".cm-content").last().click();
+    await p.keyboard.press("Control+End");
+    await p.keyboard.press("Control+Enter");
+    const all = await until(p, "db_execute", 2);
+    assert.equal(all[1].sql, 'HGETALL "cart:1042"');
+  },
+  async "database: the MongoDB address gives its password to the vault"(p) {
+    await p.locator("aside").getByText("catalog", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: /^edit/i }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByLabel("Address").fill("mongodb://ana:s3cret@mongo.example.com/shop");
+    await dialog.getByLabel("Address").blur();
+    await dialog.locator("button[type=submit]").click();
+    const saved = JSON.stringify(await until(p, "entity_save"));
+    assert.ok(saved.includes("mongodb://mongo.example.com/shop") && !saved.includes("s3cret@"), saved);
   },
   async "database: DROP in production requires typing the name"(p) {
     await query(p, "DROP TABLE orders;");
@@ -233,6 +769,22 @@ const flows = {
     await p.getByRole("dialog").locator(".btn-danger").click();
     await until(p, "plugin:window|destroy");
   },
+  async "update: downloads, asks before interrupting connections and restarts"(p) {
+    await p.goto(`${BASE}?update`);
+    await p.getByRole("button", { name: "Update 0.2.0" }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByText("search in the scrollback").waitFor();
+    await dialog.getByRole("button", { name: "Download" }).click();
+    const install = dialog.getByRole("button", { name: "Install and restart" });
+    await install.click();
+    const question = p.getByRole("dialog", { name: "Restart to update?" });
+    await question.getByRole("button", { name: "Cancel" }).click();
+    assert.equal((await args(p, "plugin:updater|install")).length, 0);
+    await install.click();
+    await question.getByRole("button", { name: "Install and restart" }).click();
+    await until(p, "plugin:updater|install");
+    await until(p, "plugin:process|restart");
+  },
   async "snippet: only runs after the host list is confirmed"(p) {
     await rail(p, "Snippets");
     await p.getByRole("button", { name: "Run" }).first().click();
@@ -247,7 +799,138 @@ const flows = {
     await dialog.getByRole("checkbox").click();
     await go.click();
     const [run] = await until(p, "snippet_run");
-    assert.deepEqual([run.command, run.hostIds.toSorted()], ["df -h /", ["h-web1", "h-web2"]]);
+    assert.deepEqual([run.call.body, run.call.values, run.hostIds.toSorted()], ["df -h {{path:/}}", { path: "/" }, ["h-web1", "h-web2"]]);
+  },
+  async "keys: search, reveal, codes and a value that did not sync"(p) {
+    const shot = async (name) => process.env.SHOTS_DIR && (await p.screenshot({ path: `${process.env.SHOTS_DIR}/keys-${name}.png` }));
+    const row = (name) => p.getByRole("listitem", { name, exact: true });
+    await rail(p, "Keys");
+    await row("Payment gateway").getByRole("button", { name: "Copy the value of Payment gateway" }).click();
+    assert.deepEqual(await until(p, "secret_copy"), [{ id: "s-k-pay" }]);
+    assert.equal((await args(p, "secret_reveal")).length + (await args(p, "credential_totp")).length, 0, "nothing is read without a request");
+    await row("Payment gateway").getByRole("button", { name: "Show Webhook secret" }).click();
+    await p.locator("[data-test=revealed]").getByText("example-secret").waitFor();
+    await row("Payment gateway").getByRole("button", { name: "Show the one-time code of Payment gateway" }).click();
+    await p.locator("[data-test=totp]").waitFor();
+    await shot("revealed");
+    // Another tab hides the pane: both have to be gone on the way back.
+    await rail(p, "Deck");
+    await rail(p, "Keys");
+    assert.equal(await p.locator("[data-test=revealed], [data-test=totp]").count(), 0);
+    await row("Mail sender").getByRole("button", { name: "Show Mail sender" }).click();
+    await p.locator("[data-test=revealed]").waitFor();
+    const vault = (state) => p.evaluate((s) => globalThis.__mock.emit("vault:changed", { state: s, keychainAvailable: true, keychainEnabled: false }), state);
+    await vault("locked");
+    await p.locator("[data-test=revealed]").waitFor({ state: "detached" });
+    await vault("unlocked");
+    await row("Mail sender").waitFor();
+    assert.equal(await p.locator("[data-test=revealed]").count(), 0, "unlocking does not bring the value back");
+    await row("Backup encryption key").getByRole("button", { name: "Show Backup encryption key" }).click();
+    await p.getByRole("alert").getByText("This value isn't on this device").waitFor();
+    await p.getByRole("alert").getByRole("button", { name: "Dismiss notice" }).click();
+
+    await p.getByRole("navigation", { name: "Projects" }).getByRole("button", { name: /^Infrastructure/ }).click();
+    await p.getByLabel("Search keys").fill("webhook");
+    await p.getByRole("button", { name: "Show 1 from other projects" }).click();
+    await row("Payment gateway").waitFor();
+  },
+  async "keys: saves the values in the vault and leaves no orphans"(p) {
+    const dialog = p.getByRole("dialog");
+    await rail(p, "Keys");
+    await p.getByRole("button", { name: "New key", exact: true }).click();
+    await dialog.getByLabel("Name").first().fill("Registry");
+    await dialog.getByRole("button", { name: "Generate password" }).click();
+    const generated = await dialog.locator("[data-test=generated]").filter({ hasText: /\S{24}/ }).textContent();
+    await dialog.getByRole("button", { name: "Use this password" }).click();
+    await dialog.getByRole("button", { name: "Add secret" }).click();
+    await dialog.getByRole("group", { name: "Secret 1" }).getByLabel("Name").fill("Codes");
+    await dialog.getByRole("group", { name: "Codes" }).getByLabel("Value").fill("one\ntwo");
+    await dialog.getByLabel("One-time code key").fill("not a key!");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.getByText("This isn't a valid key").waitFor();
+    assert.equal((await args(p, "secret_set")).length, 0, "nothing is written before the key is accepted");
+    await dialog.getByLabel("One-time code key").fill("JBSWY3DPEHPK3PXP");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    const [{ value: saved }] = await until(p, "entity_save");
+    assert.deepEqual((await args(p, "secret_set")).map((a) => a.value), [generated, "JBSWY3DPEHPK3PXP", "one\ntwo"]);
+    assert.ok(saved.secretId && saved.totpSecretId && saved.fields[0].secretId);
+    assert.ok(![generated, "JBSWY", "two"].some((s) => JSON.stringify(saved).includes(s)));
+    await dialog.waitFor({ state: "detached" });
+
+    await p.getByRole("button", { name: "Edit Registry" }).click();
+    await dialog.getByRole("button", { name: "Remove Codes" }).click();
+    assert.equal((await args(p, "secret_delete")).length, 0);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    assert.deepEqual(await until(p, "secret_delete"), [{ id: saved.fields[0].secretId }]);
+  },
+  async "keys: the palette copies with Enter and edits with Ctrl+Enter"(p) {
+    const find = async (text) => {
+      await p.keyboard.press("Control+K");
+      await p.keyboard.type(text);
+    };
+    await find("github deploy");
+    await p.getByRole("dialog").getByText("Copy value").waitFor();
+    await p.keyboard.press("Enter");
+    assert.deepEqual(await until(p, "secret_copy"), [{ id: "s-k-git" }]);
+    await find("github deploy");
+    await p.keyboard.press("Control+Enter");
+    assert.equal(await p.getByRole("dialog", { name: "Edit key" }).getByLabel("Name").first().inputValue(), "GitHub deploy token");
+  },
+  async "keys: pasted in a terminal without entering the history"(p) {
+    await terminal(p);
+    await p.keyboard.press("Control+Shift+S");
+    await p.getByRole("tab", { name: "Keys" }).click();
+    await p.getByRole("textbox", { name: "Search keys" }).fill("github");
+    if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/keys-terminal.png` });
+    await p.getByRole("button", { name: "Paste GitHub deploy token" }).click();
+    const [paste] = await until(p, "terminal_paste_secret");
+    assert.equal(paste.secretId, "s-k-git");
+    await p.waitForTimeout(200);
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(300);
+    await p.keyboard.type("ls\r");
+    const kept = await until(p, "terminal_history_add");
+    assert.deepEqual(kept.map((c) => c.command), ["ls"]);
+    assert.equal((await args(p, "secret_reveal")).length, 0, "the value does not go through the interface");
+  },
+  async "keys: imports a protected export after asking for its password"(p) {
+    const dialog = p.getByRole("dialog");
+    await rail(p, "Keys");
+    await p.getByRole("button", { name: "Import", exact: true }).click();
+    await p.getByRole("menuitem", { name: "Import from Bitwarden" }).click();
+    await dialog.getByRole("button", { name: "Choose file" }).click();
+    await dialog.locator("input[type=password]").fill("nope");
+    await p.keyboard.press("Enter");
+    await dialog.locator("input[type=password][aria-invalid=true]").waitFor();
+    await dialog.locator("input[type=password]").fill("demo");
+    await p.keyboard.press("Enter");
+    assert.ok(await dialog.getByRole("checkbox", { name: "Contract" }).isDisabled(), "a document cannot be chosen");
+    if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/import-bitwarden.png` });
+    await dialog.getByRole("button", { name: "Import 2 items" }).click();
+    assert.deepEqual((await until(p, "import_run"))[0].ids, ["c1", "c2"]);
+    await p.getByRole("listitem", { name: "imported-c1" }).waitFor();
+  },
+  async "keys: fill a variable of a snippet"(p) {
+    const dialog = p.getByRole("dialog");
+    await rail(p, "Snippets");
+    await p.getByRole("button", { name: "New snippet" }).click();
+    await dialog.getByRole("textbox", { name: "Name" }).fill("Call the API");
+    await dialog.getByRole("textbox", { name: "Command" }).fill("curl -H 'Authorization: {{KEY}}' {{url:localhost}}");
+    await dialog.getByRole("combobox", { name: "Value of KEY" }).click();
+    await p.getByRole("option", { name: "Payment gateway: Webhook secret" }).click();
+    if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/keys-snippet.png` });
+    await dialog.getByRole("button", { name: "Save" }).click();
+    const ref = { KEY: { credentialId: "k-pay", fieldId: "f-hook" } };
+    assert.deepEqual((await until(p, "entity_save"))[0].value.credentials, ref);
+    await p.getByRole("listitem").filter({ hasText: "Call the API" }).getByRole("button", { name: "Run" }).click();
+    await dialog.getByText("web-01", { exact: true }).click();
+    await dialog.locator("footer .btn-primary").click();
+    await dialog.getByText("‹Payment gateway: Webhook secret›").waitFor();
+    if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/keys-snippet-run.png` });
+    await dialog.getByRole("checkbox").click();
+    await dialog.locator("footer .btn-primary").click();
+    const [{ call }] = await until(p, "snippet_run");
+    assert.deepEqual([call.values, call.credentials], [{ url: "localhost" }, ref]);
   },
   async "2FA: answers the server's request"(p) {
     await p.evaluate(() => globalThis.__mock.emit("ssh:auth-prompt", { requestId: "r9", prompt: { hostLabel: "bastion", name: "", instructions: "", prompts: [{ label: "Code:", echo: true }] } }));
@@ -293,6 +976,19 @@ const flows = {
     if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/ftp-certificate.png` });
     await dialog.getByRole("button", { name: "Trust and connect" }).click();
     assert.equal((await until(p, "ssh_answer_host_key"))[0].accept, true);
+  },
+  async "palette: the shortcut that closes it does not reach the page"(p) {
+    await p.evaluate(() => addEventListener("keydown", (e) => e.key === "k" && ((globalThis.__leaked ??= []).push(e.defaultPrevented))));
+    await p.keyboard.press("Control+K");
+    await p.getByRole("dialog").waitFor();
+    await p.keyboard.press("Control+K");
+    await p.getByRole("dialog").waitFor({ state: "detached" });
+    assert.equal(await p.evaluate(() => globalThis.__leaked), undefined);
+  },
+  async "terminals: Alt+arrow without blocks belongs to the program"(p) {
+    await terminal(p);
+    await p.keyboard.press("Alt+ArrowUp");
+    assert.equal((await until(p, "terminal_write"))[0].data, "\x1b[1;3A");
   },
   async "palette: opens the terminal from the keyboard"(p) {
     await p.keyboard.press("Control+K");

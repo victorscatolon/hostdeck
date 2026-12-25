@@ -86,7 +86,7 @@ with `pnpm dev:mock` running in another terminal (it uses Chrome).
 - One subject per pull request, with tests for what changed.
 - Add what users will notice to `Unreleased` in [CHANGELOG.md](CHANGELOG.md).
 - UI text goes in both languages, English and Brazilian Portuguese.
-- Say why a new dependency is needed.
+- Say why a new dependency is needed. Its licence must be compatible with MIT, and `pnpm notices` must find its text.
 - For a UI change, include a screenshot with sample data (`pnpm dev:mock`).
 
 ## Releases
@@ -95,7 +95,7 @@ For the maintainer; signing and the updater are in [docs/release.md](docs/releas
 
 1. Create `release/x.y.z` from `develop`. Set the version in `package.json` and `Cargo.toml`, update `Cargo.lock`, and move
    `Unreleased` in the changelog to the new version.
-2. Merge into `main` with a merge commit, and tag it `vX.Y.Z`. The tag builds the installers into a draft release.
+2. Merge into `main` with a merge commit. That publishes the version: CI, installers, tag and GitHub release.
 3. Merge the release back into `develop`.
 
 A hotfix does the same from `main`, on `hotfix/x.y.z`.

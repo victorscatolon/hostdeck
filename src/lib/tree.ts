@@ -1,4 +1,5 @@
 import type { Group } from "@/ipc/bindings/Group";
+import type { GroupScope } from "@/ipc/bindings/GroupScope";
 
 export interface GroupNode<T> {
   group: Group;
@@ -48,6 +49,9 @@ export function buildForest<T extends { groupId: string | null }>(groups: Group[
     });
   return { roots: walk(null, 0, []), loose };
 }
+
+/** Hosts, databases and credentials have separate trees. */
+export const scopedGroups = (groups: Group[], scope: GroupScope) => groups.filter((g) => g.scope === scope);
 
 /** Removes branches without items (used during the search). */
 export const prune = <T>(nodes: GroupNode<T>[]): GroupNode<T>[] =>
