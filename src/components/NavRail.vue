@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { KeyRound, KeySquare, LayoutGrid, Network, NotebookText, PanelLeft, RefreshCw, ScrollText, Search, Settings, SquareTerminal } from "@lucide/vue";
+import { Braces, KeyRound, KeySquare, LayoutGrid, Network, NotebookText, PanelLeft, RefreshCw, ScrollText, Search, Settings, SquareTerminal } from "@lucide/vue";
 import { computed } from "vue";
 import { displayCombo } from "@/lib/combo";
 import { leaves, type SingletonKind } from "@/lib/layout";
@@ -13,6 +13,7 @@ const keymap = useKeymap();
 const top: { kind: SingletonKind; icon: typeof Network }[] = [
   { kind: "deck", icon: LayoutGrid },
   { kind: "terminals", icon: SquareTerminal },
+  { kind: "apis", icon: Braces },
   { kind: "tunnels", icon: Network },
   { kind: "snippets", icon: ScrollText },
   { kind: "credentials", icon: KeySquare },

@@ -113,6 +113,7 @@ export const defaultPreferences = (): Preferences => ({
   terminalBlocks: true,
   terminalInput: false,
   terminalNotifySeconds: 30,
+  apiHistory: true,
   restoreSession: false,
   verticalTabs: false,
   globalShortcut: "",

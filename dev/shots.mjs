@@ -61,6 +61,23 @@ const openNode = async (p, ...names) => {
   }
 };
 
+/** Opens a request by name in the palette. */
+const request = async (p, name) => {
+  await p.locator("aside").getByText("Shop API", { exact: true }).waitFor();
+  await p.keyboard.press("Control+K");
+  const dialog = p.getByRole("dialog");
+  await dialog.locator("input").first().fill(name);
+  await dialog.getByRole("option", { name }).first().waitFor();
+  await p.waitForTimeout(400);
+  await dialog.getByRole("option", { name }).first().click();
+  await dialog.waitFor({ state: "detached" });
+  await p.waitForTimeout(700);
+};
+const send = async (p) => {
+  await p.getByRole("button", { name: /^(Send|Enviar)$/ }).click();
+  await p.waitForTimeout(900);
+};
+
 /** [name, theme, width, height, query, steps] */
 const scenes = [
   ["vault-create", "light", 1280, 800, "state=missing"],
@@ -264,6 +281,53 @@ const scenes = [
     requestId: "r1",
     info: { address: "staging.shop.example.com", port: 2222, algorithm: "ssh-ed25519", fingerprint: "SHA256:mVx8Zq1n0R4kM2dGf7TtYpWc5aLsJb9eHoUi3NQvXyE", publicKey: "ssh-ed25519 AAAAC3Nza" },
   }))],
+  ["apis", "dark", 1280, 800, "", (p) => rail(p, "APIs")],
+  ["apis-light", "light", 1280, 800, "", (p) => rail(p, "APIs")],
+  ["apis-empty", "light", 1280, 800, "empty", (p) => rail(p, "APIs")],
+  ["api-dark", "dark", 1440, 900, "", async (p) => {
+    await request(p, "List orders");
+    await send(p);
+  }],
+  ["api-light", "light", 1440, 900, "", async (p) => {
+    await request(p, "Create an order");
+    await send(p);
+  }],
+  ["api-pt", "light", 1280, 800, "locale=pt-BR", async (p) => {
+    await request(p, "Cancel an order");
+    await send(p);
+  }],
+  ["api-narrow", "dark", 900, 640, "", async (p) => {
+    await request(p, "List orders");
+    await send(p);
+  }],
+  ["api-import", "light", 1280, 900, "", async (p) => {
+    await rail(p, "APIs");
+    await p.getByRole("button", { name: "Import or open" }).click();
+    await p.getByRole("menuitem", { name: "Import APIs" }).click();
+    await p.getByRole("button", { name: "Choose files" }).click();
+    await p.getByRole("checkbox").first().waitFor();
+  }],
+  ["api-environments", "dark", 1280, 800, "", async (p) => {
+    await rail(p, "APIs");
+    await p.getByRole("tab", { name: "Environments" }).click();
+    await p.getByRole("button", { name: /^Staging/ }).click();
+    await p.getByRole("button", { name: "Value of token", exact: true }).click();
+  }],
+  ["api-collection", "light", 1280, 860, "", async (p) => {
+    await p.locator("aside").getByText("Shop API", { exact: true }).click({ button: "right" });
+    await p.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  }],
+  ["api-runner-setup", "light", 1280, 800, "", async (p) => {
+    await rail(p, "APIs");
+    await p.getByRole("button", { name: "Run Shop API" }).click();
+  }],
+  ["api-runner", "dark", 1440, 900, "", async (p) => {
+    await rail(p, "APIs");
+    await p.getByRole("button", { name: "Run Shop API" }).click();
+    await p.getByLabel("Iterations").fill("2");
+    await p.getByRole("button", { name: /^Run \d+ requests$/ }).click();
+    await p.getByRole("button", { name: "Export report" }).waitFor({ timeout: 20_000 });
+  }],
 ];
 
 const browser = await chromium.launch({ channel: process.env.BROWSER ?? "chrome", headless: true, args: ["--enable-unsafe-swiftshader"] });

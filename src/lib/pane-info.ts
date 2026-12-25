@@ -1,8 +1,9 @@
-import { ArrowLeftRight, Database, FileText, Folder, KeyRound, KeySquare, LayoutGrid, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
+import { ArrowLeftRight, Braces, Database, ListChecks, FileText, Folder, KeyRound, KeySquare, LayoutGrid, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { t } from "@/i18n";
 import type { Environment } from "@/ipc/bindings/Environment";
 import type { FileSide } from "@/ipc/bindings/FileSide";
+import { useApi } from "@/stores/api";
 import { useEntities } from "@/stores/entities";
 import { useNotes } from "@/stores/notes";
 import { useTerminals } from "@/stores/terminals";
@@ -22,7 +23,7 @@ export const sideName = (side: FileSide) =>
   side.type === "local" ? t("files.local") : (useEntities().hostById.get(side.hostId)?.name ?? t("host.missing"));
 
 const NOTE_ICONS = { markdown: NotebookText, canvas: Shapes, base: Table2 };
-const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, tunnels: Network, snippets: ScrollText, credentials: KeySquare, identities: KeyRound, sync: RefreshCw, settings: Settings };
+const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, apis: Braces, tunnels: Network, snippets: ScrollText, credentials: KeySquare, identities: KeyRound, sync: RefreshCw, settings: Settings };
 
 /** With the id of the pane, a local terminal shows the folder it is in. */
 export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
@@ -82,6 +83,21 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
         subtitle: db ? dbAddress(db.driver === "sqlite" ? (db.filePath ?? "") : `${db.address}:${db.port}`, host?.name) : "",
         env: entities.dbEnv(pane.connectionId),
         hostId: db?.hostId ?? null,
+      };
+    }
+    case "api":
+    case "apiRun": {
+      const api = useApi();
+      const { collectionId } = pane;
+      const collection = api.collectionById.get(collectionId);
+      const host = api.hostOf(collectionId);
+      const via = host && t("db.via", { host: host.name });
+      return {
+        icon: pane.kind === "api" ? Braces : ListChecks,
+        title: collection ? (pane.kind === "api" ? collection.name : t("api.shell.runner.paneTitle", { name: collection.name })) : api.loaded ? t("api.shell.missing") : "",
+        subtitle: [api.activeEnvironment(collectionId)?.name, via].filter(Boolean).join(" · "),
+        env: api.envOf(collectionId),
+        hostId: host?.id ?? null,
       };
     }
     default:

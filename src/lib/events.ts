@@ -1,6 +1,7 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { type AppEvents, fileExternalOverwrite } from "@/ipc/commands";
 import { i18n } from "@/i18n";
+import { useApi } from "@/stores/api";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
 import { useForwards } from "@/stores/forwards";
@@ -32,6 +33,9 @@ export async function bindCoreEvents(): Promise<UnlistenFn> {
     }),
     on("notes:changed", (e) => {
       if (useVault().ready) useNotes().changed(e).catch(ui.fail);
+    }),
+    on("api:changed", (e) => {
+      if (useVault().ready) useApi().changed(e).catch(ui.fail);
     }),
     on("ssh:connection", connections.update),
     on("ssh:host-key", (p) => connections.ask({ type: "hostKey", ...p })),

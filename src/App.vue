@@ -11,6 +11,7 @@ import { lockNoteDocs, unlockNoteDocs } from "./lib/notes/doc";
 import { forgetNotes } from "./lib/notes/lock";
 import { followSession, restoreSession, saveSession } from "./lib/session-restore";
 import { guardClose } from "./lib/window";
+import { useApi } from "./stores/api";
 import { useConnections } from "./stores/connections";
 import { useEntities } from "./stores/entities";
 import { useForwards } from "./stores/forwards";
@@ -41,6 +42,7 @@ async function start() {
     entities.loadAll(),
     prefs.load(),
     useNotes().load(),
+    useApi().load(),
     useKeymap().load(),
     useConnections().load(),
     useForwards().load(),

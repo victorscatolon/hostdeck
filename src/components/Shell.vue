@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted } from "vue";
 import { openLocalTerminal, toggleSyncInput } from "@/lib/actions";
+import { newRequest } from "@/lib/api/collections/actions";
 import { comboFromEvent } from "@/lib/combo";
 import { newHost } from "@/lib/defaults";
 import { newNote, openDaily, openGraph, searchNotes } from "@/lib/notes/actions";
@@ -67,6 +68,8 @@ const run: Record<ActionId, () => unknown> = {
   toggleNoteMode: () => tabs.hooks.get(tabs.active.activeLeaf)?.toggleMode?.(),
   toggleInspector: () => tabs.hooks.get(tabs.active.activeLeaf)?.inspect?.(),
   searchNotes: () => searchNotes(),
+  newRequest: () => newRequest(),
+  openApis: () => tabs.openSingleton("apis"),
   toggleTransfers: () => (ui.dockOpen = !ui.dockOpen),
   openSettings: () => tabs.openSingleton("settings"),
   lock: () => vault.lock(),

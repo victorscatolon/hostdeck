@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { Command, Database, FileCode, FilePlus, KeySquare, LayoutGrid, NotebookText, Plus, ScrollText, Server, Shapes, SquareTerminal, Table2 } from "@lucide/vue";
+import { Braces, Command, Database, FileCode, FilePlus, KeySquare, LayoutGrid, NotebookText, Plus, ScrollText, Server, Shapes, SquareTerminal, Table2 } from "@lucide/vue";
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { computed, nextTick, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
+import type { ApiSearchHit } from "@/ipc/bindings/ApiSearchHit";
 import type { DbDriver } from "@/ipc/bindings/DbDriver";
 import type { Environment } from "@/ipc/bindings/Environment";
+import { apiSearch } from "@/ipc/commands";
 import { openDatabase, openFiles, openHost, openLocalTerminal, profileMenu, toggleSyncInput } from "@/lib/actions";
+import { importApis, newCollection, newRequest, openApi, openLinkedFolder, openRequest, openRunner } from "@/lib/api/collections/actions";
+import { methodLabel } from "@/lib/api/method";
 import { displayCombo, isMac } from "@/lib/combo";
 import { copyValue, credentialText, projectPaths } from "@/lib/credentials";
 import { newCredential, newDb, newForward, newGroup, newHost, newIdentity, newProfile, newSnippet } from "@/lib/defaults";
@@ -13,6 +17,7 @@ import { hostAddress } from "@/lib/host";
 import { score } from "@/lib/fuzzy";
 import { createNamed, insertTemplate, newBase, newCanvas, newFolder, newNote, newNotebook, openDaily, openGraph, openNote, activeNote, randomNote, searchNotes, uniqueNote } from "@/lib/notes/actions";
 import { openWorkspace, saveWorkspace } from "@/lib/workspaces";
+import { useApi } from "@/stores/api";
 import { useEntities } from "@/stores/entities";
 import { useKeymap, type ActionId } from "@/stores/keymap";
 import { useNotes } from "@/stores/notes";
@@ -24,6 +29,7 @@ import EnvBadge from "./EnvBadge.vue";
 
 const ui = useUi();
 const entities = useEntities();
+const api = useApi();
 const tabs = useTabs();
 const keymap = useKeymap();
 const vault = useVault();
@@ -34,7 +40,7 @@ interface Entry {
   id: string;
   /** Logo shown instead of the icon. */
   brand?: { os?: string | null; driver?: DbDriver };
-  type: "host" | "database" | "credential" | "snippet" | "query" | "workspace" | "note" | "action";
+  type: "host" | "database" | "credential" | "snippet" | "query" | "workspace" | "note" | "collection" | "request" | "action";
   icon: Component;
   title: string;
   detail: string;
@@ -118,6 +124,58 @@ const noteActions = computed<Entry[]>(() => {
       : []),
   ];
 });
+/** The core searches the requests: their trees are not loaded here. */
+const hits = ref<ApiSearchHit[]>([]);
+let asked = 0;
+watch(text, (query) => {
+  const mine = ++asked;
+  if (!query.trim() || onlyNotes.value || !api.collections.length) return void (hits.value = []);
+  setTimeout(() => {
+    if (mine !== asked) return;
+    // Without the requests the rest of the palette is still useful.
+    apiSearch(query, 30).then((found) => mine === asked && (hits.value = found), () => undefined);
+  }, 90);
+});
+const requestEntries = computed<Entry[]>(() =>
+  hits.value.map(({ collectionId, collection, folder, request: r }): Entry => ({
+    id: `r:${collectionId}:${r.id}`,
+    type: "request",
+    icon: Braces,
+    title: r.name || r.url,
+    detail: `${methodLabel(r.method, r.kind)} ${[collection, folder].filter(Boolean).join(" / ")}`,
+    search: `${r.name} ${r.url}`,
+    also: `${r.method} ${collection} ${folder}`,
+    env: api.envOf(collectionId),
+    run: () => openRequest(collectionId, r.id),
+    alt: () => openRequest(collectionId, r.id, "row"),
+  })),
+);
+const apiEntries = computed<Entry[]>(() =>
+  api.collections.map((c): Entry => ({
+    id: `x:${c.id}`,
+    type: "collection",
+    icon: Braces,
+    title: c.name,
+    detail: [api.activeEnvironment(c.id)?.name, api.hostOf(c.id)?.name].filter(Boolean).join(" · "),
+    search: c.name,
+    env: api.envOf(c.id),
+    run: () => openApi(c.id),
+    alt: () => openApi(c.id, { split: "row" }),
+  })),
+);
+const apiActions = computed<Entry[]>(() => {
+  const pane = tabs.activeLeaf?.pane;
+  const collectionId = pane?.kind === "api" ? pane.collectionId : null;
+  return [
+    action("newRequest", t("actions.newRequest"), () => newRequest(), "newRequest", Plus),
+    action("newCollection", t("api.shell.collection.new"), () => newCollection(), undefined, Plus),
+    action("importApis", t("api.shell.menu.importNew"), () => importApis()),
+    action("openApiFolder", t("api.shell.link.open"), () => openLinkedFolder()),
+    action("environments", t("api.shell.environment.manage"), () => ui.open("apiEnvironments", { collectionId })),
+    ...(collectionId ? [action("runCollection", t("api.shell.menu.run"), () => openRunner(collectionId))] : []),
+    action("openApis", t("actions.openApis"), () => tabs.openSingleton("apis"), "openApis"),
+  ];
+});
 const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
   ...entities.lists.host.map((h): Entry => {
     const db = entities.dbsByHost.get(h.id)?.[0];
@@ -146,6 +204,8 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
     env: entities.dbEnv(d.id),
     run: () => openDatabase(d.id),
   })),
+  ...apiEntries.value,
+  ...requestEntries.value,
   ...entities.lists.credential.map((c): Entry => {
     const project = projects.value.get(c.groupId ?? "");
     const { secretId } = c;
@@ -213,6 +273,7 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
     if (name) await saveWorkspace(name);
   }),
   ...(["terminals", "tunnels", "snippets", "credentials", "identities", "sync"] as const).map((k) => action(k, t("actions.goTo", { name: t(`nav.${k}`) }), () => tabs.openSingleton(k))),
+  ...apiActions.value,
   ...noteActions.value,
   action("settings", t("actions.openSettings"), () => tabs.openSingleton("settings"), "openSettings"),
   action("transfers", t("actions.toggleTransfers"), () => (ui.dockOpen = !ui.dockOpen), "toggleTransfers"),
@@ -310,6 +371,10 @@ const selected = computed(() => results.value[index.value]);
         <footer v-else-if="selected?.type === 'credential'" class="flex gap-4 border-t border-line px-4 py-1.5 text-xs text-muted">
           <span><span class="kbd">Enter</span> {{ selected.hint }}</span>
           <span v-if="selected.mod"><span class="kbd">{{ displayCombo("Mod+Enter") }}</span> {{ t("common.edit") }}</span>
+        </footer>
+        <footer v-else-if="selected?.type === 'request' || selected?.type === 'collection'" class="flex gap-4 border-t border-line px-4 py-1.5 text-xs text-muted">
+          <span><span class="kbd">Enter</span> {{ t("notes.shell.tree.open") }}</span>
+          <span><span class="kbd">{{ displayCombo("Alt+Enter") }}</span> {{ t("notes.shell.tree.openBeside") }}</span>
         </footer>
         <footer v-else-if="selected?.type === 'note'" class="flex gap-4 border-t border-line px-4 py-1.5 text-xs text-muted">
           <span><span class="kbd">Enter</span> {{ t("notes.shell.tree.open") }}</span>

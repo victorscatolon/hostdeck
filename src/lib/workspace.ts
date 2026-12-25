@@ -2,7 +2,8 @@
 import type { FileRef } from "@/ipc/bindings/FileRef";
 import type { JsonValue } from "@/ipc/bindings/serde_json/JsonValue";
 import type { TerminalSource } from "@/ipc/commands";
-import { leaf, newId, type LayoutNode, type PaneSpec, type QueryDraft } from "./layout";
+import { parseApiRequest } from "./api/collections/defaults";
+import { leaf, newId, type LayoutNode, type OpenRequest, type PaneSpec, type QueryDraft } from "./layout";
 
 export interface SavedTab {
   root: LayoutNode;
@@ -37,6 +38,7 @@ function parsePane(v: unknown): PaneSpec | null {
   if (!isObj(v)) return null;
   switch (v.kind) {
     case "terminals":
+    case "apis":
     case "tunnels":
     case "snippets":
     case "credentials":
@@ -71,6 +73,22 @@ function parsePane(v: unknown): PaneSpec | null {
         savedQueryId: str(q.savedQueryId) ? q.savedQueryId : null,
       }));
       return { kind: "database", connectionId: v.connectionId, queries };
+    }
+    case "api": {
+      const { collectionId } = v;
+      if (!str(collectionId)) return null;
+      const open = (Array.isArray(v.open) ? v.open : []).filter(isObj).flatMap((o): OpenRequest[] => {
+        const draft = parseApiRequest(o.draft, collectionId);
+        if (!str(o.requestId) && !draft) return [];
+        return [{ requestId: str(o.requestId) ? o.requestId : null, ...(draft && { draft }) }];
+      });
+      const active = typeof v.active === "number" ? Math.max(0, Math.min(Math.trunc(v.active), open.length - 1)) : 0;
+      return { kind: "api", collectionId, open, active };
+    }
+    case "apiRun": {
+      if (!str(v.collectionId)) return null;
+      const items = (Array.isArray(v.items) ? v.items : []).filter(isObj).flatMap((i) => (str(i.id) ? [{ id: i.id, folder: i.folder === true }] : []));
+      return { kind: "apiRun", collectionId: v.collectionId, items };
     }
     default:
       return null;

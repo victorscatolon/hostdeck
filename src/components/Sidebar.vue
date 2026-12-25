@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { ChevronRight, Database, FileInput, Folder, FolderPlus, Plus, Search, Server, SquareTerminal, X } from "@lucide/vue";
+import { Braces, ChevronRight, Database, FileInput, Folder, FolderGit2, FolderPlus, Plus, Search, Server, SquareTerminal, TriangleAlert, X } from "@lucide/vue";
 import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import type { ApiCollection } from "@/ipc/bindings/ApiCollection";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import type { Group } from "@/ipc/bindings/Group";
 import type { GroupScope } from "@/ipc/bindings/GroupScope";
 import type { Host } from "@/ipc/bindings/Host";
 import { databaseMenu, deleteGroup, hostMenu, openDatabase, openFiles, openHost, openTerminal } from "@/lib/actions";
+import { collectionMenu, importApis, newCollection, openApi, openLinkedFolder, saveCollection } from "@/lib/api/collections/actions";
 import { newDb, newGroup, newHost, tagColor } from "@/lib/defaults";
 import { hostAddress, isSsh } from "@/lib/host";
 import { buildForest, prune, scopedGroups, type GroupNode } from "@/lib/tree";
+import { useApi } from "@/stores/api";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
 import { useFilter } from "@/stores/filter";
@@ -23,6 +26,7 @@ import UiContextMenu from "./ui/UiContextMenu.vue";
 import UiMenu from "./ui/UiMenu.vue";
 
 const entities = useEntities();
+const api = useApi();
 const filter = useFilter();
 const connections = useConnections();
 const ui = useUi();
@@ -44,6 +48,7 @@ type Row = { key: string; depth: number; parent: string | null } & (
   | { type: "group"; group: Group; open: boolean }
   | { type: "host"; host: Host }
   | { type: "db"; db: DbConnection }
+  | { type: "api"; collection: ApiCollection }
 );
 
 const isOpen = (key: string) => filter.active || !collapsed.value.has(key);
@@ -69,8 +74,10 @@ const rows = computed<Row[]>(() => {
   };
   section("s:hosts", "host", t("sidebar.hosts"), filter.hosts, (host, depth, parent) => ({ type: "host", key: `h:${host.id}`, depth, parent, host }));
   section("s:db", "database", t("sidebar.databases"), filter.databases, (db, depth, parent) => ({ type: "db", key: `d:${db.id}`, depth, parent, db }));
+  section("s:api", "api", t("sidebar.apis"), filter.collections, (collection, depth, parent) => ({ type: "api", key: `a:${collection.id}`, depth, parent, collection }));
   return out;
 });
+const isLeaf = (row: Row) => row.type === "host" || row.type === "db" || row.type === "api";
 
 const focused = ref("s:hosts");
 const tabStop = computed(() => (rows.value.some((r) => r.key === focused.value) ? focused.value : rows.value[0]?.key));
@@ -92,6 +99,7 @@ async function focusRow(key: string | undefined) {
 function activate(row: Row) {
   if (row.type === "host") openHost(row.host);
   else if (row.type === "db") openDatabase(row.db.id);
+  else if (row.type === "api") openApi(row.collection.id);
   else toggle(row.key);
 }
 function onKey(e: KeyboardEvent, row: Row) {
@@ -123,12 +131,15 @@ function onKey(e: KeyboardEvent, row: Row) {
 function menuFor(row: Row): MenuItem[] {
   if (row.type === "host") return hostMenu(row.host);
   if (row.type === "db") return databaseMenu(row.db);
+  if (row.type === "api") return collectionMenu(row.collection);
   if (row.type === "group") {
     const { group } = row;
     return [
       group.scope === "database"
         ? { label: t("group.newDb"), icon: Database, run: () => ui.open("database", { value: { ...newDb(), groupId: group.id } }) }
-        : { label: t("group.newHost"), icon: Server, run: () => ui.open("host", { value: { ...newHost(), groupId: group.id } }) },
+        : group.scope === "api"
+          ? { label: t("group.newCollection"), icon: Braces, run: () => newCollection(group.id) }
+          : { label: t("group.newHost"), icon: Server, run: () => ui.open("host", { value: { ...newHost(), groupId: group.id } }) },
       { label: t("group.newSub"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup(group.scope, group.id) }) },
       { separator: true },
       { label: t("common.edit"), run: () => ui.open("group", { value: group }) },
@@ -142,17 +153,70 @@ function menuFor(row: Row): MenuItem[] {
       { separator: true },
       { label: t("import.title", { name: t("import.dbeaver.name") }), icon: FileInput, run: () => ui.open("import", { source: "dbeaver" }) },
     ];
+  if (row.scope === "api")
+    return [
+      { label: t("api.shell.collection.new"), icon: Braces, run: () => newCollection() },
+      { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup("api") }) },
+      { separator: true },
+      { label: t("api.shell.menu.importNew"), icon: FileInput, run: () => importApis() },
+      { label: t("api.shell.link.open"), icon: FolderGit2, run: () => void openLinkedFolder() },
+    ];
   return addItems.value;
 }
 const addItems = computed<MenuItem[]>(() => [
   { label: t("host.new"), icon: Server, run: () => ui.open("host", { value: newHost() }) },
   { label: t("db.new"), icon: Database, run: () => ui.open("database", { value: newDb() }) },
+  { label: t("api.shell.collection.new"), icon: Braces, run: () => newCollection() },
   { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup() }) },
   { separator: true },
   { label: t("sshImport.title"), icon: FileInput, run: () => ui.open("sshImport", {}) },
   { label: t("import.title", { name: t("import.winscp.name") }), icon: FileInput, run: () => ui.open("import", { source: "winscp" }) },
   { label: t("import.title", { name: t("import.dbeaver.name") }), icon: FileInput, run: () => ui.open("import", { source: "dbeaver" }) },
+  { label: t("api.shell.menu.importNew"), icon: FileInput, run: () => importApis() },
 ]);
+
+/** Collection being taken to a group, and the row under the pointer that accepts it. Pointer events: WebView2 blocks the native drag. */
+const dragged = ref<string | null>(null);
+const target = ref<string | null>(null);
+function startDrag(e: PointerEvent, row: Row) {
+  if (row.type !== "api" || e.button !== 0) return;
+  const { clientX: x0, clientY: y0 } = e;
+  const { collection } = row;
+  const over = (m: PointerEvent): Row | undefined => {
+    const key = document.elementFromPoint(m.clientX, m.clientY)?.closest<HTMLElement>("[data-key]")?.dataset.key;
+    const at = rows.value.find((r) => r.key === key);
+    const into = at?.type === "api" ? rows.value.find((r) => r.key === at.parent) : at;
+    return (into?.type === "group" && into.group.scope === "api") || (into?.type === "section" && into.scope === "api") ? into : undefined;
+  };
+  const move = (m: PointerEvent) => {
+    if (!dragged.value && Math.hypot(m.clientX - x0, m.clientY - y0) < 6) return;
+    dragged.value = collection.id;
+    target.value = over(m)?.key ?? null;
+  };
+  const up = (m: PointerEvent) => {
+    const into = dragged.value ? over(m) : undefined;
+    end();
+    if (!into) return;
+    const groupId = into.type === "group" ? into.group.id : null;
+    if (groupId !== collection.groupId) void saveCollection({ ...collection, groupId });
+  };
+  const key = (k: KeyboardEvent) => {
+    if (k.key !== "Escape" || !dragged.value) return;
+    k.stopPropagation();
+    end();
+  };
+  function end() {
+    dragged.value = target.value = null;
+    removeEventListener("pointermove", move);
+    removeEventListener("pointerup", up);
+    removeEventListener("pointercancel", end);
+    removeEventListener("keydown", key, { capture: true });
+  }
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", up);
+  addEventListener("pointercancel", end);
+  addEventListener("keydown", key, { capture: true });
+}
 
 function setWidth(px: number) {
   width.value = Math.min(460, Math.max(190, px));
@@ -188,10 +252,11 @@ function startResize(e: PointerEvent) {
           :aria-expanded="'open' in row ? row.open : undefined"
           :tabindex="row.key === tabStop ? 0 : -1"
           class="group flex h-[26px] items-center gap-1.5 rounded-sm pr-1 hover:bg-hover focus-visible:-outline-offset-2"
-          :class="row.type === 'section' && 'mt-2 text-xs font-semibold text-muted first:mt-0'"
-          :style="{ paddingLeft: `${4 + Math.max(0, row.depth - 1) * 12 + (row.type === 'host' || row.type === 'db' ? 6 : 0)}px` }"
+          :class="[row.type === 'section' && 'mt-2 text-xs font-semibold text-muted first:mt-0', row.key === target && 'bg-accent-soft', row.type === 'api' && row.collection.id === dragged && 'opacity-50']"
+          :style="{ paddingLeft: `${4 + Math.max(0, row.depth - 1) * 12 + (isLeaf(row) ? 6 : 0)}px` }"
           @click="row.type === 'section' || row.type === 'group' ? toggle(row.key) : (focused = row.key)"
-          @dblclick="(row.type === 'host' || row.type === 'db') && activate(row)"
+          @pointerdown="startDrag($event, row)"
+          @dblclick="isLeaf(row) && activate(row)"
           @focus="focused = row.key"
           @keydown="onKey($event, row)"
         >
@@ -213,6 +278,13 @@ function startResize(e: PointerEvent) {
             </span>
             <EnvBadge :env="row.host.environment" />
           </template>
+          <template v-else-if="row.type === 'api'">
+            <Braces :size="14" :stroke-width="1.75" class="mx-px shrink-0" :style="{ color: tagColor(row.collection.color) ?? 'var(--faint)' }" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate" :title="row.collection.link?.path">{{ row.collection.name }}</span>
+            <TriangleAlert v-if="row.collection.link?.error" :size="13" class="shrink-0 text-danger" :aria-label="$t('api.shell.link.missing')" />
+            <FolderGit2 v-else-if="row.collection.link" :size="13" class="shrink-0 text-faint" :aria-label="$t('api.shell.link.linked')" />
+            <EnvBadge :env="api.envOf(row.collection.id)" />
+          </template>
           <template v-else>
             <BrandIcon :driver="row.db.driver" />
             <span class="min-w-0 truncate">{{ row.db.name }}</span>
@@ -222,7 +294,7 @@ function startResize(e: PointerEvent) {
           </template>
         </div>
       </UiContextMenu>
-      <p v-if="filter.active && !filter.hosts.length && !filter.databases.length" class="px-3 py-4 text-muted">{{ $t("sidebar.nothing") }}</p>
+      <p v-if="filter.active && !filter.hosts.length && !filter.databases.length && !filter.collections.length" class="px-3 py-4 text-muted">{{ $t("sidebar.nothing") }}</p>
     </div>
     <div
       role="separator"

@@ -20,7 +20,7 @@ const { busy, error, submit } = useSubmit();
 const form = reactive<Group>({ ...props.value });
 // Prevents cycles: the group itself and those inside it cannot be the parent.
 const parents = groupOptions(() => form.scope, () => (form.id ? descendants(entities.lists.group, form.id) : new Set()));
-const scopes = computed(() => [{ value: "host", label: t("sidebar.hosts") }, { value: "database", label: t("sidebar.databases") }]);
+const scopes = computed(() => [{ value: "host", label: t("sidebar.hosts") }, { value: "database", label: t("sidebar.databases") }, { value: "api", label: t("sidebar.apis") }]);
 function setScope(scope: GroupScope) {
   form.scope = scope;
   form.parentId = null;
