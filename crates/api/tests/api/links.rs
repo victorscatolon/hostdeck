@@ -689,3 +689,71 @@ async fn links_that_lead_out_are_refused() {
     d.save(inside).await;
     assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 1);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_named_by_someone_else_does_not_reach_the_vault() {
+    let (d, _root) = linked("http://x").await;
+    let mine = d.dir.path().join("mine.txt");
+    let private = d.dir.path().join("private.txt");
+    std::fs::write(&mine, "MINE").unwrap();
+    std::fs::write(&private, "PRIVATE").unwrap();
+    let (mine, private) = (
+        mine.to_string_lossy().into_owned(),
+        private.to_string_lossy().into_owned(),
+    );
+    d.api.files_allow(&d.id, vec![mine.clone()]).await.unwrap();
+    let mut ping = d.find("Ping").await.request;
+    ping.body.mode = ApiBodyMode::FormData;
+    ping.body.form = vec![ApiFormField {
+        key: "file".into(),
+        file: true,
+        files: vec![mine.clone(), private.clone()],
+        ..ApiFormField::default()
+    }];
+    ping.body.file_path = Some(private.clone());
+    ping.grpc.proto_paths = vec![private.clone()];
+    ping.grpc.include_paths = vec![private.clone()];
+    let ping = d.save(ping).await;
+    d.api
+        .draft_set(&d.id, &ping.id, Some(ping.clone()))
+        .await
+        .unwrap();
+    let check = |request: &ApiRequest| {
+        assert_eq!(request.body.form[0].files, std::slice::from_ref(&mine));
+        assert_eq!(request.body.file_path, None);
+        assert!(request.grpc.proto_paths.is_empty());
+        assert!(request.grpc.include_paths.is_empty());
+    };
+    let find = |id: String| {
+        let api = d.api.clone();
+        async move {
+            let tree = api.tree(&id).await.unwrap();
+            let ping = tree.requests.iter().find(|r| r.name == "Ping").unwrap();
+            api.request(&id, &ping.id).await.unwrap()
+        }
+    };
+
+    let copy = d.api.collection_duplicate(&d.id).await.unwrap();
+    assert!(copy.link.is_none());
+    check(&find(copy.id).await.request);
+
+    d.api.link_detach(&d.id).await.unwrap();
+    let doc = find(d.id.clone()).await;
+    check(&doc.request);
+    check(&doc.draft.unwrap());
+}
+
+/// Only looking at it would already send credentials to the server.
+#[cfg(windows)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_network_path_is_refused_without_being_looked_at() {
+    let (d, _root) = linked("http://x").await;
+    let mut ping = d.find("Ping").await.request;
+    ping.body.mode = ApiBodyMode::File;
+    ping.body.file_path = Some(r"\\192.0.2.1\share\file.txt".into());
+    let started = std::time::Instant::now();
+    let error = d.send(&ping).await.failure.unwrap().error.unwrap();
+    assert_eq!(error.detail.as_deref(), Some("fileNotChosen"));
+    // The address does not answer: looking for it takes many seconds.
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+}

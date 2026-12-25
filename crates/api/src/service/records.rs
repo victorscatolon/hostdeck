@@ -1,4 +1,5 @@
 //! Collections, folders, requests and examples.
+use super::links::only_chosen;
 use super::{Api, Edit};
 use crate::index::{self, Node, Shelf};
 use crate::secrets::{self, Owner, Settler};
@@ -217,6 +218,8 @@ impl Api {
             })
             .await?;
         let original = shelf.collection()?.as_ref().clone();
+        let original_link =
+            (original.link.is_some()).then(|| local.link.clone().unwrap_or_default());
         let new_id = hostdeck_core::new_id();
         let collection = ApiCollection {
             id: new_id.clone(),
@@ -265,6 +268,17 @@ impl Api {
             settler
                 .record(record, None, HashSet::new(), Owner::Shared)
                 .await?;
+        }
+        if let Some(link) = original_link {
+            let (requests, others): (Vec<_>, Vec<_>) = (copies.save.into_iter())
+                .partition(|record| matches!(record, ApiRecord::Request(_)));
+            let requests = requests.into_iter().filter_map(|record| match record {
+                ApiRecord::Request(request) => Some(request),
+                _ => None,
+            });
+            let requests = only_chosen(requests.collect(), link.files).await?;
+            copies.save = others;
+            (copies.save).extend(requests.into_iter().map(ApiRecord::Request));
         }
         let mut own = ApiLocal {
             id: new_id.clone(),

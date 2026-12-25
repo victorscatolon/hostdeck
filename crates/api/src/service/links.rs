@@ -71,17 +71,59 @@ fn canonical(path: &str) -> String {
         .map_or_else(|_| path.to_owned(), |p| p.to_string_lossy().into_owned())
 }
 
+/// The files the user chose on this computer, to compare others with them.
+struct Chosen(HashSet<String>);
+
+impl Chosen {
+    fn new(paths: Vec<String>) -> Self {
+        let real: Vec<String> = paths.iter().map(|p| canonical(p)).collect();
+        Self(paths.into_iter().chain(real).collect())
+    }
+
+    /// `path` may have been written by someone else. On Windows, only looking at `\\server\share`
+    /// already sends credentials, so one that is not in a drive has to be written as it was chosen.
+    fn has(&self, path: &str) -> bool {
+        let in_drive = path.as_bytes().get(1) == Some(&b':');
+        self.0.contains(path) || ((!cfg!(windows) || in_drive) && self.0.contains(&canonical(path)))
+    }
+}
+
 /// Refuses a request that names a file the user did not choose on this computer.
 pub(super) async fn check_files(files: Vec<String>, allowed: Vec<String>) -> Result<()> {
     if files.is_empty() {
         return Ok(());
     }
     blocking(move || {
-        let allowed: HashSet<String> = allowed.iter().map(|p| canonical(p)).collect();
-        match files.iter().all(|f| allowed.contains(&canonical(f))) {
+        let chosen = Chosen::new(allowed);
+        match files.iter().all(|f| chosen.has(f)) {
             true => Ok(()),
             false => Err(folder::not_chosen()),
         }
+    })
+    .await
+}
+
+/// Requests that leave a linked folder for the vault, where the paths are not checked anymore: only
+/// the files the user chose go with them.
+pub(super) async fn only_chosen(
+    mut requests: Vec<ApiRequest>,
+    allowed: Vec<String>,
+) -> Result<Vec<ApiRequest>> {
+    if requests.iter().all(|r| folder::local_files(r).is_empty()) {
+        return Ok(requests);
+    }
+    blocking(move || {
+        let chosen = Chosen::new(allowed);
+        for request in &mut requests {
+            for field in &mut request.body.form {
+                field.files.retain(|f| chosen.has(f));
+            }
+            let body = &mut request.body.file_path;
+            *body = body.take().filter(|f| chosen.has(f));
+            request.grpc.proto_paths.retain(|f| chosen.has(f));
+            request.grpc.include_paths.retain(|f| chosen.has(f));
+        }
+        Ok(requests)
     })
     .await
 }
@@ -719,13 +761,15 @@ impl Api {
                 ..f.as_ref().clone()
             })
         }));
-        records.extend(shelf.requests.values().map(|r| {
-            ApiRecord::Request(ApiRequest {
-                id: new(&r.id),
-                folder_id: r.folder_id.as_ref().map(new),
-                ..r.as_ref().clone()
-            })
-        }));
+        let files = (edit.before.link.as_ref()).map_or_else(Vec::new, |l| l.files.clone());
+        let requests = shelf.requests.values().map(|r| r.as_ref().clone());
+        for request in only_chosen(requests.collect(), files.clone()).await? {
+            records.push(ApiRecord::Request(ApiRequest {
+                id: new(&request.id),
+                folder_id: request.folder_id.as_ref().map(new),
+                ..request
+            }));
+        }
         records.extend(folder.examples.values().map(|e| {
             ApiRecord::Example(ApiExample {
                 id: new(&e.id),
@@ -745,10 +789,11 @@ impl Api {
         edit.local.link_path = None;
         edit.local.link_group_id = None;
         edit.local.link = None;
-        edit.local.drafts = std::mem::take(&mut edit.local.drafts)
-            .into_iter()
+        let (draft_ids, drafts): (Vec<_>, Vec<_>) =
+            std::mem::take(&mut edit.local.drafts).into_iter().unzip();
+        let drafts = only_chosen(drafts, files).await?;
+        edit.local.drafts = (draft_ids.iter().map(new).zip(drafts))
             .map(|(id, draft)| {
-                let id = new(&id);
                 let draft = ApiRequest {
                     id: id.clone(),
                     folder_id: draft.folder_id.as_ref().map(new),
@@ -784,7 +829,10 @@ impl Api {
         if !edit.linked {
             return Ok(());
         }
-        let paths = blocking(move || Ok(paths.iter().map(|p| canonical(p)).collect::<Vec<_>>()));
+        let paths = blocking(move || {
+            let real: Vec<String> = paths.iter().map(|p| canonical(p)).collect();
+            Ok([paths, real].concat())
+        });
         let paths = paths.await?;
         let link = edit.local.link.get_or_insert_default();
         link.files.extend(paths);
