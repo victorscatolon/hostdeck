@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+An API client and observability dashboards.
+
 ### Added
 
 - **APIs:** collections of HTTP, WebSocket and gRPC requests, sent from this computer or from inside a host. Environments,
@@ -72,5 +76,6 @@ The first published version.
 - Destructive database commands ask for a typed confirmation, and connections can be read-only.
 - Copied secrets are cleared from the clipboard.
 
-[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.1.0...develop
+[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.2.0...develop
+[0.2.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.2.0
 [0.1.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.1.0
