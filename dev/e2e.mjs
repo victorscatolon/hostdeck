@@ -443,12 +443,12 @@ steps["measures: grid scrolling with 100 thousand rows"] = async () => {
   await ipc("preferences_set", { value: { ...(await ipc("preferences_get")), queryPageSize: 100_000 } });
   await sleep(500);
   await page.locator("aside, nav").getByText("postgres-tunnel").first().dblclick();
-  await page.locator(".cm-content").first().click();
+  await page.locator(".cm-content:visible").first().click();
   await page.keyboard.type("SELECT g AS id, md5(g::text) AS a, md5((g+1)::text) AS b, g * 1.37 AS v, now() AS t FROM generate_series(1, 100000) g");
   await page.keyboard.press("Escape");
   const t = Date.now();
   await page.keyboard.press("Control+Enter");
-  await eventually("100 thousand rows", async () => Number(await page.locator("[role=grid]").first().getAttribute("aria-rowcount")) >= 100_000, 40_000);
+  await eventually("100 thousand rows", async () => Number(await page.locator("[role=grid]:visible").first().getAttribute("aria-rowcount")) >= 100_000, 40_000);
   const loaded = Date.now() - t;
   const scroll = () =>
     page.evaluate(async () => {
