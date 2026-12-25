@@ -499,6 +499,8 @@ export const apiScriptsAllow = (collectionId: string, allow: boolean) => invoke<
 /** Resolves even when the network fails: see `ApiResult.failure`. Rejects only if there was nothing to send. */
 export const apiSend = (call: ApiCall, opId: string, onEvent: (e: ApiSendEvent) => void) =>
   invoke<ApiResult>("api_send", { call, opId, channel: channel(onEvent) });
+/** Local files picked in the system dialog, for a form, a body or a `.proto`. In a linked collection, only these are read. */
+export const apiFilesAllow = (collectionId: string, paths: string[]) => invoke<void>("api_files_allow", { collectionId, paths });
 /** Body kept by the core: formatted, filtered by JSONPath or XPath, cut at `limit` characters. */
 export const apiResponseText = (responseId: string, pretty: boolean, filter: string, limit: number) =>
   invoke<ApiBodyText>("api_response_text", { responseId, pretty, filter, limit });

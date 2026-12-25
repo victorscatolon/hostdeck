@@ -381,6 +381,16 @@ record! {
 pub const GLOBALS_ID: &str = "globals";
 
 record! {
+    /// Operation as an older specification gave it, because the user did not apply its change yet.
+    ApiSpecLeft {
+        /// `None`: a new operation that was not added.
+        pub request: Option<ApiRequest>,
+        /// Names of its folders, from the root.
+        pub folder: Vec<String>,
+    }
+}
+
+record! {
     /// Specification a collection was created from, to compare with a newer one.
     ApiSpec {
         /// Id of the collection.
@@ -390,6 +400,26 @@ record! {
         pub text: String,
         /// Operation key ("GET /pets") to the id of the request created from it.
         pub operations: BTreeMap<String, String>,
+        /// Changes not applied yet, by operation key of the newest specification.
+        pub left: BTreeMap<String, ApiSpecLeft>,
+    }
+}
+
+record! {
+    /// What the files of a linked collection do not have. Used only by the core.
+    ApiLinkLocal {
+        /// Only its host, proxy, certificates, settings, colour, environment and favourite.
+        pub collection: ApiCollection,
+        /// Folder id to its settings.
+        pub settings: BTreeMap<String, ApiSettings>,
+        /// Path of a file or folder to the id of its record, when it is not the one made from the
+        /// path.
+        pub ids: BTreeMap<String, String>,
+        /// Reference in the files to the value it stands for.
+        pub secrets: BTreeMap<String, ApiValue>,
+        /// Local files chosen on this computer. Another one named in the files of the collection is not
+        /// sent.
+        pub files: Vec<String>,
     }
 }
 
@@ -407,6 +437,7 @@ record! {
         /// Folder of a linked collection, its name and its group.
         pub link_path: Option<String>,
         pub link_group_id: Option<String>,
+        pub link: Option<ApiLinkLocal>,
         /// Request id to the unsaved edit.
         pub drafts: BTreeMap<String, ApiRequest>,
         /// Certificates approved by fingerprint: "address:port" to "SHA256:...".
@@ -723,6 +754,8 @@ record! {
     }
 }
 
+// Lives only until it is sent to the UI.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(
     rename_all = "camelCase",
@@ -767,6 +800,8 @@ choice! {
     }
 }
 
+// Lives only until it is sent to the UI.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(
     rename_all = "camelCase",
@@ -1124,6 +1159,8 @@ record! {
     }
 }
 
+// Lives only until it is sent to the UI.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(
     rename_all = "camelCase",

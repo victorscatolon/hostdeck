@@ -578,6 +578,8 @@ pub struct Preferences {
     pub terminal_input: bool,
     /// Tells when a command that took longer than this ends out of sight. 0 turns it off.
     pub terminal_notify_seconds: u32,
+    /// Keeps the requests sent by the API client, encrypted and only on this device.
+    pub api_history: bool,
     /// Opens the last tabs with the app.
     pub restore_session: bool,
     pub vertical_tabs: bool,
@@ -609,6 +611,7 @@ impl Default for Preferences {
             terminal_blocks: true,
             terminal_input: false,
             terminal_notify_seconds: 30,
+            api_history: true,
             restore_session: false,
             vertical_tabs: false,
             global_shortcut: String::new(),
