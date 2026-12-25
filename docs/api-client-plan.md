@@ -1,8 +1,8 @@
 # API client: plan
 
 > **Status:** phases 0 to 4 are implemented, on Windows. The decisions are in ADRs [0090](decisions/0090-scripts-in-a-separate-process.md) to
-> [0094](decisions/0094-collections-in-a-folder.md), which prevail where this plan differs. macOS and Linux were only built and tested where
-> CI does it. This document stays as the record of the scope.
+> [0094](decisions/0094-collections-in-a-folder.md), which prevail where this plan differs. The app with it has not been built or
+> tested on macOS and Linux yet. This document stays as the record of the scope.
 
 ## Goal
 
@@ -354,7 +354,7 @@ On demand:
 - **Scripts:** the same collections in Newman and in Hostdeck, comparing each test. Newman is a development tool and is not shipped.
 - **Interface:** store and variable tests, smoke flows and the end-to-end run on Windows.
 - **Targets**, to be recorded in [performance.md](performance.md): a collection with 5 thousand requests opens without blocking the
-  interface; a 50 MB response does not freeze it; the installer stays under 20 MB.
+  interface; a 50 MB response does not freeze it; the installer has 27.7 MB, above the target of 20 MB, which was accepted.
 
 ## Risks
 

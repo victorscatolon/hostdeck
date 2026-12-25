@@ -159,7 +159,11 @@ const openRequest = async (name) => {
   await page.keyboard.press("Control+K");
   const dialog = page.getByRole("dialog");
   await dialog.locator("input").first().fill(name);
-  await dialog.getByRole("option", { name }).first().click();
+  // What Enter opens: never the search in the logs, which is there before the requests arrive.
+  const chosen = dialog.locator('[role="option"][aria-selected="true"]');
+  await chosen.waitFor();
+  assert(!/logs/.test(await chosen.innerText()));
+  await page.keyboard.press("Enter");
   await dialog.waitFor({ state: "detached" });
   await page.getByRole("tab", { name: new RegExp(name) }).waitFor();
 };
