@@ -3,7 +3,7 @@ use crate::resolve;
 use crate::state::{AppState, lock};
 use hostdeck_core::desktop::DesktopInput;
 use hostdeck_core::model::RemoteDesktop;
-use hostdeck_core::{Error, ErrorCode, Result, new_id};
+use hostdeck_core::{Result, new_id};
 use hostdeck_desktop::{DesktopOutput, DesktopReceiver};
 use std::sync::Arc;
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -81,6 +81,5 @@ pub fn desktop_close(app: App<'_>, id: String) {
 
 #[tauri::command]
 pub async fn desktop_read_rdp(path: String) -> Result<RemoteDesktop> {
-    let _ = path;
-    Err(Error::new(ErrorCode::Unsupported, "not implemented"))
+    hostdeck_desktop::read_rdp_file(path.as_ref())
 }

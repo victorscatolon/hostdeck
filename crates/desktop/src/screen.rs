@@ -81,7 +81,7 @@ impl Screen {
         }
         self.pixels.clear();
         self.pixels.resize(pixels * 4, 0);
-        for p in self.pixels.chunks_exact_mut(4) {
+        for p in self.pixels.as_chunks_mut::<4>().0 {
             p[3] = 255;
         }
         (self.width, self.height) = (width, height);
@@ -114,7 +114,7 @@ impl Screen {
             let range = self.row(r, i);
             let target = &mut self.pixels[range];
             target.copy_from_slice(line);
-            for p in target.chunks_exact_mut(4) {
+            for p in target.as_chunks_mut::<4>().0 {
                 if bgr {
                     p.swap(0, 2);
                 }

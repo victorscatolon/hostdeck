@@ -141,20 +141,21 @@ impl Output {
     }
 
     async fn frames(&self) {
-        let mut last: Option<Instant> = None;
+        let mut due = Instant::now();
         loop {
             while self.shared.unacked.load(Ordering::Acquire) >= MAX_UNACKED {
                 self.shared.acked.notified().await;
             }
-            if let Some(last) = last {
-                tokio::time::sleep_until(last + FRAME).await;
-            }
+            tokio::time::sleep_until(due).await;
             let frame = self.shared.screen().take_frame();
             let Some(frame) = frame else {
                 self.shared.changed.notified().await;
                 continue;
             };
-            last = Some(Instant::now());
+            // Counted from when this one was due: the timer of Windows wakes up to 16 ms late, and
+            // adding that to every frame would halve the rate.
+            let now = Instant::now();
+            due = (due + FRAME).max(now.checked_sub(FRAME).unwrap_or(now));
             self.shared.unacked.fetch_add(1, Ordering::AcqRel);
             if self.tx.send(DesktopOutput::Bytes(frame)).await.is_err() {
                 return;

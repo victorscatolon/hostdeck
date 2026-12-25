@@ -1,11 +1,13 @@
 //! Screens of other computers over VNC and RDP. No UI dependency: the pictures come out as the bytes
 //! described in `wire`.
 mod rdp;
+mod rdp_file;
 mod screen;
 mod session;
 mod vnc;
 pub mod wire;
 
+pub use rdp_file::read_rdp_file;
 pub use screen::{Rect, Screen};
 pub use session::{DesktopOutput, DesktopReceiver, DesktopSession};
 

@@ -16,6 +16,10 @@ services:
     build: { context: ./ftpd, target: proftpd }
     ports: ["127.0.0.1:42221:42221", "127.0.0.1:42170-42189:42170-42189"]
     mem_limit: 512m
+  telnetd:
+    build: ./telnetd
+    ports: ["127.0.0.1:42023:23"]
+    mem_limit: 64m
   # Reachable only from `ssh`: exercises the jump host.
   ssh-inner:
     build: ./sshd
@@ -89,6 +93,18 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana-dashboards:ro
     ports: ["127.0.0.1:43000:3000"]
+    mem_limit: 512m
+  # Password `deck-test`. A terminal on a blue screen.
+  vnc:
+    build: ./vnc
+    init: true
+    ports: ["127.0.0.1:45900:5900"]
+    mem_limit: 256m
+  # User `deck`, password `deck-test`. A terminal on a blue screen; it has TLS but not NLA.
+  xrdp:
+    build: ./xrdp
+    init: true
+    ports: ["127.0.0.1:43389:3389"]
     mem_limit: 512m
   # The two below are heavy: start them by name, when working on their drivers.
   sqlserver:
