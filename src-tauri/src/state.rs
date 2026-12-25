@@ -1,5 +1,6 @@
 use crate::clipboard::SecretClipboard;
 use crate::delegate::Delegate;
+use crate::observe::Observe;
 use crate::pasted::PastedImages;
 use crate::resolve;
 use async_trait::async_trait;
@@ -151,6 +152,7 @@ pub struct AppState {
     pub store: Store,
     pub notes: Notes,
     pub connector: Arc<Connector>,
+    pub observe: Observe,
     pub files: Files,
     pub transfers: TransferManager,
     pub external: ExternalEditor,
@@ -214,6 +216,7 @@ impl AppState {
         Ok(Self {
             store,
             notes,
+            observe: Observe::new(connector.clone()),
             connector,
             files,
             transfers,
@@ -319,6 +322,7 @@ impl AppState {
         for kept in self.external.shutdown().await {
             tracing::warn!(path = %kept.display(), "external edit kept because it was not uploaded");
         }
+        self.observe.close_databases().await;
         self.transfers.shutdown().await;
         self.connector.ssh.disconnect_all().await;
         self.store.close().await;

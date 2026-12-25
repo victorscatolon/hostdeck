@@ -12,6 +12,7 @@ export const ERROR_CODES = [
   "conflict",
   "cancelled",
   "timeout",
+  "rateLimited",
   "network",
   "authFailed",
   "hostKeyUnknown",

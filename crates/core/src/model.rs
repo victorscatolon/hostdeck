@@ -1,5 +1,6 @@
 //! Persisted entities. Each becomes an encrypted JSON record; the sync merge is per top-level
 //! field. New fields need `#[serde(default)]`.
+use crate::observe::{Dashboard, ObserveSource, ServiceLink, Widget};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;
@@ -32,10 +33,15 @@ pub enum EntityKind {
     NoteFolder,
     Note,
     NoteFile,
+    /// Observability tool that is queried.
+    ObserveSource,
+    Dashboard,
+    Widget,
+    ServiceLink,
 }
 
 impl EntityKind {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 21] = [
         Self::Group,
         Self::Host,
         Self::Identity,
@@ -53,6 +59,10 @@ impl EntityKind {
         Self::NoteFolder,
         Self::Note,
         Self::NoteFile,
+        Self::ObserveSource,
+        Self::Dashboard,
+        Self::Widget,
+        Self::ServiceLink,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -74,6 +84,10 @@ impl EntityKind {
             Self::NoteFolder => "noteFolder",
             Self::Note => "note",
             Self::NoteFile => "noteFile",
+            Self::ObserveSource => "observeSource",
+            Self::Dashboard => "dashboard",
+            Self::Widget => "widget",
+            Self::ServiceLink => "serviceLink",
         }
     }
 
@@ -120,7 +134,11 @@ entity!(
     SavedQuery,
     Forward,
     Workspace,
-    Credential
+    Credential,
+    ObserveSource,
+    Dashboard,
+    Widget,
+    ServiceLink
 );
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -541,6 +559,8 @@ pub struct Preferences {
     pub sync_interval_minutes: u32,
     pub external_editor: Option<String>,
     pub query_page_size: u32,
+    /// CPU, memory and disk on the cards of the connected hosts.
+    pub deck_metrics: bool,
     /// Looks for a new version when the app opens and once a day.
     pub check_updates: bool,
 }
@@ -570,6 +590,7 @@ impl Default for Preferences {
             sync_interval_minutes: 5,
             external_editor: None,
             query_page_size: 500,
+            deck_metrics: true,
             check_updates: true,
         }
     }

@@ -11,6 +11,8 @@ once and open terminal, files and databases from it. A database only reachable f
   EXPLAIN and dump/restore where the database allows it.
 - **Notes:** Markdown with links, backlinks, search, graph, canvas and bases, compatible with Obsidian vaults. Shell and SQL
   blocks run on your hosts and databases.
+- **Dashboards:** Grafana, Prometheus, New Relic, SigNoz, the clouds, the hosts and the databases on one screen, and a path from
+  an error to its trace, its logs and the server.
 - **Security:** data encrypted with a master password (Argon2id, XChaCha20-Poly1305), a changed server key is blocked,
   typed confirmation for destructive database commands.
 - **Keys:** tokens, API keys and passwords by project, with search, one-time codes and a password generator.
@@ -38,6 +40,7 @@ The installers do not have a Windows or Apple certificate yet, so the system war
 
 > **Status:** early versions. Google Drive, Dropbox and OneDrive have only been tested against a local server, not with real
 > accounts.
+> New Relic, SigNoz, Google Cloud, Azure and AWS have only been tested with recorded answers, not with real accounts.
 
 ## Development
 
@@ -79,6 +82,7 @@ On Windows with Docker inside WSL, the SSH port may hang under heavy traffic: se
 | `crates/db` | drivers, execution, introspection, editing |
 | `crates/sync` | providers and protocol |
 | `crates/notes` | notes: index, links, search, graph, bases |
+| `crates/observe` | dashboards, connectors for observability tools, host metrics |
 | `crates/import` | importing from WinSCP, DBeaver and Obsidian |
 | `src-tauri` | commands, events and lifecycle; a thin layer |
 | `src` | Vue UI; `src/ipc/commands.ts` is the contract |

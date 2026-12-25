@@ -32,14 +32,18 @@ const VIEWS: Record<PaneKind, Component> = {
   noteFile: defineAsyncComponent(() => import("@/views/notes/NoteFilePane.vue")),
   tunnels: defineAsyncComponent(() => import("@/views/TunnelsView.vue")),
   snippets: defineAsyncComponent(() => import("@/views/SnippetsView.vue")),
+  dashboards: defineAsyncComponent(() => import("@/views/observe/DashboardsView.vue")),
+  dashboard: defineAsyncComponent(() => import("@/views/observe/DashboardPane.vue")),
+  explore: defineAsyncComponent(() => import("@/views/observe/ExplorePane.vue")),
+  service: defineAsyncComponent(() => import("@/views/observe/ServicePane.vue")),
   credentials: defineAsyncComponent(() => import("@/views/CredentialsView.vue")),
   identities: defineAsyncComponent(() => import("@/views/IdentitiesView.vue")),
   sync: defineAsyncComponent(() => import("@/views/SyncView.vue")),
   settings: defineAsyncComponent(() => import("@/views/SettingsView.vue")),
 };
 const vault = useVault();
-/** The graph and the attachments show content of the vault; `NotePane` takes care of the texts. */
-const shown = computed(() => vault.ready || !["noteGraph", "noteFile"].includes(props.leaf.pane.kind));
+/** The graph, the attachments and the panes of observability show content of the vault; `NotePane` takes care of the texts. */
+const shown = computed(() => vault.ready || !["noteGraph", "noteFile", "dashboard", "explore", "service"].includes(props.leaf.pane.kind));
 const isDeck = computed(() => props.leaf.pane.kind === "deck");
 </script>
 <template>

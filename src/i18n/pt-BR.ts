@@ -1,4 +1,5 @@
 import notes from "./notes/index.pt-BR";
+import observe from "./observe/index.pt-BR";
 /** Arroba e barra vertical são sintaxe do vue-i18n: escreva {'@'} e {'|'}. */
 export default {
   common: {
@@ -9,8 +10,9 @@ export default {
     name: "Nome", optional: "opcional", removeItem: "Remover {name}", retry: "Tentar de novo", save: "Salvar",
     selectAll: "Selecionar tudo", tags: "Tags", unfavorite: "Tirar dos favoritos",
   },
-  nav: { label: "Navegação", deck: "Deck", terminals: "Terminal", tunnels: "Túneis", snippets: "Snippets", credentials: "Chaves", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
+  nav: { label: "Navegação", deck: "Deck", terminals: "Terminal", tunnels: "Túneis", snippets: "Snippets", dashboards: "Painéis", credentials: "Chaves", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
   notes,
+  observe,
   actions: {
     terminalSnippets: "Snippets no terminal", terminalHistory: "Histórico de comandos no terminal",
     palette: "Paleta de comandos", toggleSidebar: "Mostrar ou ocultar a barra lateral", focusSearch: "Buscar hosts e bancos", openDeck: "Ir para o deck",
@@ -154,8 +156,8 @@ export default {
   },
   tabs: { label: "Abas", new: "Nova aba", close: "Fechar aba", closeNamed: "Fechar {name}", closeOthers: "Fechar as outras abas", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo", resize: "Redimensionar painéis", done: "Um comando terminou", failed: "Um comando falhou" },
   palette: {
-    placeholder: "Buscar hosts, bancos, chaves, snippets e ações", nothing: "Nada para “{text}”.",
-    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota" },
+    placeholder: "Buscar hosts, bancos, chaves, aplicações e ações", nothing: "Nada para “{text}”.",
+    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota", dashboard: "painel", application: "aplicação", container: "contêiner", unit: "serviço", resource: "recurso" },
   },
   workspaces: {
     title: "Workspaces", body: "Guarde o conjunto de abas e painéis abertos para voltar a ele depois.", saveCurrent: "Salvar abas atuais", namePlaceholder: "Nome do workspace", nothingOpen: "Abra um terminal, arquivos ou banco para ter o que salvar.",
@@ -274,7 +276,7 @@ export default {
   backup: { title: "Backup em arquivo", body: "Um arquivo cifrado com senha própria, para guardar ou levar a outro computador.", export: "Exportar backup", import: "Importar backup", password: "Senha do backup", passwordHint: "Sem ela o arquivo não pode ser aberto.", importHint: "A senha definida ao exportar.", exported: "Backup exportado", imported: "Backup importado" },
   settings: {
     terminalBlocks: "Separar a saída de cada comando", terminalBlocksHint: "Mostra como cada um terminou, quanto demorou e a pasta atual. Vale para novos terminais locais; os arquivos do seu shell não são alterados.", terminalInput: "Editor de entrada", terminalInputHint: "Escreva os comandos em um editor de texto na base dos terminais locais, com sugestões do histórico.",
-    terminalNotify: "Avisar quando um comando terminar fora de vista depois de, em segundos", profiles: "Shells e perfis", restoreSession: "Abrir as últimas abas com o app", restoreSessionHint: "Os hosts só conectam quando a aba deles é mostrada.", verticalTabs: "Abas na lateral",
+    terminalNotify: "Avisar quando um comando terminar fora de vista depois de, em segundos", profiles: "Shells e perfis", restoreSession: "Abrir as últimas abas com o app", restoreSessionHint: "Os hosts só conectam quando a aba deles é mostrada.", verticalTabs: "Abas na lateral", deckMetrics: "CPU, memória e disco no deck", deckMetricsHint: "Lidos a cada 30 segundos dos hosts já conectados, enquanto o deck está na tela.",
     globalShortcut: "Mostrar o Hostdeck de qualquer programa", globalShortcutHint: "Apertar de novo minimiza a janela.", globalFailed: "Não foi possível usar {combo}", globalFailedBody: "Outro programa pode estar usando essa combinação. Escolha outra nas preferências.",
     terminalHistory: "Guardar histórico de comandos", terminalHistoryHint: "Fica criptografado neste computador e nunca é sincronizado. Senhas e comandos que começam com espaço não são guardados.",
     sections: "Seções", general: "Geral", terminal: "Terminal", files: "Arquivos", databases: "Bancos", security: "Segurança", shortcuts: "Atalhos", about: "Sobre", language: "Idioma", themeLabel: "Tema", theme: { system: "Do sistema", light: "Claro", dark: "Escuro" },
@@ -307,6 +309,7 @@ export default {
     conflict: { title: "Outra alteração chegou antes", action: "Atualize para ver a versão atual e refaça a mudança." },
     cancelled: { title: "Operação cancelada", action: "Nada mais será feito." },
     timeout: { title: "O servidor demorou demais", action: "Verifique a rede e a carga do servidor e tente de novo." },
+    rateLimited: { title: "O serviço pediu para ir mais devagar", action: "Espere um pouco antes de tentar de novo ou atualize com menos frequência." },
     network: { title: "Não foi possível conectar", action: "Verifique endereço, porta, VPN e firewall." },
     authFailed: { title: "O servidor recusou as credenciais", action: "Confira usuário, senha ou chave no cadastro." },
     hostKeyUnknown: { title: "A chave do servidor não foi aceita", action: "Conecte de novo e confira a impressão digital para confiar nele." },

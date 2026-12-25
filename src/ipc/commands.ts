@@ -7,6 +7,23 @@ import type { JsonValue } from "@/ipc/bindings/serde_json/JsonValue";
 import type { OpenedTerminal } from "@/ipc/bindings/OpenedTerminal";
 import type { LocalShell } from "@/ipc/bindings/LocalShell";
 import type { Completion } from "@/ipc/bindings/Completion";
+import type { AllCapabilities } from "./bindings/AllCapabilities";
+import type { CatalogItem } from "./bindings/CatalogItem";
+import type { CatalogRequest } from "./bindings/CatalogRequest";
+import type { Dashboard } from "./bindings/Dashboard";
+import type { ErrorDetail } from "./bindings/ErrorDetail";
+import type { HostSummary } from "./bindings/HostSummary";
+import type { ObserveSource } from "./bindings/ObserveSource";
+import type { QueryRequest } from "./bindings/QueryRequest";
+import type { QueryResult } from "./bindings/QueryResult";
+import type { SearchResult } from "./bindings/SearchResult";
+import type { ServiceLink } from "./bindings/ServiceLink";
+import type { ServiceOverview } from "./bindings/ServiceOverview";
+import type { SourceInfo } from "./bindings/SourceInfo";
+import type { SourceRef } from "./bindings/SourceRef";
+import type { TimeRange } from "./bindings/TimeRange";
+import type { Trace } from "./bindings/Trace";
+import type { Widget } from "./bindings/Widget";
 import type { ActiveForward } from "./bindings/ActiveForward";
 import type { AuthPrompt } from "./bindings/AuthPrompt";
 import type { CommandHistoryItem } from "./bindings/CommandHistoryItem";
@@ -96,6 +113,10 @@ export interface EntityMap {
   forward: Forward;
   workspace: Workspace;
   credential: Credential;
+  observeSource: ObserveSource;
+  dashboard: Dashboard;
+  widget: Widget;
+  serviceLink: ServiceLink;
 }
 export type EditableKind = keyof EntityMap;
 
@@ -446,3 +467,29 @@ export const opCancel = (opId: string) => invoke<void>("op_cancel", { opId });
 export const updatesEnabled = () => invoke<boolean>("updates_enabled");
 /** Closes the core when the installer is going to end the process. True if it closed: only a restart is left. */
 export const updatePrepare = () => invoke<boolean>("update_prepare");
+
+// Observability. Those with `opId` are cancelled with `opCancel`.
+export const observeCapabilities = () => invoke<AllCapabilities>("observe_capabilities");
+/** `source` may not have been saved yet; `secret` replaces the saved one. */
+export const observeTest = (source: ObserveSource, secret: string | null, opId: string) =>
+  invoke<SourceInfo>("observe_test", { source, secret, opId });
+/** `connect: false`, of the automatic refresh, never opens an SSH connection. */
+export const observeQuery = (request: QueryRequest, connect: boolean, opId: string) =>
+  invoke<QueryResult>("observe_query", { request, connect, opId });
+export const observeCatalog = (source: SourceRef, request: CatalogRequest, opId: string) =>
+  invoke<CatalogItem[]>("observe_catalog", { source, request, opId });
+export const observeCatalogDraft = (source: ObserveSource, secret: string | null, request: CatalogRequest, opId: string) =>
+  invoke<CatalogItem[]>("observe_catalog_draft", { source, secret, request, opId });
+/** Most recent occurrence of `ErrorGroup.id` in the period. */
+export const observeError = (source: SourceRef, id: string, range: TimeRange, opId: string) =>
+  invoke<ErrorDetail>("observe_error", { source, id, range, opId });
+export const observeTrace = (source: SourceRef, traceId: string, range: TimeRange, opId: string) =>
+  invoke<Trace>("observe_trace", { source, traceId, range, opId });
+export const observeOverview = (source: SourceRef, service: string, range: TimeRange, maxPoints: number, opId: string) =>
+  invoke<ServiceOverview>("observe_overview", { source, service, range, maxPoints, opId });
+/** Names in the sources and in the connected hosts. Never opens an SSH connection. */
+export const observeSearch = (text: string, opId: string) => invoke<SearchResult>("observe_search", { text, opId });
+/** `null` when the host is not connected. */
+export const observeHostSummary = (hostId: string) => invoke<HostSummary | null>("observe_host_summary", { hostId });
+export const dashboardExport = (id: string, path: string) => invoke<void>("dashboard_export", { id, path });
+export const dashboardImport = (path: string) => invoke<Dashboard>("dashboard_import", { path });

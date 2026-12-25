@@ -19,8 +19,13 @@ pub async fn db_test(
     password: Option<Secret>,
 ) -> Result<String> {
     app.require_unlocked()?;
-    let (target, _tunnel) =
-        db_target(&app, &connection, password, &CancellationToken::new()).await?;
+    let (target, _tunnel) = db_target(
+        &app.connector,
+        &connection,
+        password,
+        &CancellationToken::new(),
+    )
+    .await?;
     hostdeck_db::test_connection(target).await
 }
 
@@ -28,7 +33,8 @@ pub async fn db_test(
 pub async fn db_open(app: App<'_>, connection_id: String) -> Result<String> {
     let connection: DbConnection = app.store.get(&connection_id).await?;
     let production = is_production(&app.store, &connection).await?;
-    let (target, tunnel) = db_target(&app, &connection, None, &CancellationToken::new()).await?;
+    let (target, tunnel) =
+        db_target(&app.connector, &connection, None, &CancellationToken::new()).await?;
     let session = match hostdeck_db::open(target).await {
         Ok(session) => session,
         Err(e) => {

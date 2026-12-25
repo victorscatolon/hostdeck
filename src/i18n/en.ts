@@ -1,4 +1,5 @@
 import notes from "./notes/index.en";
+import observe from "./observe/index.en";
 import type { Messages } from "./index";
 
 export default {
@@ -10,8 +11,9 @@ export default {
     name: "Name", optional: "optional", removeItem: "Remove {name}", retry: "Try again", save: "Save",
     selectAll: "Select all", tags: "Tags", unfavorite: "Remove from favorites",
   },
-  nav: { label: "Navigation", deck: "Deck", terminals: "Terminal", tunnels: "Tunnels", snippets: "Snippets", credentials: "Keys", identities: "Identities", sync: "Sync", settings: "Preferences" },
+  nav: { label: "Navigation", deck: "Deck", terminals: "Terminal", tunnels: "Tunnels", snippets: "Snippets", dashboards: "Dashboards", credentials: "Keys", identities: "Identities", sync: "Sync", settings: "Preferences" },
   notes,
+  observe,
   actions: {
     terminalSnippets: "Snippets in the terminal", terminalHistory: "Command history in the terminal",
     palette: "Command palette", toggleSidebar: "Show or hide sidebar", focusSearch: "Search hosts and databases", openDeck: "Go to deck",
@@ -155,8 +157,8 @@ export default {
   },
   tabs: { label: "Tabs", new: "New tab", close: "Close tab", closeNamed: "Close {name}", closeOthers: "Close other tabs", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down", resize: "Resize panes", done: "A command finished", failed: "A command failed" },
   palette: {
-    placeholder: "Search hosts, databases, keys, snippets and actions", nothing: "Nothing for “{text}”.",
-    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note" },
+    placeholder: "Search hosts, databases, keys, applications and actions", nothing: "Nothing for “{text}”.",
+    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note", dashboard: "dashboard", application: "application", container: "container", unit: "service", resource: "resource" },
   },
   workspaces: {
     title: "Workspaces", body: "Keep the current set of tabs and panes to come back to later.", saveCurrent: "Save current tabs", namePlaceholder: "Workspace name", nothingOpen: "Open a terminal, files or a database to have something to save.",
@@ -275,7 +277,7 @@ export default {
   backup: { title: "Backup file", body: "A file encrypted with its own password, to store or take to another computer.", export: "Export backup", import: "Import backup", password: "Backup password", passwordHint: "The file can't be opened without it.", importHint: "The password set when exporting.", exported: "Backup exported", imported: "Backup imported" },
   settings: {
     terminalBlocks: "Separate the output of each command", terminalBlocksHint: "Shows how each one ended, how long it took and the current folder. Applies to new local terminals; your shell's files aren't changed.", terminalInput: "Input editor", terminalInputHint: "Write commands in a text editor at the bottom of the local terminals, with suggestions from the history.",
-    terminalNotify: "Tell when a command ends out of sight after, in seconds", profiles: "Shells and profiles", restoreSession: "Open the last tabs with the app", restoreSessionHint: "Hosts only connect when their tab is shown.", verticalTabs: "Tabs on the side",
+    terminalNotify: "Tell when a command ends out of sight after, in seconds", profiles: "Shells and profiles", restoreSession: "Open the last tabs with the app", restoreSessionHint: "Hosts only connect when their tab is shown.", verticalTabs: "Tabs on the side", deckMetrics: "CPU, memory and disk on the deck", deckMetricsHint: "Read every 30 seconds from hosts that are already connected, while the deck is on screen.",
     globalShortcut: "Show Hostdeck from any program", globalShortcutHint: "Pressing it again minimizes the window.", globalFailed: "Couldn't use {combo}", globalFailedBody: "Another program may be using it. Choose a different combination in the preferences.",
     terminalHistory: "Keep a history of commands", terminalHistoryHint: "Stays encrypted on this computer and never syncs. Passwords and commands starting with a space aren't kept.",
     sections: "Sections", general: "General", terminal: "Terminal", files: "Files", databases: "Databases", security: "Security", shortcuts: "Shortcuts", about: "About", language: "Language", themeLabel: "Theme", theme: { system: "System", light: "Light", dark: "Dark" },
@@ -308,6 +310,7 @@ export default {
     conflict: { title: "Another change got there first", action: "Refresh to see the current version and redo the change." },
     cancelled: { title: "Operation cancelled", action: "Nothing else will be done." },
     timeout: { title: "The server took too long", action: "Check the network and the server's load, then try again." },
+    rateLimited: { title: "The service asked to slow down", action: "Wait a little before trying again, or refresh less often." },
     network: { title: "Couldn't connect", action: "Check the address, port, VPN and firewall." },
     authFailed: { title: "The server refused the credentials", action: "Check the user, password or key in this entry." },
     hostKeyUnknown: { title: "The server's key wasn't accepted", action: "Connect again and check the fingerprint to trust it." },

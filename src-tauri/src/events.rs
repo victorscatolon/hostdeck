@@ -52,6 +52,7 @@ async fn store_events(app: AppHandle) {
         };
         match event {
             Ok(StoreEvent::Changed { kind, .. }) => {
+                state.observe.changed(kind).await;
                 // The notes have their own event, `notes:changed`.
                 if !kind.is_note() {
                     kinds.insert(kind.as_str());
@@ -61,6 +62,9 @@ async fn store_events(app: AppHandle) {
                 if vault == VaultState::Unlocked {
                     state.touch();
                     apply_preferences(&state).await;
+                } else {
+                    state.observe.forget_all();
+                    state.observe.close_databases().await;
                 }
                 match state.store.vault_status().await {
                     Ok(status) => emit(&app, "vault:changed", status),
@@ -71,6 +75,7 @@ async fn store_events(app: AppHandle) {
             Ok(_) => {}
             // Missed notices: reload everything.
             Err(RecvError::Lagged(_)) => {
+                state.observe.forget_all();
                 kinds.extend(hostdeck_core::model::EntityKind::ALL.map(|k| k.as_str()));
             }
             Err(RecvError::Closed) => return,
@@ -237,6 +242,7 @@ async fn idle_lock(app: AppHandle) {
     let state = app.state::<AppState>();
     loop {
         tokio::time::sleep(IDLE_CHECK).await;
+        state.observe.close_idle_databases().await;
         let Ok(p) = state.store.preferences().await else {
             continue;
         };

@@ -3,6 +3,8 @@
  * in a flat list by id. That way, splitting or closing never remounts a live terminal.
  */
 import type { FileRef } from "@/ipc/bindings/FileRef";
+import type { ObserveQuery } from "@/ipc/bindings/ObserveQuery";
+import type { SourceRef } from "@/ipc/bindings/SourceRef";
 import type { TerminalSource } from "@/ipc/commands";
 
 export interface QueryDraft {
@@ -12,7 +14,7 @@ export interface QueryDraft {
 }
 /** Live preview, plain Markdown or reading. */
 export type NoteMode = "live" | "source" | "read";
-export type SingletonKind = "deck" | "terminals" | "tunnels" | "snippets" | "credentials" | "identities" | "sync" | "settings";
+export type SingletonKind = "deck" | "terminals" | "tunnels" | "snippets" | "dashboards" | "credentials" | "identities" | "sync" | "settings";
 export type PaneSpec =
   | { kind: SingletonKind }
   | { kind: "terminal"; source: TerminalSource }
@@ -21,6 +23,10 @@ export type PaneSpec =
   | { kind: "note"; noteId: string; mode?: NoteMode; subpath?: string | null }
   | { kind: "noteGraph"; notebookId: string; /** Local graph of a note. */ noteId: string | null }
   | { kind: "noteFile"; fileId: string }
+  | { kind: "dashboard"; dashboardId: string }
+  | { kind: "explore"; source: SourceRef | null; query?: ObserveQuery; minutes?: number }
+  /** Page of an application; `service` is `Resource.id`. */
+  | { kind: "service"; source: SourceRef; service: string; name: string; environment: string }
   | { kind: "database"; connectionId: string; queries: QueryDraft[]; autoRun?: boolean };
 export type PaneKind = PaneSpec["kind"];
 

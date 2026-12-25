@@ -58,6 +58,38 @@ services:
     command: ["redis-server", "--requirepass", "deck-test", "--save", ""]
     ports: ["127.0.0.1:46379:6379"]
     mem_limit: 128m
+  # Observability connectors. The alerts of both always fire; the logs are sent by the tests.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=2h"]
+    volumes: ["./prometheus:/etc/prometheus:ro"]
+    ports: ["127.0.0.1:49090:9090"]
+    mem_limit: 160m
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--cluster.listen-address="]
+    volumes: ["./alertmanager:/etc/alertmanager:ro"]
+    ports: ["127.0.0.1:49093:9093"]
+    mem_limit: 64m
+  loki:
+    image: grafana/loki:3.6.24
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes: ["./loki:/etc/loki:ro"]
+    ports: ["127.0.0.1:43100:3100"]
+    mem_limit: 256m
+  grafana:
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: hostdeck-test
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana-dashboards:ro
+    ports: ["127.0.0.1:43000:3000"]
+    mem_limit: 512m
   # The two below are heavy: start them by name, when working on their drivers.
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
