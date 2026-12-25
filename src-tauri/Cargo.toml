@@ -25,6 +25,7 @@ hostdeck-transfer.workspace = true
 hostdeck-db.workspace = true
 hostdeck-sync.workspace = true
 hostdeck-import.workspace = true
+hostdeck-containers.workspace = true
 hostdeck-observe.workspace = true
 hostdeck-notes.workspace = true
 hostdeck-api.workspace = true

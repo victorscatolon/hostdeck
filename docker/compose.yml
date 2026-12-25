@@ -1,5 +1,15 @@
 # Real services for the integration tests. They only listen on 127.0.0.1, on high ports of their own.
 name: hostdeck-test
+configs:
+  # The image turns off the cgroups and the networks of the containers, and with them the statistics.
+  podman:
+    content: |
+      [containers]
+      cgroups = "enabled"
+      cgroupns = "private"
+      netns = "private"
+      utsns = "private"
+      ipcns = "private"
 services:
   ssh:
     build: ./sshd
@@ -89,6 +99,23 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana-dashboards:ro
     ports: ["127.0.0.1:43000:3000"]
+    mem_limit: 512m
+  # An engine of its own for `hostdeck-containers`, reached with `podman system dial-stdio` through
+  # `docker exec`. Running containers inside a container needs the privileges.
+  podman:
+    image: quay.io/podman/stable:v5.8.0
+    command: ["sh", "-c", "mkdir -p /run/podman && exec podman system service --time=0 unix:///run/podman/podman.sock"]
+    privileged: true
+    # How the tests find it, whatever the name of the project.
+    labels: { hostdeck.test: podman }
+    init: true
+    volumes: ["/var/lib/containers"]
+    configs: [{ source: podman, target: /etc/containers/containers.conf.d/50-hostdeck.conf }]
+    healthcheck:
+      test: ["CMD", "podman", "--remote", "--url", "unix:///run/podman/podman.sock", "version"]
+      interval: 5s
+      start_period: 30s
+      start_interval: 1s
     mem_limit: 512m
   # The two below are heavy: start them by name, when working on their drivers.
   sqlserver:

@@ -1,0 +1,25 @@
+[package]
+name = "hostdeck-containers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+hostdeck-core.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+bytes = "1"
+http-body-util = "0.1"
+# Speaks HTTP over a socket, a named pipe or the input and output of a process.
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
+time = { version = "0.3", default-features = false, features = ["std", "parsing"] }
