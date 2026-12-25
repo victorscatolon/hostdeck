@@ -77,8 +77,9 @@ async fn marks_commands(shell: LocalShell) {
     assert!(output.contains("one"), "{}: {output:?}", shell.id);
 
     let fail: &[u8] = match shell.kind {
-        ShellKind::PowerShell => b"cmd /c exit 7\r",
-        _ => b"(exit 7)\r",
+        ShellKind::PowerShell if cfg!(windows) => b"cmd /c exit 7\r",
+        // Not in a subshell, which bash 3.2 does not announce.
+        _ => b"sh -c 'exit 7'\r",
     };
     s.write(fail).await.unwrap();
     let failed = read_until(&s, &mut rx, &end).await;

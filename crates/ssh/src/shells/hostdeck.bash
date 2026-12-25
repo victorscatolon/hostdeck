@@ -35,13 +35,25 @@ if [ -n "$__hd_mark" ]; then
       *) PS1="$PS1$__hd_end" ;;
     esac
     __hd_osc A
+    __hd_waiting=1
     return "$code"
   }
-  __hd_ran= __hd_empty=
+  __hd_ran= __hd_empty= __hd_waiting=
   __hd_end="\\[\\e]633;$__hd_mark;B\\a\\]"
   __hd_commands=("${PROMPT_COMMAND[@]}")
   unset PROMPT_COMMAND
   PROMPT_COMMAND=__hd_prompt
-  # Expanded after Enter, before the command runs. The arithmetic only notes that there was one.
-  PS0="$PS0\${__hd_empty:\$((__hd_ran=1,0)):0}\\e]633;$__hd_mark;C\\a"
+  if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404)); then
+    # Expanded after Enter, before the command runs. The arithmetic only notes that there was one.
+    PS0="$PS0\${__hd_empty:\$((__hd_ran=1,0)):0}\\e]633;$__hd_mark;C\\a"
+  elif [ -z "$(trap -p DEBUG)" ]; then
+    # The bash of macOS has no PS0. This one runs before each simple command, and only the first after the prompt counts.
+    __hd_debug() {
+      [ -n "$__hd_waiting" ] && [ -z "$COMP_LINE" ] && [ "$BASH_COMMAND" != __hd_prompt ] || return 0
+      __hd_waiting= __hd_ran=1
+      __hd_osc C
+    }
+    # The argument keeps `$_` as the user left it.
+    trap '__hd_debug "$_"' DEBUG
+  fi
 fi

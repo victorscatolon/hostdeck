@@ -20,6 +20,8 @@ configuration and then marks prompt, command, exit code and folder. The scripts 
 - A block disappears when its output leaves the scrollback or the screen is cleared.
 - A prompt framework that replaces the prompt after the first command may hide the marks. The terminal still works, without
   blocks. The preference turns the scripts off.
+- The bash 3.2 of macOS has no `PS0`, so the script uses a `DEBUG` trap there, unless the user already has one. A command that is
+  only a subshell, such as `(make)`, gets no block in it.
 - A Windows version whose console host does not know `OSC 633` may place the marks a few lines away.
 - The end of a long command is shown inside the app, and the window asks for attention in the taskbar. There are no system
   notifications.
