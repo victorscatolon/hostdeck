@@ -113,6 +113,8 @@ export const defaultPreferences = (): Preferences => ({
   terminalBlocks: true,
   terminalInput: false,
   terminalNotifySeconds: 30,
+  notesFontFamily: "",
+  notesFontSize: 14,
   apiHistory: true,
   restoreSession: false,
   verticalTabs: false,

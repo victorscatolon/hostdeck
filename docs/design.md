@@ -20,7 +20,10 @@ appears when it means something. The values are in `src/styles/tokens.css` and A
 | `accent` | `#0a6e61` | `#4dbdab` | Main action, focus, selection, connected |
 | `danger` | `#b0261f` | `#f08279` | Error and destructive action |
 | `prod-mark` | `#d98a12` | `#d98a12` | Production |
+| `scrim` | dark at 50% | black at 65% | Behind dialogs |
 
+- Only these colours exist: `main.css` removes the palette of Tailwind, so a class such as `bg-black/45` has no effect. A test
+  looks for them.
 - Each theme has a single accent colour: teal in light and dark. Red only for danger; amber only for production.
 - Claude, GitHub Dark, Dracula and Ayu Dark are listed in `src/lib/app-themes.ts`, with the terminal's colours, and have their
   own block in `tokens.css`. They define every token and pass the same contrast test, so some colours are lighter than in the
@@ -50,6 +53,16 @@ IBM Plex Sans in the UI and JetBrains Mono for code, addresses and paths. Both a
 - Separation by line and tone. The shadow (`--shadow`) only exists in menus and dialogs. No cards inside cards, no glass
   effects or decorative gradients, and no emojis as icons. The icons are Lucide; the only exception are
   the logos of operating systems and databases, on a tile of the brand's colour (`BrandIcon.vue`).
+
+## Pages
+
+- Every page uses `ViewPage.vue`: a tool bar with the search or one sentence on the left and the actions on the right, the main
+  one last. Lists use the whole width; forms and settings (`layout="text"`) stay in a 760 px column in the middle.
+- Parts of a page use `ViewSection.vue`, with their own actions in the title.
+- An empty page has no tool bar: `UiEmpty` with `fill`, in the middle, says what the page is for and carries the actions.
+- The order of the rail is in `src/lib/nav.ts`, and the icon of each page in `src/lib/pane-info.ts`.
+- Buttons that import only say "Import" and open `ImportHub.vue`, where the source is chosen. A new source goes into
+  `src/lib/import-sources.ts`.
 
 ## Behaviour
 

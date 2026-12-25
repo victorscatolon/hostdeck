@@ -6,7 +6,7 @@ export default {
   page: {
     tabs: "O que mostrar", collections: "Coleções", environments: "Ambientes", search: "Buscar coleções",
     empty: "Nenhuma coleção ainda", emptyBody: "Uma coleção reúne as requisições de uma API com suas variáveis, autenticação e testes. Crie uma, ou traga as suas do Postman, OpenAPI, Insomnia ou Bruno.",
-    dropHint: "Você também pode soltar arquivos aqui.", noMatch: "Nenhuma coleção corresponde", add: "Importar ou abrir", ungrouped: "Sem grupo",
+    dropHint: "Você também pode soltar arquivos aqui.", noMatch: "Nenhuma coleção corresponde", ungrouped: "Sem grupo",
     environmentOf: "Ambiente de {name}", moreFor: "Mais ações de {name}", runNamed: "Executar {name}", through: "Por {name}",
   },
   collection: {
@@ -38,7 +38,7 @@ export default {
     secret: "Tornar secreta", notSecret: "Deixar de ser secreta", showTitle: "Tornar {name} uma variável comum?", showBody: "O valor guardado no cofre é removido e você terá que digitá-lo de novo.",
   },
   menu: {
-    open: "Abrir", openBeside: "Abrir ao lado", run: "Executar coleção", import: "Importar para esta coleção", importNew: "Importar APIs", export: "Exportar",
+    open: "Abrir", openBeside: "Abrir ao lado", run: "Executar coleção", import: "Importar para esta coleção", export: "Exportar",
     spec: "Atualizar pela especificação", fromHost: "Nova requisição de API por este host",
   },
   link: {

@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
       <IconButton :icon="Braces" :size="14" :label="t('api.pane.variable.title')" @click="dialog = { type: 'variables' }" />
       <IconButton :icon="Cookie" :size="14" :label="t('api.pane.cookies.title')" @click="dialog = { type: 'cookies' }" />
     </Teleport>
-    <div v-if="narrow && sideOpen" class="absolute inset-0 z-20 bg-black/30" @click="sideOpen = false" />
+    <div v-if="narrow && sideOpen" class="absolute inset-0 z-20 bg-scrim" @click="sideOpen = false" />
     <aside v-show="sideOpen" class="flex max-w-[85%] shrink-0 flex-col border-r border-line bg-panel" :class="narrow ? 'absolute inset-y-0 left-0 z-20 shadow-pop' : 'relative'" :style="{ width: `${sideWidth}px` }" :aria-label="t('api.pane.tree.label')" @keydown.esc="narrow && (sideOpen = false)">
       <div role="tablist" class="flex h-[34px] shrink-0 items-center gap-0.5 border-b border-line px-1.5">
         <button v-for="s in (['requests', 'history'] as const)" :key="s" type="button" role="tab" :aria-selected="side === s" class="h-6 min-w-0 truncate rounded-sm px-2 text-xs text-muted hover:bg-hover aria-selected:bg-accent-soft aria-selected:font-semibold aria-selected:text-text" @click="side = s">{{ t(`api.pane.side.${s}`) }}</button>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { KeyRound, Pencil, Plus, Trash2 } from "@lucide/vue";
+import { IdCard, Pencil, Plus, Trash2 } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
 import UiEmpty from "@/components/ui/UiEmpty.vue";
@@ -22,10 +22,12 @@ async function remove(i: Identity) {
 }
 </script>
 <template>
-  <ViewPage :title="t('nav.identities')" :body="t('identity.body')" :width="820">
+  <ViewPage :title="t('nav.identities')" :body="t('identity.body')" :empty="entities.loaded && !entities.lists.identity.length">
     <template #actions><button type="button" class="btn btn-primary" @click="ui.open('identity', { value: newIdentity() })"><Plus :size="14" aria-hidden="true" />{{ t("identity.new") }}</button></template>
-    <UiEmpty v-if="!entities.lists.identity.length" class="mx-0! px-0!" :icon="KeyRound" :title="t('identity.empty')" :body="t('identity.emptyBody')" />
-    <ul v-else class="border-t border-line">
+    <template #empty>
+      <UiEmpty fill :icon="IdCard" :title="t('identity.empty')" :body="t('identity.emptyBody')"><button type="button" class="btn btn-primary" @click="ui.open('identity', { value: newIdentity() })"><Plus :size="14" aria-hidden="true" />{{ t("identity.new") }}</button></UiEmpty>
+    </template>
+    <ul class="-mt-2">
       <li v-for="i in entities.lists.identity" :key="i.id" class="flex items-center gap-4 border-b border-line py-2.5">
         <div class="min-w-0 flex-1"><p class="truncate font-semibold">{{ i.name }}</p><p class="truncate text-xs text-muted"><span class="font-mono">{{ i.username }}</span> · {{ i.auth.methods.map((m) => t(`auth.method.${m}`)).join(", ") }}</p></div>
         <span class="text-xs text-muted">{{ t("identity.usedBy", { n: usedBy(i).length }, usedBy(i).length) }}</span>

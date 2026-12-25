@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
 import ViewPage from "@/components/ViewPage.vue";
+import ViewSection from "@/components/ViewSection.vue";
 import type { TerminalProfile } from "@/ipc/bindings/TerminalProfile";
 import { openLocalTerminal } from "@/lib/actions";
 import { displayCombo } from "@/lib/combo";
@@ -48,13 +49,12 @@ async function remove(p: TerminalProfile) {
 }
 </script>
 <template>
-  <ViewPage :title="t('nav.terminals')" :body="t('profile.pageBody')" :width="820">
+  <ViewPage :title="t('nav.terminals')" :body="t('profile.pageBody')">
     <template #actions>
       <button type="button" class="btn" @click="ui.open('profile', { value: newProfile() })"><Plus :size="14" aria-hidden="true" />{{ t("profile.new") }}</button>
       <button type="button" class="btn btn-primary" :title="displayCombo(keymap.combos.localTerminal)" @click="openLocalTerminal()"><SquareTerminal :size="14" aria-hidden="true" />{{ t("actions.localTerminal") }}</button>
     </template>
-    <section v-if="terminals.profiles.length" class="mb-7">
-      <h2 class="mb-2 font-semibold">{{ t("profile.saved") }}</h2>
+    <ViewSection v-if="terminals.profiles.length" :title="t('profile.saved')">
       <ul class="border-t border-line">
         <li v-for="p in terminals.profiles" :key="p.id" class="flex min-h-11 items-center gap-2 border-b border-line py-1.5">
           <button type="button" class="min-w-0 flex-1 rounded-sm px-1.5 py-1 text-left hover:bg-hover" @click="openLocalTerminal(p.id)">
@@ -67,9 +67,8 @@ async function remove(p: TerminalProfile) {
           <IconButton :icon="Trash2" :size="14" :label="t('profile.deleteNamed', { name: p.name })" @click="remove(p)" />
         </li>
       </ul>
-    </section>
-    <section class="mb-7">
-      <h2 class="mb-2 font-semibold">{{ t("profile.shells") }}</h2>
+    </ViewSection>
+    <ViewSection :title="t('profile.shells')">
       <p v-if="searching && !terminals.shells" role="status" class="flex items-center gap-2 py-2 text-muted"><UiSpinner />{{ t("profile.searching") }}</p>
       <ul v-else class="border-t border-line">
         <li v-for="s in terminals.shells" :key="s.id" class="flex min-h-11 items-center gap-2 border-b border-line py-1.5">
@@ -81,9 +80,8 @@ async function remove(p: TerminalProfile) {
           <button v-else type="button" class="btn btn-quiet h-6! text-xs" @click="setDefault(s.id)">{{ t("profile.makeDefault") }}</button>
         </li>
       </ul>
-    </section>
-    <section v-if="open.length">
-      <h2 class="mb-2 font-semibold">{{ t("profile.open") }}</h2>
+    </ViewSection>
+    <ViewSection v-if="open.length" :title="t('profile.open')">
       <ul class="border-t border-line">
         <li v-for="o in open" :key="o.id" class="border-b border-line">
           <button type="button" class="flex w-full items-center gap-3 rounded-sm px-1.5 py-2 text-left hover:bg-hover" @click="tabs.focusLeaf(o.id, true)">
@@ -94,6 +92,6 @@ async function remove(p: TerminalProfile) {
           </button>
         </li>
       </ul>
-    </section>
+    </ViewSection>
   </ViewPage>
 </template>

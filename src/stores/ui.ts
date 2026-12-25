@@ -13,13 +13,13 @@ import type { Forward } from "@/ipc/bindings/Forward";
 import type { Group } from "@/ipc/bindings/Group";
 import type { Host } from "@/ipc/bindings/Host";
 import type { Identity } from "@/ipc/bindings/Identity";
-import type { ImportSource } from "@/ipc/bindings/ImportSource";
 import type { Notebook } from "@/ipc/bindings/Notebook";
 import type { ObserveSource } from "@/ipc/bindings/ObserveSource";
 import type { Snippet } from "@/ipc/bindings/Snippet";
 import type { TerminalProfile } from "@/ipc/bindings/TerminalProfile";
 import type { Widget } from "@/ipc/bindings/Widget";
 import { toAppError } from "@/lib/errors";
+import type { ImportArea } from "@/lib/import-sources";
 
 /** Button in the notice, which is dismissed when used. */
 export interface ToastAction {
@@ -66,8 +66,8 @@ export interface DialogMap {
   profile: { value: TerminalProfile };
   snippet: { value: Snippet };
   runSnippet: { snippet: Snippet; hostIds: string[] };
-  sshImport: Record<string, never>;
-  import: { source: ImportSource };
+  /** Without `areas`, every source. */
+  import: { areas?: ImportArea[] };
   confirm: ConfirmOptions & { resolve: (ok: boolean) => void };
   prompt: PromptOptions & { resolve: (value: string | null) => void };
   danger: { dangers: Danger[]; connection: DbConnection; resolve: (typed: string[] | null) => void };
@@ -77,7 +77,6 @@ export interface DialogMap {
   dumpRestore: { mode: "dump" | "restore"; connection: DbConnection; path?: string };
   workspaces: Record<string, never>;
   update: Record<string, never>;
-  obsidianImport: Record<string, never>;
   notesExport: { notebookId: string };
   /** Chooses one item from a list, with a filter. */
   notesPick: { title: string; items: { id: string; label: string; detail?: string }[]; resolve: (id: string | null) => void };

@@ -1,6 +1,7 @@
 export default {
   label: "Texto da nota",
   mode: { label: "Visualização", live: "Edição com prévia", source: "Código-fonte", read: "Leitura" },
+  size: { label: "Tamanho do texto: {n} px", smaller: "Diminuir texto", larger: "Aumentar texto" },
   words: "{n} palavra | {n} palavras",
   characters: "{n} caractere | {n} caracteres",
   status: { loading: "Carregando", saved: "Salva", dirty: "Modificada", saving: "Salvando", conflict: "Conflito", error: "Não salva" },

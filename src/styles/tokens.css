@@ -24,6 +24,7 @@
   --prod-ink: #2b1a00;
   --prod-soft: #fbedd3;
   --shadow: 0 6px 20px rgb(21 32 34 / 0.14);
+  --scrim: rgb(21 32 34 / 0.5);
 
   --syn-keyword: #0a6e61;
   --syn-string: #3f6212;
@@ -64,6 +65,7 @@
   --prod-ink: #1f1300;
   --prod-soft: #33270f;
   --shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+  --scrim: rgb(0 0 0 / 0.65);
 
   --syn-keyword: #62cbb9;
   --syn-string: #a9c77a;
@@ -105,6 +107,7 @@
   --prod-ink: #1f1300;
   --prod-soft: #41341b;
   --shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+  --scrim: rgb(0 0 0 / 0.65);
 
   --syn-keyword: #e58e70;
   --syn-string: #a9c181;
@@ -145,6 +148,7 @@
   --prod-ink: #1f1300;
   --prod-soft: #33270d;
   --shadow: 0 6px 20px rgb(1 4 9 / 0.6);
+  --scrim: rgb(0 0 0 / 0.65);
 
   --syn-keyword: #ff7b72;
   --syn-string: #a5d6ff;
@@ -185,6 +189,7 @@
   --prod-ink: #1f1300;
   --prod-soft: #453626;
   --shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+  --scrim: rgb(0 0 0 / 0.65);
 
   --syn-keyword: #ff79c6;
   --syn-string: #f1fa8c;
@@ -226,6 +231,7 @@
   --prod-ink: #1f1300;
   --prod-soft: #3a2010;
   --shadow: 0 6px 20px rgb(0 0 0 / 0.5);
+  --scrim: rgb(0 0 0 / 0.65);
 
   --syn-keyword: #ff8f40;
   --syn-string: #aad94c;

@@ -1,4 +1,4 @@
-import { Activity, ArrowLeftRight, Braces, ChartLine, Database, FileText, Folder, KeyRound, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
+import { Activity, ArrowLeftRight, Braces, ChartLine, Database, FileText, Folder, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { t } from "@/i18n";
 import type { Environment } from "@/ipc/bindings/Environment";
@@ -24,7 +24,8 @@ export const sideName = (side: FileSide) =>
   side.type === "local" ? t("files.local") : (useEntities().hostById.get(side.hostId)?.name ?? t("host.missing"));
 
 const NOTE_ICONS = { markdown: NotebookText, canvas: Shapes, base: Table2 };
-const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, apis: Braces, tunnels: Network, snippets: ScrollText, dashboards: LayoutDashboard, credentials: KeySquare, identities: KeyRound, sync: RefreshCw, settings: Settings };
+/** Icon of each page, the same in the rail and in the tab. */
+export const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, apis: Braces, tunnels: Network, snippets: ScrollText, dashboards: LayoutDashboard, credentials: KeySquare, identities: IdCard, sync: RefreshCw, settings: Settings };
 
 /** With the id of the pane, a local terminal shows the folder it is in. */
 export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {

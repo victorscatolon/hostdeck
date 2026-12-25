@@ -19,6 +19,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   server are reached through its SSH connection. Templates, variables, and export without tokens.
 - **Explore:** from an error to its stack trace, its trace, its logs and the server. The command palette also finds applications,
   dashboards and containers by name, and the cards of connected hosts show CPU, memory and disk.
+- **Notes:** the font and the size of the text can be chosen in the preferences. In an open note, Ctrl+= and Ctrl+- (or the
+  buttons at the top) change the size, and Ctrl+0 brings it back.
+
+### Changed
+
+- **Import:** a single "Import" button. Where the data comes from is chosen inside, and it is possible to go back and choose
+  another source.
+- **Navigation:** the side menu is grouped: what connects and is watched, what is kept to be reused and, at the bottom, sync and
+  preferences. Keys and identities no longer have nearly equal icons.
+- **Pages:** every page has the same layout, with the actions always at the top right, and empty pages show what to do in the
+  middle. The preferences mark the section on screen.
+
+### Fixed
+
+- Dialogs dim what is behind them.
 
 ## [0.1.0] - 2026-12-24
 

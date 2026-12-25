@@ -596,6 +596,9 @@ pub struct Preferences {
     pub terminal_input: bool,
     /// Tells when a command that took longer than this ends out of sight. 0 turns it off.
     pub terminal_notify_seconds: u32,
+    /// Font of the text of the notes. Empty is the one of the app.
+    pub notes_font_family: String,
+    pub notes_font_size: f64,
     /// Keeps the requests sent by the API client, encrypted and only on this device.
     pub api_history: bool,
     /// Opens the last tabs with the app.
@@ -631,6 +634,8 @@ impl Default for Preferences {
             terminal_blocks: true,
             terminal_input: false,
             terminal_notify_seconds: 30,
+            notes_font_family: String::new(),
+            notes_font_size: 14.0,
             api_history: true,
             restore_session: false,
             vertical_tabs: false,

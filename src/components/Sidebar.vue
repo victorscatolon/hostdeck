@@ -151,17 +151,22 @@ function menuFor(row: Row): MenuItem[] {
       { label: t("db.new"), icon: Database, run: () => ui.open("database", { value: newDb() }) },
       { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup("database") }) },
       { separator: true },
-      { label: t("import.title", { name: t("import.dbeaver.name") }), icon: FileInput, run: () => ui.open("import", { source: "dbeaver" }) },
+      { label: t("import.action"), icon: FileInput, run: () => ui.open("import", { areas: ["databases"] }) },
     ];
   if (row.scope === "api")
     return [
       { label: t("api.shell.collection.new"), icon: Braces, run: () => newCollection() },
       { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup("api") }) },
       { separator: true },
-      { label: t("api.shell.menu.importNew"), icon: FileInput, run: () => importApis() },
+      { label: t("import.action"), icon: FileInput, run: () => importApis() },
       { label: t("api.shell.link.open"), icon: FolderGit2, run: () => void openLinkedFolder() },
     ];
-  return addItems.value;
+  return [
+    { label: t("host.new"), icon: Server, run: () => ui.open("host", { value: newHost() }) },
+    { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup() }) },
+    { separator: true },
+    { label: t("import.action"), icon: FileInput, run: () => ui.open("import", { areas: ["hosts"] }) },
+  ];
 }
 const addItems = computed<MenuItem[]>(() => [
   { label: t("host.new"), icon: Server, run: () => ui.open("host", { value: newHost() }) },
@@ -169,10 +174,7 @@ const addItems = computed<MenuItem[]>(() => [
   { label: t("api.shell.collection.new"), icon: Braces, run: () => newCollection() },
   { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup() }) },
   { separator: true },
-  { label: t("sshImport.title"), icon: FileInput, run: () => ui.open("sshImport", {}) },
-  { label: t("import.title", { name: t("import.winscp.name") }), icon: FileInput, run: () => ui.open("import", { source: "winscp" }) },
-  { label: t("import.title", { name: t("import.dbeaver.name") }), icon: FileInput, run: () => ui.open("import", { source: "dbeaver" }) },
-  { label: t("api.shell.menu.importNew"), icon: FileInput, run: () => importApis() },
+  { label: t("import.action"), icon: FileInput, run: () => ui.open("import", { areas: ["hosts", "databases", "apis"] }) },
 ]);
 
 /** Collection being taken to a group, and the row under the pointer that accepts it. Pointer events: WebView2 blocks the native drag. */

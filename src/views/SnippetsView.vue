@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
 import UiEmpty from "@/components/ui/UiEmpty.vue";
+import UiSearch from "@/components/ui/UiSearch.vue";
 import ViewPage from "@/components/ViewPage.vue";
 import type { Snippet } from "@/ipc/bindings/Snippet";
 import { snippetInput } from "@/lib/actions";
@@ -36,27 +37,27 @@ async function remove(s: Snippet) {
 }
 </script>
 <template>
-  <ViewPage :title="t('nav.snippets')" :body="t('snippet.pageBody')">
-    <template #actions><button type="button" class="btn btn-primary" @click="ui.open('snippet', { value: newSnippet() })"><Plus :size="14" aria-hidden="true" />{{ t("snippet.new") }}</button></template>
-    <UiEmpty v-if="!entities.lists.snippet.length" class="mx-0! px-0!" :icon="ScrollText" :title="t('snippet.empty')" :body="t('snippet.emptyBody')" />
-    <template v-else>
-      <input v-model="search" type="text" class="field mb-3 max-w-72" :placeholder="t('snippet.search')" :aria-label="t('snippet.search')" />
-      <ul class="border-t border-line">
-        <li v-for="s in list" :key="s.id" class="flex items-start gap-4 border-b border-line py-3">
-          <div class="min-w-0 flex-1">
-            <p class="font-semibold">{{ s.name }}<span v-if="s.tags.length" class="ml-2 text-xs font-normal text-faint">{{ s.tags.join(", ") }}</span></p>
-            <p v-if="s.description" class="text-muted">{{ s.description }}</p>
-            <pre class="mt-1.5 max-h-24 overflow-hidden whitespace-pre-wrap rounded-sm bg-panel px-2 py-1 font-mono text-xs [overflow-wrap:anywhere]">{{ s.body }}</pre>
-          </div>
-          <div class="flex items-center gap-0.5">
-            <UiMenu v-if="terminals.length" :items="insertItems(s)" align="end"><button type="button" class="btn btn-quiet">{{ t("snippet.insert") }}</button></UiMenu>
-            <button type="button" class="btn mr-1" @click="ui.open('runSnippet', { snippet: s, hostIds: [] })"><Play :size="13" aria-hidden="true" />{{ t("snippet.run") }}</button>
-            <IconButton :icon="Pencil" :size="14" :label="t('common.edit')" @click="ui.open('snippet', { value: s })" />
-            <IconButton :icon="Trash2" :size="14" :label="t('common.delete')" @click="remove(s)" />
-          </div>
-        </li>
-      </ul>
-      <p v-if="!list.length" class="py-4 text-muted">{{ t("sidebar.nothing") }}</p>
+  <ViewPage :title="t('nav.snippets')" :empty="entities.loaded && !entities.lists.snippet.length">
+    <template #empty>
+      <UiEmpty fill :icon="ScrollText" :title="t('snippet.empty')" :body="t('snippet.emptyBody')"><button type="button" class="btn btn-primary" @click="ui.open('snippet', { value: newSnippet() })"><Plus :size="14" aria-hidden="true" />{{ t("snippet.new") }}</button></UiEmpty>
     </template>
+    <template #start><UiSearch v-model="search" :label="t('snippet.search')" /></template>
+    <template #actions><button type="button" class="btn btn-primary" @click="ui.open('snippet', { value: newSnippet() })"><Plus :size="14" aria-hidden="true" />{{ t("snippet.new") }}</button></template>
+    <ul class="-mt-2">
+      <li v-for="s in list" :key="s.id" class="flex items-start gap-4 border-b border-line py-3">
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold">{{ s.name }}<span v-if="s.tags.length" class="ml-2 text-xs font-normal text-faint">{{ s.tags.join(", ") }}</span></p>
+          <p v-if="s.description" class="text-muted">{{ s.description }}</p>
+          <pre class="mt-1.5 max-h-24 overflow-hidden whitespace-pre-wrap rounded-sm bg-panel px-2 py-1 font-mono text-xs [overflow-wrap:anywhere]">{{ s.body }}</pre>
+        </div>
+        <div class="flex items-center gap-0.5">
+          <UiMenu v-if="terminals.length" :items="insertItems(s)" align="end"><button type="button" class="btn btn-quiet">{{ t("snippet.insert") }}</button></UiMenu>
+          <button type="button" class="btn mr-1" @click="ui.open('runSnippet', { snippet: s, hostIds: [] })"><Play :size="13" aria-hidden="true" />{{ t("snippet.run") }}</button>
+          <IconButton :icon="Pencil" :size="14" :label="t('common.edit')" @click="ui.open('snippet', { value: s })" />
+          <IconButton :icon="Trash2" :size="14" :label="t('common.delete')" @click="remove(s)" />
+        </div>
+      </li>
+    </ul>
+    <UiEmpty v-if="!list.length" small :title="t('sidebar.nothing')" />
   </ViewPage>
 </template>
