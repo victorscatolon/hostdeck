@@ -50,7 +50,7 @@ export function buildForest<T extends { groupId: string | null }>(groups: Group[
   return { roots: walk(null, 0, []), loose };
 }
 
-/** Hosts, databases, credentials and API collections have separate trees. */
+/** Hosts, databases, credentials, API collections and remote access have separate trees. */
 export const scopedGroups = (groups: Group[], scope: GroupScope) => groups.filter((g) => g.scope === scope);
 
 /** Removes branches without items (used during the search). */

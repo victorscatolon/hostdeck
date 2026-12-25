@@ -30,4 +30,17 @@ even if it misses the target.
   opening one from the palette takes 0.3 s. A response of 50 MB from this computer is shown in about 140 ms,
   and the longest frame took 11 ms; 38 ms in another run, with the machine loaded.
 
+- Remote desktops (`dev/e2e-remote.mjs`, 2026-12-25), with every pixel changing in every frame and the processor above 80% with
+  other programs. Target: 30 fps at 1920x1080. Two runs:
+
+  | Picture | Frames per second | Longest pause of the interface |
+  |---|---|---|
+  | 1920x1080, a pattern that compresses well | 61 to 62 | 11 to 13 ms |
+  | 1920x1080, noise, which does not compress | 21 to 34, **not always met** | 14 to 20 ms |
+  | 3840x2160, a pattern that compresses well | 23 to 30 | 31 to 40 ms |
+  | A piece of 480x270 | 62 | 8 to 13 ms |
+
+  Real desktops are between the pattern and the noise, and rarely change whole. Before the frames were compressed, the first
+  line was 26 to 28 fps.
+
 WKWebView (macOS) and WebKitGTK (Linux) have not been measured yet.

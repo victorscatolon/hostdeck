@@ -16,7 +16,7 @@ const verified = ref(false);
 const keys = /^expected (.+)\nreceived (.+)$/.exec(props.error.detail ?? "");
 const forget = () =>
   submit(async () => {
-    await sshForgetHostKey(props.host.address, props.host.port);
+    await sshForgetHostKey(props.knownAs ?? props.host.address, props.host.port);
     useUi().info(t("hostKey.forgotten"), t("hostKey.forgottenBody"));
     emit("close");
     props.retry?.();

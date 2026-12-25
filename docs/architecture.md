@@ -21,6 +21,7 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/vault` | Key derivation, encryption, recovery kit, system keychain, one-time codes, password generator. No other I/O | core |
 | `crates/store` | Local SQLite: encrypted records, per-field merge, outbox, query and command history, accepted server keys | core, vault |
 | `crates/ssh` | Connection pool, authentication, host keys, terminals (remote and local), tunnels, `~/.ssh/config` | core |
+| `crates/desktop` | VNC and RDP: login, decoding, shared screen, input, `.rdp` files | core |
 | `crates/transfer` | Local, SFTP and FTP/FTPS files, transfer queue, folder comparison, external editing | core |
 | `crates/db` | MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, ClickHouse, MongoDB and Redis: sessions, SQL analysis, editing, export, import, dump | core |
 | `crates/sync` | Sync engine, scheduler, storage providers, OAuth, backup file | core, vault, store |
@@ -85,6 +86,16 @@ the core stops reading from the server while too many are pending. See [ADR 0023
 A local shell starts with a script from `crates/ssh/src/shells` that marks prompt, command, result and folder.
 `src/lib/blocks.ts` turns the marks into blocks, and `src-tauri/src/local.rs` answers what depends on the folder: branch, files
 and completion. See ADRs [0027](decisions/0027-command-blocks.md) and [0028](decisions/0028-terminal-input-editor.md).
+
+**Remote desktops.** The protocol draws on a copy of the screen kept in the core, and the interface receives the rectangles that
+changed as bytes, in the format of `crates/desktop/src/wire.rs`. It acknowledges each frame it draws; until then the core only
+marks what changed, so the next frame has the latest pixels. With an SSH host, the stream is a channel of its connection, without
+a local port. See ADRs [0122](decisions/0122-remote-desktops.md), [0123](decisions/0123-vnc.md) and
+[0124](decisions/0124-rdp.md).
+
+**X11, Telnet and serial.** A host with X11 on lets its programs reach the X server of this computer through the connection of an
+open terminal. Telnet and serial connections are saved apart from the hosts and use the same terminal session. See ADRs
+[0120](decisions/0120-x11-forwarding.md) and [0121](decisions/0121-telnet-and-serial.md).
 
 **Files.** `Files` hides the difference between local, SFTP and FTP behind one endpoint type. The transfer queue uses the same
 endpoints, writes to a partial file and renames it at the end. See [ADR 0031](decisions/0031-safe-writes.md).

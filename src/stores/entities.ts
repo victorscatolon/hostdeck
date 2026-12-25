@@ -3,6 +3,7 @@ import { computed, ref, shallowReactive } from "vue";
 import type { Environment } from "@/ipc/bindings/Environment";
 import type { Host } from "@/ipc/bindings/Host";
 import { entityDelete, entityList, entitySave, type EditableKind, type EntityMap } from "@/ipc/commands";
+import { remoteItems, type RemoteItem } from "@/lib/remote";
 
 const KINDS: readonly EditableKind[] = [
   "group",
@@ -18,6 +19,8 @@ const KINDS: readonly EditableKind[] = [
   "dashboard",
   "widget",
   "serviceLink",
+  "remoteDesktop",
+  "terminalConnection",
 ];
 type Lists = { [K in EditableKind]: EntityMap[K][] };
 
@@ -41,6 +44,8 @@ export const useEntities = defineStore("entities", () => {
     dashboard: [],
     widget: [],
     serviceLink: [],
+    remoteDesktop: [],
+    terminalConnection: [],
   });
   const loaded = ref(false);
 
@@ -68,6 +73,8 @@ export const useEntities = defineStore("entities", () => {
 
   const hostById = computed(() => new Map(lists.host.map((h) => [h.id, h])));
   const dbById = computed(() => new Map(lists.dbConnection.map((d) => [d.id, d])));
+  const desktopById = computed(() => new Map(lists.remoteDesktop.map((d) => [d.id, d])));
+  const connectionById = computed(() => new Map(lists.terminalConnection.map((c) => [c.id, c])));
   const credentialById = computed(() => new Map(lists.credential.map((c) => [c.id, c])));
   const sourceById = computed(() => new Map(lists.observeSource.map((s) => [s.id, s])));
   const dashboardById = computed(() => new Map(lists.dashboard.map((d) => [d.id, d])));
@@ -77,20 +84,27 @@ export const useEntities = defineStore("entities", () => {
     for (const d of lists.dbConnection) if (d.hostId) map.set(d.hostId, [...(map.get(d.hostId) ?? []), d]);
     return map;
   });
+  /** What opens through each host. */
+  const remotesByHost = computed(() => {
+    const map = new Map<string, RemoteItem[]>();
+    for (const r of remoteItems(lists.remoteDesktop, lists.terminalConnection)) {
+      const { hostId } = r.value;
+      if (hostId) map.set(hostId, [...(map.get(hostId) ?? []), r]);
+    }
+    return map;
+  });
   const allTags = computed(() =>
-    [...new Set([...lists.host, ...lists.dbConnection, ...lists.snippet].flatMap((x) => x.tags))].sort((a, b) =>
+    [...new Set([...lists.host, ...lists.dbConnection, ...lists.remoteDesktop, ...lists.terminalConnection, ...lists.snippet].flatMap((x) => x.tags))].sort((a, b) =>
       a.localeCompare(b),
     ),
   );
   const userOf = (host: Host) =>
     (host.identityId ? identityById.value.get(host.identityId)?.username : undefined) || host.username;
   const hostEnv = (id: string | null): Environment => (id && hostById.value.get(id)?.environment) || "none";
-  /** A database behind a production host is production too. */
-  function dbEnv(id: string): Environment {
-    const db = dbById.value.get(id);
-    if (!db) return "none";
-    return hostEnv(db.hostId) === "production" ? "production" : db.environment;
-  }
+  /** What is behind a production host is production too. */
+  const envThrough = (item: { hostId: string | null; environment: Environment } | undefined): Environment =>
+    !item ? "none" : hostEnv(item.hostId) === "production" ? "production" : item.environment;
+  const dbEnv = (id: string) => envThrough(dbById.value.get(id));
 
   return {
     lists,
@@ -101,14 +115,18 @@ export const useEntities = defineStore("entities", () => {
     remove,
     hostById,
     dbById,
+    desktopById,
+    connectionById,
     credentialById,
     sourceById,
     dashboardById,
     identityById,
     dbsByHost,
+    remotesByHost,
     allTags,
     userOf,
     hostEnv,
     dbEnv,
+    envThrough,
   };
 });

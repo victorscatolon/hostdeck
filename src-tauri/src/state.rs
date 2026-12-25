@@ -10,6 +10,7 @@ use hostdeck_api::{Api, ApiHosts, ApiOptions};
 use hostdeck_core::ssh::{ConnectionInfo, ConnectionState, LocalShell, SshChannels, SshDelegate};
 use hostdeck_core::{Error, ErrorCode, Result};
 use hostdeck_db::{DbSession, QueryHandle};
+use hostdeck_desktop::DesktopSession;
 use hostdeck_http::HostDialer;
 use hostdeck_notes::Notes;
 use hostdeck_ssh::{LocalTunnel, SshConnection, SshManager, TerminalSession, detect_shells};
@@ -199,6 +200,7 @@ pub struct AppState {
     pub shell_scripts: PathBuf,
     shells: Mutex<Option<Vec<LocalShell>>>,
     pub terminals: Mutex<HashMap<String, OpenTerminal>>,
+    pub desktops: Mutex<HashMap<String, Arc<DesktopSession>>>,
     pub databases: Mutex<HashMap<String, Arc<OpenDb>>>,
     pub queries: Mutex<HashMap<String, RunningQuery>>,
     ops: Arc<Mutex<HashMap<String, CancellationToken>>>,
@@ -272,6 +274,7 @@ impl AppState {
             shell_scripts: dir.join("shell"),
             shells: Mutex::default(),
             terminals: Mutex::default(),
+            desktops: Mutex::default(),
             databases: Mutex::default(),
             queries: Mutex::default(),
             ops: Arc::default(),
@@ -329,6 +332,13 @@ impl AppState {
         Ok(found)
     }
 
+    pub fn desktop(&self, id: &str) -> Result<Arc<DesktopSession>> {
+        lock(&self.desktops)
+            .get(id)
+            .cloned()
+            .ok_or_else(|| Error::not_found("remote desktop"))
+    }
+
     pub fn database(&self, id: &str) -> Result<Arc<OpenDb>> {
         lock(&self.databases)
             .get(id)
@@ -360,6 +370,7 @@ impl AppState {
             op.cancel();
         }
         lock(&self.terminals).clear();
+        lock(&self.desktops).clear();
         let sessions: Vec<_> = lock(&self.databases).drain().map(|(_, s)| s).collect();
         futures::future::join_all(sessions.iter().map(|s| s.session.close())).await;
         for kept in self.external.shutdown().await {

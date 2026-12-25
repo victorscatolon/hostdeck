@@ -25,6 +25,7 @@ export type SingletonKind = "deck" | "terminals" | "apis" | "tunnels" | "contain
 export type PaneSpec =
   | { kind: SingletonKind }
   | { kind: "terminal"; source: TerminalSource }
+  | { kind: "desktop"; connectionId: string }
   | { kind: "files"; left: FileRef; right: FileRef }
   | { kind: "editor"; file: FileRef; line?: number }
   | { kind: "note"; noteId: string; mode?: NoteMode; subpath?: string | null }

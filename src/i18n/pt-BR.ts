@@ -1,4 +1,6 @@
 import api from "./api/index.pt-BR";
+import remote from "./desktop/forms.pt-BR";
+import desktopPane from "./desktop/pane.pt-BR";
 import notes from "./notes/index.pt-BR";
 import observe from "./observe/index.pt-BR";
 /** Arroba e barra vertical são sintaxe do vue-i18n: escreva {'@'} e {'|'}. */
@@ -15,6 +17,8 @@ export default {
   notes,
   api,
   observe,
+  desktop: { pane: desktopPane },
+  remote,
   actions: {
     terminalSnippets: "Snippets no terminal", terminalHistory: "Histórico de comandos no terminal",
     palette: "Paleta de comandos", toggleSidebar: "Mostrar ou ocultar a barra lateral", focusSearch: "Buscar hosts, bancos e APIs", openDeck: "Ir para o deck",
@@ -165,7 +169,7 @@ export default {
   tabs: { label: "Abas", new: "Nova aba", close: "Fechar aba", closeNamed: "Fechar {name}", closeOthers: "Fechar as outras abas", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo", resize: "Redimensionar painéis", done: "Um comando terminou", failed: "Um comando falhou" },
   palette: {
     placeholder: "Buscar hosts, bancos, APIs, chaves, aplicações e ações", nothing: "Nada para “{text}”.",
-    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota", collection: "API", request: "requisição", dashboard: "painel", application: "aplicação", container: "container", unit: "serviço", resource: "recurso" },
+    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota", desktop: "área de trabalho remota", connection: "terminal", collection: "API", request: "requisição", dashboard: "painel", application: "aplicação", container: "container", unit: "serviço", resource: "recurso" },
   },
   workspaces: {
     title: "Workspaces", body: "Guarde o conjunto de abas e painéis abertos para voltar a ele depois.", saveCurrent: "Salvar abas atuais", namePlaceholder: "Nome do workspace", nothingOpen: "Abra um terminal, arquivos ou banco para ter o que salvar.",
@@ -343,6 +347,7 @@ export default {
   field: {
     name: "nome", address: "endereço", port: "porta", groupId: "grupo", parentId: "grupo pai", tags: "tags", color: "cor", favorite: "favorito", environment: "ambiente", identityId: "identidade", username: "usuário", auth: "autenticação", jumpHostIds: "hosts de salto", keepaliveSecs: "keepalive", autoReconnect: "reconexão", startupCommand: "comando inicial",
     notes: "anotações", driver: "tipo", hostId: "host", database: "banco inicial", tls: "TLS", readOnly: "somente leitura", body: "comando", description: "descrição", sql: "SQL", value: "valor", kind: "tipo", url: "endereço", expiresAt: "último dia de validade", fields: "outros segredos",
+    protocol: "protocolo", domain: "domínio", viewOnly: "só visualizar", clipboard: "texto copiado compartilhado", audio: "som", baudRate: "velocidade", dataBits: "bits de dados", stopBits: "bits de parada", parity: "paridade", flow: "controle de fluxo", x11: "X11",
   },
   errors: {
     vaultLocked: { title: "O cofre está bloqueado", action: "Desbloqueie com a senha mestra e tente de novo." },

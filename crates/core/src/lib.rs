@@ -2,6 +2,7 @@
 pub mod api;
 pub mod containers;
 pub mod db;
+pub mod desktop;
 pub mod error;
 pub mod files;
 pub mod hlc;

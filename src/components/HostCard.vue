@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Database, Folder, SquareTerminal, Star } from "@lucide/vue";
+import { Database, Folder, MonitorUp, SquareTerminal, Star } from "@lucide/vue";
 import { computed } from "vue";
 import type { Host } from "@/ipc/bindings/Host";
-import { hostMenu, newDbForHost, openDatabase, openFiles, openTerminal, toggleFavorite } from "@/lib/actions";
+import { hostMenu, newDbForHost, openDatabase, openFiles, openRemote, openTerminal, toggleFavorite } from "@/lib/actions";
 import { tagColor } from "@/lib/defaults";
 import { hostAddress, isSsh } from "@/lib/host";
 import { FULL, measures, useHostSummary } from "@/lib/observe/summary";
+import { remoteIcon } from "@/lib/remote";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
 import { usePrefs } from "@/stores/prefs";
@@ -31,6 +32,8 @@ const usage = computed(() => measures(summary.value));
 const color = computed(() => tagColor(props.host.color));
 // One database opens directly; several ask which one; none starts a new record.
 const dbItems = computed(() => dbs.value.map((d) => ({ label: d.name, icon: Database, run: () => openDatabase(d.id) })));
+const remotes = computed(() => entities.remotesByHost.get(props.host.id) ?? []);
+const remoteItems = computed(() => remotes.value.map((r) => ({ label: r.name, icon: remoteIcon(r), run: () => openRemote(r) })));
 </script>
 <template>
   <UiContextMenu :items="hostMenu(host)">
@@ -66,7 +69,7 @@ const dbItems = computed(() => dbs.value.map((d) => ({ label: d.name, icon: Data
           </div>
         </dl>
       </div>
-      <div class="grid divide-x divide-line border-t border-line" :class="ssh ? 'grid-cols-3' : 'grid-cols-1'">
+      <div class="grid divide-x divide-line border-t border-line" :class="!ssh ? 'grid-cols-1' : remotes.length ? 'grid-cols-[1fr_1fr_1fr_34px]' : 'grid-cols-3'">
         <button v-if="ssh" type="button" class="act" :aria-label="$t('host.terminalOf', { name: host.name })" @click="openTerminal(host.id)"><SquareTerminal :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("deck.terminal") }}</button>
         <button type="button" class="act" :aria-label="$t('host.filesOf', { name: host.name })" @click="openFiles(host.id)"><Folder :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("deck.files") }}</button>
         <UiMenu v-if="dbs.length > 1" :items="dbItems" align="end">
@@ -75,6 +78,10 @@ const dbItems = computed(() => dbs.value.map((d) => ({ label: d.name, icon: Data
         <button v-else-if="ssh || dbs.length" type="button" class="act" :class="!dbs.length && 'text-faint!'" :aria-label="$t(dbs.length ? 'host.databaseOf' : 'host.addDatabaseTo', { name: host.name })" :title="dbs[0]?.name ?? $t('host.addDatabase')" @click="dbs[0] ? openDatabase(dbs[0].id) : newDbForHost(host)">
           <Database :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t(dbs.length ? "deck.database" : "deck.addDatabase") }}
         </button>
+        <UiMenu v-if="remotes.length > 1" :items="remoteItems" align="end">
+          <button type="button" class="act" :aria-label="$t('remote.host.open', { name: host.name })" :title="$t('remote.title')"><MonitorUp :size="14" :stroke-width="1.75" aria-hidden="true" /></button>
+        </UiMenu>
+        <button v-else-if="remotes.length" type="button" class="act" :aria-label="$t('remote.host.open', { name: host.name })" :title="remotes[0].name" @click="openRemote(remotes[0])"><component :is="remoteIcon(remotes[0])" :size="14" :stroke-width="1.75" aria-hidden="true" /></button>
       </div>
     </article>
   </UiContextMenu>

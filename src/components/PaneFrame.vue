@@ -24,6 +24,7 @@ const VIEWS: Record<PaneKind, Component> = {
   deck: DeckView,
   terminals: defineAsyncComponent(() => import("@/views/TerminalsView.vue")),
   terminal: defineAsyncComponent(() => import("@/views/TerminalPane.vue")),
+  desktop: defineAsyncComponent(() => import("@/views/DesktopPane.vue")),
   files: defineAsyncComponent(() => import("@/views/FilesPane.vue")),
   editor: defineAsyncComponent(() => import("@/views/EditorPane.vue")),
   database: defineAsyncComponent(() => import("@/views/DatabasePane.vue")),

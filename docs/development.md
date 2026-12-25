@@ -47,7 +47,7 @@ They run against real servers in containers:
 
 ```
 docker compose -f docker/compose.yml up -d --build
-cargo test -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-api -p hostdeck-observe -p hostdeck-containers -- --ignored
+cargo test -p hostdeck-ssh -p hostdeck-desktop -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-api -p hostdeck-observe -p hostdeck-containers -- --ignored
 docker compose -f docker/compose.yml down
 ```
 
@@ -63,6 +63,9 @@ All ports are on 127.0.0.1:
 | OpenSSH | 42022 | `deck` / `deck-test`, or the key `docker/sshd/id_test`; internal host `ssh-inner:22` through a jump |
 | vsftpd | 42121 (FTP and FTPS), 42990 (implicit FTPS) | `deck` / `deck-test`; `LIST` only; data on 42130–42169 |
 | ProFTPD | 42221 (FTP and FTPS) | `deck` / `deck-test`; `MLSD` and `MFMT`; data on 42170–42189 |
+| Telnet | 42023 | `deck` / `deck-test` |
+| TigerVNC | 45900 | password `deck-test` |
+| xrdp | 43389 | `deck` / `deck-test`; TLS, without NLA |
 | MySQL 8.4 | 43306 | `deck` / `deck-test` (root: `hostdeck-test`), database `hostdeck`; `mysql:3306` from inside SSH |
 | PostgreSQL 17 | 45432 | `deck` / `deck-test`, database `hostdeck`; `postgres:5432` from inside SSH |
 | ClickHouse | 48123 (HTTP) | `deck` / `deck-test`, database `hostdeck` |
@@ -215,3 +218,11 @@ node dev/e2e-api.mjs target/release/hostdeck.exe
 Local migrations are in `crates/store/migrations`. `sqlx` stores a checksum of each applied file and refuses to open a database
 whose migration changed, even in a comment. So **never edit a migration that was already applied**: add a new one, such as
 `0002_description.sql`. That is also why the comments in `0001_initial.sql` are still in Portuguese.
+
+`dev/e2e-remote.mjs` does the same for remote desktops, X11 and Telnet, with the services `ssh`, `telnetd`, `vnc` and `xrdp`. With
+`^speed` it only measures the screens, against a server of its own (`dev/vnc-synthetic.mjs`):
+
+```
+pnpm tauri build --no-bundle --config dev/e2e-remote.conf.json
+node dev/e2e-remote.mjs target/release/hostdeck.exe
+```

@@ -2,13 +2,16 @@ import type { AuthConfig } from "@/ipc/bindings/AuthConfig";
 import type { Credential } from "@/ipc/bindings/Credential";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import type { DbDriver } from "@/ipc/bindings/DbDriver";
+import type { DesktopProtocol } from "@/ipc/bindings/DesktopProtocol";
 import type { Forward } from "@/ipc/bindings/Forward";
 import type { Group } from "@/ipc/bindings/Group";
 import type { GroupScope } from "@/ipc/bindings/GroupScope";
 import type { Host } from "@/ipc/bindings/Host";
 import type { Identity } from "@/ipc/bindings/Identity";
 import type { Preferences } from "@/ipc/bindings/Preferences";
+import type { RemoteDesktop } from "@/ipc/bindings/RemoteDesktop";
 import type { Snippet } from "@/ipc/bindings/Snippet";
+import type { TerminalConnection } from "@/ipc/bindings/TerminalConnection";
 import type { TerminalProfile } from "@/ipc/bindings/TerminalProfile";
 
 export const newAuth = (): AuthConfig => ({
@@ -38,6 +41,7 @@ export const newHost = (): Host => ({
   startupCommand: null,
   notes: "",
   os: null,
+  x11: false,
 });
 export const newGroup = (scope: GroupScope = "host", parentId: string | null = null): Group => ({
   id: "",
@@ -64,6 +68,44 @@ export const newDb = (): DbConnection => ({
   tls: "preferred",
   caCertPath: null,
   readOnly: false,
+  environment: "none",
+  color: null,
+  favorite: false,
+  tags: [],
+});
+export const DESKTOP_PORT: Record<DesktopProtocol, number> = { vnc: 5900, rdp: 3389 };
+export const newDesktop = (): RemoteDesktop => ({
+  id: "",
+  name: "",
+  protocol: "rdp",
+  hostId: null,
+  groupId: null,
+  address: "",
+  port: 3389,
+  username: "",
+  domain: "",
+  passwordSecretId: null,
+  viewOnly: false,
+  clipboard: true,
+  audio: false,
+  environment: "none",
+  color: null,
+  favorite: false,
+  tags: [],
+});
+export const newTerminalConnection = (): TerminalConnection => ({
+  id: "",
+  name: "",
+  kind: "telnet",
+  hostId: null,
+  groupId: null,
+  address: "",
+  port: 23,
+  baudRate: 115_200,
+  dataBits: 8,
+  stopBits: 1,
+  parity: "none",
+  flow: "none",
   environment: "none",
   color: null,
   favorite: false,

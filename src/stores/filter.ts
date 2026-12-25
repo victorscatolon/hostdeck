@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { score } from "@/lib/fuzzy";
+import { remoteAddress, remoteItems } from "@/lib/remote";
 import { useApi } from "./api";
 import { useEntities } from "./entities";
 
@@ -26,6 +27,13 @@ export const useFilter = defineStore("filter", () => {
       return passes(d, [d.name, d.database, d.driver, d.address, host, ...d.tags].join(" "));
     }),
   );
+  const remotes = computed(() =>
+    remoteItems(entities.lists.remoteDesktop, entities.lists.terminalConnection).filter((r) => {
+      const { value } = r;
+      const host = value.hostId ? entities.hostById.get(value.hostId)?.name : "";
+      return passes(value, [r.name, r.kind === "desktop" ? r.value.protocol : r.value.kind, remoteAddress(r), host, ...value.tags].join(" "));
+    }),
+  );
   const api = useApi();
   const collections = computed(() => api.collections.filter((c) => passes({ tags: [], favorite: c.favorite }, [c.name, api.hostOf(c.id)?.name, c.link?.path].join(" "))));
   function toggleTag(tag: string) {
@@ -36,5 +44,5 @@ export const useFilter = defineStore("filter", () => {
     tags.value = [];
     favorites.value = false;
   }
-  return { text, tags, favorites, active, hosts, databases, collections, toggleTag, clear };
+  return { text, tags, favorites, active, hosts, databases, remotes, collections, toggleTag, clear };
 });

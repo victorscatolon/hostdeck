@@ -71,11 +71,11 @@ cargo test --workspace --locked
 Run `pnpm build` before the Rust commands: the app crate needs the `dist` folder. The Rust tests also regenerate the
 TypeScript types in `src/ipc/bindings`; commit them if they changed.
 
-If you touched `ssh`, `transfer`, `db`, `sync`, `observe` or `containers`, also run the integration tests, which need Docker:
+If you touched `ssh`, `desktop`, `transfer`, `db`, `sync`, `observe` or `containers`, also run the integration tests, which need Docker:
 
 ```
 docker compose -f docker/compose.yml up -d --build
-cargo test --locked -p hostdeck-ssh -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-observe -p hostdeck-containers -- --ignored
+cargo test --locked -p hostdeck-ssh -p hostdeck-desktop -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-observe -p hostdeck-containers -- --ignored
 ```
 
 CI also runs `cargo audit`. For UI changes, two optional checks help: `pnpm check:bundle` after the build, and `pnpm smoke`

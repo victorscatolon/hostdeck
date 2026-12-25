@@ -11,6 +11,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   with start, stop, restart and remove, CPU and memory, live logs, details and a terminal inside the container. Images, volumes
   and networks can be removed one by one or cleaned after seeing exactly what goes. The page only appears where an engine is
   found, and a WSL distribution that is off is never turned on just to look.
+- **Remote desktops:** VNC and RDP screens in a tab, directly or through an SSH host. Keyboard, mouse, copied text, full screen,
+  Ctrl+Alt+Del, view only and, where the server allows it, the size of the pane. RDP opens `.rdp` files.
+- **X11:** graphical programs of a host can open windows on this computer. It is an option of each host, off by default, and needs an
+  X server such as VcXsrv or XQuartz.
+- **Telnet and serial terminals:** for network equipment and boards. Telnet can go through an SSH host.
 
 ## [0.2.0] - 2026-12-25
 

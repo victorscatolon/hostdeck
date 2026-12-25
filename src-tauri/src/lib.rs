@@ -94,12 +94,19 @@ fn data_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
 
 fn init_log() {
     use tracing_subscriber::EnvFilter;
-    // russh logs signature data at debug level: the limit holds even with RUST_LOG.
+    // russh logs signature data at debug level, and the RDP libraries log the password and what was
+    // copied: the limit holds even with HOSTDECK_LOG.
     let filter = EnvFilter::try_from_env("HOSTDECK_LOG").unwrap_or_else(|_| EnvFilter::new("warn"));
-    let filter = ["russh=warn", "russh_sftp=warn", "sqlx=warn"]
-        .iter()
-        .filter_map(|d| d.parse().ok())
-        .fold(filter, EnvFilter::add_directive);
+    let filter = [
+        "russh=warn",
+        "russh_sftp=warn",
+        "sqlx=warn",
+        "sspi=warn",
+        "ironrdp=warn",
+    ]
+    .iter()
+    .filter_map(|d| d.parse().ok())
+    .fold(filter, EnvFilter::add_directive);
     let _ = tracing_subscriber::fmt()
         .with_env_filter(filter)
         .with_writer(std::io::stderr)

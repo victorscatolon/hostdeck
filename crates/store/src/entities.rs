@@ -1,6 +1,6 @@
 use hostdeck_core::model::{
     Credential, DbConnection, Entity, EntityKind, Forward, Group, Host, Identity, Keymap,
-    Preferences, SavedQuery, Snippet, Workspace,
+    Preferences, RemoteDesktop, SavedQuery, Snippet, TerminalConnection, Workspace,
 };
 use hostdeck_core::observe::{Dashboard, ObserveSource, ServiceLink, Widget};
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
@@ -97,6 +97,14 @@ macro_rules! editable {
             }
             EntityKind::ServiceLink => {
                 type $t = ServiceLink;
+                $body
+            }
+            EntityKind::RemoteDesktop => {
+                type $t = RemoteDesktop;
+                $body
+            }
+            EntityKind::TerminalConnection => {
+                type $t = TerminalConnection;
                 $body
             }
             EntityKind::Setting

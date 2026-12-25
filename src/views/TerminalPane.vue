@@ -62,6 +62,11 @@ const link = ref<ConnectionState>({ state: "connecting" });
 const box = ref<HTMLElement | null>(null);
 const hasSelection = ref(false);
 const renderer = ref<"webgl" | "dom">("dom");
+/** Telnet or serial: no folder, shell or files, and what is typed is not a history of commands. */
+const bare = computed(() => props.pane.source.type === "connection");
+const connection = computed(() => (props.pane.source.type === "connection" ? entities.connectionById.get(props.pane.source.connectionId) : undefined));
+/** The port is chosen on each computer, and may be unplugged. */
+const noPort = computed(() => connection.value?.kind === "serial" && error.value?.code === "notFound");
 const host = computed(() => entities.hostById.get(terminalHostId(props.pane.source) ?? ""));
 const container = computed(() => (props.pane.source.type === "container" ? props.pane.source.name : null));
 
@@ -381,6 +386,7 @@ const lastPanel = (): TerminalPanelTab => {
   return saved === "keys" || saved === "history" || saved === "blocks" || saved === "themes" ? saved : "snippets";
 };
 function openPanel(tab: TerminalPanelTab | null) {
+  if (bare.value && (tab === "history" || tab === "blocks")) tab = "snippets";
   panel.value = tab;
   if (tab) localStorage.setItem(PANEL, tab);
   else focus();
@@ -391,7 +397,7 @@ const historyStamp = ref(0);
 const hostId = computed(() => (props.pane.source.type === "ssh" ? props.pane.source.hostId : null));
 async function remember(command: string) {
   // The history is by host, and what runs in a container is of no use there.
-  if (!prefs.value.terminalHistory || container.value !== null) return;
+  if (!prefs.value.terminalHistory || bare.value || container.value !== null) return;
   // The history is a convenience: failing to write it must not get in the way of the terminal.
   await terminalHistoryAdd(hostId.value, command).catch(() => undefined);
   historyStamp.value++;
@@ -566,7 +572,7 @@ onBeforeUnmount(() => {
             <IconButton :icon="X" :label="t('common.close')" @click="closeFind" />
           </form>
           <div v-if="phase === 'opening'" role="status" class="pointer-events-none absolute inset-x-0 bottom-3 grid place-items-center">
-            <span class="flex items-center gap-2 rounded-md border border-line bg-raised px-3 py-1.5"><UiSpinner />{{ t("terminal.opening", { name: container ?? host?.name ?? t("terminal.local") }) }}</span>
+            <span class="flex items-center gap-2 rounded-md border border-line bg-raised px-3 py-1.5"><UiSpinner />{{ t("terminal.opening", { name: container ?? host?.name ?? connection?.name ?? t("terminal.local") }) }}</span>
           </div>
           <div v-if="sending" role="status" class="pointer-events-none absolute inset-x-0 bottom-3 grid place-items-center">
             <span class="flex items-center gap-2 rounded-md border border-line bg-raised px-3 py-1.5"><UiSpinner />{{ t("terminal.sendingFiles", { n: sending, name: host?.name ?? "" }, sending) }}</span>
@@ -574,13 +580,14 @@ onBeforeUnmount(() => {
           <div v-if="drag.overPanel === leafId" class="pointer-events-none absolute inset-1 rounded-md shadow-[inset_0_0_0_2px_var(--accent)]" data-test="terminal-drop" />
         </div>
       </UiContextMenu>
-      <TerminalPanel v-if="panel" :tab="panel" :host-id="hostId" :only-all="container !== null" :stamp="historyStamp" :disabled="phase !== 'open'" :tracker="blockTracker" :blocks="blockStamp" @scroll="blocks.scrollTo" @output="blocks.copyOutput" @update:tab="openPanel" @close="openPanel(null)" @insert="paste" @run="runCommand" @deliver="deliver" />
+      <TerminalPanel v-if="panel" :tab="panel" :bare="bare" :host-id="hostId" :only-all="container !== null" :stamp="historyStamp" :disabled="phase !== 'open'" :tracker="blockTracker" :blocks="blockStamp" @scroll="blocks.scrollTo" @output="blocks.copyOutput" @update:tab="openPanel" @close="openPanel(null)" @insert="paste" @run="runCommand" @deliver="deliver" />
     </div>
     <InputEditor v-if="editing" ref="editor" :session="session?.id ?? null" :cwd="live?.cwd ?? null" :shell="live?.shell?.kind ?? 'other'" :ready="blocks.ready.value" @submit="submitEditor" @key="term.input($event)" @clipboard="pasteClipboard" />
     <div v-if="phase === 'failed' && error" class="border-t border-line bg-bg p-3">
-      <UiError :error="error" inline @retry="reconnect">
+      <UiError :error="error" :title="noPort ? t('remote.connection.noPort') : undefined" :action="noPort ? t('remote.connection.noPortBody') : undefined" inline @retry="reconnect">
         <button v-if="error.code === 'hostKeyChanged'" type="button" class="btn" @click="showKeyAlert">{{ t("hostKey.review") }}</button>
         <button v-if="host" type="button" class="btn" @click="ui.open('host', { value: host })">{{ t("host.edit") }}</button>
+        <button v-if="connection" type="button" class="btn" @click="ui.open('terminalConnection', { value: connection, onSaved: reconnect })">{{ t(noPort ? "remote.connection.choosePort" : "remote.connection.edit") }}</button>
       </UiError>
     </div>
     <div v-if="phase === 'ended'" role="status" class="flex items-center gap-2 border-t border-line bg-panel px-3 py-1.5">
