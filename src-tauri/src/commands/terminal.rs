@@ -1,15 +1,17 @@
 use super::{App, blocking};
 use crate::local;
 use crate::pasted::Clip;
+use crate::resolve;
 use crate::state::{AppState, OpenTerminal, lock, now_ms};
-use hostdeck_core::model::{Host, SnippetCall, TerminalConnection};
+use hostdeck_core::model::{Host, SnippetCall, TerminalConnection, TerminalConnectionKind};
 use hostdeck_core::ssh::{
     CommandHistoryItem, Completion, LocalShell, OpenedTerminal, SerialPort, ShellKind, TerminalSize,
 };
 use hostdeck_core::template::{Shell, paste};
 use hostdeck_core::{Error, ErrorCode, Result, new_id};
 use hostdeck_ssh::{
-    TerminalOptions, TerminalOutput, TerminalReceiver, TerminalSession, open_local_terminal,
+    FlowOptions, SerialOptions, TerminalOptions, TerminalOutput, TerminalReceiver, TerminalSession,
+    X11Server, open_local_terminal, open_serial_terminal, open_telnet_terminal,
 };
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -63,6 +65,7 @@ pub async fn terminal_open(
                 size,
                 cwd,
                 startup_command,
+                x11: host.x11.then(X11Server::local),
                 ..Default::default()
             };
             connection.open_terminal(options).await?
@@ -89,15 +92,49 @@ pub async fn terminal_open(
 async fn open_connection(
     app: &App<'_>,
     id: &str,
-    _size: TerminalSize,
+    size: TerminalSize,
 ) -> Result<(TerminalSession, TerminalReceiver)> {
-    let _connection: TerminalConnection = app.store.get(id).await?;
-    Err(Error::new(ErrorCode::Unsupported, "not implemented"))
+    let c: TerminalConnection = app.store.get(id).await?;
+    match c.kind {
+        TerminalConnectionKind::Telnet => {
+            let address = match c.address.trim() {
+                "" if c.host_id.is_some() => "127.0.0.1",
+                "" => return Err(Error::invalid("the address is empty")),
+                address => address,
+            };
+            let port = if c.port == 0 { 23 } else { c.port };
+            let cancel = CancellationToken::new();
+            let host_id = c.host_id.as_deref();
+            let stream =
+                resolve::open_stream(&app.connector, host_id, address, port, &cancel).await?;
+            Ok(open_telnet_terminal(stream, size, FlowOptions::default()))
+        }
+        TerminalConnectionKind::Serial => {
+            let ports: HashMap<String, String> =
+                app.store.state_get(SERIAL).await?.unwrap_or_default();
+            let port = ports.get(id).cloned().ok_or_else(|| {
+                Error::new(
+                    ErrorCode::NotFound,
+                    format!("no serial port was chosen for {} on this computer", c.name),
+                )
+            })?;
+            open_serial_terminal(SerialOptions {
+                port,
+                baud_rate: c.baud_rate,
+                data_bits: c.data_bits,
+                stop_bits: c.stop_bits,
+                parity: c.parity,
+                flow_control: c.flow,
+                flow: FlowOptions::default(),
+            })
+            .await
+        }
+    }
 }
 
 #[tauri::command]
 pub async fn serial_ports() -> Result<Vec<SerialPort>> {
-    Ok(Vec::new())
+    blocking(hostdeck_ssh::serial_ports).await
 }
 
 /// Port of this computer chosen for a saved serial connection.

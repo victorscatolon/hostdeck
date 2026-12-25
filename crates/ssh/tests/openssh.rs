@@ -211,6 +211,24 @@ async fn rsa_with_passphrase_uses_sha2() {
     assert!(none.err().unwrap().message.contains("passphrase required"));
 }
 
+#[tokio::test]
+#[ignore = "requires docker/compose.yml"]
+async fn server_without_x11_still_opens_the_terminal() {
+    let (m, _) = manager();
+    let admin = connect(&m, target(PORT, password())).await.unwrap();
+    let sshd = PrivateSshd::start(&admin, "'X11Forwarding no'").await;
+    let c = connect(&m, sshd.target("secret phrase").await).await;
+    let options = TerminalOptions {
+        x11: Some(X11Server::new("localhost:0", None)),
+        ..Default::default()
+    };
+    let (s, mut rx) = c.unwrap().open_terminal(options).await.unwrap();
+    read_until(&s, &mut rx, "the server refused").await;
+    s.write(b"echo fi''m\r").await.unwrap();
+    read_until(&s, &mut rx, "fim").await;
+    sshd.stop().await;
+}
+
 // ---------------------------------------------------------------- server key
 
 #[tokio::test]

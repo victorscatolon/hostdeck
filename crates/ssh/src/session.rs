@@ -4,6 +4,7 @@ use crate::error::{HandlerError, connection_lost, from_russh, timeout};
 use crate::hostkey::{self, Verdict};
 use crate::manager::SshOptions;
 use crate::stream::Guarded;
+use crate::x11::X11Clients;
 use hostdeck_core::ssh::{BoxStream, HostKeyDecision, SshDelegate, SshTarget};
 use hostdeck_core::{Error, ErrorCode, Result};
 
@@ -76,6 +77,7 @@ pub(crate) struct ClientHandler {
     waiting: Arc<AtomicBool>,
     reason: Arc<Mutex<Option<String>>>,
     forwards: Arc<RemoteForwards>,
+    x11: X11Clients,
     /// russh drops the handler when the session task ends, before releasing the channels.
     _closed: DropGuard,
 }
@@ -132,6 +134,21 @@ impl client::Handler for ClientHandler {
         // channel.
         if let Some(tx) = self.forwards.find(connected_address, connected_port) {
             let _ = tx.try_send(Incoming { channel, reply });
+        }
+        Ok(())
+    }
+
+    async fn server_channel_open_x11(
+        &mut self,
+        channel: Channel<Msg>,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> Result<(), HandlerError> {
+        // Without a terminal that asked for X11, `reply` is dropped and russh refuses the channel.
+        if let Some(slot) = self.x11.admit() {
+            tokio::spawn(self.x11.clone().serve(channel, reply, slot));
         }
         Ok(())
     }
@@ -198,6 +215,7 @@ pub(crate) struct Session {
     kill: CancellationToken,
     reason: Arc<Mutex<Option<String>>>,
     forwards: Arc<RemoteForwards>,
+    pub x11: X11Clients,
     via: Option<Arc<Session>>,
 }
 
@@ -307,6 +325,7 @@ impl Session {
         let waiting = Arc::new(AtomicBool::new(false));
         let reason = Arc::new(Mutex::new(None));
         let forwards = Arc::new(RemoteForwards::default());
+        let x11 = X11Clients::new(closed.clone());
         let handler = ClientHandler {
             address: hop.address.clone(),
             port: hop.port,
@@ -316,6 +335,7 @@ impl Session {
             waiting: waiting.clone(),
             reason: reason.clone(),
             forwards: forwards.clone(),
+            x11: x11.clone(),
             _closed: closed.clone().drop_guard(),
         };
         let stream = Guarded::transport(stream, kill.clone());
@@ -334,6 +354,7 @@ impl Session {
             kill,
             reason,
             forwards,
+            x11,
             via: None,
         })
     }

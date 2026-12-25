@@ -10,14 +10,15 @@ workspace = true
 
 [features]
 default = ["local-terminal"]
-# Turn off on mobile, where there is no local shell.
-local-terminal = ["dep:portable-pty"]
+# Turn off on mobile, where there is no local shell nor serial port.
+local-terminal = ["dep:portable-pty", "dep:serial2-tokio"]
 
 [dependencies]
 hostdeck-core.workspace = true
 async-trait.workspace = true
 bytes = "1"
 futures.workspace = true
+getrandom = "0.4"
 portable-pty = { version = "0.9", optional = true }
 russh = { version = "0.67.1", default-features = false, features = [
     "ring",
@@ -30,6 +31,8 @@ russh = { version = "0.67.1", default-features = false, features = [
     "key-encryption",
     "key-rsa",
 ] }
+serial2-tokio = { version = "0.1", optional = true }
+subtle = { version = "2.6", default-features = false }
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
