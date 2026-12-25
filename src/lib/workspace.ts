@@ -1,6 +1,7 @@
 /** Saved format of the workspaces. The core treats it as opaque, so the validation is here. */
 import type { FileRef } from "@/ipc/bindings/FileRef";
 import type { JsonValue } from "@/ipc/bindings/serde_json/JsonValue";
+import { parseObserveQuery, parseSourceRef } from "./observe/parse";
 import type { TerminalSource } from "@/ipc/commands";
 import { parseApiRequest } from "./api/collections/defaults";
 import { leaf, newId, type LayoutNode, type OpenRequest, type PaneSpec, type QueryDraft } from "./layout";
@@ -41,6 +42,7 @@ function parsePane(v: unknown): PaneSpec | null {
     case "apis":
     case "tunnels":
     case "snippets":
+    case "dashboards":
     case "credentials":
     case "identities":
     case "sync":
@@ -65,6 +67,14 @@ function parsePane(v: unknown): PaneSpec | null {
       return str(v.notebookId) ? { kind: "noteGraph", notebookId: v.notebookId, noteId: str(v.noteId) ? v.noteId : null } : null;
     case "noteFile":
       return str(v.fileId) ? { kind: "noteFile", fileId: v.fileId } : null;
+    case "dashboard":
+      return str(v.dashboardId) ? { kind: "dashboard", dashboardId: v.dashboardId } : null;
+    case "explore":
+      return { kind: "explore", source: parseSourceRef(v.source), query: parseObserveQuery(v.query), minutes: typeof v.minutes === "number" ? v.minutes : undefined };
+    case "service": {
+      const source = parseSourceRef(v.source);
+      return source && str(v.service) ? { kind: "service", source, service: v.service, name: str(v.name) ? v.name : v.service, environment: str(v.environment) ? v.environment : "" } : null;
+    }
     case "database": {
       if (!str(v.connectionId)) return null;
       const queries: QueryDraft[] = (Array.isArray(v.queries) ? v.queries : []).filter(isObj).map((q) => ({

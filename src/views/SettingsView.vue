@@ -117,6 +117,7 @@ const jump = (s: string) => page.value?.querySelector(`#set-${s}`)?.scrollIntoVi
         <UiSwitch :model-value="p.gpuAcceleration" :label="t('settings.gpu')" :hint="t('settings.gpuHint')" @update:model-value="set({ gpuAcceleration: $event })" />
         <UiSwitch :model-value="p.restoreSession" :label="t('settings.restoreSession')" :hint="t('settings.restoreSessionHint')" @update:model-value="set({ restoreSession: $event })" />
         <UiSwitch :model-value="p.verticalTabs" :label="t('settings.verticalTabs')" @update:model-value="set({ verticalTabs: $event })" />
+        <UiSwitch :model-value="p.deckMetrics" :label="t('settings.deckMetrics')" :hint="t('settings.deckMetricsHint')" @update:model-value="set({ deckMetrics: $event })" />
       </section>
       <section id="set-terminal" class="group-set">
         <h2>{{ t("settings.terminal") }}</h2>

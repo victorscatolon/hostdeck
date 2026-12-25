@@ -110,6 +110,16 @@ and limits are those of the moment of the decision.
 | [0093](0093-isolated-window-for-html.md) | An isolated window for HTML |
 | [0094](0094-collections-in-a-folder.md) | Collections in a folder |
 
+## Observability
+
+| ADR | Decision |
+|---|---|
+| [0100](0100-one-contract-for-every-source.md) | One contract for every observability source |
+| [0101](0101-dashboards-and-widgets.md) | A record for each widget |
+| [0102](0102-charts-with-uplot.md) | Charts drawn with uPlot |
+| [0103](0103-shared-queries.md) | Queries shared in the core, refresh driven by the interface |
+| [0104](0104-tools-for-agents.md) | Observability tools for AI agents, without a server |
+
 ## Adding one
 
 Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A

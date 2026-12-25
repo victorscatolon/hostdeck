@@ -13,6 +13,7 @@ mod entities;
 mod history;
 mod known_hosts;
 mod notes;
+mod observe;
 mod sync_config;
 mod sync_state;
 mod vault;

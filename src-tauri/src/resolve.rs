@@ -1,5 +1,5 @@
 //! Turns records into destinations ready to connect, with the secrets in hand.
-use crate::state::{AppState, Connector};
+use crate::state::Connector;
 use hostdeck_core::db::DbTarget;
 use hostdeck_core::model::{
     AuthConfig, AuthMethodKind, DbConnection, DbDriver, Environment, Host, HostProtocol, Identity,
@@ -205,7 +205,7 @@ async fn read_key(path: &str) -> Result<Secret> {
         })
 }
 
-async fn secret(store: &Store, id: Option<&str>) -> Result<Option<Secret>> {
+pub async fn secret(store: &Store, id: Option<&str>) -> Result<Option<Secret>> {
     match id {
         Some(id) => store.secret_get(id).await.map(Some),
         None => Ok(None),
@@ -215,19 +215,19 @@ async fn secret(store: &Store, id: Option<&str>) -> Result<Option<Secret>> {
 /// Destination of the database. With a host, opens the tunnel, which must live as long as the
 /// session.
 pub async fn db_target(
-    app: &AppState,
+    connector: &Connector,
     db: &DbConnection,
     typed_password: Option<Secret>,
     cancel: &CancellationToken,
 ) -> Result<(DbTarget, Option<LocalTunnel>)> {
     let password = match typed_password {
         Some(p) => Some(p),
-        None => secret(&app.store, db.password_secret_id.as_deref()).await?,
+        None => secret(&connector.store, db.password_secret_id.as_deref()).await?,
     };
     let mut target = plain_db_target(db, password);
     let mut tunnel = None;
     if let Some(host_id) = db_host(db) {
-        let connection = app.connector.open(host_id, cancel).await?;
+        let connection = connector.open(host_id, cancel).await?;
         let open = connection
             .open_local_tunnel(&target.address, target.port)
             .await?;

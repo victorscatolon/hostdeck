@@ -5,6 +5,8 @@
 import type { ApiRequest } from "@/ipc/bindings/ApiRequest";
 import type { ApiRunItem } from "@/ipc/bindings/ApiRunItem";
 import type { FileRef } from "@/ipc/bindings/FileRef";
+import type { ObserveQuery } from "@/ipc/bindings/ObserveQuery";
+import type { SourceRef } from "@/ipc/bindings/SourceRef";
 import type { TerminalSource } from "@/ipc/commands";
 
 export interface QueryDraft {
@@ -19,7 +21,7 @@ export interface OpenRequest {
 }
 /** Live preview, plain Markdown or reading. */
 export type NoteMode = "live" | "source" | "read";
-export type SingletonKind = "deck" | "terminals" | "apis" | "tunnels" | "snippets" | "credentials" | "identities" | "sync" | "settings";
+export type SingletonKind = "deck" | "terminals" | "apis" | "tunnels" | "snippets" | "dashboards" | "credentials" | "identities" | "sync" | "settings";
 export type PaneSpec =
   | { kind: SingletonKind }
   | { kind: "terminal"; source: TerminalSource }
@@ -30,7 +32,11 @@ export type PaneSpec =
   | { kind: "noteFile"; fileId: string }
   | { kind: "database"; connectionId: string; queries: QueryDraft[]; autoRun?: boolean }
   | { kind: "api"; collectionId: string; open: OpenRequest[]; active: number }
-  | { kind: "apiRun"; collectionId: string; /** Empty is the whole collection. */ items: ApiRunItem[] };
+  | { kind: "apiRun"; collectionId: string; /** Empty is the whole collection. */ items: ApiRunItem[] }
+  | { kind: "dashboard"; dashboardId: string }
+  | { kind: "explore"; source: SourceRef | null; query?: ObserveQuery; minutes?: number }
+  /** Page of an application; `service` is `Resource.id`. */
+  | { kind: "service"; source: SourceRef; service: string; name: string; environment: string };
 export type PaneKind = PaneSpec["kind"];
 
 export type SplitDir = "row" | "col";

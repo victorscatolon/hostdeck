@@ -5,8 +5,11 @@ import type { Host } from "@/ipc/bindings/Host";
 import { hostMenu, newDbForHost, openDatabase, openFiles, openTerminal, toggleFavorite } from "@/lib/actions";
 import { tagColor } from "@/lib/defaults";
 import { hostAddress, isSsh } from "@/lib/host";
+import { FULL, measures, useHostSummary } from "@/lib/observe/summary";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
+import { usePrefs } from "@/stores/prefs";
+import { DECK_TAB, useTabs } from "@/stores/tabs";
 import BrandIcon from "./BrandIcon.vue";
 import EnvBadge from "./EnvBadge.vue";
 import StateDot from "./StateDot.vue";
@@ -16,11 +19,15 @@ import UiMenu from "./ui/UiMenu.vue";
 const props = defineProps<{ host: Host }>();
 const entities = useEntities();
 const connections = useConnections();
+const prefs = usePrefs();
+const tabs = useTabs();
 const dbs = computed(() => entities.dbsByHost.get(props.host.id) ?? []);
 const state = computed(() => connections.stateOf(props.host.id));
 const latency = computed(() => (state.value === "connected" ? (connections.byHost.get(props.host.id)?.latencyMs ?? null) : null));
 const address = computed(() => hostAddress(props.host, entities.userOf(props.host)));
 const ssh = computed(() => isSsh(props.host));
+const summary = useHostSummary(() => props.host.id, () => prefs.value.deckMetrics && ssh.value && state.value === "connected", () => tabs.activeId === DECK_TAB);
+const usage = computed(() => measures(summary.value));
 const color = computed(() => tagColor(props.host.color));
 // One database opens directly; several ask which one; none starts a new record.
 const dbItems = computed(() => dbs.value.map((d) => ({ label: d.name, icon: Database, run: () => openDatabase(d.id) })));
@@ -49,6 +56,15 @@ const dbItems = computed(() => dbs.value.map((d) => ({ label: d.name, icon: Data
         <p class="mt-1.5 h-4 truncate text-xs text-faint">
           <span v-if="latency !== null" class="tabular-nums text-muted">{{ latency }} ms{{ host.tags.length ? " · " : "" }}</span>{{ host.tags.join(", ") }}
         </p>
+        <dl v-if="usage.length" class="mt-1.5 grid grid-cols-3 gap-3 text-2xs" :aria-label="$t('observe.explore.summary.label', { name: host.name })">
+          <div v-for="m in usage" :key="m.key" class="min-w-0">
+            <div class="flex items-baseline justify-between gap-1">
+              <dt class="truncate text-muted">{{ $t(`observe.explore.summary.${m.key}`) }}</dt>
+              <dd class="tabular-nums" :class="m.value >= FULL ? 'font-semibold text-danger' : 'text-text'">{{ m.value }}%</dd>
+            </div>
+            <div class="mt-0.5 h-[3px] overflow-hidden rounded-[2px] bg-hover" aria-hidden="true"><div class="h-full rounded-[2px]" :class="m.value >= FULL ? 'bg-danger' : 'bg-edge'" :style="{ width: `${m.value}%` }" /></div>
+          </div>
+        </dl>
       </div>
       <div class="grid divide-x divide-line border-t border-line" :class="ssh ? 'grid-cols-3' : 'grid-cols-1'">
         <button v-if="ssh" type="button" class="act" :aria-label="$t('host.terminalOf', { name: host.name })" @click="openTerminal(host.id)"><SquareTerminal :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("deck.terminal") }}</button>

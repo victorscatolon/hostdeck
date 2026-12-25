@@ -6,6 +6,7 @@ mod entities;
 mod files;
 mod import;
 mod notes;
+mod observe;
 mod ssh;
 mod sync;
 mod terminal;
@@ -290,6 +291,18 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         api::api_link_locate,
         api::api_run,
         api::api_run_report,
+        observe::observe_capabilities,
+        observe::observe_test,
+        observe::observe_query,
+        observe::observe_catalog,
+        observe::observe_catalog_draft,
+        observe::observe_error,
+        observe::observe_trace,
+        observe::observe_overview,
+        observe::observe_search,
+        observe::observe_host_summary,
+        observe::dashboard_export,
+        observe::dashboard_import,
         sync::sync_status,
         sync::sync_configure,
         sync::sync_join,

@@ -58,6 +58,7 @@ async fn store_events(app: AppHandle) {
         };
         match event {
             Ok(StoreEvent::Changed { kind, .. }) => {
+                state.observe.changed(kind).await;
                 if is_generic(kind) {
                     kinds.insert(kind.as_str());
                 }
@@ -68,6 +69,8 @@ async fn store_events(app: AppHandle) {
                     apply_preferences(&state).await;
                 } else {
                     crate::api_preview::close_all(&app);
+                    state.observe.forget_all();
+                    state.observe.close_databases().await;
                 }
                 match state.store.vault_status().await {
                     Ok(status) => emit(&app, "vault:changed", status),
@@ -78,6 +81,7 @@ async fn store_events(app: AppHandle) {
             Ok(_) => {}
             // Missed notices: reload everything.
             Err(RecvError::Lagged(_)) => {
+                state.observe.forget_all();
                 let all = EntityKind::ALL.into_iter().filter(|k| is_generic(*k));
                 kinds.extend(all.map(|k| k.as_str()));
             }
@@ -261,6 +265,7 @@ async fn idle_lock(app: AppHandle) {
     let state = app.state::<AppState>();
     loop {
         tokio::time::sleep(IDLE_CHECK).await;
+        state.observe.close_idle_databases().await;
         let Ok(p) = state.store.preferences().await else {
             continue;
         };

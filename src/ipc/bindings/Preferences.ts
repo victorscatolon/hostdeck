@@ -39,6 +39,10 @@ restoreSession: boolean, verticalTabs: boolean,
  */
 globalShortcut: string, transferParallelism: number, lockAfterMinutes: number, clearClipboardSeconds: number, syncIntervalMinutes: number, externalEditor: string | null, queryPageSize: number, 
 /**
+ * CPU, memory and disk on the cards of the connected hosts.
+ */
+deckMetrics: boolean, 
+/**
  * Looks for a new version when the app opens and once a day.
  */
 checkUpdates: boolean, };

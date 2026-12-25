@@ -85,7 +85,12 @@ const apiRequest = async (p, name) => {
   await p.keyboard.press("Control+K");
   const dialog = p.getByRole("dialog");
   await dialog.locator("input").first().fill(name);
-  await dialog.getByRole("option", { name }).first().click();
+  // The search in the logs, which is there from the start, is never what Enter would open.
+  const chosen = dialog.locator('[role="option"][aria-selected="true"]');
+  await chosen.waitFor();
+  assert.match(await chosen.innerText(), new RegExp(name));
+  assert.doesNotMatch(await chosen.innerText(), /logs/);
+  await chosen.click();
   await dialog.waitFor({ state: "detached" });
   await p.getByRole("tab", { name: new RegExp(name) }).waitFor();
 };
@@ -1334,6 +1339,33 @@ const flows = {
     await p.getByRole("button", { name: "Workspaces" }).click();
     await dialog.getByRole("button", { name: "Open" }).click();
     await until(p, "terminal_open", 4);
+  },
+  async "observe: from the name of an application to its error, trace and logs"(p) {
+    await p.keyboard.press("Control+K");
+    await p.keyboard.type("middleware-core");
+    await p.getByRole("option", { name: /middleware-core.*New Relic/ }).first().click();
+    await p.locator("canvas").first().waitFor();
+    await p.getByText("PaymentGatewayTimeout").first().click();
+    await p.getByText("PaymentGateway.charge").first().waitFor();
+    await p.getByRole("button", { name: "See trace" }).click();
+    await p.getByRole("button", { name: "Logs of this trace" }).waitFor();
+    await p.getByRole("button", { name: "Logs of this trace" }).click();
+    await p.getByText(/with this trace id/).first().waitFor();
+    // Leaving the logs returns to the trace.
+    await p.getByRole("button", { name: "Back" }).click();
+    await p.getByRole("button", { name: "Logs of this trace" }).waitFor();
+  },
+  async "observe: a source that fails leaves the others, and widgets move with the keyboard"(p) {
+    await rail(p, "Dashboards");
+    await p.getByText("Shop production").first().click();
+    await p.locator("canvas").nth(1).waitFor();
+    await p.getByRole("article", { name: "Cloud Run instances" }).getByRole("button", { name: "Try again" }).waitFor();
+    await p.getByRole("article", { name: "Orders today" }).getByText("3,182").waitFor();
+    await p.getByRole("button", { name: "Arrange" }).click();
+    const before = (await args(p, "entity_save")).length;
+    await p.getByRole("button", { name: "Resize Orders today" }).press("ArrowDown");
+    const saved = (await until(p, "entity_save", before + 1)).slice(before).filter((s) => s.kind === "widget");
+    assert.ok(saved.some((s) => s.value.title === "Orders today" && s.value.place.h === 3));
   },
 };
 

@@ -123,6 +123,7 @@ export const defaultPreferences = (): Preferences => ({
   syncIntervalMinutes: 5,
   externalEditor: null,
   queryPageSize: 500,
+  deckMetrics: true,
   checkUpdates: true,
 });
 

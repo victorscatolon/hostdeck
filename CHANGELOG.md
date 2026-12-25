@@ -5,7 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-No version has been published yet. This is what the first one will include.
+### Added
+
+- **Dashboards:** one screen with data from Grafana, Prometheus, Loki, Alertmanager, New Relic, SigNoz, Google Cloud, Azure, AWS,
+  any JSON API, the hosts themselves over SSH (CPU, memory, disk, Docker, systemd) and the saved databases. Sources behind a
+  server are reached through its SSH connection. Templates, variables, and export without tokens.
+- **Explore:** from an error to its stack trace, its trace, its logs and the server. The command palette also finds applications,
+  dashboards and containers by name, and the cards of connected hosts show CPU, memory and disk.
+
+## [0.1.0] - 2026-12-24
+
+The first published version.
 
 ### Added
 
@@ -62,4 +72,5 @@ No version has been published yet. This is what the first one will include.
 - Destructive database commands ask for a typed confirmation, and connections can be read-only.
 - Copied secrets are cleared from the clipboard.
 
-[Unreleased]: https://github.com/victorscatolon/hostdeck/commits/develop
+[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.1.0...develop
+[0.1.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.1.0

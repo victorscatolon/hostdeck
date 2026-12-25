@@ -30,11 +30,12 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/script` | The process that runs JavaScript, the `pm` object and its limits | core |
 | `crates/formats` | Reads and writes Postman, OpenAPI, Swagger, Insomnia, OpenCollection, HAR, `.http` files and cURL; code for other languages. No I/O, except for Postman v3 folders | core |
 | `crates/api` | API client: index, variables, sending, runner, history, linked folders | core, store, http, script, formats |
+| `crates/observe` | Observability: connectors for other tools, host metrics over SSH, shared queries, dashboard files, tools for agents | core |
 | `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
 | `src` | Vue interface | the IPC contract |
 | `dev` | IPC simulator and browser tests, outside the production bundle | `src` |
 
-`transfer`, `db`, `sync` and `http` do not depend on `ssh`. They use the `SshChannels` trait from `crates/core/src/ssh.rs` (open a
+`transfer`, `db`, `sync`, `http` and `observe` do not depend on `ssh`. They use the `SshChannels` trait from `crates/core/src/ssh.rs` (open a
 subsystem, open a TCP stream, run a command), which `ssh` implements. Decisions only the user can make, such as accepting a
 new server key or answering a 2FA prompt, go through the `SshDelegate` trait, implemented in `src-tauri/src/delegate.rs`.
 
@@ -108,6 +109,12 @@ history. The body stays in the core, up to a limit, and the interface asks for t
 of the same executable. A collection comes from the vault or from a linked folder, and `crates/api/src/index.rs` hides which. See
 ADRs [0090](decisions/0090-scripts-in-a-separate-process.md) to [0094](decisions/0094-collections-in-a-folder.md).
 
+**Observability.** A dashboard or the Explore pane asks for a query on a saved source, a host or a database. `Observe`, in
+`src-tauri/src/observe.rs`, reads the token, finds the SSH connection and hands over to the connector; `Engine` shares identical
+queries and respects the limits of the source. Every connector answers in the same shapes, so the interface does not know which
+tool the data came from. Automatic refresh never opens a connection. See ADRs
+[0100](decisions/0100-one-contract-for-every-source.md) and [0103](decisions/0103-shared-queries.md).
+
 **Sync.** The scheduler runs on startup, on unlocking, a few seconds after a change, at an interval and on request. The engine
 receives, merges and sends through a `SyncProvider`. See [sync-protocol.md](sync-protocol.md).
 
@@ -143,6 +150,11 @@ with its own component goes in `src/lib/notes/markdown/blocks.ts`.
 
 **A format of API collections.** Read it into the `Document` of `crates/formats` and teach `detect.rs` to recognise it. Whatever has no
 equivalent becomes a note of the import report. Add the damaged input test that the other formats have.
+
+**An observability source.** Implement `TelemetrySource` in `crates/observe/src/connectors/`, add a variant to `SourceKind`, its
+line in `connect` and `capabilities` (`crates/observe/src/source.rs`), and its fields in the source dialog. Requests go through
+`http.rs`, which keeps the token in the origin of the source. Test it with recorded answers (`testing.rs`) and, when there is an
+image, against a real server in `docker/compose.yml`.
 
 **A sync provider.** Implement `SyncProvider` (create, read, list, delete) in `crates/sync/src/provider/`, add a variant to
 `SyncProviderConfig` and to `SavedSyncConfig` in `crates/store`, and a form in `src/components/SyncProviderForm.vue`. Never

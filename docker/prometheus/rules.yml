@@ -1,0 +1,7 @@
+groups:
+  - name: hostdeck
+    rules:
+      - alert: AlwaysFiring
+        expr: vector(1)
+        labels: { severity: critical, team: deck }
+        annotations: { summary: "Alert of the tests" }

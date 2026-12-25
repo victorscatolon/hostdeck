@@ -12,7 +12,7 @@ even if it misses the target.
 | Startup until the screen is usable | < 1 s | 0.44 to 0.73 s; 1.2 s with the machine loaded | met under normal conditions |
 | First start with a new WebView profile | < 1 s | 0.6 to 2.2 s | **not always met** |
 | Idle memory, with the WebView | < 200 MB | 82 to 94 MB (7 processes) | met |
-| Installer | < 20 MB | 16.4 MB, with the notes | met |
+| Installer | < 20 MB | 20.7 MB (19.7 MiB) with the dashboards; 16.4 MB before them | slightly over, accepted for the dashboards |
 | Grid scrolling, 100 thousand rows | 60 fps | 117 to 213 fps; p99 from 5.6 to 80 ms | met; see below |
 | Idle CPU | close to 0% | 0.2 to 1.6% of one core | met |
 

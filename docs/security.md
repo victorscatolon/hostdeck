@@ -129,13 +129,26 @@ for that.
 
 The format and what the provider can learn are in [sync-protocol.md](sync-protocol.md).
 
+## Observability sources
+
+- Sources are only read. Commands on hosts are fixed, without `sudo`, and database widgets use a session that is always
+  read-only. In Grafana and New Relic the token may allow more than that: create one with the least privilege.
+- Requests leave from the core, only to the origin of the source, and redirects are not followed. The interface never receives a
+  saved token.
+- A token is not sent over plain HTTP, unless through an SSH host, to this computer, or if the user accepts it for that source.
+- Google Cloud, Azure and AWS use the login of their CLI. Those credentials stay in memory and are not saved.
+- Logs, errors and labels may have been written by anyone: they are shown as text, never as HTML. They stay in memory only.
+- An imported dashboard has no source, and its queries are shown and only run after the user agrees.
+- The tools for AI agents exist in the code, but nothing calls them yet
+  ([ADR 0104](decisions/0104-tools-for-agents.md)).
+
 ## The app itself
 
 - The CSP allows only bundled scripts, no `eval`, no remote content and no connections other than Tauri's IPC. Inline styles
   are allowed because the terminal and the editor need them ([ADR 0054](decisions/0054-csp-and-frozen-prototype.md)).
 - The window's permissions are listed one by one in `src-tauri/capabilities/main.json`.
 - There is no telemetry and no crash reporting. The app connects to the servers the user opens, to the sync provider if there
-  is one, to the addresses of the API requests the user sends, and to GitHub to look for a new version when it opens and once a day. A preference turns that off.
+  is one, to the observability sources the user adds, to the addresses of the API requests the user sends, and to GitHub to look for a new version when it opens and once a day. A preference turns that off.
 - Updates are verified with the public key embedded in the build ([release.md](release.md)).
 - Cryptography comes from established crates (`argon2`, `chacha20poly1305`, `rustls` with `ring`, `russh`). `unsafe` is denied
   in the workspace.
