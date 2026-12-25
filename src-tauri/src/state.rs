@@ -1,12 +1,13 @@
 use crate::clipboard::SecretClipboard;
 use crate::delegate::Delegate;
+use crate::pasted::PastedImages;
 use crate::resolve;
 use async_trait::async_trait;
-use hostdeck_core::ssh::{ConnectionInfo, ConnectionState, SshChannels, SshDelegate};
+use hostdeck_core::ssh::{ConnectionInfo, ConnectionState, LocalShell, SshChannels, SshDelegate};
 use hostdeck_core::{Error, ErrorCode, Result};
 use hostdeck_db::{DbSession, QueryHandle};
 use hostdeck_notes::Notes;
-use hostdeck_ssh::{LocalTunnel, SshConnection, SshManager, TerminalSession};
+use hostdeck_ssh::{LocalTunnel, SshConnection, SshManager, TerminalSession, detect_shells};
 use hostdeck_store::Store;
 use hostdeck_sync::oauth::OAuthClients;
 use hostdeck_sync::{Providers, SshConnector, SyncEngine, SyncOptions, SyncScheduler};
@@ -140,6 +141,12 @@ pub struct RunningQuery {
     pub handle: Arc<QueryHandle>,
 }
 
+pub struct OpenTerminal {
+    pub session: Arc<TerminalSession>,
+    /// `None` on a host.
+    pub shell: Option<LocalShell>,
+}
+
 pub struct AppState {
     pub store: Store,
     pub notes: Notes,
@@ -152,7 +159,11 @@ pub struct AppState {
     pub sync: SyncEngine,
     _scheduler: SyncScheduler,
     pub clipboard: Arc<SecretClipboard>,
-    pub terminals: Mutex<HashMap<String, Arc<TerminalSession>>>,
+    pub pasted: PastedImages,
+    /// Scripts that the local shells load.
+    pub shell_scripts: PathBuf,
+    shells: Mutex<Option<Vec<LocalShell>>>,
+    pub terminals: Mutex<HashMap<String, OpenTerminal>>,
     pub databases: Mutex<HashMap<String, Arc<OpenDb>>>,
     pub queries: Mutex<HashMap<String, RunningQuery>>,
     ops: Arc<Mutex<HashMap<String, CancellationToken>>>,
@@ -212,6 +223,9 @@ impl AppState {
             sync,
             _scheduler: scheduler,
             clipboard: Arc::default(),
+            pasted: PastedImages::new(dir.join("pasted")),
+            shell_scripts: dir.join("shell"),
+            shells: Mutex::default(),
             terminals: Mutex::default(),
             databases: Mutex::default(),
             queries: Mutex::default(),
@@ -245,8 +259,29 @@ impl AppState {
     pub fn terminal(&self, id: &str) -> Result<Arc<TerminalSession>> {
         lock(&self.terminals)
             .get(id)
-            .cloned()
+            .map(|t| t.session.clone())
             .ok_or_else(|| Error::not_found("terminal"))
+    }
+
+    /// Shell of a terminal of this computer; `None` on a host.
+    pub fn terminal_shell(&self, id: &str) -> Result<Option<LocalShell>> {
+        lock(&self.terminals)
+            .get(id)
+            .map(|t| t.shell.clone())
+            .ok_or_else(|| Error::not_found("terminal"))
+    }
+
+    /// Shells of this computer. Looking for them takes a while, so the answer is kept until
+    /// someone asks to look again.
+    pub async fn shells(&self, refresh: bool) -> Result<Vec<LocalShell>> {
+        if !refresh && let Some(found) = lock(&self.shells).clone() {
+            return Ok(found);
+        }
+        let found = tokio::task::spawn_blocking(detect_shells)
+            .await
+            .map_err(|e| Error::internal(format!("task failed: {e}")))?;
+        *lock(&self.shells) = Some(found.clone());
+        Ok(found)
     }
 
     pub fn database(&self, id: &str) -> Result<Arc<OpenDb>> {

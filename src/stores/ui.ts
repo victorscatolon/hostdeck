@@ -13,6 +13,7 @@ import type { Identity } from "@/ipc/bindings/Identity";
 import type { ImportSource } from "@/ipc/bindings/ImportSource";
 import type { Notebook } from "@/ipc/bindings/Notebook";
 import type { Snippet } from "@/ipc/bindings/Snippet";
+import type { TerminalProfile } from "@/ipc/bindings/TerminalProfile";
 import { toAppError } from "@/lib/errors";
 
 /** Button in the notice, which is dismissed when used. */
@@ -57,6 +58,7 @@ export interface DialogMap {
   credential: { value: Credential };
   database: { value: DbConnection };
   forward: { value: Forward };
+  profile: { value: TerminalProfile };
   snippet: { value: Snippet };
   runSnippet: { snippet: Snippet; hostIds: string[] };
   sshImport: Record<string, never>;

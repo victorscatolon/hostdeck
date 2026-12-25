@@ -91,6 +91,22 @@ const scenes = [
     if (name === "themes") await p.getByRole("radio", { name: "Kanagawa Wave" }).click();
   }]),
   ["terminal-light", "light", 1280, 800, "", terminal],
+  ...[["terminal-blocks", "dark", ""], ["terminal-blocks-pt", "light", "locale=pt-BR"]].map(([name, theme, extra]) => [name, theme, 1280, 800, extra, async (p) => {
+    await p.keyboard.press("Control+Shift+T");
+    await p.locator(".xterm-helper-textarea").first().waitFor({ state: "attached" });
+    await p.waitForTimeout(700);
+    await p.keyboard.type("ls\r");
+    await p.waitForTimeout(200);
+    await p.keyboard.type("fail\r");
+    await p.waitForTimeout(200);
+    await p.keyboard.press("Control+Shift+K");
+    await p.locator("[data-test=terminal-input] .cm-content").click();
+    await p.keyboard.type("git che");
+    await p.keyboard.press("Tab");
+    await p.waitForTimeout(300);
+    await p.keyboard.press("Alt+ArrowUp");
+  }]),
+  ["terminal-profiles", "light", 1280, 800, "", (p) => rail(p, "Terminal")],
   ["files-dark", "dark", 1440, 900, "transfers", files],
   ["files-light", "light", 1280, 800, "transfers", files],
   ["files-narrow", "dark", 900, 640, "", files],

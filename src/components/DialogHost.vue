@@ -22,6 +22,7 @@ const DIALOGS: Record<DialogName, Component> = {
   credential: defineAsyncComponent(() => import("@/dialogs/CredentialDialog.vue")),
   database: defineAsyncComponent(() => import("@/dialogs/DatabaseDialog.vue")),
   forward: defineAsyncComponent(() => import("@/dialogs/ForwardDialog.vue")),
+  profile: defineAsyncComponent(() => import("@/dialogs/ProfileDialog.vue")),
   snippet: defineAsyncComponent(() => import("@/dialogs/SnippetDialog.vue")),
   runSnippet: defineAsyncComponent(() => import("@/dialogs/RunSnippetDialog.vue")),
   sshImport: defineAsyncComponent(() => import("@/dialogs/SshImportDialog.vue")),

@@ -19,6 +19,9 @@ fn editable(kind: &str) -> Result<EntityKind> {
     }
 }
 
+/// Key of the open tabs in the local state of the database.
+const SESSION: &str = "session";
+
 #[tauri::command]
 pub async fn entity_list(app: App<'_>, kind: String) -> Result<Vec<Value>> {
     app.store.list_json(editable(&kind)?).await
@@ -113,4 +116,15 @@ pub async fn keymap_get(app: App<'_>) -> Result<Keymap> {
 #[tauri::command]
 pub async fn keymap_set(app: App<'_>, value: Keymap) -> Result<()> {
     app.store.set_keymap(&value).await
+}
+
+/// Tabs open when the app last ran, in the format of the UI. Stays on this device.
+#[tauri::command]
+pub async fn session_get(app: App<'_>) -> Result<Option<serde_json::Value>> {
+    app.store.state_get(SESSION).await
+}
+
+#[tauri::command]
+pub async fn session_set(app: App<'_>, value: serde_json::Value) -> Result<()> {
+    app.store.state_set(SESSION, &value).await
 }

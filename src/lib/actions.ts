@@ -26,11 +26,13 @@ import type { MenuItem } from "@/components/ui/types";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
 import { useTabs } from "@/stores/tabs";
+import { useTerminals } from "@/stores/terminals";
 import { useUi } from "@/stores/ui";
 import { newDb, newHost } from "./defaults";
 import { ENGINES } from "./engines";
 import { isSsh } from "./host";
-import type { PaneSpec, SplitDir } from "./layout";
+import { leaves, type PaneSpec, type SplitDir } from "./layout";
+import { paneInfo } from "./pane-info";
 import { fillSnippet, snippetCredentials, snippetVars } from "./snippet";
 
 const LOCAL_HOME: FileRef = { side: { type: "local" }, path: "" };
@@ -38,11 +40,26 @@ export const remoteRef = (hostId: string, path = ""): FileRef => ({ side: { type
 
 export const openTerminal = (hostId: string, cwd: string | null = null, split?: SplitDir) =>
   useTabs().open({ kind: "terminal", source: { type: "ssh", hostId, cwd } }, split);
-export const openLocalTerminal = (cwd: string | null = null, split?: SplitDir) =>
-  useTabs().open({ kind: "terminal", source: { type: "local", cwd } }, split);
+/** Without a profile, the default one. */
+export const openLocalTerminal = (profile: string | null = null, cwd: string | null = null, split?: SplitDir) =>
+  useTabs().open({ kind: "terminal", source: { type: "local", cwd, profile } }, split);
+/** Every way of opening a local terminal: saved profiles first, then the shells of this computer. */
+export function profileMenu(): MenuItem[] {
+  const { profiles, shells } = useTerminals();
+  const item = ({ id, name }: { id: string; name: string }): MenuItem => ({ label: name, icon: SquareTerminal, run: () => openLocalTerminal(id) });
+  return [...profiles.map(item), ...(profiles.length && shells?.length ? [{ separator: true }] : []), ...(shells ?? []).map(item)];
+}
 export const openFiles = (hostId: string | null, split?: SplitDir) =>
   useTabs().open({ kind: "files", left: LOCAL_HOME, right: hostId ? remoteRef(hostId) : LOCAL_HOME }, split);
-export const openEditor = (file: FileRef) => useTabs().open({ kind: "editor", file });
+/** An open file is shown again instead of opening twice. */
+export function openEditor(file: FileRef, line?: number) {
+  const tabs = useTabs();
+  const open = line === undefined ? undefined : tabs.tabs.flatMap((x) => leaves(x.root)).find((l) => l.pane.kind === "editor" && JSON.stringify(l.pane.file) === JSON.stringify(file));
+  if (!open) return tabs.open({ kind: "editor", file, ...(line && { line }) });
+  tabs.focusLeaf(open.id, true);
+  tabs.hooks.get(open.id)?.goTo?.(line!);
+  return open.id;
+}
 export const openDatabase = (connectionId: string, split?: SplitDir) =>
   useTabs().open({ kind: "database", connectionId, queries: [] }, split);
 
@@ -140,6 +157,19 @@ export async function deleteGroup(group: Group) {
 
 /** What the main click on a host opens. */
 export const openHost = (host: Host) => (isSsh(host) ? openTerminal(host.id) : openFiles(host.id));
+
+/** Typing in one terminal of the tab goes to all of them. Production asks first. */
+export async function toggleSyncInput() {
+  const tabs = useTabs();
+  const { synced } = useTerminals();
+  const { id, root } = tabs.active;
+  if (synced.delete(id)) return;
+  const panes = leaves(root).filter((l) => l.pane.kind === "terminal").map((l) => paneInfo(l.pane, l.id));
+  if (panes.length < 2) return useUi().info(t("terminal.syncAlone"), t("terminal.syncAloneBody"));
+  const production = panes.filter((p) => p.env === "production").map((p) => p.title);
+  if (production.length && !(await useUi().confirm({ title: t("terminal.syncProduction"), body: t("terminal.syncProductionBody"), items: production, confirmLabel: t("terminal.syncStart"), danger: true }))) return;
+  synced.add(id);
+}
 
 const canSplit = () => useTabs().activeId !== "deck";
 

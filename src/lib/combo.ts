@@ -1,5 +1,6 @@
 /** Shortcuts in the format "Mod+Shift+K"; `Mod` is Cmd on macOS and Ctrl elsewhere. */
 export const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent);
+export const isWindows = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
 
 const NAMED: Record<string, string> = {
   " ": "Space",

@@ -76,6 +76,10 @@ with backoff after a network failure, if the host allows it. FTP hosts have only
 **Terminal.** Output is batched and sent through a channel. xterm.js acknowledges the bytes it has drawn (`terminal_ack`), and
 the core stops reading from the server while too many are pending. See [ADR 0023](decisions/0023-terminal-backpressure.md).
 
+A local shell starts with a script from `crates/ssh/src/shells` that marks prompt, command, result and folder.
+`src/lib/blocks.ts` turns the marks into blocks, and `src-tauri/src/local.rs` answers what depends on the folder: branch, files
+and completion. See ADRs [0027](decisions/0027-command-blocks.md) and [0028](decisions/0028-terminal-input-editor.md).
+
 **Files.** `Files` hides the difference between local, SFTP and FTP behind one endpoint type. The transfer queue uses the same
 endpoints, writes to a partial file and renames it at the end. See [ADR 0031](decisions/0031-safe-writes.md).
 

@@ -492,6 +492,21 @@ pub struct Workspace {
     pub updated_at: u64,
 }
 
+/// A way of opening a local terminal.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct TerminalProfile {
+    pub id: String,
+    pub name: String,
+    /// `LocalShell::id`. Empty uses the default shell.
+    pub shell: String,
+    /// Starting folder. `None` is the user's.
+    pub cwd: Option<String>,
+    pub startup_command: Option<String>,
+    pub env: BTreeMap<String, String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -506,6 +521,20 @@ pub struct Preferences {
     pub terminal_scrollback: u32,
     /// Keeps the commands typed in the terminals, encrypted and only on this device.
     pub terminal_history: bool,
+    pub terminal_profiles: Vec<TerminalProfile>,
+    /// Profile or shell of a new local terminal. Empty is the first shell found.
+    pub terminal_default: String,
+    /// Marks where each command starts and ends in the local terminals.
+    pub terminal_blocks: bool,
+    /// Text editor at the bottom of the local terminals.
+    pub terminal_input: bool,
+    /// Tells when a command that took longer than this ends out of sight. 0 turns it off.
+    pub terminal_notify_seconds: u32,
+    /// Opens the last tabs with the app.
+    pub restore_session: bool,
+    pub vertical_tabs: bool,
+    /// Brings the window to the front from any program. Empty turns it off.
+    pub global_shortcut: String,
     pub transfer_parallelism: u32,
     pub lock_after_minutes: u32,
     pub clear_clipboard_seconds: u32,
@@ -527,6 +556,14 @@ impl Default for Preferences {
             terminal_theme: "hostdeck".into(),
             terminal_scrollback: 10_000,
             terminal_history: true,
+            terminal_profiles: Vec::new(),
+            terminal_default: String::new(),
+            terminal_blocks: true,
+            terminal_input: false,
+            terminal_notify_seconds: 30,
+            restore_session: false,
+            vertical_tabs: false,
+            global_shortcut: String::new(),
             transfer_parallelism: 3,
             lock_after_minutes: 15,
             clear_clipboard_seconds: 30,

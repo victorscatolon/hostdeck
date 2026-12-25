@@ -6,6 +6,7 @@ mod endpoint;
 mod external;
 mod files;
 mod ftp;
+mod inbox;
 mod names;
 mod plan;
 mod queue;
@@ -17,6 +18,7 @@ pub use compare::{FolderApplied, apply as folder_apply, compare as folder_compar
 pub use external::{ExternalEditEvent, ExternalEditStatus, ExternalEditor};
 pub use files::Files;
 pub use ftp::{FtpTarget, FtpTls};
+pub use inbox::MAX_INBOX_BYTES;
 pub use names::local_name;
 pub use queue::{TransferManager, TransferOptions, TransferUpdates};
 pub use sftp::RemoteProvider;
@@ -45,6 +47,7 @@ fn api_is_send(
     let direction = hostdeck_core::files::SyncDirection::Both;
     send(folder_compare(files, r, r, direction, cancel));
     send(folder_apply(manager, files, r, r, &[], cancel));
+    send(files.send_to_inbox("", &[], cancel));
     send(manager.shutdown());
     send(async { manager.subscribe().next().await });
 }

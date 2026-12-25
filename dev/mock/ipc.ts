@@ -1,4 +1,6 @@
 /** Core simulator to see the UI in the browser. Never goes into the production bundle. */
+import type { Completion } from "@/ipc/bindings/Completion";
+import type { LocalShell } from "@/ipc/bindings/LocalShell";
 import type { ActiveForward } from "@/ipc/bindings/ActiveForward";
 import type { AppError } from "@/ipc/bindings/AppError";
 import type { CommandHistoryItem } from "@/ipc/bindings/CommandHistoryItem";
@@ -22,7 +24,7 @@ import type { SyncStatus } from "@/ipc/bindings/SyncStatus";
 import type { TransferInfo } from "@/ipc/bindings/TransferInfo";
 import type { TransferRequest } from "@/ipc/bindings/TransferRequest";
 import type { VaultStatus } from "@/ipc/bindings/VaultStatus";
-import type { EditableKind, HistoryScope, TerminalSource } from "@/ipc/commands";
+import type { EditableKind, HistoryScope, TerminalClip, TerminalSource } from "@/ipc/commands";
 import { defaultPreferences } from "@/lib/defaults";
 import { baseName, dirName } from "@/lib/paths";
 import { fillSnippet } from "@/lib/snippet";
@@ -35,7 +37,7 @@ type Args = Record<string, any>;
 interface MockWindow {
   __TAURI_INTERNALS__: unknown;
   __TAURI_EVENT_PLUGIN_INTERNALS__: unknown;
-  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; args: (cmd: string) => Args[]; notes: unknown };
+  __mock: { calls: string[]; emit: (event: string, payload: unknown) => void; copyFiles: (paths: string[]) => void; args: (cmd: string) => Args[]; notes: unknown };
 }
 
 const fail = (code: ErrorCode, message = "", detail: string | null = null): never => {
@@ -120,9 +122,10 @@ export function install() {
   const startTicking = () => (ticking ??= setInterval(tick, 200));
 
   // Terminal
+  let session: unknown = null;
   let sentCommands: CommandHistoryItem[] = ["docker compose ps", "tail -f storage/logs/app.log", "git pull --ff-only", "df -h", "journalctl -u nginx --since today"].map((command, i) => ({ id: `c-${i}`, hostId: i === 3 ? null : "h-web1", command, executedAt: now - i * 3_700_000 }));
   const inScope = (c: CommandHistoryItem, scope: HistoryScope) => scope.type === "all" || c.hostId === (scope.type === "host" ? scope.hostId : null);
-  const terminals = new Map<string, { send: (m: unknown) => void; line: string; prompt: string; sent: number; acked: number }>();
+  const terminals = new Map<string, { send: (m: unknown) => void; line: string; prompt: string; sent: number; acked: number; shell: LocalShell | null }>();
   const encoder = new TextEncoder();
   const say = (id: string, text: string) => {
     const term = terminals.get(id);
@@ -131,10 +134,22 @@ export function install() {
     term.sent += bytes.byteLength;
     term.send(bytes.buffer);
   };
+  const SHELLS: LocalShell[] = [
+    { id: "powershell", name: "Windows PowerShell", kind: "powerShell", program: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", distro: null },
+    { id: "gitbash", name: "Git Bash", kind: "bash", program: "C:\\Program Files\\Git\\bin\\bash.exe", distro: null },
+    { id: "cmd", name: "Command Prompt", kind: "cmd", program: "C:\\Windows\\System32\\cmd.exe", distro: null },
+    { id: "wsl:Ubuntu", name: "Ubuntu", kind: "wsl", program: "C:\\Windows\\System32\\wsl.exe", distro: "Ubuntu" },
+  ];
+  /** The marks of the scripts in `crates/ssh/src/shells`. */
+  const mark = (kind: string) => `\x1b]633;m;${kind}\x07`;
+  const LOCAL_DIR = "C:\\Users\\alex\\hostdeck";
   const G = "\x1b[32m", B = "\x1b[34m", Y = "\x1b[33m", R = "\x1b[31m", D = "\x1b[90m", X = "\x1b[0m";
   const runShell = (id: string, line: string) => {
     if (line === "exit") return terminals.get(id)?.send({ type: "exit", code: 0 });
-    if (line.startsWith("flood")) for (let i = 0; i < 400; i++) say(id, `${D}${i}${X} ${"abcdefghij".repeat(9)}\r\n`);
+    if (line.startsWith("fail")) say(id, `${R}error${X}: 2 tests failed\r\n  src/lib/blocks.ts:42:7\r\n`);
+    else if (line.startsWith("flood")) for (let i = 0; i < 400; i++) say(id, `${D}${i}${X} ${"abcdefghij".repeat(9)}\r\n`);
+    // Like the coding agents: from here on, a paste comes marked.
+    else if (line === "agent") say(id, "\x1b[?2004h");
     else if (line === "ls") say(id, `${B}app${X}  ${B}bootstrap${X}  ${B}public${X}  ${B}storage${X}  artisan  composer.json  nginx.conf\r\n`);
     else if (line === "systemctl status nginx") {
       say(id, `${G}●${X} nginx.service - A high performance web server and a reverse proxy server\r\n     Loaded: loaded (/lib/systemd/system/nginx.service; ${G}enabled${X})\r\n     Active: ${G}active (running)${X} since Mon 2026-11-16 03:12:44 UTC; 2 days ago\r\n   Main PID: 812 (nginx)\r\n      Tasks: 9 (limit: 9421)\r\n     Memory: 41.7M\r\n`);
@@ -333,10 +348,11 @@ export function install() {
       if (source.type === "ssh") await connect(source.hostId);
       const host = source.type === "ssh" ? db.host.find((h) => h.id === source.hostId) : undefined;
       const id = ids();
-      const prompt = host ? `${G}${host.username}@${host.name}${X}:${B}~/app${X}$ ` : `${B}PS C:\\Users\\alex>${X} `;
-      terminals.set(id, { send: sender(a.channel), line: "", prompt, sent: 0, acked: 0 });
+      const shell = source.type === "local" ? (SHELLS.find((x) => x.id === (prefs.terminalProfiles.find((x) => x.id === source.profile)?.shell ?? source.profile)) ?? SHELLS[0]) : null;
+      const prompt = host ? `${G}${host.username}@${host.name}${X}:${B}~/app${X}$ ` : `${mark(`cwd;${source.cwd ?? LOCAL_DIR}`)}${mark("A")}${B}PS ${source.cwd ?? LOCAL_DIR}>${X} ${mark("B")}`;
+      terminals.set(id, { send: sender(a.channel), line: "", prompt, sent: 0, acked: 0, shell });
       say(id, host ? `Last login: Wed Nov 18 14:02:11 2026 from 10.8.0.4\r\n${prompt}` : prompt);
-      return id;
+      return { id, shell, mark: shell && "m" };
     },
     terminal_write: (a) => {
       const term = terminals.get(a.id);
@@ -346,8 +362,16 @@ export function install() {
           const { line } = term;
           term.line = "";
           say(a.id, "\r\n");
-          runShell(a.id, line.trim());
-          if (line.trim() !== "exit") say(a.id, term.prompt);
+          const local = term.shell && line.trim();
+          if (local) say(a.id, mark(`C;${line.replaceAll("\\", "\\\\")}`));
+          const wait = Number(/^sleep (\d+)/.exec(line)?.[1] ?? 0) * 1000;
+          const end = () => {
+            runShell(a.id, line.trim());
+            if (local && line.trim() !== "exit") say(a.id, mark(`D;${line.startsWith("fail") ? 1 : 0}`));
+            if (line.trim() !== "exit") say(a.id, term.prompt);
+          };
+          if (wait) setTimeout(end, wait);
+          else end();
         } else if (ch === "\x7f") {
           if (term.line) say(a.id, "\b \b");
           term.line = term.line.slice(0, -1);
@@ -357,6 +381,21 @@ export function install() {
         }
       }
     },
+    terminal_shells: () => wait(150).then(() => SHELLS),
+    terminal_branch: () => "feature/local-terminal",
+    terminal_file: (a) => (/^(src|crates)\//.test(a.path) || a.path === "composer.json" ? `${LOCAL_DIR}\\${a.path.replaceAll("/", "\\")}` : null),
+    terminal_complete: (a): Completion[] => {
+      const all: Completion[] =
+        a.wanted === "branch"
+          ? ["develop", "feature/local-terminal", "main"].map((text) => ({ text, kind: "branch" }))
+          : a.wanted === "command"
+            ? ["node", "notepad", "npm", "npx"].map((text) => ({ text, kind: "command" }))
+            : [...["crates\\", "docs\\", "my notes\\", "src\\"].map((text) => ({ text, kind: "folder" as const })), ...(a.wanted === "folder" ? [] : ["composer.json", "README.md"].map((text) => ({ text, kind: "file" as const })))];
+      return all.filter((c) => c.text.toLowerCase().startsWith((a.word as string).toLowerCase()));
+    },
+    session_get: () => session,
+    session_set: (a) => void (session = a.value),
+    global_shortcut_set: (a) => (a.combo === "Mod+Alt+T" ? fail("io") : undefined),
     terminal_resize: () => undefined,
     terminal_history_add: (a) => {
       if (prefs.terminalHistory) sentCommands.unshift({ id: ids(), hostId: a.hostId, command: a.command, executedAt: Date.now() });
@@ -600,10 +639,12 @@ export function install() {
     "plugin:dialog|open": (a) => (a.options.directory ? "C:\\Users\\alex\\Sync" : "C:\\Users\\alex\\file.csv"),
     "plugin:dialog|save": (a) => `C:\\Users\\alex\\${a.options.defaultPath ?? "file"}`,
     "plugin:clipboard-manager|write_text": (a) => void (clipboard = a.text),
-    "plugin:clipboard-manager|read_text": () => clipboard,
+    terminal_clipboard: (): TerminalClip => (clipFiles.length ? { type: "files", paths: clipFiles } : clipboard ? { type: "text", text: clipboard } : { type: "empty" }),
+    terminal_send_files: (a) => wait(300).then(() => (a.paths as string[]).map((p) => `/home/deck/.cache/hostdeck/inbox/1f2e3d4c-${p.split(/[\\/]/).pop()}`)),
     "plugin:opener|open_url": () => undefined,
   };
   let clipboard = "";
+  let clipFiles: string[] = [];
 
   const w = window as unknown as MockWindow;
   w.__TAURI_INTERNALS__ = {
@@ -620,7 +661,7 @@ export function install() {
     },
   };
   w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (_: string, id: number) => listeners.delete(id) };
-  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), notes: notes.control, emit: (event, payload) => {
+  w.__mock = { get calls() { return calls.map((c) => c.cmd); }, args: (cmd) => calls.filter((c) => c.cmd === cmd).map((c) => c.args), copyFiles: (paths) => void (clipFiles = paths), notes: notes.control, emit: (event, payload) => {
     if (event === "vault:changed") Object.assign(vault, payload);
     emit(event, payload);
   } };

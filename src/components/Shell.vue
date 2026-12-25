@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted } from "vue";
-import { openLocalTerminal } from "@/lib/actions";
+import { openLocalTerminal, toggleSyncInput } from "@/lib/actions";
 import { comboFromEvent } from "@/lib/combo";
 import { newHost } from "@/lib/defaults";
 import { newNote, openDaily, openGraph, searchNotes } from "@/lib/notes/actions";
 import { useConnections } from "@/stores/connections";
 import { useKeymap, type ActionId } from "@/stores/keymap";
-import { useTabs } from "@/stores/tabs";
+import { usePrefs } from "@/stores/prefs";
+import { useTabs, type BlockAction } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 import { useVault } from "@/stores/vault";
 import CommandPalette from "./CommandPalette.vue";
@@ -24,6 +25,10 @@ const keymap = useKeymap();
 const vault = useVault();
 const connections = useConnections();
 
+const prefs = usePrefs();
+const BLOCK_ACTIONS = new Set<ActionId>(["blockPrevious", "blockNext", "copyOutput", "bookmarkBlock"]);
+const block = (action: BlockAction) => tabs.hooks.get(tabs.active.activeLeaf)?.block?.(action) ?? false;
+
 const run: Record<ActionId, () => unknown> = {
   palette: () => ui.togglePalette(),
   toggleSidebar: ui.toggleSidebar,
@@ -35,6 +40,8 @@ const run: Record<ActionId, () => unknown> = {
   openDeck: () => tabs.openSingleton("deck"),
   newHost: () => ui.open("host", { value: newHost() }),
   localTerminal: () => openLocalTerminal(),
+  terminals: () => tabs.openSingleton("terminals"),
+  reopenTab: () => tabs.reopen(),
   closePane: () => tabs.closeLeaf(tabs.active.activeLeaf),
   splitRight: () => tabs.duplicate(tabs.active.activeLeaf, "row"),
   splitDown: () => tabs.duplicate(tabs.active.activeLeaf, "col"),
@@ -47,6 +54,12 @@ const run: Record<ActionId, () => unknown> = {
   find: () => tabs.hooks.get(tabs.active.activeLeaf)?.find?.(),
   terminalSnippets: () => tabs.hooks.get(tabs.active.activeLeaf)?.panel?.("snippets"),
   terminalHistory: () => tabs.hooks.get(tabs.active.activeLeaf)?.panel?.("history"),
+  blockPrevious: () => block("previous"),
+  blockNext: () => block("next"),
+  copyOutput: () => block("copyOutput"),
+  bookmarkBlock: () => block("bookmark"),
+  toggleInput: () => prefs.update({ terminalInput: !prefs.value.terminalInput }).catch(ui.fail),
+  syncInput: toggleSyncInput,
   newNote: () => newNote(),
   quickNote: () => ui.togglePalette("notes"),
   dailyNote: () => openDaily(),
@@ -72,10 +85,12 @@ function onKey(e: KeyboardEvent) {
   if (!action && !index) return;
   const blocked = ui.dialogs.length > 0 || connections.questions.length > 0;
   if (blocked || (ui.paletteOpen && action !== "palette" && action !== "quickNote")) return;
+  const result = action && run[action]();
+  // Without blocks to act on, the keys belong to the program in the terminal.
+  if (result === false && action && BLOCK_ACTIONS.has(action)) return;
   e.preventDefault();
   e.stopPropagation();
-  if (action) void run[action]();
-  else if (index) tabs.selectIndex(Number(index[1]) - 1);
+  if (index && !action) tabs.selectIndex(Number(index[1]) - 1);
 }
 onMounted(() => addEventListener("keydown", onKey, { capture: true }));
 onBeforeUnmount(() => removeEventListener("keydown", onKey, { capture: true }));
@@ -86,10 +101,12 @@ onBeforeUnmount(() => removeEventListener("keydown", onKey, { capture: true }));
     <Sidebar v-if="ui.sidebarMode === 'hosts'" v-show="ui.sidebarOpen" class="col-start-2 row-start-1" />
     <!-- Not just hidden while the vault is locked: they have names and text of the notes. -->
     <NotesSidebar v-if="vault.ready && ui.sidebarMode === 'notes'" v-show="ui.sidebarOpen" class="col-start-2 row-start-1" />
-    <div class="col-start-3 flex min-h-0 flex-col">
-      <TabBar />
-      <PaneArea />
-      <TransferDock v-if="ui.dockOpen" />
+    <div class="col-start-3 flex min-h-0" :class="prefs.value.verticalTabs ? 'flex-row' : 'flex-col'">
+      <TabBar :vertical="prefs.value.verticalTabs" />
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+        <PaneArea />
+        <TransferDock v-if="ui.dockOpen" />
+      </div>
     </div>
     <StatusBar class="col-span-3" />
     <CommandPalette v-if="vault.ready && ui.paletteOpen" :key="ui.paletteScope" />

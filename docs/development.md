@@ -131,7 +131,8 @@ through a debugging port that the normal build does not open:
 
 ```
 pnpm tauri build --no-bundle --config dev/e2e.conf.json
-node dev/e2e.mjs target/release/hostdeck.exe
+node dev/e2e.mjs target/release/hostdeck.exe          # everything
+node dev/e2e.mjs target/release/hostdeck.exe ^local   # only the local terminals, without the services
 ```
 
 It uses a disposable data folder. `KEEP=1` leaves the app open at the end and `TRACE=file.json` records the grid scrolling, to

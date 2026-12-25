@@ -15,6 +15,8 @@ const PASTE = /\x1b\[200~([\s\S]*?)\x1b\[201~/g;
 // eslint-disable-next-line no-control-regex
 const ABORT = /[\x03\x04\x1a]/;
 
+export const isReply = (data: string) => REPLY.test(data);
+
 export class CommandTracker {
   readonly #term: Terminal;
   readonly #found: (command: string) => void;
@@ -34,7 +36,7 @@ export class CommandTracker {
 
   /** Everything xterm sends to the shell goes through here. */
   input(data: string) {
-    if (REPLY.test(data)) return;
+    if (isReply(data)) return;
     if (this.#term.buffer.active.type === "alternate") return this.reset();
     const typed = data.replace(PASTE, (_, text: string) => {
       this.#multiline ||= /[\r\n]/.test(text.trimEnd());

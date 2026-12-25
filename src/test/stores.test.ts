@@ -1,14 +1,18 @@
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { OpenedTerminal } from "@/ipc/bindings/OpenedTerminal";
 import type { TransferInfo } from "@/ipc/bindings/TransferInfo";
-import { newDb, newHost } from "@/lib/defaults";
+import type { TerminalSource } from "@/ipc/commands";
+import { newDb, newHost, newProfile } from "@/lib/defaults";
 import { saveWithSecrets, secretDraft } from "@/lib/secrets";
+import { restoreSession } from "@/lib/session-restore";
 import { TerminalSession } from "@/lib/terminal-session";
 import { useEntities } from "@/stores/entities";
-import { useKeymap } from "@/stores/keymap";
+import { ACTIONS, defaultCombo, useKeymap } from "@/stores/keymap";
 import { usePrefs } from "@/stores/prefs";
 import { DECK_TAB, useTabs } from "@/stores/tabs";
+import { useTerminals } from "@/stores/terminals";
 import { useTransfers } from "@/stores/transfers";
 import { useUi } from "@/stores/ui";
 
@@ -148,12 +152,79 @@ describe("preferences and shortcuts", () => {
   });
 });
 
+describe("default shortcuts", () => {
+  it("are not repeated", () => {
+    const combos = ACTIONS.map(defaultCombo).filter(Boolean);
+    expect(combos.filter((c, i) => combos.indexOf(c) !== i)).toEqual([]);
+  });
+});
+
+describe("closed tabs", () => {
+  it("come back where they were, with the live state and new ids", async () => {
+    const tabs = useTabs();
+    const first = tabs.open({ kind: "terminal", source: { type: "local", cwd: null } });
+    tabs.open({ kind: "settings" });
+    tabs.register(first, { snapshot: () => ({ kind: "terminal", source: { type: "local", cwd: "/work" } }) });
+    await tabs.closeLeaf(first);
+    expect(tabs.tabs).toHaveLength(2);
+    tabs.reopen();
+    expect(tabs.tabs).toHaveLength(3);
+    const root = tabs.tabs[1].root;
+    expect(root.type === "leaf" && root.pane).toEqual({ kind: "terminal", source: { type: "local", cwd: "/work" } });
+    expect(root.id).not.toBe(first);
+    tabs.reopen();
+    expect(tabs.tabs).toHaveLength(3);
+  });
+  it("of something deleted do not come back", async () => {
+    const tabs = useTabs();
+    await tabs.closeLeaf(tabs.open({ kind: "database", connectionId: "d", queries: [] }));
+    tabs.closeWhere((p) => p.kind === "database");
+    expect(tabs.closed).toHaveLength(0);
+  });
+});
+
+describe("terminal profiles", () => {
+  it("a deleted one stops being the default", async () => {
+    const terminals = useTerminals();
+    const prefs = usePrefs();
+    await terminals.saveProfile({ ...newProfile(), name: "Work" });
+    const [saved] = prefs.value.terminalProfiles;
+    expect(saved.id).not.toBe("");
+    await prefs.update({ terminalDefault: saved.id });
+    await terminals.saveProfile({ ...saved, name: "Home" });
+    expect(terminals.nameOf(saved.id)).toBe("Home");
+    await terminals.removeProfile(saved.id);
+    expect([prefs.value.terminalProfiles, prefs.value.terminalDefault]).toEqual([[], ""]);
+  });
+});
+
+describe("last session", () => {
+  const saved = (source: TerminalSource) => ({ version: 1, active: 0, tabs: [{ root: { type: "leaf", id: "x", pane: { kind: "terminal", source } } }] });
+  it("comes back, but does not connect to a host by itself", async () => {
+    const tabs = useTabs();
+    usePrefs().value = { ...usePrefs().value, restoreSession: true };
+    handlers.session_get = () => saved({ type: "ssh", hostId: "h", cwd: null });
+    await restoreSession();
+    expect([tabs.tabs.length, tabs.activeId]).toEqual([2, DECK_TAB]);
+  });
+  it("shows the local terminal that was in front, and only when asked to", async () => {
+    const tabs = useTabs();
+    handlers.session_get = () => saved({ type: "local", cwd: "/w", profile: null });
+    await restoreSession();
+    expect(tabs.tabs).toHaveLength(1);
+    usePrefs().value = { ...usePrefs().value, restoreSession: true };
+    await restoreSession();
+    expect([tabs.tabs.length, tabs.activeId === DECK_TAB]).toEqual([2, false]);
+  });
+});
+
 describe("terminal session", () => {
   const size = { cols: 80, rows: 24 };
-  const sink = () => ({ write: vi.fn(), event: vi.fn(), failed: vi.fn() });
+  const terminal = (id: string): OpenedTerminal => ({ id, shell: null, mark: null });
+  const sink = () => ({ opened: vi.fn(), write: vi.fn(), event: vi.fn(), failed: vi.fn() });
   it("keeps the typing order with one send at a time", async () => {
     const releases: (() => void)[] = [];
-    handlers.terminal_open = () => "t1";
+    handlers.terminal_open = () => terminal("t1");
     handlers.terminal_write = () => new Promise<void>((r) => releases.push(r));
     const s = new TerminalSession(sink(), size);
     s.write("a");
@@ -165,14 +236,24 @@ describe("terminal session", () => {
     await vi.waitFor(() => expect(sent("terminal_write").map((w) => w.data)).toEqual(["a", "bc"]));
   });
   it("closing during the connection ends the session that arrives", async () => {
-    let opened: (id: string) => void = () => undefined;
-    handlers.terminal_open = () => new Promise<string>((r) => (opened = r));
+    let opened: (t: OpenedTerminal) => void = () => undefined;
+    handlers.terminal_open = () => new Promise<OpenedTerminal>((r) => (opened = r));
     const s = new TerminalSession(sink(), size);
     const pending = s.open({ type: "local", cwd: null });
     await vi.waitFor(() => expect(sent("terminal_open")).toHaveLength(1));
     s.close();
-    opened("t9");
+    opened(terminal("t9"));
     await pending;
     expect(sent("terminal_close")).toEqual([{ id: "t9" }]);
+  });
+  it("says what opened before delivering the output that came first", async () => {
+    handlers.terminal_open = (a) => {
+      (a.channel as { onmessage: (m: unknown) => void }).onmessage(new Uint8Array([65]).buffer);
+      return terminal("t1");
+    };
+    const order: string[] = [];
+    const s = new TerminalSession({ opened: () => order.push("opened"), write: () => order.push("write"), event: vi.fn(), failed: vi.fn() }, size);
+    await s.open({ type: "local", cwd: null });
+    expect(order).toEqual(["opened", "write"]);
   });
 });

@@ -493,3 +493,47 @@ async fn server_without_extensions() {
     );
     env.finish().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires docker/compose.yml"]
+async fn inbox_is_private_and_forgets_old_files() {
+    let env = Env::new().await;
+    let host = match env.r("").side {
+        FileSide::Remote { host_id } => host_id,
+        FileSide::Local => unreachable!(),
+    };
+    let local = tempfile::tempdir().unwrap();
+    let file = local.path().join("shot one.png");
+    std::fs::write(&file, b"\x89PNG").unwrap();
+    let files = [file.clone(), file];
+    let sent = env.files.send_to_inbox(&host, &files, &NEVER()).await;
+    let sent = sent.unwrap();
+    assert_eq!(sent.len(), 2);
+    assert_ne!(sent[0], sent[1]);
+    let at = |path: &str| FileRef {
+        side: env.r("").side,
+        path: path.to_owned(),
+    };
+    for path in &sent {
+        assert!(path.starts_with("/home/deck/.cache/hostdeck/inbox/"));
+        assert!(path.ends_with("-shot one.png"));
+        let entry = env.files.stat(&at(path)).await.unwrap();
+        assert_eq!((entry.size, entry.mode.unwrap() & 0o777), (4, 0o600));
+    }
+    let inbox = env
+        .files
+        .stat(&at("/home/deck/.cache/hostdeck/inbox"))
+        .await
+        .unwrap();
+    assert_eq!(inbox.mode.unwrap() & 0o777, 0o700);
+
+    env.sh(&format!("touch -t 202001010000 '{}'", sent[0]))
+        .await;
+    let again = env.files.send_to_inbox(&host, &files[..1], &NEVER()).await;
+    let again = again.unwrap();
+    let gone = env.files.stat(&at(&sent[0])).await.unwrap_err();
+    assert_eq!(gone.code, ErrorCode::NotFound);
+    for path in [&sent[1], &again[0]] {
+        env.files.delete(&[at(path)], &NEVER()).await.unwrap();
+    }
+}

@@ -42,6 +42,9 @@ const highlight = HighlightStyle.define([
   { tag: h.invalid, color: "var(--danger)" },
 ]);
 
+/** Colours and fonts, for editors that choose their own behaviour. */
+export const editorLook: Extension = [syntaxHighlighting(highlight), theme];
+
 /** Texts of CodeMirror's search panel, which do not go through vue-i18n. */
 const PHRASES = ["Find", "Replace", "next", "previous", "all", "match case", "regexp", "by word", "replace", "replace all", "close", "Go to line", "go"] as const;
 export const phrases = () => EditorState.phrases.of(Object.fromEntries(PHRASES.map((p) => [p, t(`cm.${p.replaceAll(" ", "_")}`)])));
@@ -58,8 +61,7 @@ export const baseExtensions = (): Extension[] => [
   highlightActiveLine(),
   highlightActiveLineGutter(),
   highlightSelectionMatches(),
-  syntaxHighlighting(highlight),
-  theme,
+  editorLook,
   phrases(),
   keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]),
 ];

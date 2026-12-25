@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { Command, Database, FileCode, FilePlus, KeySquare, LayoutGrid, NotebookText, Plus, ScrollText, Server, Shapes, Table2 } from "@lucide/vue";
+import { Command, Database, FileCode, FilePlus, KeySquare, LayoutGrid, NotebookText, Plus, ScrollText, Server, Shapes, SquareTerminal, Table2 } from "@lucide/vue";
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { computed, nextTick, ref, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
 import type { DbDriver } from "@/ipc/bindings/DbDriver";
 import type { Environment } from "@/ipc/bindings/Environment";
-import { openDatabase, openFiles, openHost, openLocalTerminal } from "@/lib/actions";
+import { openDatabase, openFiles, openHost, openLocalTerminal, profileMenu, toggleSyncInput } from "@/lib/actions";
 import { displayCombo, isMac } from "@/lib/combo";
 import { copyValue, credentialText, projectPaths } from "@/lib/credentials";
-import { newCredential, newDb, newForward, newGroup, newHost, newIdentity, newSnippet } from "@/lib/defaults";
+import { newCredential, newDb, newForward, newGroup, newHost, newIdentity, newProfile, newSnippet } from "@/lib/defaults";
 import { hostAddress } from "@/lib/host";
 import { score } from "@/lib/fuzzy";
 import { createNamed, insertTemplate, newBase, newCanvas, newFolder, newNote, newNotebook, openDaily, openGraph, openNote, activeNote, randomNote, searchNotes, uniqueNote } from "@/lib/notes/actions";
@@ -194,6 +194,10 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
     run: () => openWorkspace(w),
   })),
   action("localTerminal", t("actions.localTerminal"), () => openLocalTerminal(), "localTerminal"),
+  ...profileMenu().filter((m) => m.run).map((m) => action(`profile:${m.label}`, t("profile.openNamed", { name: m.label }), m.run!, undefined, SquareTerminal)),
+  action("newProfile", t("profile.new"), () => ui.open("profile", { value: newProfile() }), undefined, Plus),
+  action("reopenTab", t("actions.reopenTab"), tabs.reopen, "reopenTab"),
+  action("syncInput", t("actions.syncInput"), toggleSyncInput, "syncInput"),
   action("newHost", t("host.new"), () => ui.open("host", { value: newHost() }), "newHost", Plus),
   action("newDb", t("db.new"), () => ui.open("database", { value: newDb() }), undefined, Plus),
   action("newGroup", t("group.new"), () => ui.open("group", { value: newGroup() }), undefined, Plus),
@@ -208,7 +212,7 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
     const name = await ui.prompt({ title: t("workspaces.saveCurrent"), label: t("common.name") });
     if (name) await saveWorkspace(name);
   }),
-  ...(["tunnels", "snippets", "credentials", "identities", "sync"] as const).map((k) => action(k, t("actions.goTo", { name: t(`nav.${k}`) }), () => tabs.openSingleton(k))),
+  ...(["terminals", "tunnels", "snippets", "credentials", "identities", "sync"] as const).map((k) => action(k, t("actions.goTo", { name: t(`nav.${k}`) }), () => tabs.openSingleton(k))),
   ...noteActions.value,
   action("settings", t("actions.openSettings"), () => tabs.openSingleton("settings"), "openSettings"),
   action("transfers", t("actions.toggleTransfers"), () => (ui.dockOpen = !ui.dockOpen), "toggleTransfers"),

@@ -30,7 +30,7 @@ async function insert(s: Snippet, leafId: string) {
   if ("call" in input) tabs.hooks.get(leafId)?.deliver?.({ type: "snippet", call: input.call, submit: false });
   else tabs.hooks.get(leafId)?.insert?.(input.text);
 }
-const insertItems = (s: Snippet) => terminals.value.map((l) => ({ label: paneInfo(l.pane).title, icon: SquareTerminal, run: () => void insert(s, l.id) }));
+const insertItems = (s: Snippet) => terminals.value.map((l) => ({ label: paneInfo(l.pane, l.id).title, icon: SquareTerminal, run: () => void insert(s, l.id) }));
 async function remove(s: Snippet) {
   if (await ui.confirm({ title: t("snippet.deleteTitle", { name: s.name }), body: t("common.cannotUndo"), confirmLabel: t("common.delete"), danger: true })) await entities.remove("snippet", s.id);
 }
