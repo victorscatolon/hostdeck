@@ -8,7 +8,7 @@ import type { DbDriver } from "@/ipc/bindings/DbDriver";
 import type { Environment } from "@/ipc/bindings/Environment";
 import { apiSearch } from "@/ipc/commands";
 import type { FoundResource } from "@/ipc/bindings/FoundResource";
-import { openDatabase, openFiles, openHost, openLocalTerminal, profileMenu, toggleSyncInput } from "@/lib/actions";
+import { newRemoteItems, openDatabase, openFiles, openHost, openLocalTerminal, openRemote, profileMenu, toggleSyncInput } from "@/lib/actions";
 import { newCollection, newRequest, openApi, openLinkedFolder, openRequest, openRunner } from "@/lib/api/collections/actions";
 import { methodLabel } from "@/lib/api/method";
 import { displayCombo, isMac } from "@/lib/combo";
@@ -18,6 +18,8 @@ import { hostAddress } from "@/lib/host";
 import { score } from "@/lib/fuzzy";
 import { IMPORT_SOURCES } from "@/lib/import-sources";
 import { NAV_PAGES } from "@/lib/nav";
+import { dbAddress } from "@/lib/pane-info";
+import { remoteAddress, remoteIcon, remoteItems } from "@/lib/remote";
 import { createNamed, insertTemplate, newBase, newCanvas, newFolder, newNote, newNotebook, openDaily, openGraph, openNote, activeNote, randomNote, searchNotes, uniqueNote } from "@/lib/notes/actions";
 import { openDashboard } from "@/lib/observe/dashboards";
 import { environmentOf } from "@/lib/observe/explore";
@@ -50,7 +52,7 @@ interface Entry {
   id: string;
   /** Logo shown instead of the icon. */
   brand?: { os?: string | null; driver?: DbDriver };
-  type: "host" | "database" | "credential" | "snippet" | "query" | "workspace" | "note" | "collection" | "request" | "dashboard" | "application" | "container" | "unit" | "resource" | "action";
+  type: "host" | "database" | "credential" | "snippet" | "query" | "workspace" | "note" | "desktop" | "connection" | "collection" | "request" | "dashboard" | "application" | "container" | "unit" | "resource" | "action";
   icon: Component;
   title: string;
   detail: string;
@@ -218,6 +220,20 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
     env: entities.dbEnv(d.id),
     run: () => openDatabase(d.id),
   })),
+  ...remoteItems(entities.lists.remoteDesktop, entities.lists.terminalConnection).map((r): Entry => {
+    const { value } = r;
+    const host = value.hostId ? entities.hostById.get(value.hostId)?.name : undefined;
+    return {
+      id: `m:${r.id}`,
+      type: r.kind,
+      icon: remoteIcon(r),
+      title: r.name,
+      detail: dbAddress(remoteAddress(r), host),
+      search: `${r.name} ${value.address} ${r.kind === "desktop" ? r.value.protocol : r.value.kind} ${value.tags.join(" ")}`,
+      env: entities.envThrough(value),
+      run: () => openRemote(r),
+    };
+  }),
   ...apiEntries.value,
   ...requestEntries.value,
   ...entities.lists.credential.map((c): Entry => {
@@ -296,6 +312,7 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
   action("syncInput", t("actions.syncInput"), toggleSyncInput, "syncInput"),
   action("newHost", t("host.new"), () => ui.open("host", { value: newHost() }), "newHost", Plus),
   action("newDb", t("db.new"), () => ui.open("database", { value: newDb() }), undefined, Plus),
+  ...newRemoteItems().map((m) => action(`new:${m.label}`, m.label!, m.run!, undefined, Plus)),
   action("newGroup", t("group.new"), () => ui.open("group", { value: newGroup() }), undefined, Plus),
   action("newCredential", t("credential.new"), () => ui.open("credential", { value: newCredential() }), undefined, Plus),
   action("newProject", t("project.new"), () => ui.open("group", { value: newGroup("credential") }), undefined, Plus),

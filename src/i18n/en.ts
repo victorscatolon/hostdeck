@@ -1,4 +1,6 @@
 import api from "./api/index.en";
+import remote from "./desktop/forms.en";
+import desktopPane from "./desktop/pane.en";
 import notes from "./notes/index.en";
 import observe from "./observe/index.en";
 import type { Messages } from "./index";
@@ -16,6 +18,8 @@ export default {
   notes,
   api,
   observe,
+  desktop: { pane: desktopPane },
+  remote,
   actions: {
     terminalSnippets: "Snippets in the terminal", terminalHistory: "Command history in the terminal",
     palette: "Command palette", toggleSidebar: "Show or hide sidebar", focusSearch: "Search hosts, databases and APIs", openDeck: "Go to deck",
@@ -166,7 +170,7 @@ export default {
   tabs: { label: "Tabs", new: "New tab", close: "Close tab", closeNamed: "Close {name}", closeOthers: "Close other tabs", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down", resize: "Resize panes", done: "A command finished", failed: "A command failed" },
   palette: {
     placeholder: "Search hosts, databases, APIs, keys, applications and actions", nothing: "Nothing for “{text}”.",
-    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note", collection: "API", request: "request", dashboard: "dashboard", application: "application", container: "container", unit: "service", resource: "resource" },
+    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note", desktop: "remote desktop", connection: "terminal", collection: "API", request: "request", dashboard: "dashboard", application: "application", container: "container", unit: "service", resource: "resource" },
   },
   workspaces: {
     title: "Workspaces", body: "Keep the current set of tabs and panes to come back to later.", saveCurrent: "Save current tabs", namePlaceholder: "Workspace name", nothingOpen: "Open a terminal, files or a database to have something to save.",
@@ -309,6 +313,7 @@ export default {
   field: {
     name: "name", address: "address", port: "port", groupId: "group", parentId: "parent group", tags: "tags", color: "color", favorite: "favorite", environment: "environment", identityId: "identity", username: "user", auth: "authentication", jumpHostIds: "jump hosts", keepaliveSecs: "keepalive", autoReconnect: "reconnection", startupCommand: "startup command",
     notes: "notes", driver: "type", hostId: "host", database: "initial database", tls: "TLS", readOnly: "read-only", body: "command", description: "description", sql: "SQL", value: "value", kind: "type", url: "address", expiresAt: "last valid day", fields: "other secrets",
+    protocol: "protocol", domain: "domain", viewOnly: "view only", clipboard: "shared clipboard", audio: "sound", baudRate: "speed", dataBits: "data bits", stopBits: "stop bits", parity: "parity", flow: "flow control", x11: "X11",
   },
   errors: {
     vaultLocked: { title: "The vault is locked", action: "Unlock it with the master password and try again." },

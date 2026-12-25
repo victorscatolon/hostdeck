@@ -9,6 +9,7 @@
     "core:window:allow-show",
     "core:window:allow-destroy",
     "core:window:allow-set-focus",
+    "core:window:allow-set-fullscreen",
     "core:window:allow-set-theme",
     "core:window:allow-request-user-attention",
     "core:app:allow-version",

@@ -1,4 +1,4 @@
-import { Activity, ArrowLeftRight, Braces, ChartLine, Database, FileText, Folder, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
+import { Activity, ArrowLeftRight, Braces, ChartLine, Database, FileText, Folder, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Monitor, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { t } from "@/i18n";
 import type { Environment } from "@/ipc/bindings/Environment";
@@ -11,6 +11,7 @@ import { hostAddress } from "./host";
 import type { PaneSpec } from "./layout";
 import { sourceEnv, sourceHost, sourceTitle } from "./observe/sources";
 import { baseName } from "./paths";
+import { connectionAddress, connectionIcon, desktopAddress } from "./remote";
 
 export interface PaneInfo {
   icon: Component;
@@ -40,6 +41,10 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
         const title = (leafId && terminals.titleOf(leafId)) || name || t("terminal.local");
         return { ...base, icon: SquareTerminal, title, subtitle: [name !== title && name, live?.cwd, live?.branch].filter(Boolean).join(" · ") };
       }
+      if (pane.source.type === "connection") {
+        const connection = entities.connectionById.get(pane.source.connectionId);
+        return { ...remoteInfo(connection, connection && connectionAddress(connection)), icon: connectionIcon(connection), title: connection?.name ?? t("remote.connection.missing") };
+      }
       const host = entities.hostById.get(pane.source.hostId);
       return {
         icon: SquareTerminal,
@@ -48,6 +53,10 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
         env: entities.hostEnv(pane.source.hostId),
         hostId: pane.source.hostId,
       };
+    }
+    case "desktop": {
+      const desktop = entities.desktopById.get(pane.connectionId);
+      return { ...remoteInfo(desktop, desktop && desktopAddress(desktop)), icon: Monitor, title: desktop?.name ?? t("remote.desktop.missing") };
     }
     case "files": {
       const sides = [pane.left.side, pane.right.side];
@@ -113,4 +122,9 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
   }
 }
 
+function remoteInfo(item: { hostId: string | null; environment: Environment } | undefined, address = "") {
+  const { hostById, envThrough } = useEntities();
+  const hostId = item?.hostId ?? null;
+  return { subtitle: dbAddress(address, hostId ? hostById.get(hostId)?.name : undefined), env: envThrough(item), hostId };
+}
 export const dbAddress = (address: string, via?: string) => (via ? `${address} ${t("db.via", { host: via })}` : address);

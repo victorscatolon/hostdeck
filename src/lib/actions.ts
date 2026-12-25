@@ -6,6 +6,7 @@ import {
   Copy,
   Database,
   Folder,
+  Monitor,
   NotebookText,
   Pencil,
   Plus,
@@ -18,10 +19,11 @@ import { t } from "@/i18n";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
 import type { FileRef } from "@/ipc/bindings/FileRef";
 import type { Group } from "@/ipc/bindings/Group";
+import type { GroupScope } from "@/ipc/bindings/GroupScope";
 import type { Host } from "@/ipc/bindings/Host";
 import type { Snippet } from "@/ipc/bindings/Snippet";
 import type { SnippetCall } from "@/ipc/bindings/SnippetCall";
-import { sshDisconnect } from "@/ipc/commands";
+import { serialPortSet, sshDisconnect, type EntityMap } from "@/ipc/commands";
 import type { MenuItem } from "@/components/ui/types";
 import { useApi } from "@/stores/api";
 import { useConnections } from "@/stores/connections";
@@ -30,11 +32,12 @@ import { useTabs } from "@/stores/tabs";
 import { useTerminals } from "@/stores/terminals";
 import { useUi } from "@/stores/ui";
 import { hostRequestItem } from "./api/collections/actions";
-import { newDb, newHost } from "./defaults";
+import { newDb, newDesktop, newHost, newTerminalConnection } from "./defaults";
 import { ENGINES } from "./engines";
 import { isSsh } from "./host";
 import { leaves, type PaneSpec, type SplitDir } from "./layout";
 import { paneInfo } from "./pane-info";
+import { connectionIcon, remoteIcon, type RemoteItem } from "./remote";
 import { fillSnippet, snippetCredentials, snippetVars } from "./snippet";
 
 const LOCAL_HOME: FileRef = { side: { type: "local" }, path: "" };
@@ -65,16 +68,24 @@ export function openEditor(file: FileRef, line?: number) {
 export const openDatabase = (connectionId: string, split?: SplitDir) =>
   useTabs().open({ kind: "database", connectionId, queries: [] }, split);
 
+export const openDesktop = (connectionId: string, split?: SplitDir) => useTabs().open({ kind: "desktop", connectionId }, split);
+export const openConnection = (connectionId: string, split?: SplitDir) =>
+  useTabs().open({ kind: "terminal", source: { type: "connection", connectionId } }, split);
+export const openRemote = (item: RemoteItem, split?: SplitDir) => (item.kind === "desktop" ? openDesktop : openConnection)(item.id, split);
+
 export const newDbForHost = (host: Host) =>
   useUi().open("database", {
     value: { ...newDb(), hostId: host.id, environment: host.environment, name: `${host.name} db` },
   });
 
-export async function toggleFavorite(kind: "host" | "dbConnection", item: Host | DbConnection) {
-  const value = { ...item, favorite: !item.favorite };
-  await (kind === "host"
-    ? useEntities().save("host", value as Host)
-    : useEntities().save("dbConnection", value as DbConnection));
+/** The server usually only shows its screen to itself. */
+export const newDesktopForHost = (host: Host) =>
+  useUi().open("desktop", {
+    value: { ...newDesktop(), hostId: host.id, address: "127.0.0.1", environment: host.environment, name: t("remote.host.name", { name: host.name }) },
+  });
+
+export async function toggleFavorite<K extends "host" | "dbConnection" | "remoteDesktop" | "terminalConnection">(kind: K, item: EntityMap[K]) {
+  await useEntities().save(kind, { ...item, favorite: !item.favorite });
 }
 
 /**
@@ -108,6 +119,7 @@ export async function deleteHost(host: Host) {
   // The core does not delete in cascade: warn about what will stop working.
   const affected = [
     ...entities.lists.dbConnection.filter((d) => d.hostId === host.id).map((d) => d.name),
+    ...(entities.remotesByHost.get(host.id) ?? []).map((r) => r.name),
     ...entities.lists.forward.filter((f) => f.hostId === host.id).map((f) => f.name),
     ...useApi().collections.filter((c) => c.hostId === host.id).map((c) => c.name),
     ...entities.lists.host.filter((h) => h.jumpHostIds.includes(host.id)).map((h) => h.name),
@@ -136,10 +148,29 @@ export async function deleteDatabase(db: DbConnection) {
   useTabs().closeWhere((p) => p.kind === "database" && p.connectionId === db.id);
 }
 
+export async function deleteRemote(item: RemoteItem) {
+  const ok = await useUi().confirm({
+    title: t("db.deleteTitle", { name: item.name }),
+    body: t(`remote.${item.kind}.deleteBody`),
+    confirmLabel: t("common.delete"),
+    danger: true,
+  });
+  if (!ok) return;
+  if (item.kind === "desktop") {
+    await useEntities().remove("remoteDesktop", item.id);
+    return useTabs().closeWhere((p) => p.kind === "desktop" && p.connectionId === item.id);
+  }
+  await useEntities().remove("terminalConnection", item.id);
+  useTabs().closeWhere((p) => p.kind === "terminal" && p.source.type === "connection" && p.source.connectionId === item.id);
+  // Only this computer knows the port: forgetting it is tidiness, not part of the deletion.
+  if (item.value.kind === "serial") await serialPortSet(item.id, null).catch(() => undefined);
+}
+
+const GROUP_BODY: Record<GroupScope, string> = { host: "group.deleteBody", database: "group.deleteBodyDb", api: "group.deleteBodyApi", remote: "remote.group.deleteBody", credential: "project.deleteBody" };
 export async function deleteGroup(group: Group) {
   const ok = await useUi().confirm({
     title: t("group.deleteTitle", { name: group.name }),
-    body: t(group.scope === "database" ? "group.deleteBodyDb" : group.scope === "api" ? "group.deleteBodyApi" : "group.deleteBody"),
+    body: t(GROUP_BODY[group.scope]),
     confirmLabel: t("common.delete"),
     danger: true,
   });
@@ -154,6 +185,12 @@ export async function deleteGroup(group: Group) {
   }
   for (const d of entities.lists.dbConnection.filter((x) => x.groupId === group.id)) {
     await entities.save("dbConnection", { ...d, groupId: group.parentId });
+  }
+  for (const d of entities.lists.remoteDesktop.filter((x) => x.groupId === group.id)) {
+    await entities.save("remoteDesktop", { ...d, groupId: group.parentId });
+  }
+  for (const c of entities.lists.terminalConnection.filter((x) => x.groupId === group.id)) {
+    await entities.save("terminalConnection", { ...c, groupId: group.parentId });
   }
   const api = useApi();
   for (const c of api.collections.filter((x) => x.groupId === group.id)) {
@@ -183,6 +220,7 @@ const canSplit = () => useTabs().activeId !== "deck";
 export function hostMenu(host: Host): MenuItem[] {
   const ui = useUi();
   const dbs = useEntities().dbsByHost.get(host.id) ?? [];
+  const remotes = useEntities().remotesByHost.get(host.id) ?? [];
   const connected = useConnections().stateOf(host.id) !== "disconnected";
   const ssh = isSsh(host);
   return [
@@ -194,7 +232,8 @@ export function hostMenu(host: Host): MenuItem[] {
       : []),
     { label: t("host.files"), icon: Folder, run: () => openFiles(host.id) },
     ...dbs.map((d) => ({ label: d.name, icon: Database, run: () => openDatabase(d.id) })),
-    ...(ssh ? [{ label: t("host.addDatabase"), icon: Plus, run: () => newDbForHost(host) }, hostRequestItem(host)] : []),
+    ...remotes.map((r) => ({ label: r.name, icon: remoteIcon(r), run: () => openRemote(r) })),
+    ...(ssh ? [{ label: t("host.addDatabase"), icon: Plus, run: () => newDbForHost(host) }, { label: t("remote.host.add"), icon: Plus, run: () => newDesktopForHost(host) }, hostRequestItem(host)] : []),
     { label: t("notes.shell.title"), icon: NotebookText, run: () => ui.open("entityNotes", { kind: "host", entity: host }) },
     { separator: true },
     { label: t("common.edit"), icon: Pencil, run: () => ui.open("host", { value: host }) },
@@ -246,5 +285,34 @@ export function databaseMenu(db: DbConnection): MenuItem[] {
     { label: t(db.favorite ? "common.unfavorite" : "common.favorite"), icon: Star, run: () => void toggleFavorite("dbConnection", db) },
     { separator: true },
     { label: t("common.delete"), icon: Trash2, danger: true, run: () => void deleteDatabase(db) },
+  ];
+}
+
+export function newRemoteItems(groupId: string | null = null): MenuItem[] {
+  const where = groupId ? "remote.group" : "remote";
+  return [
+    { label: t(`${where}.newDesktop`), icon: Monitor, run: () => useUi().open("desktop", { value: { ...newDesktop(), groupId } }) },
+    { label: t(`${where}.newConnection`), icon: connectionIcon(undefined), run: () => useUi().open("terminalConnection", { value: { ...newTerminalConnection(), groupId } }) },
+  ];
+}
+
+/** Secrets and serial ports belong to a single record: the copy asks for its own. */
+export function editRemote(item: RemoteItem, copy = false) {
+  const patch = { id: "", name: t("common.copyOf", { name: item.name }) };
+  if (item.kind === "desktop") useUi().open("desktop", { value: copy ? { ...item.value, ...patch, passwordSecretId: null } : item.value });
+  else useUi().open("terminalConnection", { value: copy ? { ...item.value, ...patch } : item.value });
+}
+
+export function remoteMenu(item: RemoteItem): MenuItem[] {
+  const favorite = () => (item.kind === "desktop" ? toggleFavorite("remoteDesktop", item.value) : toggleFavorite("terminalConnection", item.value));
+  return [
+    { label: t(`remote.${item.kind}.open`), icon: remoteIcon(item), run: () => openRemote(item) },
+    { label: t(`remote.${item.kind}.openBeside`), icon: Columns2, disabled: !canSplit(), run: () => openRemote(item, "row") },
+    { separator: true },
+    { label: t("common.edit"), icon: Pencil, run: () => editRemote(item) },
+    { label: t("common.duplicate"), icon: Copy, run: () => editRemote(item, true) },
+    { label: t(item.favorite ? "common.unfavorite" : "common.favorite"), icon: Star, run: () => void favorite() },
+    { separator: true },
+    { label: t("common.delete"), icon: Trash2, danger: true, run: () => void deleteRemote(item) },
   ];
 }

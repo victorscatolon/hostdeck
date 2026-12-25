@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, X } from "@lucide/vue";
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AuthEditor, { authDraft, saveAuth } from "@/components/AuthEditor.vue";
 import IconButton from "@/components/ui/IconButton.vue";
@@ -11,9 +11,12 @@ import UiField from "@/components/ui/UiField.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import UiSwitch from "@/components/ui/UiSwitch.vue";
 import UiTags from "@/components/ui/UiTags.vue";
+import UiWarning from "@/components/ui/UiWarning.vue";
 import type { Environment } from "@/ipc/bindings/Environment";
 import type { Host } from "@/ipc/bindings/Host";
 import type { HostProtocol } from "@/ipc/bindings/HostProtocol";
+import { x11Status } from "@/ipc/commands";
+import { isMac, isWindows } from "@/lib/combo";
 import { newAuth } from "@/lib/defaults";
 import { HOST_PORT, isSsh } from "@/lib/host";
 import { envOptions, groupOptions, hostOptions } from "@/lib/options";
@@ -49,6 +52,20 @@ const identities = computed(() => [{ value: "", label: t("host.ownAuth") }, ...e
 const jumps = hostOptions(() => [form.id, ...form.jumpHostIds]);
 const text = (v: string | null) => v ?? "";
 
+/** Without an X server here the programs fail on the host, with a message that explains little. */
+const display = ref<"checking" | "ok" | "missing" | null>(null);
+const system = isWindows ? "windows" : isMac ? "mac" : "linux";
+watch(
+  () => ssh.value && form.x11,
+  async (on) => {
+    display.value = on ? "checking" : null;
+    if (!on) return;
+    const found = await x11Status().then((s) => s.available, () => false);
+    if (display.value === "checking") display.value = found ? "ok" : "missing";
+  },
+  { immediate: true },
+);
+
 /** Pasting "user@host:port" fills the three fields; "ftp://" switches the protocol. */
 function splitAddress() {
   const url = /^(ssh|sftp|ftps?):\/\//i.exec(form.address.trim());
@@ -77,7 +94,7 @@ const save = () => {
     // Another server: the system is detected again on the next connection.
     if (base.address !== props.value.address || base.port !== props.value.port || base.protocol !== props.value.protocol) base.os = null;
     // What does not exist in FTP is not kept hidden.
-    if (!ssh.value) Object.assign(base, { jumpHostIds: [], startupCommand: null });
+    if (!ssh.value) Object.assign(base, { jumpHostIds: [], startupCommand: null, x11: false });
     // With an identity, the host's own authentication no longer applies and the old secrets are
     // deleted.
     const draft = form.identityId ? { ...auth.value, keySource: "none" as const, password: { ...auth.value.password, value: "", removed: true }, auth: newAuth() } : ssh.value ? auth.value : { ...auth.value, keySource: "none" as const, auth: { ...auth.value.auth, methods: ["password" as const] } };
@@ -135,6 +152,14 @@ const save = () => {
           <UiField v-slot="{ id, describedby }" :label="t('host.keepalive')" :hint="t('host.keepaliveHint')"><input :id="id" v-model.number="form.keepaliveSecs" type="number" min="0" max="3600" class="field font-mono" :aria-describedby="describedby" /></UiField>
           <UiField v-slot="{ id }" :label="t('host.startup')" optional><input :id="id" :value="text(form.startupCommand)" type="text" class="field font-mono" spellcheck="false" @input="form.startupCommand = ($event.target as HTMLInputElement).value" /></UiField>
           <UiSwitch v-model="form.autoReconnect" class="col-span-2" :label="t('host.autoReconnect')" :hint="t('host.autoReconnectHint')" />
+          <div class="col-span-2">
+            <UiSwitch v-model="form.x11" :label="t('remote.x11.label')" :hint="t('remote.x11.hint')" />
+            <div v-if="display" role="status" class="mt-2">
+              <UiWarning v-if="display === 'missing'" :title="t('remote.x11.missing')" :body="t(`remote.x11.install.${system}`)" />
+              <p v-else class="text-xs text-muted">{{ t(`remote.x11.${display}`) }}</p>
+              <p class="mt-1 text-xs text-faint">{{ t("remote.x11.applies") }}</p>
+            </div>
+          </div>
           </template>
           <UiField v-slot="{ id }" class="col-span-2" :label="t('host.notes')" optional><textarea :id="id" v-model="form.notes" rows="2" class="field" /></UiField>
         </div>

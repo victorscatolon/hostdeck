@@ -32,6 +32,7 @@ function parseSource(v: unknown): TerminalSource | null {
   if (!isObj(v)) return null;
   const cwd = str(v.cwd) ? v.cwd : null;
   if (v.type === "local") return { type: "local", cwd, profile: str(v.profile) ? v.profile : null };
+  if (v.type === "connection") return str(v.connectionId) ? { type: "connection", connectionId: v.connectionId } : null;
   return v.type === "ssh" && str(v.hostId) ? { type: "ssh", hostId: v.hostId, cwd } : null;
 }
 
@@ -52,6 +53,8 @@ function parsePane(v: unknown): PaneSpec | null {
       const source = parseSource(v.source);
       return source && { kind: "terminal", source };
     }
+    case "desktop":
+      return str(v.connectionId) ? { kind: "desktop", connectionId: v.connectionId } : null;
     case "files": {
       const left = parseRef(v.left);
       const right = parseRef(v.right);

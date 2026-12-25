@@ -7,11 +7,14 @@ import UiSpinner from "@/components/ui/UiSpinner.vue";
 import ViewPage from "@/components/ViewPage.vue";
 import ViewSection from "@/components/ViewSection.vue";
 import type { TerminalProfile } from "@/ipc/bindings/TerminalProfile";
-import { openLocalTerminal } from "@/lib/actions";
+import { deleteRemote, editRemote, openConnection, openLocalTerminal } from "@/lib/actions";
 import { displayCombo } from "@/lib/combo";
-import { newProfile } from "@/lib/defaults";
+import { newProfile, newTerminalConnection } from "@/lib/defaults";
 import { leaves } from "@/lib/layout";
-import { paneInfo } from "@/lib/pane-info";
+import { dbAddress, paneInfo } from "@/lib/pane-info";
+import { connectionAddress, connectionIcon, remoteItems } from "@/lib/remote";
+import EnvBadge from "@/components/EnvBadge.vue";
+import { useEntities } from "@/stores/entities";
 import { useKeymap } from "@/stores/keymap";
 import { usePrefs } from "@/stores/prefs";
 import { useTabs } from "@/stores/tabs";
@@ -24,6 +27,9 @@ const tabs = useTabs();
 const prefs = usePrefs();
 const keymap = useKeymap();
 const ui = useUi();
+const entities = useEntities();
+const connections = computed(() => remoteItems([], entities.lists.terminalConnection).flatMap((item) => (item.kind === "connection" ? [{ item, value: item.value }] : [])));
+const through = (hostId: string | null) => (hostId ? entities.hostById.get(hostId)?.name : undefined);
 const searching = ref(true);
 // A shell installed since the last time shows up here.
 onMounted(() =>
@@ -52,6 +58,7 @@ async function remove(p: TerminalProfile) {
   <ViewPage :title="t('nav.terminals')" :body="t('profile.pageBody')">
     <template #actions>
       <button type="button" class="btn" @click="ui.open('profile', { value: newProfile() })"><Plus :size="14" aria-hidden="true" />{{ t("profile.new") }}</button>
+      <button type="button" class="btn" @click="ui.open('terminalConnection', { value: newTerminalConnection() })"><Plus :size="14" aria-hidden="true" />{{ t("remote.newConnection") }}</button>
       <button type="button" class="btn btn-primary" :title="displayCombo(keymap.combos.localTerminal)" @click="openLocalTerminal()"><SquareTerminal :size="14" aria-hidden="true" />{{ t("actions.localTerminal") }}</button>
     </template>
     <ViewSection v-if="terminals.profiles.length" :title="t('profile.saved')">
@@ -65,6 +72,22 @@ async function remove(p: TerminalProfile) {
           <button v-else type="button" class="btn btn-quiet h-6! text-xs" @click="setDefault(p.id)">{{ t("profile.makeDefault") }}</button>
           <IconButton :icon="Pencil" :size="14" :label="t('profile.editNamed', { name: p.name })" @click="ui.open('profile', { value: p })" />
           <IconButton :icon="Trash2" :size="14" :label="t('profile.deleteNamed', { name: p.name })" @click="remove(p)" />
+        </li>
+      </ul>
+    </ViewSection>
+    <ViewSection v-if="connections.length" :title="t('remote.connection.saved')">
+      <ul class="border-t border-line">
+        <li v-for="c in connections" :key="c.value.id" class="flex min-h-11 items-center gap-2 border-b border-line py-1.5">
+          <button type="button" class="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm px-1.5 py-1 text-left hover:bg-hover" @click="openConnection(c.value.id)">
+            <component :is="connectionIcon(c.value)" :size="15" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
+            <span class="min-w-0">
+              <span class="block truncate font-medium">{{ c.value.name }}</span>
+              <span class="block truncate font-mono text-xs text-muted">{{ t(`remote.connection.kind.${c.value.kind}`) }} · {{ dbAddress(connectionAddress(c.value), through(c.value.hostId)) }}</span>
+            </span>
+          </button>
+          <EnvBadge :env="entities.envThrough(c.value)" />
+          <IconButton :icon="Pencil" :size="14" :label="t('remote.connection.editNamed', { name: c.value.name })" @click="editRemote(c.item)" />
+          <IconButton :icon="Trash2" :size="14" :label="t('remote.connection.deleteNamed', { name: c.value.name })" @click="deleteRemote(c.item)" />
         </li>
       </ul>
     </ViewSection>
