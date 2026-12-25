@@ -227,6 +227,7 @@ const steps = {
     watch(page);
     await unlock();
     await page.getByRole("tab", { name: /repo é/ }).first().waitFor();
+    await page.getByRole("tab", { name: "Deck" }).click();
   },
   async "hosts: a new record appears on the deck"() {
     const key = await ipc("secret_set", { id: null, value: readFileSync(new URL("../docker/sshd/id_test", import.meta.url), "utf8") });
@@ -321,7 +322,7 @@ const steps = {
           const T = globalThis.__TAURI_INTERNALS__;
           const out = [];
           const cb = T.transformCallback((raw) => "message" in raw && out.push(raw.message));
-          T.invoke("snippet_run", { command: "hostname; exit 3", hostIds: ids, opId: "s1", channel: `__CHANNEL__:${cb}` }).then(() => setTimeout(() => resolve(out), 200), reject);
+          T.invoke("snippet_run", { call: { body: "hostname; exit 3", values: {}, credentials: {} }, hostIds: ids, opId: "s1", channel: `__CHANNEL__:${cb}` }).then(() => setTimeout(() => resolve(out), 200), reject);
         }),
       [[ctx.host.id, ctx.inner.id]],
     );
