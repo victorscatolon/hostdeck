@@ -2683,7 +2683,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arboard",
  "async-trait",
@@ -2723,7 +2723,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-api"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2747,7 +2747,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "serde",
@@ -2761,7 +2761,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-db"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "bson",
@@ -2787,7 +2787,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-formats"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hostdeck-core",
  "jsonschema",
@@ -2802,7 +2802,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-http"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes",
  "async-trait",
@@ -2860,7 +2860,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-import"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes",
  "argon2",
@@ -2885,7 +2885,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-notes"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hostdeck-core",
  "hostdeck-store",
@@ -2903,7 +2903,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-observe"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2932,7 +2932,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-script"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2965,7 +2965,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-ssh"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -2981,7 +2981,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hostdeck-core",
  "hostdeck-vault",
@@ -2998,7 +2998,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-sync"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -3028,7 +3028,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-transfer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "futures",
@@ -3050,7 +3050,7 @@ dependencies = [
 
 [[package]]
 name = "hostdeck-vault"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "argon2",
  "base64 0.23.1",

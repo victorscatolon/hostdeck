@@ -146,7 +146,8 @@ const blockOf = async (command, title) => {
 };
 const unlock = async () => {
   await page.locator("input[type=password]").first().fill(PASSWORD);
-  await page.keyboard.press("Enter");
+  // A key sent while the window is still appearing is lost.
+  await page.getByRole("button", { name: "Unlock", exact: true }).click();
   await page.locator("article, [role=tab]").first().waitFor();
 };
 const ctx = {};
@@ -362,7 +363,7 @@ const steps = {
   async "databases: a query through the UI fills the grid"() {
     await page.getByText("Deck", { exact: true }).first().click();
     await page.locator("aside, nav").getByText("postgres-tunnel").first().dblclick();
-    await page.locator(".cm-content").first().click();
+    await page.locator(".cm-content:visible").first().click();
     await page.keyboard.type("SELECT g AS n FROM generate_series(1, 300) g");
     await page.keyboard.press("Escape");
     await page.keyboard.press("Control+Enter");
@@ -414,10 +415,7 @@ const steps = {
       page = app.page;
       watch(page);
       times.push(app.ready);
-      // A key sent while the window is still appearing is lost.
-      await page.waitForFunction(() => document.hasFocus());
-      await page.locator("input[type=password]").first().fill(PASSWORD);
-      await page.keyboard.press("Enter");
+      await unlock();
       await page.locator("article", { hasText: "srv-key" }).waitFor();
     }
     ctx.reopen = times.sort((x, y) => x - y)[2];
