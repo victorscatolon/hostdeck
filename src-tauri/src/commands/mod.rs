@@ -49,6 +49,12 @@ async fn update_prepare(app: App<'_>) -> Result<bool> {
     Ok(cfg!(windows))
 }
 
+/// Restarts into the version just installed.
+#[tauri::command]
+fn update_restart(handle: tauri::AppHandle) {
+    crate::relaunch::restart(&handle)
+}
+
 /// Carries the progress of a core task to the UI's channel.
 fn progress(channel: Channel<JobProgress>) -> mpsc::Sender<JobProgress> {
     let (tx, mut rx) = mpsc::channel(8);
@@ -100,6 +106,7 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         op_cancel,
         updates_enabled,
         update_prepare,
+        update_restart,
         vault::vault_status,
         vault::vault_create,
         vault::vault_unlock,

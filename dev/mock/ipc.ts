@@ -661,7 +661,7 @@ export function install() {
       return 9002;
     },
     "plugin:updater|install": () => undefined,
-    "plugin:process|restart": () => undefined,
+    update_restart: () => undefined,
     "plugin:resources|close": () => undefined,
     "plugin:dialog|open": (a) => (a.options.directory ? "C:\\Users\\alex\\Sync" : a.options.multiple ? ["C:\\Users\\alex\\billing.json"] : "C:\\Users\\alex\\file.csv"),
     "plugin:dialog|save": (a) => `C:\\Users\\alex\\${a.options.defaultPath ?? "file"}`,
