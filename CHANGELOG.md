@@ -5,7 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-No version has been published yet. This is what the first one will include.
+## [0.1.0] - 2026-12-24
+
+The first published version.
 
 ### Added
 
@@ -55,4 +57,5 @@ No version has been published yet. This is what the first one will include.
 - Destructive database commands ask for a typed confirmation, and connections can be read-only.
 - Copied secrets are cleared from the clipboard.
 
-[Unreleased]: https://github.com/victorscatolon/hostdeck/commits/develop
+[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.1.0...develop
+[0.1.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.1.0
