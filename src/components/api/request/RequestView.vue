@@ -113,8 +113,10 @@ async function getToken() {
     failApi(e);
   } finally {
     if (tokenOp.value === opId) tokenOp.value = null;
+    if (api.deviceCode?.opId === opId) api.deviceCode = null;
   }
 }
+const deviceCode = computed(() => (tokenOp.value !== null && api.deviceCode?.opId === tokenOp.value ? api.deviceCode : null));
 const cancelToken = () => tokenOp.value && opCancel(tokenOp.value).catch(failApi);
 
 const coding = ref(false);
@@ -200,7 +202,7 @@ defineExpose({ focus: () => address.value?.focus(), find: () => response.value?.
           <div class="flex h-[32px] shrink-0 items-center border-b border-line px-2"><SegmentedTabs v-model="section" :items="sections" :label="t('api.pane.request.sections')" :panel="`${id}-section`" /></div>
           <div :id="`${id}-section`" role="tabpanel" class="min-h-0 flex-1">
             <ParamsPanel v-if="section === 'params'" v-model="request" :variables="variables" />
-            <div v-else-if="section === 'auth'" class="h-full overflow-y-auto"><AuthEditor v-model="request.auth" :variables="variables" :inherited="inherited" can-get-token :getting-token="tokenOp !== null" @get-token="getToken" @cancel-token="cancelToken" /></div>
+            <div v-else-if="section === 'auth'" class="h-full overflow-y-auto"><AuthEditor v-model="request.auth" :variables="variables" :inherited="inherited" can-get-token :getting-token="tokenOp !== null" :device-code="deviceCode" @get-token="getToken" @cancel-token="cancelToken" /></div>
             <HeadersPanel v-else-if="section === 'headers'" v-model="request" :variables="variables" :has-auth="!['none', 'inherit', 'unsupported'].includes(auth.kind)" />
             <BodyPanel ref="body" v-else-if="section === 'body'" v-model="request" :variables="variables" @send="send()" @save="emit('save')" />
             <ScriptsEditor v-else-if="section === 'scripts'" v-model="request.scripts" v-model:part="s.script.part" :variables="variables" :line="s.script.line" @reached="s.script.line = null" @send="send()" @save="emit('save')" />

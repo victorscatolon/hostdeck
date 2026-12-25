@@ -112,6 +112,23 @@ const flows = {
     const saved = await mockApi(p, "request", "ar-orders");
     assert.ok(saved.query.some((q) => q.key === "page" && q.value === "2"), JSON.stringify(saved.query));
   },
+  async "api: the device login shows the code to type"(p) {
+    await apiRequest(p, "Health");
+    await p.getByRole("tab", { name: "Auth", exact: false }).first().click();
+    for (const [field, value] of [["Authentication", "OAuth 2.0"], ["Grant type", "Device code"]]) {
+      await p.getByRole("combobox", { name: field, exact: true }).click();
+      await p.getByRole("option", { name: value, exact: true }).click();
+    }
+    const code = p.locator("[data-test=device-code]");
+    await p.getByRole("button", { name: "Get token" }).click();
+    await code.getByText("WDJB-MJHT").waitFor();
+    await p.getByRole("button", { name: "Cancel", exact: true }).click();
+    await code.waitFor({ state: "detached" });
+    await p.getByRole("button", { name: "Get token" }).click();
+    await code.waitFor();
+    await p.getByText("Token received and stored in the vault").waitFor();
+    await code.waitFor({ state: "detached" });
+  },
   async "api: a draft survives closing the collection"(p) {
     await apiRequest(p, "Health");
     await address(p).click();

@@ -37,6 +37,9 @@ export async function bindCoreEvents(): Promise<UnlistenFn> {
     on("api:changed", (e) => {
       if (useVault().ready) useApi().changed(e).catch(ui.fail);
     }),
+    on("api:device-code", (e) => {
+      if (useVault().ready) useApi().deviceCode = e;
+    }),
     on("ssh:connection", connections.update),
     on("ssh:host-key", (p) => connections.ask({ type: "hostKey", ...p })),
     on("ssh:auth-prompt", (p) => connections.ask({ type: "auth", ...p })),

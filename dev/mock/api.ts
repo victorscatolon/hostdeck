@@ -535,9 +535,13 @@ export function apiMock({ emit, fail, sender, cancelled, locked, history: keepsH
       changed([a.collectionId]);
     },
     api_oauth2_token: async (a): Promise<ApiAuth> => {
-      await wait(400);
-      if (cancelled(a.opId)) fail("cancelled");
       const { auth } = (a.call as ApiCall).request;
+      const device = auth.params.grant_type?.value === "device_code";
+      if (device) emit("api:device-code", { opId: a.opId, userCode: "WDJB-MJHT", verificationUrl: "https://login.example.com/device", expiresAt: Date.now() + 600_000 });
+      for (let i = 0; i < (device ? 25 : 4); i++) {
+        await wait(100);
+        if (cancelled(a.opId)) fail("cancelled");
+      }
       return { ...auth, params: { ...auth.params, accessToken: { value: "", secretId: newId("s"), credential: null } } };
     },
     api_stream_open: openStream,

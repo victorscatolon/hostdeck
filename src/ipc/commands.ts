@@ -150,6 +150,8 @@ export interface AppEvents {
   "notes:changed": NotesChanged;
   /** Collections or environments changed, here, by the sync or in a linked folder. */
   "api:changed": ApiChanged;
+  /** Code to type in the page that opens, during `apiOauth2Token`. */
+  "api:device-code": { opId: string; userCode: string; verificationUrl: string; expiresAt: number };
   /** File open in an external editor: uploaded, or changed on the server in the meantime. */
   "files:external-edit": { file: FileRef; status: "uploaded" | "remoteChanged" | "failed"; message: string | null };
 }

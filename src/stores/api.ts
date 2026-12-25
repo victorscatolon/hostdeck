@@ -11,6 +11,7 @@ import type { ApiVisibleVariable } from "@/ipc/bindings/ApiVisibleVariable";
 import type { Environment } from "@/ipc/bindings/Environment";
 import type { Host } from "@/ipc/bindings/Host";
 import * as ipc from "@/ipc/commands";
+import type { AppEvents } from "@/ipc/commands";
 import { onNotesLock } from "@/lib/notes/lock";
 import { useEntities } from "./entities";
 
@@ -31,6 +32,8 @@ export const useApi = defineStore("api", () => {
   const loaded = ref(false);
   /** Increases with every `api:changed`: watch it to refresh what was read from the core. */
   const changes = ref(0);
+  /** What the user types in the browser to get a token. The pane that asked for it clears it. */
+  const deviceCode = shallowRef<AppEvents["api:device-code"] | null>(null);
   /** Host chosen in a pane instead of the collection's, until the app closes. Empty is this computer. */
   const hosts = shallowRef<ReadonlyMap<string, string>>(new Map());
 
@@ -214,7 +217,7 @@ export const useApi = defineStore("api", () => {
   }
 
   return {
-    collections, collectionById, environments, environmentById, globals, trees, locals, loaded, changes,
+    collections, collectionById, environments, environmentById, globals, trees, locals, loaded, changes, deviceCode,
     load, loadTree, ensureTree, treeOf, requestMeta, loadLocal, localOf, changed,
     environmentsOf, activeEnvironment, selectEnvironment, setLocalValue, variablesFor,
     callHost, hostOf, selectHost, envOf,

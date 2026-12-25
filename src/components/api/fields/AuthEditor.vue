@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ChevronRight } from "@lucide/vue";
+import { ChevronRight, Copy, ExternalLink } from "@lucide/vue";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import UiField from "@/components/ui/UiField.vue";
@@ -12,6 +13,8 @@ import type { ApiValue } from "@/ipc/bindings/ApiValue";
 import type { ApiVisibleVariable } from "@/ipc/bindings/ApiVisibleVariable";
 import { AUTH_KINDS, visibleFields, type AuthField, type AuthSource } from "@/lib/api/auth";
 import { newApiValue } from "@/lib/api/defaults";
+import { copyText } from "@/lib/clipboard";
+import { useUi } from "@/stores/ui";
 import SecretField from "./SecretField.vue";
 import VarInput from "./VarInput.vue";
 
@@ -25,9 +28,13 @@ const props = defineProps<{
   /** Offers to get an OAuth 2 token. */
   canGetToken?: boolean;
   gettingToken?: boolean;
+  /** To type in the page that opened in the browser. */
+  deviceCode?: { userCode: string; verificationUrl: string } | null;
 }>();
 const emit = defineEmits<{ getToken: []; cancelToken: [] }>();
 const { t } = useI18n();
+const ui = useUi();
+const copyCode = (code: string) => copyText(code).then(() => ui.ok(t("api.pane.auth.codeCopied")), ui.fail);
 const kinds = computed(() => [
   ...AUTH_KINDS.filter((k) => !props.root || k !== "inherit").map((k) => ({ value: k, label: t(`api.pane.auth.kind.${k}`) })),
   ...(model.value.kind === "unsupported" ? [{ value: "unsupported", label: t("api.pane.auth.kind.unsupported"), disabled: true }] : []),
@@ -56,6 +63,15 @@ const wide = (f: AuthField) => f.kind === "area" || f.kind === "flag" || f.name 
         <template v-else><button type="button" class="btn" @click="emit('cancelToken')">{{ t("common.cancel") }}</button><span role="status" class="flex items-center gap-1.5 text-muted"><UiSpinner />{{ t("api.pane.auth.gettingToken") }}</span></template>
       </template>
     </div>
+    <section v-if="deviceCode && gettingToken" role="status" data-test="device-code" class="mt-3 max-w-[760px] rounded-md border border-line bg-raised px-3 py-2.5">
+      <p class="text-muted">{{ t("api.pane.auth.deviceHint") }}</p>
+      <div class="mt-1.5 flex flex-wrap items-center gap-2">
+        <strong class="mr-2 select-text break-all font-mono text-lg font-semibold tracking-wider">{{ deviceCode.userCode }}</strong>
+        <button type="button" class="btn" @click="copyCode(deviceCode.userCode)"><Copy :size="13" aria-hidden="true" />{{ t("api.pane.auth.copyCode") }}</button>
+        <button v-if="/^https?:\/\//i.test(deviceCode.verificationUrl)" type="button" class="btn" @click="openUrl(deviceCode.verificationUrl).catch(ui.fail)"><ExternalLink :size="13" aria-hidden="true" />{{ t("api.pane.auth.openPage") }}</button>
+      </div>
+      <p class="mt-1.5 select-text break-all text-xs text-muted">{{ deviceCode.verificationUrl }}</p>
+    </section>
     <p v-if="model.kind === 'unsupported'" role="note" class="mt-3 max-w-[60ch] text-danger">{{ t("api.pane.auth.unsupported") }}</p>
     <template v-for="(group, g) in [main, extra]" :key="g">
       <button v-if="g === 1 && extra.length" type="button" class="mt-3 flex items-center gap-1 text-xs font-medium text-muted hover:text-text" :aria-expanded="more" @click="more = !more"><ChevronRight :size="12" class="transition-transform" :class="more && 'rotate-90'" aria-hidden="true" />{{ t("api.pane.auth.more") }}</button>

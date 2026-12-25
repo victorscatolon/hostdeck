@@ -40,6 +40,7 @@ export default {
     label: "Authentication", more: "More options", fromFolder: "{kind}, from the folder {name}", fromCollection: "{kind}, from the collection", noneHint: "The request is sent without authentication.",
     unsupported: "This authentication came from a file and Hostdeck does not support it. The request is not sent until you choose another one.",
     getToken: "Get token", gettingToken: "Waiting for the authorization server", gotToken: "Token received and stored in the vault",
+    deviceHint: "Type this code in the page that opened in the browser.", copyCode: "Copy code", codeCopied: "Code copied", openPage: "Open the page again",
     kind: { inherit: "Inherit", none: "No authentication", basic: "Basic", bearer: "Bearer token", apiKey: "API key", digest: "Digest", oauth1: "OAuth 1.0", oauth2: "OAuth 2.0", awsV4: "AWS Signature", hawk: "Hawk", ntlm: "NTLM", jwt: "JWT", unsupported: "Not supported" },
     field: {
       username: "Username", password: "Password", token: "Token", key: "Name", value: "Value", in: "Add to", realm: "Realm", nonce: "Nonce", opaque: "Opaque", clientNonce: "Client nonce", nonceCount: "Nonce count", qop: "QOP", algorithm: "Algorithm",

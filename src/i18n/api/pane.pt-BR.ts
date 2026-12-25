@@ -40,6 +40,7 @@ export default {
     label: "Autenticação", more: "Mais opções", fromFolder: "{kind}, da pasta {name}", fromCollection: "{kind}, da coleção", noneHint: "A requisição é enviada sem autenticação.",
     unsupported: "Esta autenticação veio de um arquivo e o Hostdeck não a suporta. A requisição não é enviada até você escolher outra.",
     getToken: "Obter token", gettingToken: "Aguardando o servidor de autorização", gotToken: "Token recebido e guardado no cofre",
+    deviceHint: "Digite este código na página que abriu no navegador.", copyCode: "Copiar código", codeCopied: "Código copiado", openPage: "Abrir a página de novo",
     kind: { inherit: "Herdar", none: "Sem autenticação", basic: "Basic", bearer: "Token Bearer", apiKey: "Chave de API", digest: "Digest", oauth1: "OAuth 1.0", oauth2: "OAuth 2.0", awsV4: "Assinatura AWS", hawk: "Hawk", ntlm: "NTLM", jwt: "JWT", unsupported: "Não suportada" },
     field: {
       username: "Usuário", password: "Senha", token: "Token", key: "Nome", value: "Valor", in: "Adicionar em", realm: "Realm", nonce: "Nonce", opaque: "Opaque", clientNonce: "Nonce do cliente", nonceCount: "Contador do nonce", qop: "QOP", algorithm: "Algoritmo",
