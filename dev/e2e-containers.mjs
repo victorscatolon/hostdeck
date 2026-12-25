@@ -31,7 +31,8 @@ const docker = (...args) => execFileSync("wsl.exe", ["-d", DISTRO, "-e", "docker
 const host = `${tag}-host`;
 const inHost = (script) => docker("exec", host, "sh", "-c", script);
 const stateOf = (name) => docker("inspect", "-f", "{{.State.Status}}", name);
-const LOOP = "i=0; while true; do i=$((i+1)); echo line $i; echo warn $i >&2; sleep 1; done";
+/** Ends at once when asked to stop. */
+const LOOP = "trap exit TERM; i=0; while true; do i=$((i+1)); echo line $i; echo warn $i >&2; sleep 1 & wait; done";
 const eventually = async (what, check, ms = 20_000) => {
   const end = Date.now() + ms;
   let last;
@@ -59,6 +60,8 @@ const ipc = (cmd, args = {}) =>
 const shot = (name) => page.screenshot({ path: join(shots, `${name}.png`) });
 const dialog = () => page.getByRole("dialog").last();
 const button = (name) => page.getByRole("button", { name, exact: true });
+/** Of the page: the tab of the window may have the same name. */
+const tab = (name) => page.getByRole("tab", { name, exact: true }).last().click();
 const rail = () => page.getByRole("navigation").first().getByRole("button", { name: "Containers", exact: true });
 const row = (name) => page.locator("[data-container]:visible", { has: button(`Show ${name}`) });
 const engine = async (option) => {
@@ -72,7 +75,8 @@ const typed = async (text) => {
 };
 /** The drawing of a terminal is a canvas: what was typed is checked by the file it leaves in the container. */
 const terminalWrites = async (name, read) => {
-  await button(`Terminal: ${name}`).click();
+  // Also in the details, when they are open.
+  await button(`Terminal: ${name}`).first().click();
   await page.locator("[data-renderer]:visible").waitFor();
   await sleep(2500);
   await typed("test -t 0 && echo $((40+2)) > /tmp/typed");
@@ -83,8 +87,8 @@ async function prepare() {
   docker("run", "-d", "--name", `${tag}-api`, "--label", `com.docker.compose.project=${tag}`, "--label", "com.docker.compose.service=api", "-e", "API_TOKEN=s3cret-value", "alpine", "sh", "-c", LOOP);
   docker("run", "-d", "--name", `${tag}-old`, "alpine", "true");
   docker("volume", "create", `${tag}-volume`);
-  docker("run", "-d", "--privileged", "--name", host, "-p", `127.0.0.1:${SSH_PORT}:22`, "docker:29-dind");
-  inHost("apk add -q openssh-server podman && ssh-keygen -A >/dev/null && echo root:deck-test | chpasswd 2>/dev/null && echo PermitRootLogin yes >> /etc/ssh/sshd_config && /usr/sbin/sshd");
+  docker("run", "-d", "--privileged", "-v", "/var/lib/containers", "--name", host, "-p", `127.0.0.1:${SSH_PORT}:22`, "docker:29-dind");
+  inHost("apk add -q openssh-server podman nftables && ssh-keygen -A >/dev/null && echo root:deck-test | chpasswd 2>/dev/null && echo PermitRootLogin yes >> /etc/ssh/sshd_config && /usr/sbin/sshd");
   docker("exec", "-d", host, "sh", "-c", "mkdir -p /run/podman && exec podman --cgroup-manager=cgroupfs system service --time=0 unix:///run/podman/podman.sock");
   await eventually("Docker of the host", () => inHost("docker info >/dev/null 2>&1 && test -S /run/podman/podman.sock && echo yes") === "yes", 40_000);
   inHost(`docker run -d --name remote-api alpine sh -c '${LOOP}'`);
@@ -117,12 +121,12 @@ const steps = {
   async "WSL: live logs, with the error output apart"() {
     await button(`Logs: ${tag}-api`).click();
     await page.getByText(/^warn \d+$/).first().waitFor();
-    const count = Number(docker("logs", "--tail", "1", `${tag}-api`).match(/\d+/)[0]);
+    const count = Number(docker("logs", "--tail", "2", `${tag}-api`).match(/\d+/)[0]);
     await page.getByText(`line ${count + 3}`, { exact: true }).waitFor();
     await shot("02-logs");
   },
   async "WSL: values of the environment only on request"() {
-    await button("Environment").click();
+    await tab("Environment");
     await page.getByText("API_TOKEN").waitFor();
     assert(!(await page.locator("body").innerText()).includes("s3cret-value"));
     await button("Show the value of API_TOKEN").click();
@@ -155,7 +159,7 @@ const steps = {
     assert.throws(() => stateOf(name));
   },
   async "WSL: cleaning lists what is unused, volumes unchecked"() {
-    await button("Volumes").click();
+    await tab("Volumes");
     await page.getByText(`${tag}-volume`).waitFor();
     await button("Clean unused").click();
     await dialog().getByText(`${tag}-volume`).waitFor();
@@ -166,7 +170,7 @@ const steps = {
     await dialog().getByRole("button", { name: "Remove 1" }).click();
     await eventually("volume removed", () => !docker("volume", "ls", "-q").includes(`${tag}-volume`));
     assert.equal(docker("volume", "ls", "-q").split("\n").length, before - 1, "removed something else");
-    await button("Containers").last().click();
+    await tab("Containers");
   },
   async "WSL: terminal inside the container"() {
     await terminalWrites(`${tag}-api`, () => docker("exec", `${tag}-api`, "cat", "/tmp/typed"));
@@ -198,7 +202,7 @@ const steps = {
     await dialog().getByRole("button", { name: "Stop", exact: true }).click();
     await eventually("stopped", () => inHost("docker inspect -f '{{.State.Status}}' remote-api") === "exited", 25_000);
     await button("Start remote-api").click();
-    await eventually("started", async () => inHost("docker inspect -f '{{.State.Status}}' remote-api") === "running" && (await button("Terminal: remote-api").isEnabled()));
+    await eventually("started", async () => inHost("docker inspect -f '{{.State.Status}}' remote-api") === "running" && (await button("Terminal: remote-api").first().isEnabled()));
   },
   async "host: logs and terminal"() {
     await button("Logs: remote-api").click();
@@ -219,7 +223,7 @@ const steps = {
     await dialog().getByRole("button", { name: "Stop", exact: true }).click();
     await eventually("stopped", () => state() === "exited", 25_000);
   },
-  async "service of the host stopped: said, and back by itself on asking"() {
+  async "host gone: the page says so"() {
     await engine(/srv-prod.*Docker/);
     await row("remote-api").waitFor();
     docker("stop", "-t", "1", host);
