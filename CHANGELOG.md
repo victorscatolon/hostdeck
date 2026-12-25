@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Remote desktops:** VNC and RDP screens in a tab, directly or through an SSH host. Keyboard, mouse, copied text, full screen,
+  Ctrl+Alt+Del, view only and, where the server allows it, the size of the pane. RDP opens `.rdp` files.
+- **X11:** graphical programs of a host can open windows on this computer. It is an option of each host, off by default, and needs an
+  X server such as VcXsrv or XQuartz.
+- **Telnet and serial terminals:** for network equipment and boards. Telnet can go through an SSH host.
+
 ## [0.2.0] - 2026-12-25
 
 An API client and observability dashboards.
@@ -23,11 +31,6 @@ An API client and observability dashboards.
   server are reached through its SSH connection. Templates, variables, and export without tokens.
 - **Explore:** from an error to its stack trace, its trace, its logs and the server. The command palette also finds applications,
   dashboards and containers by name, and the cards of connected hosts show CPU, memory and disk.
-- **Remote desktops:** VNC and RDP screens in a tab, directly or through an SSH host. Keyboard, mouse, copied text, full screen,
-  Ctrl+Alt+Del, view only and, where the server allows it, the size of the pane. RDP opens `.rdp` files.
-- **X11:** graphical programs of a host can open windows on this computer. It is an option of each host, off by default, and needs an
-  X server such as VcXsrv or XQuartz.
-- **Telnet and serial terminals:** for network equipment and boards. Telnet can go through an SSH host.
 - **Notes:** the font and the size of the text can be chosen in the preferences. In an open note, Ctrl+= and Ctrl+- (or the
   buttons at the top) change the size, and Ctrl+0 brings it back.
 

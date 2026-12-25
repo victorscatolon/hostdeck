@@ -94,7 +94,8 @@ async function create() {
 }
 async function unlock() {
   await page.locator("input[type=password]").first().fill(PASSWORD);
-  await page.keyboard.press("Enter");
+  // A key sent while the window is still appearing is lost.
+  await page.getByRole("button", { name: "Unlock", exact: true }).click();
   await eventually("unlocked", async () => (await ipc("vault_status")).state === "unlocked");
 }
 
