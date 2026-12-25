@@ -120,6 +120,16 @@ and limits are those of the moment of the decision.
 | [0103](0103-shared-queries.md) | Queries shared in the core, refresh driven by the interface |
 | [0104](0104-tools-for-agents.md) | Observability tools for AI agents, without a server |
 
+## Remote access
+
+| ADR | Decision |
+|---|---|
+| [0120](0120-x11-forwarding.md) | X11 forwarding with a fake cookie |
+| [0121](0121-telnet-and-serial.md) | Telnet and serial terminals |
+| [0122](0122-remote-desktops.md) | Remote desktops decoded in the core |
+| [0123](0123-vnc.md) | Our own VNC client |
+| [0124](0124-rdp.md) | RDP with IronRDP |
+
 ## Adding one
 
 Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A

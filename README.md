@@ -7,6 +7,7 @@ once and open terminal, files and databases from it. A database only reachable f
 
 - **Terminal:** tabs and panes, command blocks and profiles for local shells, images pasted as files, local, remote and SOCKS5 tunnels, snippets on several hosts, jump hosts.
 - **Files:** two panes, a queue with pause and resume, editing that warns about changes on the server, folder comparison.
+- **Remote access:** VNC and RDP screens in a tab, X11 windows, Telnet and serial terminals.
 - **Databases:** MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, ClickHouse, MongoDB and Redis. Transactional editing, import,
   EXPLAIN and dump/restore where the database allows it.
 - **APIs:** a client for HTTP, WebSocket and gRPC that opens Postman, OpenAPI, Swagger, Insomnia and Bruno files, runs Postman
@@ -80,6 +81,7 @@ On Windows with Docker inside WSL, the SSH port may hang under heavy traffic: se
 | `crates/vault` | key derivation and encryption |
 | `crates/store` | local SQLite encrypted per record and per-field merge |
 | `crates/ssh` | connections, terminal, tunnels |
+| `crates/desktop` | VNC and RDP |
 | `crates/transfer` | SFTP, FTP/FTPS and the transfer queue |
 | `crates/db` | drivers, execution, introspection, editing |
 | `crates/sync` | providers and protocol |
