@@ -1,0 +1,8 @@
+{
+  "name": "lodash.pick",
+  "version": "4.18.1",
+  "private": true,
+  "description": "The published package was never fixed; the one inside lodash was.",
+  "license": "MIT",
+  "main": "index.js"
+}

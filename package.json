@@ -94,5 +94,11 @@
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.4.4"
+  },
+  "pnpm": {
+    "overrides": {
+      "js-beautify>glob": "^14.0.6",
+      "minimatch@<11.0.8": "^11.0.8"
+    }
   }
 }

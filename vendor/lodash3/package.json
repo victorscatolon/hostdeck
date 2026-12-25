@@ -1,0 +1,8 @@
+{
+  "name": "hostdeck-lodash3",
+  "version": "3.10.1",
+  "private": true,
+  "description": "lodash 3.10.1 with its security flaws fixed; see README.md.",
+  "license": "MIT",
+  "main": "index.js"
+}

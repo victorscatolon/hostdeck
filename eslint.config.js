@@ -4,7 +4,7 @@ import globals from "globals";
 import ts from "typescript-eslint";
 
 export default ts.config(
-  { ignores: ["dist", "target", "node_modules", "src-tauri", "crates", "src/ipc/bindings"] },
+  { ignores: ["dist", "target", "node_modules", "src-tauri", "crates", "vendor", "src/ipc/bindings"] },
   js.configs.recommended,
   ...ts.configs.strictTypeChecked.map((c) => ({ ...c, files: ["**/*.ts", "**/*.vue"] })),
   ...vue.configs["flat/recommended"],

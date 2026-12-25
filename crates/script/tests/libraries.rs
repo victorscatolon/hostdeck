@@ -70,6 +70,47 @@ pm.test("same module", () => pm.expect(require("lodash")).to.equal(require("loda
     assert_eq!(out.tests.len(), 14);
 }
 
+/// Both keep an old interface over fixed code: `lodash` 3 is in `vendor`, and `cheerio` 0.22 uses a current `css-select`.
+#[tokio::test]
+async fn old_libraries_without_their_flaws() {
+    let out = run(pre(
+        r##"
+const clean = () => { const dirty = "zz" in {}; delete Object.prototype.zz; pm.expect(dirty).to.be.false; };
+pm.test("merge", () => {
+    for (const text of ['{"__proto__":{"zz":1}}', '{"constructor":{"prototype":{"zz":1}}}', '{"a":{"__proto__":{"zz":1}}}']) {
+        _.merge({ a: {} }, JSON.parse(text)); clean();
+        _.defaultsDeep({ a: {} }, JSON.parse(text)); clean();
+    }
+    pm.expect(_.merge({ a: { b: 1 } }, { a: { c: [1, { d: 2 }] } })).to.eql({ a: { b: 1, c: [1, { d: 2 }] } });
+    pm.expect(_.defaultsDeep({ a: { b: 1 } }, { a: { b: 2, c: 3 } })).to.eql({ a: { b: 1, c: 3 } });
+});
+pm.test("set", () => {
+    for (const path of ["__proto__.zz", "constructor.prototype.zz", [["__proto__"], "zz"]]) { _.set({}, path, 1); clean(); }
+    pm.expect(_.set({}, "a[0].b", 1)).to.eql({ a: [{ b: 1 }] });
+});
+pm.test("template", () => {
+    pm.expect(() => _.template("", { variable: "a=Object.prototype.zz=1" })()).to.throw("Invalid `variable`");
+    _.template("", { sourceURL: "x\nObject.prototype.zz=1//" })({}); clean();
+    pm.expect(_.template("<%= d.a %>", { variable: "d" })({ a: 2 })).to.equal("2");
+});
+pm.test("selectors", () => {
+    const $ = cheerio.load("<div id=a style='top:1px;left:2px'><p>One <b>x</b></p><p class=c>Two</p><ul><li>1<li>2<li>3</ul></div>");
+    const text = (s) => $(s).map((i, e) => $(e).text()).get();
+    pm.expect(text("li:nth-child(2n+1)")).to.eql(["1", "3"]);
+    pm.expect(text("p:has(b), p:contains(Two)")).to.eql(["One x", "Two"]);
+    pm.expect(text("#a > p:not(.c)")).to.eql(["One x"]);
+    pm.expect($("li").filter(":last-child").text()).to.equal("3");
+    pm.expect($("b").closest("div").attr("id")).to.equal("a");
+    pm.expect($("p").is(".c")).to.be.true;
+    pm.expect($("#a").css(["top"])).to.eql({ top: "1px" });
+});
+"##,
+    ))
+    .await;
+    passed(&out);
+    assert_eq!(out.tests.len(), 4);
+}
+
 #[tokio::test]
 async fn modules_of_node() {
     let out = run(pre(

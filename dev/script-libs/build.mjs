@@ -30,6 +30,7 @@ const LIBS = {
   "liquid-json": "liquid-json",
   lodash: "lodash/lodash.js",
   // The global `_` of old scripts, which still has `_.contains` and `_.pluck`.
+  // Patched by us, in `vendor/lodash3`.
   lodash3: "lodash3/index.js",
   moment: "moment/moment.js",
   path: "path-browserify",
@@ -60,6 +61,7 @@ const share = (self) => ({
       if (kind === "entry-point") return null;
       if (path === "hostdeck:native") return { path, external: true };
       if (path.endsWith("/dynamic-variables") && importer.includes("postman-collection")) return { path: shim("dynamic-variables") };
+      if (path === "css-select" && /[\\/]cheerio[\\/]/.test(importer)) return { path: shim("css-select") };
       if (path === "iconv-lite") return { path: shim("iconv-lite") };
       if (NOT_NEEDED.has(path)) return { path, namespace: "empty" };
       const name = path.replace(/^node:/, "").replace(/\/$/, "");
@@ -74,20 +76,22 @@ const packages = new Map();
 function collect(inputs) {
   for (const input of inputs) {
     const file = input.split(/[\\/]/);
-    const at = file.lastIndexOf("node_modules");
+    // Those copied into `vendor` are reached through a link.
+    const at = file.includes("node_modules") ? file.lastIndexOf("node_modules") : file.indexOf("vendor");
     if (at < 0) continue;
     const scoped = file[at + 1].startsWith("@") ? 3 : 2;
     const dir = join(HERE, file.slice(0, at + scoped).join(sep));
     if (packages.has(dir)) continue;
     const { name, version, license, licenses } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+    const published = name.replace(/^hostdeck-(\D+)\d+$/, "$1");
     const licence = [licenses ?? license ?? "see text"].flat().map((l) => l.type ?? l).join(" OR ");
     const text = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)/i.test(f) && !/\.(js|json)$/i.test(f));
     packages.set(dir, {
-      name,
+      name: published,
       version,
       licence,
-      url: `https://www.npmjs.com/package/${name}/v/${version}`,
-      text: text.length ? text.map((f) => readFileSync(join(dir, f), "utf8").replaceAll("\r\n", "\n").trim()).join("\n\n") : LICENCE_TEXT[name],
+      url: `https://www.npmjs.com/package/${published}/v/${version}`,
+      text: text.length ? text.map((f) => readFileSync(join(dir, f), "utf8").replaceAll("\r\n", "\n").trim()).join("\n\n") : LICENCE_TEXT[published],
     });
   }
 }

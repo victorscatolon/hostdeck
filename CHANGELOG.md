@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- **API scripts:** the global `_`, which is lodash 3 for older scripts, no longer lets a crafted JSON reach the prototype of every
+  object, nor a template option run code. Its functions are the same.
+- **API scripts:** cheerio keeps its version, now with the current css-select. Selectors follow the HTML rules in more cases:
+  `:enabled` only gives form controls, `[type=checkbox]` ignores the case, and `:first-child`, `+` and `~` work on elements at the
+  top of a fragment.
+
 ## [0.3.0] - 2026-12-25
 
 Containers, remote desktops, and Telnet and serial terminals.
