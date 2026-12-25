@@ -62,6 +62,7 @@ const share = (self) => ({
       if (path === "hostdeck:native") return { path, external: true };
       if (path.endsWith("/dynamic-variables") && importer.includes("postman-collection")) return { path: shim("dynamic-variables") };
       if (path === "css-select" && /[\\/]cheerio[\\/]/.test(importer)) return { path: shim("css-select") };
+      if (path === "lodash.pick") return { path: shim("lodash.pick") };
       if (path === "iconv-lite") return { path: shim("iconv-lite") };
       if (NOT_NEEDED.has(path)) return { path, namespace: "empty" };
       const name = path.replace(/^node:/, "").replace(/\/$/, "");
