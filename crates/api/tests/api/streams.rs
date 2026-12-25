@@ -118,8 +118,12 @@ async fn one_that_does_not_open_says_why() {
         .stream_open(call(&request, None), tell, &CancellationToken::new())
         .await
         .unwrap();
-    assert!(matches!(
-        events.lock().unwrap()[0],
-        ApiStreamEvent::Failed { .. }
-    ));
+    // It is told by another task.
+    until("the failure", || async {
+        matches!(
+            events.lock().unwrap().first(),
+            Some(ApiStreamEvent::Failed { .. })
+        )
+    })
+    .await;
 }
