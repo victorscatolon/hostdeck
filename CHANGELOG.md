@@ -17,6 +17,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   X server such as VcXsrv or XQuartz.
 - **Telnet and serial terminals:** for network equipment and boards. Telnet can go through an SSH host.
 
+### Security
+
+- **API scripts:** updated ajv, crypto-js, csv-parse, handlebars and moment, which had known vulnerabilities. In crypto-js,
+  `PBKDF2` without options now uses SHA-256 and 250,000 iterations, which gives another result and may go over the time limit of
+  a script. To keep the old result, pass `{ iterations: 1, hasher: CryptoJS.algo.SHA1 }`.
+- **API scripts:** `csv-parse/lib/sync` keeps its options, but a last line with the wrong number of columns is now an error; it
+  used to be left out without a warning.
+
 ## [0.2.0] - 2026-12-25
 
 An API client and observability dashboards.
