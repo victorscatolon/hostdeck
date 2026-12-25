@@ -23,7 +23,8 @@ const LIBS = {
   "chai-postman": "chai-postman",
   cheerio: "cheerio",
   "crypto-js": "crypto-js",
-  "csv-parse/lib/sync": "csv-parse/lib/sync",
+  // Ours, with the interface of 1.x over the current version.
+  "csv-parse/lib/sync": "../shims/csv-parse.cjs",
   events: "events/events.js",
   handlebars: "handlebars/dist/handlebars.js",
   "liquid-json": "liquid-json",
@@ -98,7 +99,7 @@ let compressed = 0;
 for (const [name, entry] of Object.entries(LIBS)) {
   const { outputFiles, metafile } = await build({
     absWorkingDir: HERE,
-    entryPoints: [join(HERE, "node_modules", entry)].map((p) => (/\.js$/.test(p) ? p : entry)),
+    entryPoints: [join(HERE, "node_modules", entry)].map((p) => (/\.c?js$/.test(p) ? p : entry)),
     bundle: true,
     format: "cjs",
     platform: "browser",

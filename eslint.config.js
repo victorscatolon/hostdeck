@@ -56,5 +56,5 @@ export default ts.config(
   },
   // `invoke<void>` is how the contract declares commands without a return value.
   { files: ["src/ipc/commands.ts"], rules: { "@typescript-eslint/no-invalid-void-type": "off" } },
-  { files: ["**/*.mjs", "**/*.js"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
+  { files: ["**/*.mjs", "**/*.cjs", "**/*.js"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
 );
