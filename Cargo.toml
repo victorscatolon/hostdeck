@@ -28,6 +28,7 @@ hostdeck-store = { path = "crates/store" }
 hostdeck-ssh = { path = "crates/ssh" }
 hostdeck-transfer = { path = "crates/transfer" }
 hostdeck-db = { path = "crates/db" }
+hostdeck-desktop = { path = "crates/desktop" }
 hostdeck-sync = { path = "crates/sync" }
 hostdeck-import = { path = "crates/import" }
 hostdeck-observe = { path = "crates/observe" }

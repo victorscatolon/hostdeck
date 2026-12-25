@@ -15,4 +15,8 @@ jumpHostIds: Array<string>, keepaliveSecs: number, autoReconnect: boolean, start
 /**
  * System detected on connecting: the `ID` of `/etc/os-release` or "macos", "windows"...
  */
-os: string | null, };
+os: string | null, 
+/**
+ * Lets graphical programs of the host open windows on this computer (`ssh -X`).
+ */
+x11: boolean, };

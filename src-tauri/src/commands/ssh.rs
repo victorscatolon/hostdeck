@@ -271,3 +271,12 @@ mod tests {
         assert_eq!(parts("fe80::1"), (None, "fe80::1".into(), 22));
     }
 }
+
+/// Whether this computer has an X server for the windows of the hosts.
+#[tauri::command]
+pub async fn x11_status() -> Result<hostdeck_core::ssh::X11Status> {
+    Ok(hostdeck_core::ssh::X11Status {
+        available: false,
+        display: None,
+    })
+}

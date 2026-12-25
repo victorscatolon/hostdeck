@@ -2,19 +2,25 @@ use super::{App, blocking};
 use crate::local;
 use crate::pasted::Clip;
 use crate::state::{AppState, OpenTerminal, lock, now_ms};
-use hostdeck_core::model::{Host, SnippetCall};
+use hostdeck_core::model::{Host, SnippetCall, TerminalConnection};
 use hostdeck_core::ssh::{
-    CommandHistoryItem, Completion, LocalShell, OpenedTerminal, ShellKind, TerminalSize,
+    CommandHistoryItem, Completion, LocalShell, OpenedTerminal, SerialPort, ShellKind, TerminalSize,
 };
 use hostdeck_core::template::{Shell, paste};
-use hostdeck_core::{Result, new_id};
-use hostdeck_ssh::{TerminalOptions, TerminalOutput, TerminalReceiver, open_local_terminal};
+use hostdeck_core::{Error, ErrorCode, Result, new_id};
+use hostdeck_ssh::{
+    TerminalOptions, TerminalOutput, TerminalReceiver, TerminalSession, open_local_terminal,
+};
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager};
 use tokio_util::sync::CancellationToken;
+
+/// Key of the serial ports of this computer in the local state, by connection.
+const SERIAL: &str = "serial-ports";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", tag = "type")]
@@ -30,6 +36,9 @@ pub enum TerminalSource {
         #[serde(default)]
         profile: Option<String>,
     },
+    /// Saved Telnet or serial connection.
+    #[serde(rename_all = "camelCase")]
+    Connection { connection_id: String },
 }
 
 #[tauri::command]
@@ -63,6 +72,9 @@ pub async fn terminal_open(
             (shell, mark) = (Some(start.shell), start.mark);
             open_local_terminal(start.options).await?
         }
+        TerminalSource::Connection { connection_id } => {
+            open_connection(&app, &connection_id, size).await?
+        }
     };
     let id = new_id();
     let terminal = OpenTerminal {
@@ -72,6 +84,43 @@ pub async fn terminal_open(
     lock(&app.terminals).insert(id.clone(), terminal);
     tauri::async_runtime::spawn(pump(handle, id.clone(), output, channel));
     Ok(OpenedTerminal { id, shell, mark })
+}
+
+async fn open_connection(
+    app: &App<'_>,
+    id: &str,
+    _size: TerminalSize,
+) -> Result<(TerminalSession, TerminalReceiver)> {
+    let _connection: TerminalConnection = app.store.get(id).await?;
+    Err(Error::new(ErrorCode::Unsupported, "not implemented"))
+}
+
+#[tauri::command]
+pub async fn serial_ports() -> Result<Vec<SerialPort>> {
+    Ok(Vec::new())
+}
+
+/// Port of this computer chosen for a saved serial connection.
+#[tauri::command]
+pub async fn serial_port_get(app: App<'_>, connection_id: String) -> Result<Option<String>> {
+    app.require_unlocked()?;
+    let ports: HashMap<String, String> = app.store.state_get(SERIAL).await?.unwrap_or_default();
+    Ok(ports.get(&connection_id).cloned())
+}
+
+#[tauri::command]
+pub async fn serial_port_set(
+    app: App<'_>,
+    connection_id: String,
+    port: Option<String>,
+) -> Result<()> {
+    app.require_unlocked()?;
+    let mut ports: HashMap<String, String> = app.store.state_get(SERIAL).await?.unwrap_or_default();
+    match port.filter(|p| !p.trim().is_empty()) {
+        Some(port) => ports.insert(connection_id, port),
+        None => ports.remove(&connection_id),
+    };
+    app.store.state_set(SERIAL, &ports).await
 }
 
 /// Shells found on this computer, looking for them again.

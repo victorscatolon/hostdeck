@@ -18,6 +18,8 @@ const KINDS: readonly EditableKind[] = [
   "dashboard",
   "widget",
   "serviceLink",
+  "remoteDesktop",
+  "terminalConnection",
 ];
 type Lists = { [K in EditableKind]: EntityMap[K][] };
 
@@ -41,6 +43,8 @@ export const useEntities = defineStore("entities", () => {
     dashboard: [],
     widget: [],
     serviceLink: [],
+    remoteDesktop: [],
+    terminalConnection: [],
   });
   const loaded = ref(false);
 
@@ -68,6 +72,8 @@ export const useEntities = defineStore("entities", () => {
 
   const hostById = computed(() => new Map(lists.host.map((h) => [h.id, h])));
   const dbById = computed(() => new Map(lists.dbConnection.map((d) => [d.id, d])));
+  const desktopById = computed(() => new Map(lists.remoteDesktop.map((d) => [d.id, d])));
+  const connectionById = computed(() => new Map(lists.terminalConnection.map((c) => [c.id, c])));
   const credentialById = computed(() => new Map(lists.credential.map((c) => [c.id, c])));
   const sourceById = computed(() => new Map(lists.observeSource.map((s) => [s.id, s])));
   const dashboardById = computed(() => new Map(lists.dashboard.map((d) => [d.id, d])));
@@ -101,6 +107,8 @@ export const useEntities = defineStore("entities", () => {
     remove,
     hostById,
     dbById,
+    desktopById,
+    connectionById,
     credentialById,
     sourceById,
     dashboardById,

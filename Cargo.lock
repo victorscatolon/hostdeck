@@ -2691,6 +2691,7 @@ dependencies = [
  "hostdeck-api",
  "hostdeck-core",
  "hostdeck-db",
+ "hostdeck-desktop",
  "hostdeck-http",
  "hostdeck-import",
  "hostdeck-notes",
@@ -2783,6 +2784,16 @@ dependencies = [
  "tokio-util",
  "tracing",
  "webpki-roots",
+]
+
+[[package]]
+name = "hostdeck-desktop"
+version = "0.1.0"
+dependencies = [
+ "hostdeck-core",
+ "tokio",
+ "tokio-util",
+ "tracing",
 ]
 
 [[package]]

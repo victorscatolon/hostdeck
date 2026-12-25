@@ -218,7 +218,8 @@ fn flatten<'a>(target: &'a SshTarget, hops: &mut Vec<&'a SshTarget>) -> Result<(
     Ok(())
 }
 
-async fn dial(address: &str, port: u16, limit: Duration) -> Result<TcpStream> {
+/// Opens a TCP connection, trying every address of the name.
+pub async fn dial(address: &str, port: u16, limit: Duration) -> Result<TcpStream> {
     let host = address.trim_start_matches('[').trim_end_matches(']');
     let addresses: Vec<_> = tokio::time::timeout(limit, tokio::net::lookup_host((host, port)))
         .await

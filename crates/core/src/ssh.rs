@@ -242,3 +242,24 @@ pub struct CommandHistoryItem {
     pub command: String,
     pub executed_at: u64,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct X11Status {
+    /// An X server answered on this computer.
+    pub available: bool,
+    /// Where it was looked for, such as "localhost:0".
+    pub display: Option<String>,
+}
+
+/// Serial port of this computer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SerialPort {
+    /// "COM3" or "/dev/ttyUSB0".
+    pub name: String,
+    /// Adapter, when the system tells it.
+    pub description: Option<String>,
+}
