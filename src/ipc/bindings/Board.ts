@@ -12,4 +12,8 @@ sprints: Array<Sprint>,
 /**
  * Cards can be reordered by hand.
  */
-canRank: boolean, };
+canRank: boolean, 
+/**
+ * `CardScope::Board` only has the cards of the active sprints.
+ */
+activeOnly: boolean, };

@@ -295,7 +295,18 @@ async fn edits_one_field_at_a_time() {
     let edit = async |change: CardChange| jira.edit("7", "10", &change).await.map(|_| ());
     edit(CardChange::Flag { on: true }).await.unwrap();
     edit(CardChange::Flag { on: false }).await.unwrap();
-    edit(CardChange::Assignees { ids: vec![] }).await.unwrap();
+    edit(CardChange::Assignees {
+        add: vec![],
+        remove: vec!["u1".into()],
+    })
+    .await
+    .unwrap();
+    edit(CardChange::Labels {
+        add: vec!["a".into()],
+        remove: vec!["b".into()],
+    })
+    .await
+    .unwrap();
     edit(CardChange::Sprint { id: None }).await.unwrap();
     let text = |before: &str| CardChange::Description {
         markdown: "hi".into(),
@@ -305,14 +316,18 @@ async fn edits_one_field_at_a_time() {
     assert_eq!(old.unwrap_err().code, ErrorCode::RemoteChanged);
     edit(text("")).await.unwrap();
     let sent = sent(&server, "PUT", "/rest/api/3/issue/10");
-    assert_eq!(sent.len(), 4);
+    assert_eq!(sent.len(), 5);
     assert_eq!(
         sent[0]["fields"]["customfield_10021"],
         json!([{ "id": "5" }])
     );
     assert_eq!(sent[1]["fields"], json!({ "customfield_10021": null }));
     assert_eq!(sent[2]["fields"], json!({ "assignee": null }));
-    assert_eq!(sent[3]["fields"]["description"]["type"], "doc");
+    assert_eq!(
+        sent[3]["update"]["labels"],
+        json!([{ "add": "a" }, { "remove": "b" }])
+    );
+    assert_eq!(sent[4]["fields"]["description"]["type"], "doc");
 }
 
 #[tokio::test]

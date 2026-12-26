@@ -185,6 +185,8 @@ pub struct Board {
     pub sprints: Vec<Sprint>,
     /// Cards can be reordered by hand.
     pub can_rank: bool,
+    /// `CardScope::Board` only has the cards of the active sprints.
+    pub active_only: bool,
 }
 
 /// Which cards of the board to read.
@@ -310,12 +312,15 @@ pub enum CardChange {
         markdown: String,
         before: String,
     },
+    /// Only the difference, to keep what someone else has just added.
     Assignees {
-        ids: Vec<String>,
+        add: Vec<String>,
+        remove: Vec<String>,
     },
     /// `CardLabel::id`.
     Labels {
-        ids: Vec<String>,
+        add: Vec<String>,
+        remove: Vec<String>,
     },
     Priority {
         id: String,

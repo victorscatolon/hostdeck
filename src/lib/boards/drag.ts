@@ -1,4 +1,4 @@
-/** Dragging a card with pointer events (ADR 0053). Columns have `data-column` and cards `data-card`. */
+/** Dragging a card with pointer events (ADR 0053). Columns have `data-column`, lanes `data-lane` and cards `data-card`. */
 import { onScopeDispose, reactive } from "vue";
 
 const EDGE = 44;
@@ -10,12 +10,14 @@ export interface CardDrag {
   y: number;
   /** `null` when it cannot be dropped here. */
   column: string | null;
-  /** The card it would go before; `null` is the end of the column. */
+  /** `null` on a board without lanes. */
+  lane: string | null;
+  /** The card it would go before; `null` is the end of the column or of the lane. */
   before: string | null;
 }
 
-export function useCardDrag(root: () => HTMLElement | null, accepts: (columnId: string) => boolean, drop: (id: string, columnId: string, beforeId: string | null) => void) {
-  const drag = reactive<CardDrag>({ id: null, title: "", x: 0, y: 0, column: null, before: null });
+export function useCardDrag(root: () => HTMLElement | null, accepts: (columnId: string) => boolean, drop: (id: string, columnId: string, beforeId: string | null, laneId: string | null) => void) {
+  const drag = reactive<CardDrag>({ id: null, title: "", x: 0, y: 0, column: null, lane: null, before: null });
   let release: (() => void) | undefined;
 
   function hover() {
@@ -24,7 +26,11 @@ export function useCardDrag(root: () => HTMLElement | null, accepts: (columnId: 
     const column = el && box?.contains(el) ? el.closest<HTMLElement>("[data-column]") : null;
     const id = column?.dataset.column ?? null;
     drag.column = id !== null && accepts(id) ? id : null;
-    const others = drag.column === null ? [] : [...column!.querySelectorAll<HTMLElement>("[data-card]")].filter((c) => c.dataset.card !== drag.id);
+    const lanes = drag.column === null ? [] : [...column!.querySelectorAll<HTMLElement>("[data-lane]")];
+    // Above the first lane, such as over the title of the column, it is the first one.
+    const lane = lanes.findLast((l) => l.getBoundingClientRect().top <= drag.y) ?? lanes.at(0);
+    drag.lane = lane?.dataset.lane ?? null;
+    const others = drag.column === null ? [] : [...(lane ?? column!).querySelectorAll<HTMLElement>("[data-card]")].filter((c) => c.dataset.card !== drag.id);
     const next = others.find((c) => {
       const r = c.getBoundingClientRect();
       return drag.y < r.top + r.height / 2;
@@ -65,13 +71,13 @@ export function useCardDrag(root: () => HTMLElement | null, accepts: (columnId: 
       frame = requestAnimationFrame(loop);
     };
     const up = () => {
-      const { id: moved, column, before } = drag;
+      const { id: moved, column, lane, before } = drag;
       release?.();
       if (moved === null) return;
       // The click that ends the drag must not open the card.
       addEventListener("click", swallow, { capture: true, once: true });
       setTimeout(() => removeEventListener("click", swallow, { capture: true }), 0);
-      if (column !== null) drop(moved, column, before);
+      if (column !== null) drop(moved, column, before, lane);
     };
     const lost = () => release?.();
     const key = (k: KeyboardEvent) => {
@@ -89,7 +95,7 @@ export function useCardDrag(root: () => HTMLElement | null, accepts: (columnId: 
       removeEventListener("pointerup", up);
       removeEventListener("pointercancel", lost);
       removeEventListener("keydown", key, { capture: true });
-      Object.assign(drag, { id: null, column: null, before: null });
+      Object.assign(drag, { id: null, column: null, lane: null, before: null });
       release = undefined;
     };
   }

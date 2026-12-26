@@ -9,7 +9,7 @@ const LISTS: (&str, u16, &str) = (
 );
 const CARD_1: &str = r#"{"id":"5f000000aaaa","idShort":12,"name":"Book the truck","shortUrl":"https://trello.example/c/1","idList":"l1","pos":100,
   "due":"2026-01-10T12:00:00.000Z","dueComplete":false,"labels":[{"id":"g","name":"","color":"green"},{"id":"r","name":"bloqueado","color":"red"}],
-  "members":[{"id":"u1","fullName":"Ana","username":"ana"}],"dateLastActivity":"2026-01-01T00:00:00.000Z","desc":"Before *noon*"}"#;
+  "members":[{"id":"u1","fullName":"Ana","username":"ana"}],"dateLastActivity":"2026-01-01T00:00:00.000Z","desc":"Before *noon*","idLabels":["g","x","r"]}"#;
 const CARD_READ: (&str, u16, &str) = ("GET /1/cards/5f000000aaaa?", 200, CARD_1);
 
 fn config(key: &str, token: &str) -> AccountConfig {
@@ -241,4 +241,39 @@ fn needs_a_key_and_a_clean_token() {
     if app_key().is_none() {
         assert_eq!(code("", "token"), Some(ErrorCode::InvalidInput));
     }
+}
+
+#[tokio::test]
+async fn only_the_difference_changes_in_a_list() {
+    let server =
+        Server::start([LISTS, CARD_READ, ("PUT /1/cards/5f000000aaaa", 200, CARD_1)]).await;
+    let change = CardChange::Labels {
+        add: vec!["n".into(), "r".into()],
+        remove: vec!["g".into(), "gone".into()],
+    };
+    trello(&server)
+        .edit("b1", "5f000000aaaa", &change)
+        .await
+        .unwrap();
+    // Here "x" is of someone else, and the user did not see it.
+    let sent = bodies(&server, "PUT", "/1/cards/5f000000aaaa");
+    assert_eq!(sent, [json!({ "idLabels": ["x", "r", "n"] })]);
+}
+
+#[tokio::test]
+async fn who_only_looks_is_not_told_that_the_token_is_wrong() {
+    let refused = (
+        "PUT /1/cards/c",
+        401,
+        "unauthorized card permission requested",
+    );
+    let change = CardChange::Title { value: "x".into() };
+    let me = ("GET /1/members/me?", 200, r#"{"id":"u1"}"#);
+    let server = Server::start([refused, me]).await;
+    let e = trello(&server).edit("b1", "c", &change).await.unwrap_err();
+    assert_eq!(e.code, ErrorCode::PermissionDenied);
+    let gone = ("GET /1/members/me?", 401, "invalid token");
+    let server = Server::start([refused, gone]).await;
+    let e = trello(&server).edit("b1", "c", &change).await.unwrap_err();
+    assert_eq!(e.code, ErrorCode::AuthFailed);
 }

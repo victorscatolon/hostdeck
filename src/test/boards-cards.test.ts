@@ -3,7 +3,7 @@ import type { BoardColumn } from "@/ipc/bindings/BoardColumn";
 import type { CardSummary } from "@/ipc/bindings/CardSummary";
 import type { Sprint } from "@/ipc/bindings/Sprint";
 import { tidyUrl, tokenPage } from "@/lib/boards/accounts";
-import { byColumn, initials, isLate, labelColor, matches, ME, mergeCards, neighbours, noFilter, NOBODY, placeCard, putBack, sprintForNew } from "@/lib/boards/cards";
+import { byColumn, byLane, difference, initials, isLate, labelColor, matches, ME, mergeCards, neighbours, noFilter, NOBODY, placeCard, putBack, sprintForNew } from "@/lib/boards/cards";
 import { isFilled } from "@/lib/boards/fields";
 import { targetOf } from "@/lib/boards/use-board";
 import { parseLayout } from "@/lib/workspace";
@@ -38,6 +38,16 @@ describe("cards of a board", () => {
     expect(ids(placeCard(cards, "2", targetOf("b", { statusId: "s3" }), COLUMNS))).toBe("1234");
     expect(ids(putBack(moved, cards[0], null))).toBe("1234");
     expect(ids(putBack(placeCard(cards, "2", targetOf("a", { beforeId: "1" }), COLUMNS), cards[1], "1"))).toBe("1234");
+  });
+  it("each lane has its own, and the first one those without any", () => {
+    const lanes = [{ id: "l0", name: "" }, { id: "l1", name: "Urgent" }];
+    const all = [card("1", "a", { laneId: "l1" }), card("2"), card("3", "a", { laneId: "gone" })];
+    expect(byLane(all, lanes).map((l) => ids(l.cards))).toEqual(["23", "1"]);
+    expect(byLane(all, [])).toEqual([{ id: null, name: "", cards: all }]);
+  });
+  it("a list is changed by its difference", () => {
+    const [a, b, c] = ["a", "b", "c"].map((id) => ({ id }));
+    expect(difference([a, b], [b, c])).toEqual({ add: ["c"], remove: ["a"] });
   });
   it("tell the tool a single neighbour", () => {
     expect(neighbours([card("1"), card("2")], "2")).toEqual({ beforeId: "2", afterId: null });

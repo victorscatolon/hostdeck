@@ -1,4 +1,4 @@
-/** Boards for the simulator: one of Jira, with a workflow, and one of Trello. What is changed stays until the page reloads. */
+/** Boards for the simulator: one of Jira, with a workflow, one of Trello, and one of Azure DevOps, with lanes. What is changed stays until the page reloads. */
 import type { Board } from "@/ipc/bindings/Board";
 import type { BoardAccount } from "@/ipc/bindings/BoardAccount";
 import type { BoardCapabilities } from "@/ipc/bindings/BoardCapabilities";
@@ -27,10 +27,12 @@ const DAY = 86_400_000;
 export const boardEntities = (): { boardAccount: BoardAccount[]; boardLink: BoardLink[] } => ({
   boardAccount: [
     { id: "ba-jira", name: "Shop", tool: "jira", url: "https://shop.example.com", username: "alex@example.com", secretId: "s-ba-jira", apiKey: "", expiresAt: new Date(Date.now() + 9 * DAY).toISOString().slice(0, 10), color: null, sort: 1 },
+    { id: "ba-azure", name: "Warehouse", tool: "azureDevops", url: "https://dev.azure.example.com/warehouse", username: "", secretId: "s-ba-azure", apiKey: "", expiresAt: null, color: null, sort: 3 },
     { id: "ba-trello", name: "Personal", tool: "trello", url: "", username: "", secretId: "s-ba-trello", apiKey: "", expiresAt: null, color: null, sort: 2 },
   ],
   boardLink: [
     { id: "bl-shop", accountId: "ba-jira", boardId: "7", name: "Shop team", color: null, favorite: true, sort: 1, lastSprintId: null, lastProjectId: null, lastTypeId: null },
+    { id: "bl-stock", accountId: "ba-azure", boardId: "az", name: "Stock – Stories", color: null, favorite: false, sort: 3, lastSprintId: null, lastProjectId: null, lastTypeId: null },
     { id: "bl-home", accountId: "ba-trello", boardId: "t1", name: "House move", color: null, favorite: false, sort: 2, lastSprintId: null, lastProjectId: null, lastTypeId: null },
   ],
 });
@@ -67,15 +69,22 @@ const JIRA: Board = {
     { id: "2", name: "Test", statuses: [TEST], min: null, max: null },
     { id: "3", name: "Done", statuses: [DONE], min: null, max: null },
   ],
-  lanes: [], canRank: true,
+  lanes: [], canRank: true, activeOnly: true,
   sprints: [
     { id: "s10", name: "Sprint 10", state: "active", startMs: Date.now() - 5 * DAY, endMs: Date.now() + 9 * DAY },
     { id: "s11", name: "Sprint 11", state: "future", startMs: null, endMs: null },
   ],
 };
 const lists = ["To pack", "Packing", "Done"].map((name, i) => status(`l${i}`, name, i === 2 ? "done" : "doing"));
-const TRELLO: Board = { info: { id: "t1", name: "House move", place: "Personal", url: "https://trello.example.com/b/t1" }, columns: lists.map((s) => ({ id: s.id, name: s.name, statuses: [s], min: null, max: null })), lanes: [], sprints: [], canRank: true };
-const BOARDS: Record<string, Board> = { "7": JIRA, t1: TRELLO };
+const TRELLO: Board = { info: { id: "t1", name: "House move", place: "Personal", url: "https://trello.example.com/b/t1" }, columns: lists.map((s) => ({ id: s.id, name: s.name, statuses: [s], min: null, max: null })), lanes: [], sprints: [], canRank: true, activeOnly: false };
+const states = [["New", "toDo"], ["Work", "doing"], ["Check", "doing"], ["Closed", "done"]].map(([name, category]) => status(name, name, category as CardStatus["category"]));
+/** The cards have the state of their type, and not the one of the column. */
+const AZURE: Board = {
+  info: { id: "az", name: "Stock – Stories", place: "Warehouse", url: "https://dev.azure.example.com/warehouse" },
+  columns: states.map((s, i) => ({ id: s.id, name: s.name, statuses: [s], min: null, max: i === 1 ? 2 : null })),
+  lanes: [{ id: "ln0", name: "" }, { id: "ln1", name: "Expedite" }], sprints: JIRA.sprints, canRank: true, activeOnly: false,
+};
+const BOARDS: Record<string, Board> = { "7": JIRA, t1: TRELLO, az: AZURE };
 
 const day = (n: number) => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
 const card = (key: string, title: string, at: CardStatus, patch: Partial<CardSummary> = {}): CardSummary => ({
@@ -84,6 +93,8 @@ const card = (key: string, title: string, at: CardStatus, patch: Partial<CardSum
 });
 const columnOf = (board: Board, statusId: string) => board.columns.find((c) => c.statuses.some((s) => s.id === statusId))?.id ?? null;
 const pack = (id: string, title: string, at: CardStatus, patch: Partial<CardSummary> = {}) => card(id, title, at, { key: "", columnId: at.id, cardType: null, priority: null, sprintId: null, url: "https://trello.example.com/c/1", ...patch });
+
+const item = (n: number, title: string, column: number, patch: Partial<CardSummary> = {}) => card(`${n}`, title, status("Active", "Active", states[column].category), { key: `#${n}`, columnId: states[column].id, laneId: "ln0", cardType: { id: "User Story", name: "User Story" }, url: "https://dev.azure.example.com/warehouse/1", ...patch });
 
 export function boardsMock({ fail }: Context): Record<string, (args: never) => unknown> {
   const cards: Record<string, CardSummary[]> = {
@@ -98,6 +109,7 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
       card("SHOP-52", "Try a shorter sign-up form", TODO, { sprintId: "s11" }),
       card("SHOP-60", "Study gift cards", TODO, { sprintId: null }),
     ],
+    az: [item(201, "Read the bar code with the camera", 0), item(202, "Warn when an item is about to run out", 1, { assignees: [ALEX], parent: { id: "90", name: "Fewer empty shelves" } }), item(203, "The count is wrong after a return", 1, { laneId: "ln1", cardType: { id: "Bug", name: "Bug" }, flagged: true, labels: [LABELS[3]] }), item(204, "Print the labels in two sizes", 2, { sprintId: null })],
     t1: [pack("t-1", "Books from the office", lists[0], { labels: [{ id: "x", name: "fragile", color: "red" }] }), pack("t-2", "Call the electricity company", lists[1], { assignees: [ALEX, PEOPLE[1]] })],
   };
   const comments = new Map<string, CardComment[]>([
@@ -141,7 +153,11 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
     const targets = request.target.statusId ? [request.target.statusId] : column.statuses.map((s) => s.id);
     const steps: CardTransition[] = [];
     let now = find(boardId, request.cardId);
-    if (boardId === "t1") now = put(boardId, now.id, { status: column.statuses[0], columnId: column.id });
+    if (boardId !== "7") {
+      now = put(boardId, now.id, { status: boardId === "az" ? { ...now.status, category: column.statuses[0].category } : column.statuses[0], columnId: column.id, laneId: request.target.laneId ?? now.laneId });
+      rank(boardId, now.id, request.target);
+      return { card: now, steps, stop: null };
+    }
     while (!targets.includes(now.status.id)) {
       const [one] = way(now.status.id, targets);
       if (one.fields.some((f) => !(f.id in request.fields))) return { card: now, steps, stop: { type: "fields", transition: one } };
@@ -152,6 +168,7 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
     rank(boardId, now.id, request.target);
     return { card: now, steps, stop: null };
   }
+  const changed = <T extends { id: string }>(now: T[], { add, remove }: { add: string[]; remove: string[] }, all: T[]): T[] => [...now.filter((x) => !remove.includes(x.id)), ...add.flatMap((id) => all.find((x) => x.id === id) ?? [])];
   const byText = <T extends { name: string }>(items: T[], text: string) => items.filter((i) => i.name.toLowerCase().includes(text.toLowerCase()));
 
   return {
@@ -159,13 +176,14 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
     board_test: async () => (await wait(300), ALEX),
     board_list: async ({ accountId }: { accountId: string }) => {
       await wait(300);
+      if (accountId === "ba-azure") return [AZURE.info];
       return accountId === "ba-trello" ? [TRELLO.info, { ...TRELLO.info, id: "t2", name: "Trips" }] : [JIRA.info, { ...JIRA.info, id: "8", name: "Support", place: "Service" }];
     },
     board_open: async ({ boardId }: { boardId: string }) => (await wait(250), BOARDS[boardId] ?? fail("notFound", "board")),
     board_cards: async ({ boardId, scope }: { boardId: string; scope: CardScope }) => {
       await wait(200);
       const of = (id: string | null) => cards[boardId].filter((c) => c.sprintId === id);
-      const found = boardId === "t1" ? cards.t1 : of(scope.type === "sprint" ? scope.sprintId : scope.type === "backlog" ? null : "s10");
+      const found = scope.type === "board" && !BOARDS[boardId].activeOnly ? cards[boardId] : of(scope.type === "sprint" ? scope.sprintId : scope.type === "backlog" ? null : "s10");
       return { cards: found, truncated: false };
     },
     board_card: async ({ boardId, cardId }: { boardId: string; cardId: string }) => {
@@ -186,8 +204,8 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
       switch (change.type) {
         case "title": return put(boardId, cardId, { title: change.value });
         case "description": return (descriptions.set(cardId, change.markdown), put(boardId, cardId, {}));
-        case "assignees": return put(boardId, cardId, { assignees: PEOPLE.filter((p) => change.ids.includes(p.id)) });
-        case "labels": return put(boardId, cardId, { labels: change.ids.map((id) => LABELS.find((l) => l.id === id) ?? { id, name: id, color: null }) });
+        case "assignees": return put(boardId, cardId, { assignees: BOARDS[boardId] === TRELLO ? changed(find(boardId, cardId).assignees, change, PEOPLE) : PEOPLE.filter((p) => change.add.includes(p.id)) });
+        case "labels": return put(boardId, cardId, { labels: changed(find(boardId, cardId).labels, change, [...LABELS, ...change.add.map((id) => ({ id, name: id, color: null }))]) });
         case "priority": return put(boardId, cardId, { priority: PRIORITIES.find((p) => p.id === change.id) ?? null });
         case "due": return put(boardId, cardId, { due: change.date });
         case "flag": return put(boardId, cardId, { flagged: change.on });
@@ -203,6 +221,7 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
     board_card_types: async ({ boardId }: { boardId: string }) => {
       await wait(200);
       const project = { id: boardId, name: BOARDS[boardId].info.place };
+      if (boardId === "az") return ["User Story", "Bug"].map((name) => ({ project, cardType: { id: name, name } }));
       return boardId === "t1" ? [{ project, cardType: { id: "card", name: "Card" } }] : [["3", "Task"], ["1", "Bug"], ["2", "Story"]].map(([id, name]) => ({ project, cardType: { id, name } }));
     },
     board_new_card_fields: async ({ typeId }: { typeId: string }) => {
@@ -211,10 +230,11 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
     },
     board_card_create: async ({ boardId, card: made }: { boardId: string; card: NewCard }) => {
       await wait(400);
-      const id = boardId === "t1" ? `t-${next++}` : `SHOP-${next++}`;
+      const id = { t1: `t-${next}`, az: `${next + 200}` }[boardId] ?? `SHOP-${next}`;
+      next++;
       const type = { "1": "Bug", "2": "Story", "3": "Task" }[made.typeId];
       const people = PEOPLE.filter((p) => made.assigneeIds.includes(p.id));
-      const start = boardId === "t1" ? pack(id, made.title, lists[0], { assignees: people, due: made.due }) : card(id, made.title, TODO, { cardType: { id: made.typeId, name: type ?? "Task" }, assignees: people, due: made.due, sprintId: made.sprintId, labels: LABELS.filter((l) => made.labelIds.includes(l.id)) });
+      const start = boardId === "az" ? item(Number(id), made.title, 0, { cardType: { id: made.typeId, name: made.typeId }, assignees: people, due: made.due, sprintId: made.sprintId }) : boardId === "t1" ? pack(id, made.title, lists[0], { assignees: people, due: made.due }) : card(id, made.title, TODO, { cardType: { id: made.typeId, name: type ?? "Task" }, assignees: people, due: made.due, sprintId: made.sprintId, labels: LABELS.filter((l) => made.labelIds.includes(l.id)) });
       cards[boardId].push(start);
       descriptions.set(id, made.description);
       const moved = await move(boardId, { cardId: id, target: made.target, fields: made.fields, allowDone: false, nextId: null });

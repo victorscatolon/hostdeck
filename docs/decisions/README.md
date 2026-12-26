@@ -162,6 +162,8 @@ and limits are those of the moment of the decision.
 | [0140](0140-boards-of-other-tools.md) | One contract for the boards of other tools |
 | [0141](0141-the-way-through-a-workflow.md) | Finding the way through a Jira workflow |
 | [0142](0142-rich-text-of-jira.md) | Rich text of Jira as Markdown, only when nothing is lost |
+| [0143](0143-boards-of-azure-devops.md) | Boards of Azure DevOps, where a move is a single change |
+| [0144](0144-lists-of-a-card-change-by-difference.md) | Labels and people of a card change by difference |
 
 ## AI agents
 

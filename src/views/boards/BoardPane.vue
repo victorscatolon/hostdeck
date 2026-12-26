@@ -17,7 +17,7 @@ import UiSpinner from "@/components/ui/UiSpinner.vue";
 import type { BoardColumn } from "@/ipc/bindings/BoardColumn";
 import type { CardScope } from "@/ipc/bindings/CardScope";
 import type { CardSummary } from "@/ipc/bindings/CardSummary";
-import { byColumn, destinations, isFiltering, matches, ME, neighbours, noFilter, NOBODY } from "@/lib/boards/cards";
+import { byColumn, byLane, destinations, isFiltering, laneOf, matches, ME, neighbours, noFilter, NOBODY, type LaneGroup } from "@/lib/boards/cards";
 import { useCardDrag } from "@/lib/boards/drag";
 import { targetOf, useBoard } from "@/lib/boards/use-board";
 import { copyText } from "@/lib/clipboard";
@@ -65,7 +65,7 @@ const scopeKey = computed(() => (ctx.scope.type === "sprint" ? ctx.scope.sprintI
 const scopes = computed(() => {
   const sprints = ctx.board?.sprints ?? [];
   return [
-    { value: "", label: t(sprints.some((s) => s.state === "active") ? "boards.board.currentSprint" : "boards.board.current") },
+    { value: "", label: t(ctx.board?.activeOnly && sprints.some((s) => s.state === "active") ? "boards.board.currentSprint" : "boards.board.current") },
     ...sprints.map((s) => ({ value: s.id, label: s.state === "future" ? t("boards.board.future", { name: s.name }) : s.name })),
     { value: "\u0001backlog", label: t("boards.board.backlog") },
   ];
@@ -77,16 +77,24 @@ function chooseScope(value: string) {
 
 // Columns
 const OUTSIDE = "";
+const lanes = computed(() => ctx.board?.lanes ?? []);
+const laneName = (name: string) => name || t("boards.board.defaultLane");
 const groups = computed(() => byColumn(shown.value, ctx.board?.columns ?? []));
 const totals = computed(() => byColumn(ctx.cards, ctx.board?.columns ?? []));
 interface Column extends BoardColumn {
+  /** In the order of the lanes, if there are any. */
   cards: CardSummary[];
+  groups: LaneGroup[];
   total: number;
 }
 const columns = computed<Column[]>(() => {
-  const all = (ctx.board?.columns ?? []).map((c) => ({ ...c, cards: groups.value.get(c.id) ?? [], total: totals.value.get(c.id)?.length ?? 0 }));
+  const all = (ctx.board?.columns ?? []).map((c) => {
+    const lanesOf = byLane(groups.value.get(c.id) ?? [], lanes.value);
+    return { ...c, cards: lanesOf.flatMap((l) => l.cards), groups: lanesOf, total: totals.value.get(c.id)?.length ?? 0 };
+  });
   const outside = totals.value.get(OUTSIDE);
-  return outside?.length ? [...all, { id: OUTSIDE, name: t("boards.board.outside"), statuses: [], min: null, max: null, cards: groups.value.get(OUTSIDE) ?? [], total: outside.length }] : all;
+  const cards = groups.value.get(OUTSIDE) ?? [];
+  return outside?.length ? [...all, { id: OUTSIDE, name: t("boards.board.outside"), statuses: [], min: null, max: null, cards, groups: byLane(cards, []), total: outside.length }] : all;
 });
 const accepts = (id: string) => !!ctx.board?.columns.find((c) => c.id === id)?.statuses.length;
 const limitOf = (c: Column) => (c.max !== null && c.total > c.max ? t("boards.board.over", { n: c.max }) : c.min !== null && c.total < c.min ? t("boards.board.under", { n: c.min }) : "");
@@ -95,29 +103,34 @@ const limitOf = (c: Column) => (c.max !== null && c.total > c.max ? t("boards.bo
 const strip = useTemplateRef<HTMLElement>("strip");
 const spoken = ref("");
 const columnOf = (id: string) => columns.value.find((c) => c.cards.some((x) => x.id === id));
-function drop(id: string, columnId: string, beforeId: string | null) {
+/** `laneId` is the lane it goes to; without one, it stays in the one it is. */
+function drop(id: string, columnId: string, beforeId: string | null, laneId: string | null = null) {
   const from = columnOf(id);
   const target = columns.value.find((c) => c.id === columnId);
-  if (!from || !target) return;
-  const others = target.cards.filter((c) => c.id !== id);
+  const card = from?.cards.find((c) => c.id === id);
+  if (!from || !target || !card) return;
+  const now = laneOf(card, lanes.value);
+  const lane = target.groups.find((g) => g.id === (laneId ?? now)) ?? target.groups[0];
+  const others = lane.cards.filter((c) => c.id !== id);
   const canRank = !!ctx.board?.canRank;
-  if (from.id === columnId) {
-    const next = from.cards[from.cards.findIndex((c) => c.id === id) + 1]?.id ?? null;
+  if (from.id === columnId && lane.id === now) {
+    const next = lane.cards[lane.cards.findIndex((c) => c.id === id) + 1]?.id ?? null;
     if (!canRank || next === beforeId) return;
   }
   const at = beforeId ? others.findIndex((c) => c.id === beforeId) : others.length;
-  spoken.value = t("boards.board.moved", { card: cardName(id), column: target.name, n: at + 1 });
-  return ctx.move(id, targetOf(columnId, canRank ? neighbours(others, beforeId) : {}));
+  spoken.value = t("boards.board.moved", { card: cardName(id), column: lane.id === null ? target.name : `${target.name}, ${laneName(lane.name)}`, n: at + 1 });
+  return ctx.move(id, targetOf(columnId, { ...(canRank ? neighbours(others, beforeId) : {}), laneId: lane.id === now ? null : lane.id }));
 }
 const cardName = (id: string) => {
   const card = ctx.cards.find((c) => c.id === id);
   return card?.key || card?.title || "";
 };
-const { drag, start } = useCardDrag(() => strip.value, accepts, (id, column, before) => void drop(id, column, before));
+const { drag, start } = useCardDrag(() => strip.value, accepts, (id, column, before, lane) => void drop(id, column, before, lane));
 function press(e: PointerEvent, card: CardSummary) {
   if (!ctx.busy.has(card.id)) start(e, card.id, card.title);
 }
 const marks = (c: Column) => drag.id !== null && drag.column === c.id;
+const marksLane = (c: Column, g: LaneGroup) => marks(c) && drag.lane === g.id;
 
 const focusCard = (id: string | undefined) => id !== undefined && strip.value?.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"]`)?.focus();
 async function key(e: KeyboardEvent, card: CardSummary) {
@@ -139,13 +152,19 @@ async function key(e: KeyboardEvent, card: CardSummary) {
   }
   if (ctx.busy.has(card.id)) return void (spoken.value = t("boards.board.waiting", { card: cardName(card.id) }));
   if (y) {
-    if (!cards[row + y]) return;
-    void drop(card.id, columns.value[at].id, (y < 0 ? cards[row - 1] : cards[row + 2])?.id ?? null);
+    const other = cards.at(row + y);
+    if (row + y < 0 || !other) return;
+    const lane = laneOf(other, lanes.value);
+    // At the edge of a lane it goes to the next one that has cards.
+    const crosses = lane !== laneOf(card, lanes.value);
+    const next = crosses ? (y < 0 ? undefined : other) : y < 0 ? other : cards.slice(row + 2, row + 3).find((c) => laneOf(c, lanes.value) === lane);
+    void drop(card.id, columns.value[at].id, next?.id ?? null, lane);
   } else {
     let i = at + x;
     while (columns.value[i] && !accepts(columns.value[i].id)) i += x;
     if (!columns.value[i]) return;
-    void drop(card.id, columns.value[i].id, columns.value[i].cards[row]?.id ?? null);
+    const mine = (c: Column) => c.groups.find((g) => g.id === laneOf(card, lanes.value))?.cards ?? c.cards;
+    void drop(card.id, columns.value[i].id, mine(columns.value[i]).at(mine(columns.value[at]).findIndex((c) => c.id === card.id))?.id ?? null);
   }
   await nextTick();
   focusCard(card.id);
@@ -248,16 +267,21 @@ onBeforeUnmount(unregister);
               <span class="flex-1" />
               <IconButton v-if="c.statuses.length" :icon="Plus" :size="14" :label="t('boards.board.newCardIn', { name: c.name })" @click="newCard(c.id)" />
             </header>
-            <ul data-scroll class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1.5 pb-2">
-              <li v-for="card in c.cards" :key="card.id">
-                <div v-if="marks(c) && drag.before === card.id && ctx.board?.canRank" class="mb-1.5 h-0.5 rounded-full bg-accent" aria-hidden="true" />
-                <UiContextMenu :items="menuOf(card)">
-                  <CardTile :card="card" :busy="ctx.busy.has(card.id)" :selected="openId === card.id" :dragged="drag.id === card.id" :show-status="c.statuses.length > 1 || c.id === ''" @pointerdown="press($event, card)" @click="openCard(card.id)" @keydown="key($event, card)" />
-                </UiContextMenu>
-              </li>
-              <li v-if="marks(c) && drag.before === null && ctx.board?.canRank" class="h-0.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-              <li v-if="!c.cards.length" class="px-1.5 py-2 text-xs text-faint">{{ t(c.statuses.length || c.id === "" ? "boards.board.emptyColumn" : "boards.board.noStatus") }}</li>
-            </ul>
+            <div data-scroll class="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2">
+              <section v-for="g in c.groups" :key="g.id ?? ''" :data-lane="g.id ?? undefined" :class="g.id === null ? 'flex-1' : 'pb-2'" :aria-label="g.id === null ? undefined : laneName(g.name)">
+                <h3 v-if="g.id !== null" class="flex h-7 items-center gap-1.5 px-1.5 text-xs text-muted" :class="marksLane(c, g) && 'text-accent!'"><span class="min-w-0 truncate font-medium">{{ laneName(g.name) }}</span><span class="tabular-nums">{{ g.cards.length }}</span></h3>
+                <ul class="flex flex-col gap-1.5">
+                  <li v-for="card in g.cards" :key="card.id">
+                    <div v-if="marksLane(c, g) && drag.before === card.id && ctx.board?.canRank" class="mb-1.5 h-0.5 rounded-full bg-accent" aria-hidden="true" />
+                    <UiContextMenu :items="menuOf(card)">
+                      <CardTile :card="card" :busy="ctx.busy.has(card.id)" :selected="openId === card.id" :dragged="drag.id === card.id" :show-status="c.statuses.length > 1 || c.id === ''" @pointerdown="press($event, card)" @click="openCard(card.id)" @keydown="key($event, card)" />
+                    </UiContextMenu>
+                  </li>
+                  <li v-if="marksLane(c, g) && drag.before === null && ctx.board?.canRank" class="h-0.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+                  <li v-if="!g.cards.length" class="px-1.5 py-2 text-xs text-faint">{{ t(c.statuses.length || c.id === "" ? "boards.board.emptyColumn" : "boards.board.noStatus") }}</li>
+                </ul>
+              </section>
+            </div>
           </section>
         </div>
         <aside v-if="opened" class="absolute inset-0 z-10 bg-bg @3xl:static @3xl:w-[420px] @3xl:shrink-0 @3xl:border-l @3xl:border-line" @keydown.esc="openCard(null)">
