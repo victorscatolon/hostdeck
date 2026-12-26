@@ -76,7 +76,7 @@ export default {
   },
   diff: {
     files: "Arquivos alterados", progress: "{done} de {total} vistos", viewed: "Visto", none: "Nenhuma alteração.", empty: "Só o nome mudou.", noPatch: "Não é texto ou é grande demais para o serviço enviar. Abra no navegador.",
-    added: "Novo", removed: "Excluído", renamed: "Renomeado", commentNew: "Comentar na linha {line}", commentOld: "Comentar na linha removida {line}", newCommits: "Há commits novos.", loose: "Sobre linhas que não estão mais nas alterações:",
+    added: "Novo", removed: "Excluído", renamed: "Renomeado", commentNew: "Comentar na linha {line}", commentOld: "Comentar na linha removida {line}", lost: "Você escrevia sobre linhas que mudaram. Estes comentários não foram enviados.", copied: "Comentário copiado.", newCommits: "Há commits novos.", loose: "Sobre linhas que não estão mais nas alterações:",
     truncated: "Há mais arquivos. Veja o resto no navegador.",
   },
   pipeline: {

@@ -10,9 +10,11 @@ import type { PullAction } from "@/ipc/bindings/PullAction";
 import type { PullRef } from "@/ipc/bindings/PullRef";
 import type { PullThread } from "@/ipc/bindings/PullThread";
 import { forgeDiff } from "@/ipc/commands";
-import { lineKey, openThreadsOf, patchRows, placeThreads, readViewed, saveViewed, viewKey, type PatchLine } from "@/lib/forge/diff";
+import { copyText } from "@/lib/clipboard";
+import { draftKey as keyOf, lineKey, lostDrafts, openThreadsOf, patchRows, placeThreads, readViewed, saveViewed, viewKey, type PatchLine } from "@/lib/forge/diff";
 import { useLoad } from "@/lib/forge/load";
 import { openWeb } from "@/lib/observe/explore-query";
+import { useUi } from "@/stores/ui";
 import CommentBox from "./CommentBox.vue";
 import ThreadView from "./ThreadView.vue";
 
@@ -21,6 +23,7 @@ const props = defineProps<{ accountId: string; pull: PullRef; url: string; headS
 /** Texts being written, kept by the pane. */
 const drafts = defineModel<Record<string, string>>("drafts", { required: true });
 const { t } = useI18n();
+const ui = useUi();
 const { data, error, busy, load } = useLoad((connect, opId) => forgeDiff(props.accountId, props.pull, connect, opId));
 void load();
 
@@ -33,6 +36,7 @@ const placed = computed(() => (file.value ? placeThreads(file.value, rows.value,
 const body = useTemplateRef<HTMLElement>("body");
 watch(() => file.value?.path, () => {
   limit.value = STEP;
+  active.value = 0;
   body.value?.scrollTo({ top: 0 });
 });
 
@@ -49,7 +53,24 @@ const seen = computed({
 });
 const done = computed(() => data.value?.files.filter(isViewed).length ?? 0);
 
-const draftKey = (line: PatchLine) => `line\n${file.value?.path}\n${lineKey(line)}`;
+const draftKey = (line: PatchLine) => keyOf(file.value?.path ?? "", line);
+const lost = computed(() => (file.value ? lostDrafts(drafts.value, file.value.path, rows.value, data.value?.files.map((f) => f.path) ?? []) : []));
+const copy = (text: string) => void copyText(text).then(() => ui.toast("ok", t("forge.diff.copied")), ui.fail);
+/** A line with a draft is always drawn. */
+const drawn = computed(() => Math.max(limit.value, rows.value.findLastIndex((r) => r.kind !== "hunk" && isWriting(r)) + 1));
+
+/** The lines are a single stop of Tab; the arrows walk through them. */
+const active = ref(0);
+const stop = computed(() => (rows.value[active.value]?.kind === "hunk" || active.value >= drawn.value ? rows.value.findIndex((r) => r.kind !== "hunk") : active.value));
+function walk(e: KeyboardEvent) {
+  const at = (e.target as HTMLElement).closest<HTMLElement>("[data-row]");
+  if (!at || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+  e.preventDefault();
+  const all = [...(body.value?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
+  const now = all.indexOf(at);
+  const next = e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : now + (e.key === "ArrowDown" ? 1 : -1);
+  all[next]?.focus();
+}
 const isWriting = (line: PatchLine) => draftKey(line) in drafts.value;
 async function write(line: PatchLine) {
   const key = draftKey(line);
@@ -97,6 +118,14 @@ const label = (line: PatchLine) => t(line.now === null ? "forge.diff.commentOld"
       </header>
       <p v-if="headSha && headSha !== data.headSha" role="status" class="flex items-center gap-3 border-b border-line bg-panel px-3 py-1.5 text-xs">{{ t("forge.diff.newCommits") }}<button type="button" class="btn" :disabled="busy" @click="load()">{{ t("forge.refresh") }}</button></p>
       <div ref="body" class="min-h-0 flex-1 overflow-y-auto">
+        <div v-if="lost.length" role="status" class="flex flex-col gap-2 border-b border-line px-3 py-2">
+          <p class="text-xs text-muted">{{ t("forge.diff.lost") }}</p>
+          <article v-for="d in lost" :key="d.key" class="rounded-md border border-line bg-raised px-3 py-2">
+            <p class="truncate font-mono text-xs text-muted">{{ d.path === file.path ? "" : `${d.path}: ` }}{{ d.line.trim() }}</p>
+            <p class="selectable whitespace-pre-wrap [overflow-wrap:anywhere]">{{ d.text }}</p>
+            <div class="mt-2 flex gap-2"><button type="button" class="btn" @click="copy(d.text)">{{ t("common.copy") }}</button><button type="button" class="btn" @click="delete drafts[d.key]">{{ t("forge.detail.discardConfirm") }}</button></div>
+          </article>
+        </div>
         <ul v-if="placed.loose.length" class="border-b border-line px-3 pb-1 pt-2">
           <li class="text-xs text-muted">{{ t("forge.diff.loose") }}</li>
           <ThreadView v-for="x in placed.loose" :key="x.id" v-model:draft="drafts[x.id]" :thread="x" :can-resolve="canResolve" :act="act" />
@@ -104,13 +133,13 @@ const label = (line: PatchLine) => t(line.now === null ? "forge.diff.commentOld"
         <p v-if="!rows.length" class="p-4 text-muted">{{ t(file.patch === null ? "forge.diff.noPatch" : "forge.diff.empty") }}</p>
         <table v-else class="w-full table-fixed border-collapse font-mono text-xs">
           <colgroup><col class="w-11" /><col class="w-11" /><col /></colgroup>
-          <tbody>
-            <template v-for="(r, i) in rows.slice(0, limit)" :key="i">
+          <tbody @keydown="walk">
+            <template v-for="(r, i) in rows.slice(0, drawn)" :key="i">
               <tr v-if="r.kind === 'hunk'"><td colspan="3" class="border-y border-line bg-panel px-3 py-0.5 text-faint">{{ r.text }}</td></tr>
               <template v-else>
                 <tr class="group align-top" :class="r.kind === 'added' ? 'bg-accent-soft' : r.kind === 'removed' && 'bg-danger-soft'">
                   <td class="no">{{ r.old }}</td>
-                  <td class="no relative">{{ r.now }}<button type="button" class="absolute inset-0 grid place-items-center bg-accent text-on-accent opacity-0 focus-visible:opacity-100 group-hover:opacity-100" :aria-label="label(r)" :aria-expanded="isWriting(r)" @click="write(r)"><MessageSquare :size="12" aria-hidden="true" /></button></td>
+                  <td class="no relative">{{ r.now }}<button type="button" class="absolute inset-0 grid place-items-center bg-accent text-on-accent opacity-0 focus-visible:opacity-100 group-hover:opacity-100" :aria-label="label(r)" :aria-expanded="isWriting(r)" :data-row="i" :tabindex="i === stop ? 0 : -1" @focus="active = i" @click="write(r)"><MessageSquare :size="12" aria-hidden="true" /></button></td>
                   <td class="code selectable"><span class="mr-2 inline-block w-2 select-none text-muted">{{ SIGNS[r.kind] }}</span>{{ r.text }}</td>
                 </tr>
                 <tr v-if="placed.byLine.has(lineKey(r)) || isWriting(r)">
@@ -123,7 +152,7 @@ const label = (line: PatchLine) => t(line.now === null ? "forge.diff.commentOld"
             </template>
           </tbody>
         </table>
-        <button v-if="rows.length > limit" type="button" class="btn m-3" @click="limit += STEP">{{ t("forge.pull.more") }}</button>
+        <button v-if="rows.length > drawn" type="button" class="btn m-3" @click="limit = drawn + STEP">{{ t("forge.pull.more") }}</button>
       </div>
     </section>
   </div>

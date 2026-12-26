@@ -76,7 +76,7 @@ export default {
   },
   diff: {
     files: "Changed files", progress: "{done} of {total} viewed", viewed: "Viewed", none: "No changes.", empty: "Only the name changed.", noPatch: "It is not text, or it is too big for the service to send. Open it in the browser.",
-    added: "New", removed: "Deleted", renamed: "Renamed", commentNew: "Comment on line {line}", commentOld: "Comment on removed line {line}", newCommits: "There are new commits.", loose: "About lines that are no longer in the changes:",
+    added: "New", removed: "Deleted", renamed: "Renamed", commentNew: "Comment on line {line}", commentOld: "Comment on removed line {line}", lost: "You were writing about lines that changed. These comments were not sent.", copied: "Comment copied.", newCommits: "There are new commits.", loose: "About lines that are no longer in the changes:",
     truncated: "There are more files. See the rest in the browser.",
   },
   pipeline: {

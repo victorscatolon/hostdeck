@@ -8,6 +8,7 @@ import { forgeAccounts, forgeMock } from "../../dev/mock/forge";
 import AccountDialog from "@/dialogs/forge/AccountDialog.vue";
 import MergeDialog from "@/dialogs/forge/MergeDialog.vue";
 import { i18n } from "@/i18n";
+import type { PullDiff } from "@/ipc/bindings/PullDiff";
 import type { PullDetail } from "@/ipc/bindings/PullDetail";
 import { useEntities } from "@/stores/entities";
 import { useTabs } from "@/stores/tabs";
@@ -210,6 +211,40 @@ describe("acting on a pull", () => {
     await until(() => expect(document.querySelector('[data-line="-40"]')?.textContent).toContain("Keep it"));
     expect(actions()).toEqual([{ type: "commentLine", body: "Keep it", path: "src/search/cache.ts", oldPath: "src/search/cache.ts", oldLine: 40, newLine: null, baseSha: "base", startSha: "base", headSha: expect.stringMatching(/^409/) as string }]);
     expect(document.querySelector('textarea[aria-label="Comment on removed line 40"]')).toBeNull();
+  });
+  it("shows a draft apart when its line changes, instead of moving it to other code", async () => {
+    localStorage.clear();
+    const make = forgeMock((() => undefined) as never).forge_diff;
+    const diff = make({ pull: { project: "platform/storefront", number: 409 } }) as PullDiff;
+    let now = { ...diff, headSha: "old" };
+    handlers.forge_diff = () => now;
+    await start(409);
+    button("Changes").click();
+    await until(() => button("Comment on line 41"));
+    button("Comment on line 41").click();
+    await until(() => expect(box("Comment on line 41")).toBeTruthy());
+    type(box("Comment on line 41"), "Why now?");
+    now = { ...diff, files: diff.files.map((f) => ({ ...f, patch: f.patch?.replace("found.until < Date.now()", "found.stale") ?? null })) };
+    [...document.querySelectorAll<HTMLElement>("[role=status] button")].find((b) => b.textContent === "Refresh")!.click();
+    await until(() => expect(text()).toContain("These comments were not sent"));
+    expect(text()).toContain("Why now?");
+    expect(box("Comment on line 41")).toBeNull();
+    button("Discard").click();
+    await until(() => expect(text()).not.toContain("Why now?"));
+    expect(actions()).toHaveLength(0);
+  });
+  it("is one stop of Tab in the lines, and the arrows walk", async () => {
+    localStorage.clear();
+    await start(409);
+    button("Changes").click();
+    await until(() => button("Comment on line 41"));
+    const stops = () => [...document.querySelectorAll<HTMLElement>("[data-row]")].filter((b) => b.tabIndex === 0);
+    expect(stops()).toHaveLength(1);
+    stops()[0].focus();
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    await nextTick();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Comment on removed line 40");
+    expect(stops()).toEqual([document.activeElement]);
   });
   it("goes to the next file once one was viewed", async () => {
     localStorage.clear();

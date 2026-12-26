@@ -32,6 +32,26 @@ export function patchRows(patch: string): PatchRow[] {
 const keyOf = (old: number | null, now: number | null) => (now === null ? `-${old}` : `+${now}`);
 export const lineKey = (line: PatchLine) => keyOf(line.old, line.now);
 
+const DRAFT = "line";
+/** With the text of the line, so that after new commits a draft never goes to other code that took the same number. */
+export const draftKey = (path: string, line: PatchLine) => [DRAFT, path, lineKey(line), line.text].join("\n");
+export interface LostDraft {
+  key: string;
+  path: string;
+  /** The line it was about. */
+  line: string;
+  text: string;
+}
+/** Drafts to show in `path` because their line is gone. Those of a file that left the changes show in any. */
+export function lostDrafts(drafts: Record<string, string>, path: string, rows: PatchRow[], paths: string[]): LostDraft[] {
+  const here = new Set(rows.flatMap((r) => (r.kind === "hunk" ? [] : [draftKey(path, r)])));
+  return Object.entries(drafts).flatMap(([key, text]) => {
+    const [kind, from, , line] = key.split("\n");
+    if (kind !== DRAFT || !text.trim() || here.has(key)) return [];
+    return from === path || !paths.includes(from) ? [{ key, path: from, line, text }] : [];
+  });
+}
+
 const inFile = (file: PullFile, place: ThreadPlace | null) => !!place && (place.path === file.path || place.path === file.oldPath);
 /** Conversations by line, and those whose line is no longer in the patch. */
 export function placeThreads(file: PullFile, rows: PatchRow[], threads: PullThread[]) {
