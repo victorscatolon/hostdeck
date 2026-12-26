@@ -71,8 +71,54 @@ jobs:
             target/**/release/bundle/deb/*.deb*
             target/**/release/bundle/rpm/*.rpm*
 
+  android:
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: sudo apt-get update && sudo apt-get install -y libclang-dev
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android && rustup default stable
+      - run: pnpm install --frozen-lockfile
+      # An APK with another key does not install over the one people have.
+      - name: Signing key
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD are missing: see docs/release.md"
+            exit 1
+          fi
+          base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/portopus.p12"
+          {
+            echo "storeFile=$RUNNER_TEMP/portopus.p12"
+            echo "keyAlias=portopus"
+            node -p '"password=" + process.env.PASSWORD.replaceAll("\\", "\\\\")'
+          } > src-tauri/gen/android/keystore.properties
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - run: pnpm android
+        env:
+          PORTOPUS_OAUTH_CLIENTS: ${{ secrets.PORTOPUS_OAUTH_CLIENTS || secrets.HOSTDECK_OAUTH_CLIENTS }}
+      - name: Signature
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs target/android/*.apk | tee certs.txt
+          ! grep -q "CN=Android Debug" certs.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-Android
+          if-no-files-found: error
+          retention-days: 7
+          path: target/android/*.apk
+
   publish:
-    needs: [version, ci, build]
+    needs: [version, ci, build, android]
     runs-on: ubuntu-24.04
     # The only job that can write, and it does not run code from dependencies.
     permissions: { contents: write }
