@@ -1841,7 +1841,7 @@ const flows = {
     await p.getByRole("button", { name: "Flag as impediment" }).waitFor();
     await p.keyboard.press("Control+K");
     await p.keyboard.type("SHOP-41");
-    await p.getByRole("option", { name: /SHOP-41/ }).click();
+    await p.getByRole("option", { name: /SHOP-41 · / }).click();
     await p.getByRole("button", { name: "Start a branch" }).waitFor();
   },
   async "observe: from the name of an application to its error, trace and logs"(p) {
