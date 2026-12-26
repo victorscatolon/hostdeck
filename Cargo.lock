@@ -2984,6 +2984,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "hostdeck-forge"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "futures",
+ "hostdeck-client",
+ "hostdeck-core",
+ "serde_json",
+ "time",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "hostdeck-formats"
 version = "0.4.0"
 dependencies = [

@@ -5,6 +5,7 @@ pub mod db;
 pub mod desktop;
 pub mod error;
 pub mod files;
+pub mod forge;
 pub mod hlc;
 pub mod import;
 pub mod model;

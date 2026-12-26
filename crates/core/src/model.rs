@@ -1,5 +1,6 @@
 //! Persisted entities. Each becomes an encrypted JSON record; the sync merge is per top-level
 //! field. New fields need `#[serde(default)]`.
+use crate::forge::ForgeAccount;
 use crate::observe::{Dashboard, ObserveSource, ServiceLink, Widget};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -51,10 +52,12 @@ pub enum EntityKind {
     RemoteDesktop,
     /// Terminal over Telnet or a serial port.
     TerminalConnection,
+    /// Account in a git service.
+    ForgeAccount,
 }
 
 impl EntityKind {
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 31] = [
         Self::Group,
         Self::Host,
         Self::Identity,
@@ -85,6 +88,7 @@ impl EntityKind {
         Self::ServiceLink,
         Self::RemoteDesktop,
         Self::TerminalConnection,
+        Self::ForgeAccount,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -119,6 +123,7 @@ impl EntityKind {
             Self::ServiceLink => "serviceLink",
             Self::RemoteDesktop => "remoteDesktop",
             Self::TerminalConnection => "terminalConnection",
+            Self::ForgeAccount => "forgeAccount",
         }
     }
 
@@ -195,7 +200,8 @@ entity!(
     Widget,
     ServiceLink,
     RemoteDesktop,
-    TerminalConnection
+    TerminalConnection,
+    ForgeAccount
 );
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
