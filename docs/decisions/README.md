@@ -154,6 +154,14 @@ and limits are those of the moment of the decision.
 | [0130](0130-one-contract-for-the-git-services.md) | One contract for the git services |
 | [0131](0131-tokens-of-the-git-accounts.md) | Personal tokens, replaced only on request |
 
+## Boards
+
+| ADR | Decision |
+|---|---|
+| [0140](0140-boards-of-other-tools.md) | One contract for the boards of other tools |
+| [0141](0141-the-way-through-a-workflow.md) | Finding the way through a Jira workflow |
+| [0142](0142-rich-text-of-jira.md) | Rich text of Jira as Markdown, only when nothing is lost |
+
 ## Adding one
 
 Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A

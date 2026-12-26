@@ -147,6 +147,8 @@ import type { TerminalConnection } from "./bindings/TerminalConnection";
 import type { TerminalEvent } from "./bindings/TerminalEvent";
 import type { TerminalSize } from "./bindings/TerminalSize";
 import type { TextFile } from "./bindings/TextFile";
+import type { BoardAccount } from "./bindings/BoardAccount";
+import type { BoardLink } from "./bindings/BoardLink";
 import type { TotpCode } from "./bindings/TotpCode";
 import type { TransferInfo } from "./bindings/TransferInfo";
 import type { TransferRequest } from "./bindings/TransferRequest";
@@ -171,6 +173,8 @@ export interface EntityMap {
   serviceLink: ServiceLink;
   remoteDesktop: RemoteDesktop;
   terminalConnection: TerminalConnection;
+  boardAccount: BoardAccount;
+  boardLink: BoardLink;
 }
 export type EditableKind = keyof EntityMap;
 

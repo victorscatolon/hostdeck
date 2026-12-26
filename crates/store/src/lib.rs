@@ -5,6 +5,7 @@
 mod api;
 mod backup;
 mod blobs;
+mod boards;
 mod change;
 mod command_history;
 mod conflicts;

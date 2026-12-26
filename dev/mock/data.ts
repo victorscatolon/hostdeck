@@ -22,7 +22,7 @@ const inDays = (n: number) => {
 export const ABSENT_SECRETS = ["s-k-backup"];
 
 export function entities(empty: boolean): Db {
-  const none: Db = { group: [], host: [], identity: [], dbConnection: [], snippet: [], savedQuery: [], forward: [], workspace: [], credential: [], remoteDesktop: [], terminalConnection: [], ...observeEntities(true) };
+  const none: Db = { group: [], host: [], identity: [], dbConnection: [], snippet: [], savedQuery: [], forward: [], workspace: [], credential: [], remoteDesktop: [], terminalConnection: [], boardAccount: [], boardLink: [], ...observeEntities(true) };
   if (empty) return none;
   return {
     group: [
@@ -71,6 +71,8 @@ export function entities(empty: boolean): Db {
       { ...newDesktop(), id: "r-office", groupId: "g-r-office", name: "office-pc", address: "office-pc.example.com", username: "alex", domain: "EXAMPLE", passwordSecretId: "s-r-office", tags: ["windows"] },
       { ...newDesktop(), id: "r-mon", name: "monitoring desktop", protocol: "vnc", port: 5900, hostId: "h-mon", address: "127.0.0.1", tags: ["grafana"] },
     ],
+    boardAccount: [],
+    boardLink: [],
     terminalConnection: [
       { ...newTerminalConnection(), id: "t-switch", groupId: "g-r-net", name: "core-switch", hostId: "h-bastion", address: "10.0.0.2", environment: "production", color: "pink", tags: ["network"] },
       { ...newTerminalConnection(), id: "t-router", groupId: "g-r-net", name: "router console", kind: "serial", baudRate: 9600, tags: ["network"] },

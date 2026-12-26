@@ -40,6 +40,7 @@ hostdeck-http = { path = "crates/http" }
 hostdeck-script = { path = "crates/script" }
 hostdeck-formats = { path = "crates/formats" }
 hostdeck-api = { path = "crates/api" }
+hostdeck-boards = { path = "crates/boards" }
 async-trait = "0.1"
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }
