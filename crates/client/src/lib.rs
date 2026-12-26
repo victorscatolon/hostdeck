@@ -247,7 +247,12 @@ impl Http {
 
     pub async fn post(&self, path: &str, body: &Value) -> Result<Value> {
         let body = (serde_json::to_vec(body)?, "application/json");
-        json(&self.checked(Method::POST, path, &[], Some(body)).await?)
+        let answer = self.checked(Method::POST, path, &[], Some(body)).await?;
+        // Any other answer without a body is a sign of a wrong address.
+        if answer.status == StatusCode::NO_CONTENT {
+            return Ok(Value::Null);
+        }
+        json(&answer)
     }
 
     /// For long expressions, which would not fit in the address.
@@ -985,6 +990,8 @@ mod tests {
             ("PUT /a", 200, r#"{"ok":1}"#),
             ("PATCH /a", 204, ""),
             ("DELETE /a", 204, ""),
+            ("POST /a", 204, ""),
+            ("POST /page", 200, ""),
         ])
         .await;
         let http = Http::new(HttpOptions::new(server.url(), token())).unwrap();
@@ -992,8 +999,10 @@ mod tests {
         assert_eq!(http.put("a", &body).await.unwrap()["ok"], 1);
         assert!(http.patch("a", &body).await.unwrap().is_null());
         http.delete("a").await.unwrap();
+        assert!(http.post("a", &body).await.unwrap().is_null());
+        assert!(http.post("page", &body).await.is_err());
         let methods: Vec<_> = server.requests().into_iter().map(|r| r.method).collect();
-        assert_eq!(methods, ["PUT", "PATCH", "DELETE"]);
+        assert_eq!(methods, ["PUT", "PATCH", "DELETE", "POST", "POST"]);
     }
 
     #[tokio::test]
