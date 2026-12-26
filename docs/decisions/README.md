@@ -140,6 +140,13 @@ and limits are those of the moment of the decision.
 | [0123](0123-vnc.md) | Our own VNC client |
 | [0124](0124-rdp.md) | RDP with IronRDP |
 
+## AI agents
+
+| ADR | Decision |
+|---|---|
+| [0130](0130-mcp-server-in-the-app.md) | An MCP server inside the app |
+| [0131](0131-permissions-of-the-agents.md) | Permissions of the AI agents |
+
 ## Adding one
 
 Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A

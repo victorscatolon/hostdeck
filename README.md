@@ -42,6 +42,8 @@ The installers do not have a Windows or Apple certificate yet, so the system war
   an error to its trace, its logs and the server.
 - **Notes:** Markdown with links, backlinks, search, graph, canvas and bases, compatible with Obsidian vaults. Shell and SQL
   blocks run on your hosts and databases.
+- **AI agents:** an MCP server for Claude, ChatGPT, Cursor and others to use your hosts, databases, notes, APIs and dashboards. You
+  choose what they may read or change, approve the changes and see everything they do.
 - **Keys:** tokens, API keys and passwords by project, with search, one-time codes and a password generator.
 - **Containers:** Docker and Podman on this computer, in WSL and on the hosts: start, stop, logs, terminal, CPU and
   memory, images, volumes and networks.
@@ -115,6 +117,7 @@ On Windows with Docker inside WSL, the SSH port may hang under heavy traffic: se
 | `crates/notes` | notes: index, links, search, graph, bases |
 | `crates/containers` | Docker and Podman |
 | `crates/observe` | dashboards, connectors for observability tools, host metrics |
+| `crates/mcp` | server for the AI agents |
 | `crates/import` | importing from WinSCP, DBeaver and Obsidian |
 | `src-tauri` | commands, events and lifecycle; a thin layer |
 | `src` | Vue UI; `src/ipc/commands.ts` is the contract |

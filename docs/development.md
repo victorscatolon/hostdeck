@@ -47,7 +47,7 @@ They run against real servers in containers:
 
 ```
 docker compose -f docker/compose.yml up -d --build
-cargo test -p hostdeck-ssh -p hostdeck-desktop -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-api -p hostdeck-observe -p hostdeck-containers -- --ignored
+cargo test -p hostdeck-ssh -p hostdeck-desktop -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-api -p hostdeck-observe -p hostdeck-containers -p hostdeck -- --ignored
 docker compose -f docker/compose.yml down
 ```
 
@@ -155,6 +155,9 @@ with a Viewer token, Loki, a real database, the palette, exporting and locking. 
 
 `dev/e2e-containers.mjs` does the same for the containers, also with that executable. It uses the Docker of a WSL distribution and
 an SSH host it creates there, with Docker and Podman inside, and acts only on what it creates.
+
+`dev/e2e-mcp.mjs` does the same for the AI agents, also with that executable and the services `ssh`, `postgres` and `prometheus`. An
+agent of its own connects through `hostdeck --mcp`.
 
 `dev/e2e-notes.mjs` does the same for the notes and needs no service. It imports a small vault that it creates, edits, locks,
 syncs two devices through a folder and restores a backup:

@@ -33,6 +33,7 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/api` | API client: index, variables, sending, runner, history, linked folders | core, store, http, script, formats |
 | `crates/containers` | Docker and Podman: finding them, containers, logs, images, volumes and networks | core |
 | `crates/observe` | Observability: connectors for other tools, host metrics over SSH, shared queries, dashboard files, tools for agents | core |
+| `crates/mcp` | Server for the AI agents: protocol, HTTP, the process they start, definitions of the tools, persistent shell | core, observe |
 | `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
 | `src` | Vue interface | the IPC contract |
 | `dev` | IPC simulator and browser tests, outside the production bundle | `src` |
@@ -167,6 +168,10 @@ with its own component goes in `src/lib/notes/markdown/blocks.ts`.
 
 **A format of API collections.** Read it into the `Document` of `crates/formats` and teach `detect.rs` to recognise it. Whatever has no
 equivalent becomes a note of the import report. Add the damaged input test that the other formats have.
+
+**A tool for the AI agents.** Describe it in `crates/mcp/src/tools.rs` and implement it in `src-tauri/src/mcp`: find the item with
+the functions of `access.rs`, which check the permission, and call `Call::approve` before any change. Test it in
+`src-tauri/src/mcp/tests.rs`, which runs the core without a window.
 
 **An observability source.** Implement `TelemetrySource` in `crates/observe/src/connectors/`, add a variant to `SourceKind`, its
 line in `connect` and `capabilities` (`crates/observe/src/source.rs`), and its fields in the source dialog. Requests go through
