@@ -290,6 +290,10 @@ impl Input {
             return;
         }
         let Some(scan) = scancode(code) else {
+            // The keyboard of a phone tells the character, and no position for it.
+            if code.is_empty() {
+                Self::character(key, down, out);
+            }
             return;
         };
         if down {
@@ -306,6 +310,27 @@ impl Input {
             self.keys.retain(|k| *k != scan);
         }
         out.push(key_event(scan, down));
+    }
+
+    fn character(key: &str, down: bool, out: &mut Vec<FastPathInputEvent>) {
+        let named = match key {
+            "Enter" => scancode("Enter"),
+            "Backspace" => scancode("Backspace"),
+            "Tab" => scancode("Tab"),
+            _ => None,
+        };
+        if let Some(scan) = named {
+            return out.push(key_event(scan, down));
+        }
+        if key.chars().count() != 1 {
+            return;
+        }
+        let mut flags = KeyboardFlags::empty();
+        flags.set(KeyboardFlags::RELEASE, !down);
+        out.extend(
+            key.encode_utf16()
+                .map(|unit| FastPathInputEvent::UnicodeKeyboardEvent(flags, unit)),
+        );
     }
 
     /// Pause has no release and is a sequence of its own, which with Ctrl becomes Break.
@@ -550,6 +575,24 @@ mod tests {
             ],
         );
         assert_eq!(out, ["1d", "e0 46", "e0 46 up"]);
+    }
+
+    #[test]
+    fn a_character_without_a_position_goes_as_unicode() {
+        let mut input = Input::default();
+        let mut out = Vec::new();
+        for down in [true, false] {
+            input.apply(key("", "ç", down), SIZE, &mut out);
+        }
+        assert!(matches!(
+            out[..],
+            [
+                FastPathInputEvent::UnicodeKeyboardEvent(pressed, 0xe7),
+                FastPathInputEvent::UnicodeKeyboardEvent(KeyboardFlags::RELEASE, 0xe7),
+            ] if pressed.is_empty()
+        ));
+        assert_eq!(run(&mut input, [key("", "Enter", true)]), ["1c"]);
+        assert!(run(&mut input, [key("", "Unidentified", true)]).is_empty());
     }
 
     #[test]

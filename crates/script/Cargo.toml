@@ -9,7 +9,7 @@ publish = false
 workspace = true
 
 [[bin]]
-# Stands for the app's executable in the tests of this crate; it is not shipped.
+# Stands for the app's executable in the tests of this crate. Only Android ships it: there the app is a library.
 name = "portopus-script-host"
 path = "src/bin/script-host.rs"
 test = false
@@ -44,6 +44,10 @@ pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
 rsa = { version = "0.10", default-features = false, features = ["encoding", "pkcs1v15", "std"] }
 sha1 = { version = "0.11", features = ["oid"] }
 sha2 = { version = "0.11", features = ["oid"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# The crate has no ready bindings for Android. Needs `libclang` on the computer that builds.
+rquickjs = { version = "0.15", default-features = false, features = ["std", "bindgen"] }
 
 [dev-dependencies]
 regex = "1"

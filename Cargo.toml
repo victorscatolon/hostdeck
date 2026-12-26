@@ -25,8 +25,8 @@ panic = "deny"
 portopus-core = { path = "crates/core" }
 portopus-vault = { path = "crates/vault" }
 portopus-store = { path = "crates/store" }
-portopus-ssh = { path = "crates/ssh" }
-portopus-transfer = { path = "crates/transfer" }
+portopus-ssh = { path = "crates/ssh", default-features = false }
+portopus-transfer = { path = "crates/transfer", default-features = false }
 portopus-db = { path = "crates/db" }
 portopus-desktop = { path = "crates/desktop" }
 portopus-sync = { path = "crates/sync" }

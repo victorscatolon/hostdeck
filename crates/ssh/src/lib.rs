@@ -8,6 +8,8 @@ mod exec;
 mod forward;
 mod hostkey;
 mod manager;
+#[cfg(not(feature = "local-terminal"))]
+mod no_local;
 mod os;
 mod session;
 mod shell;
@@ -22,6 +24,11 @@ pub use config::{parse_ssh_config, read_ssh_config};
 pub use exec::{ExecOptions, ExecOutput, exec_collect};
 pub use forward::LocalTunnel;
 pub use manager::{SshConnection, SshManager, SshOptions};
+#[cfg(not(feature = "local-terminal"))]
+pub use no_local::{
+    LocalTerminalOptions, SerialOptions, ShellCommand, detect_shells, open_local_terminal,
+    open_serial_terminal, serial_ports, shell_command, write_scripts,
+};
 pub use os::detect_os;
 pub use session::dial;
 pub use shell::shell_quote;

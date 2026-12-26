@@ -1,8 +1,12 @@
-use super::{App, blocking};
+use super::App;
+#[cfg(desktop)]
+use super::blocking;
+#[cfg(desktop)]
 use crate::external::open_in_editor;
 use crate::state::lock;
 use portopus_core::Result;
 use portopus_core::files::*;
+#[cfg(desktop)]
 use std::path::PathBuf;
 use tauri::ipc::Channel;
 use tokio_util::sync::CancellationToken;
@@ -71,6 +75,16 @@ pub async fn file_write_text(
         .await
 }
 
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn file_edit_external(app: App<'_>, target: FileRef) -> Result<()> {
+    app.external
+        .open(&target, &CancellationToken::new())
+        .await
+        .map(drop)
+}
+
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn file_edit_external(app: App<'_>, target: FileRef) -> Result<()> {
     let editor = app.store.preferences().await?.external_editor;

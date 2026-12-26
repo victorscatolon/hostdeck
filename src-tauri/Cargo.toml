@@ -18,7 +18,7 @@ tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
 portopus-core.workspace = true
-portopus-store = { workspace = true, features = ["keychain"] }
+portopus-store.workspace = true
 portopus-vault.workspace = true
 portopus-ssh.workspace = true
 portopus-transfer.workspace = true
@@ -35,27 +35,40 @@ portopus-api.workspace = true
 portopus-http.workspace = true
 portopus-script.workspace = true
 portopus-mcp.workspace = true
-arboard = { version = "3.7", default-features = false, features = ["image-data"] }
 async-trait.workspace = true
 # The one Tauri uses: the process of the agents finds the same data folder without starting it.
 dirs = "7"
 futures.workspace = true
-png = "0.18"
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2.13", features = [] }
 tauri-plugin-clipboard-manager = "2.5"
 tauri-plugin-dialog = "2.9"
-tauri-plugin-global-shortcut = "2.3"
 tauri-plugin-opener = "2.7"
-tauri-plugin-single-instance = "2.5"
-tauri-plugin-updater = { version = "2.14", default-features = false, features = ["rustls-tls", "zip"] }
-tauri-plugin-window-state = "2.5"
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+portopus-store = { workspace = true, features = ["keychain"] }
+portopus-ssh = { workspace = true, features = ["local-terminal"] }
+portopus-transfer = { workspace = true, features = ["external-edit"] }
+arboard = { version = "3.7", default-features = false, features = ["image-data"] }
 notify-rust = "4.19"
+png = "0.18"
+tauri-plugin-global-shortcut = "2.3"
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["rustls-tls", "zip"] }
+tauri-plugin-window-state = "2.5"
+
+[target.'cfg(target_os = "android")'.dependencies]
+portopus-client.workspace = true
+base64 = "0.23"
+zeroize.workspace = true
+# The version of `rustls-platform-verifier`, which has to be started with the context of the app.
+jni = "0.22"
+rustls-platform-verifier = "0.7"
 
 [dev-dependencies]
 portopus-client = { workspace = true, features = ["testing"] }

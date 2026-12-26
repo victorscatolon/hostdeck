@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn from docs/brand/portopus-symbol.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.0714" android:scaleY="0.0714" android:translateX="17.44" android:translateY="15.73">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M232 440a280 280 0 0 1 560 0v220a88 88 0 0 0 88 88a52 52 0 0 1 0 104a192 192 0 0 1-192-192v-20a24 24 0 0 0-48 0v220a52 52 0 0 1-104 0v-220a24 24 0 0 0-48 0v220a52 52 0 0 1-104 0v-220a24 24 0 0 0-48 0v20a192 192 0 0 1-192 192a52 52 0 0 1 0-104a88 88 0 0 0 88-88zM387 345.5L493 444L387 542.5L349 501.5L410.8 444L349 386.5zM528 494h164v56h-164z" />
+    </group>
+</vector>
