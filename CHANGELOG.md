@@ -5,7 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
 Hostdeck is now **Portopus**, from *port* and *octopus*, with a new logo and a site: [portopus.dev](https://portopus.dev).
+
+This version also brings the work around the servers: pull requests, boards and AI agents. The connections to GitLab, GitHub, Jira,
+Azure DevOps and Trello were only tested with sample answers so far: try them first in a test project. For now, Trello asks for an
+API key of your own, and the app shows how to get it.
 
 ### Added
 
@@ -179,7 +185,8 @@ The first published version.
 - Destructive database commands ask for a typed confirmation, and connections can be read-only.
 - Copied secrets are cleared from the clipboard.
 
-[Unreleased]: https://github.com/victorscatolon/portopus/compare/v0.4.0...develop
+[Unreleased]: https://github.com/victorscatolon/portopus/compare/v0.5.0...develop
+[0.5.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.5.0
 [0.4.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.4.0
 [0.3.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.3.0
 [0.2.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.2.0
