@@ -8,6 +8,13 @@ export default {
     deleteOf: "Delete {name}", deleteTitle: "Delete {name}?", deleteBody: "The token leaves Hostdeck, but keeps working until you revoke it on the site.",
     missing: "Account not found", missingBody: "It was deleted, or has not been synced to this computer yet.", missingScope: "Commenting, approving and merging: the token needs the {scope} scope.", missingOrg: "Seeing teams and organizations: the token needs the {scope} scope.",
   },
+  notice: { review: "Your review was requested", pipelineFailed: "The pipeline failed", pipelinePassed: "The pipeline passed", comment: "New comment", mention: "You were mentioned", issue: "An issue for you", many: "{n} news in Git" },
+  notify: { title: "Notifications", reviews: "My review is requested", pipelines: "The pipeline of my pull request ends", comments: "Comments on my pull requests and mentions", hint: "Only while Hostdeck is open and unlocked. They may take up to 3 minutes." },
+  renew: {
+    open: "Renew", of: "Token of {name}", title: "Renew the token of {name}", until: "Valid until", hint: "Many servers accept at most one year.", go: "Renew token", body: "The server creates a new token and revokes the current one. Hostdeck saves the new one, and the page of the site is not needed.",
+    alone: "The other computers will need the new token", aloneBody: "The sync of passwords is off. After renewing, the account stops working on them until you type a new token there.", done: "Token renewed.", notSynced: "Token renewed, but only on this computer", notSyncedBody: "The other ones get it when the sync works again.",
+    unsure: "It may have been renewed. If the account shows a refused token, create a new one on the site.",
+  },
   health: {
     ok: "Connected", waiting: "Connecting", offline: "No connection", refused: "Token refused", failed: "Failed",
     offlineHint: "The server does not answer. If it needs a VPN, turn it on: the account comes back by itself.", refusedHint: "It expired, was revoked or was not copied whole.", asOf: "Showing what was loaded {when}.",

@@ -17,3 +17,8 @@ export function expiryState(date: string | null, now = new Date()): ExpiryState 
   if (Number.isNaN(days)) return "none";
   return days <= 0 ? "expired" : days <= WARN_DAYS ? "soon" : "ok";
 }
+
+/** The day `YYYY-MM-DD` that many days ahead, here. */
+export function dayFromNow(days: number, now = new Date()): string {
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + days)).toISOString().slice(0, 10);
+}

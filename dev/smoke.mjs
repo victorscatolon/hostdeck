@@ -1742,6 +1742,17 @@ const flows = {
     await p.locator('[data-line="+41"]').getByText("What if the clock changes?").waitFor();
     assert.equal(await p.getByRole("textbox", { name: "Comment on line 41" }).count(), 0);
   },
+  async "git: a token about to end is renewed until a chosen day"(p) {
+    await rail(p, /^Git/);
+    await p.getByRole("button", { name: "Renew", exact: true }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByLabel("Valid until").fill("2099-01-31");
+    await shot(p, "git-renew");
+    await dialog.getByRole("button", { name: "Renew token" }).click();
+    const [sent] = await until(p, "forge_renew_token");
+    assert.deepEqual([sent.accountId, sent.expiresOn], ["forge-1", "2099-01-31"]);
+    await p.getByText("Token renewed").first().waitFor();
+  },
   async "git: in a project, a branch becomes a pull request and an issue is closed"(p) {
     const button = (name) => p.getByRole("button", { name, exact: true });
     await rail(p, /^Git/);

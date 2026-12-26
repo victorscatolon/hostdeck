@@ -2,8 +2,17 @@
 import type { AppError } from "./AppError";
 import type { AttentionItem } from "./AttentionItem";
 import type { ForgeMention } from "./ForgeMention";
+import type { PullSummary } from "./PullSummary";
 
-export type ForgeInbox = { items: Array<AttentionItem>, mentions: Array<ForgeMention>, 
+export type ForgeInbox = { 
+/**
+ * Username of the account.
+ */
+me: string, items: Array<AttentionItem>, 
+/**
+ * Every open pull of the user, also those that need nothing now.
+ */
+mine: Array<PullSummary>, mentions: Array<ForgeMention>, 
 /**
  * Why the mentions are missing, when only they failed.
  */

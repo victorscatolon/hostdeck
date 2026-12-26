@@ -39,7 +39,7 @@ const FERNANDA = user("fernanda", "Fernanda Rocha");
 export const forgeAccounts = (): ForgeAccount[] => [
   {
     id: "forge-1", name: "Larkspur", kind: "gitlab", url: "https://git.larkspur.example", hostId: null, secretId: "forge-token", caCertPath: null,
-    allowPlainHttp: false, color: null, tokenExpiresOn: null, notifyReviews: true, notifyPipelines: true, notifyComments: true,
+    allowPlainHttp: false, color: null, tokenExpiresOn: new Date(Date.now() + 9 * 24 * HOUR).toISOString().slice(0, 10), notifyReviews: true, notifyPipelines: true, notifyComments: true,
   },
 ];
 
@@ -120,6 +120,7 @@ export function forgeMock(fail: (code: "notFound", message: string) => never) {
     forge_capabilities: (): ForgeCapabilities => ({ requestChanges: true, autoMerge: true, resolveThreads: true, manualJobs: true, cancelJobs: true, rotateToken: true, removeBranchOnCreate: true }),
     forge_test: (): ForgeTest => ({ user: ME, version: "18.2.0-ee", tokenExpiresOn: null, scopes: ["api"], missingScopes: [] }),
     forge_inbox: (): ForgeInbox => ({
+      me: ME.username, mine: pulls.filter((p) => p.state === "open" && p.author.username === ME.username),
       items: GROUPS.flatMap(([number, group]) => {
         const found = byNumber(number);
         return found ? [{ group, pull: found }] : [];
@@ -190,6 +191,7 @@ export function forgeMock(fail: (code: "notFound", message: string) => never) {
         }),
       };
     },
+    forge_renew_token: () => true,
     forge_projects: ({ text }: { text: string }) => PROJECTS.filter((p) => p.path.includes(text.toLowerCase())),
     forge_project: ({ project: path }: { project: string }): ProjectDetail => ({ project: PROJECTS.find((p) => p.path === path) ?? fail("notFound", "project not found"), template: "## What changes\n\n## How to test\n", labels: LABELS, removeBranch: true }),
     forge_branches: ({ text }: { text: string }) => BRANCHES.filter((b) => b.name.includes(text)),

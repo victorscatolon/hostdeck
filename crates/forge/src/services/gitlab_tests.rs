@@ -196,6 +196,8 @@ async fn the_inbox_separates_new_reviews_replies_and_mentions() {
             (AttentionGroup::Reply, 30)
         ]
     );
+    assert_eq!(inbox.me, "ana");
+    assert!(inbox.mine.iter().any(|p| p.reference.number == 30));
     assert_eq!(inbox.mentions.len(), 1);
     assert_eq!(inbox.mentions[0].target, MentionTarget::Issue);
 }
@@ -428,6 +430,17 @@ async fn without_mentions_the_inbox_still_comes_but_not_with_a_refused_token() {
         let (_server, forge) = open(routes(status)).await;
         assert!(forge.inbox().await.is_err());
     }
+}
+
+#[tokio::test]
+async fn a_token_is_replaced_always_with_a_date() {
+    let route = "POST /api/v4/personal_access_tokens/self/rotate";
+    let made = json!({"token": "new-token", "expires_at": "2027-12-01"});
+    let (server, forge) = open(vec![ok(route, made)]).await;
+    let new = forge.renew_token("2027-12-01").await.unwrap();
+    assert_eq!(new.token.expose(), "new-token");
+    assert_eq!(new.expires_on.as_deref(), Some("2027-12-01"));
+    assert_eq!(sent_to(&server, route), json!({"expires_at": "2027-12-01"}));
 }
 
 #[tokio::test]
