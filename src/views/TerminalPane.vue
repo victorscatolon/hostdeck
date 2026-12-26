@@ -364,11 +364,13 @@ function onBeforeInput(e: InputEvent) {
 }
 const screenBox = () => term.element?.querySelector(".xterm-screen");
 const cellHeight = () => (screenBox()?.getBoundingClientRect().height ?? 0) / term.rows;
-const swipe = new TouchScroll(cellHeight, (lines, { clientX, clientY }) => {
+/** Programs that follow the mouse go down about three lines with each turn of the wheel. */
+const swipeStep = () => cellHeight() * (term.modes.mouseTrackingMode === "none" ? 1 : 3);
+const swipe = new TouchScroll(swipeStep, (lines, { clientX, clientY }) => {
   if (term.buffer.active.type === "normal" && term.modes.mouseTrackingMode === "none") return term.scrollLines(lines);
   // A program with the whole screen gets the wheel, or the arrows, as the terminal decides.
-  const deltaY = Math.sign(lines) * cellHeight();
-  for (let i = 0; i < Math.abs(lines); i++) screenBox()?.dispatchEvent(new WheelEvent("wheel", { deltaY, clientX, clientY, bubbles: true, cancelable: true }));
+  const wheel = { deltaMode: WheelEvent.DOM_DELTA_LINE, deltaY: Math.sign(lines), clientX, clientY, bubbles: true, cancelable: true };
+  for (let i = 0; i < Math.abs(lines); i++) screenBox()?.dispatchEvent(new WheelEvent("wheel", wheel));
 });
 const swiping = (call: "down" | "move" | "up") => (e: PointerEvent) => {
   if (isTouch(e)) swipe[call](e);
