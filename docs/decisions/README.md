@@ -147,6 +147,13 @@ and limits are those of the moment of the decision.
 | [0125](0125-one-http-client-for-accounts.md) | One HTTP client for the accounts of other tools |
 | [0126](0126-system-notifications.md) | System notifications |
 
+## Git services
+
+| ADR | Decision |
+|---|---|
+| [0130](0130-one-contract-for-the-git-services.md) | One contract for the git services |
+| [0131](0131-tokens-of-the-git-accounts.md) | Personal tokens, replaced only on request |
+
 ## Adding one
 
 Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A

@@ -1,0 +1,104 @@
+use crate::attention::group;
+use crate::services::gitlab::Gitlab;
+use async_trait::async_trait;
+use hostdeck_core::forge::*;
+use hostdeck_core::ssh::SshChannels;
+use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use std::collections::HashSet;
+use std::sync::Arc;
+
+/// A saved account with its token in hand.
+#[derive(Clone)]
+pub struct AccountConfig {
+    pub account: ForgeAccount,
+    pub token: Option<Secret>,
+    /// Present when the requests go through an SSH host.
+    pub channels: Option<Arc<dyn SshChannels>>,
+}
+
+/// What a service does. Dropping a future cancels the request.
+#[async_trait]
+pub trait Forge: Send + Sync {
+    /// Checks the address and the token.
+    async fn test(&self) -> Result<ForgeTest>;
+
+    async fn pulls(&self, filter: &PullFilter) -> Result<PullPage>;
+
+    /// Open pulls the user wrote, is responsible for (`Author`) or has to review (`Reviewer`), with
+    /// `outdated_review` and `waiting_reply` worked out. The other roles are never asked for.
+    async fn my_pulls(&self, role: PullRole) -> Result<Vec<PullSummary>>;
+
+    async fn mentions(&self) -> Result<Vec<ForgeMention>>;
+
+    async fn pull(&self, pull: &PullRef) -> Result<PullDetail>;
+
+    async fn threads(&self, pull: &PullRef) -> Result<Vec<PullThread>>;
+
+    async fn pipeline(&self, pipeline: &PipelineRef) -> Result<Pipeline>;
+
+    async fn job_log(&self, project: &str, job: &str) -> Result<JobLog>;
+
+    async fn inbox(&self) -> Result<ForgeInbox> {
+        let (review, mine, mentions) = futures::try_join!(
+            self.my_pulls(PullRole::Reviewer),
+            self.my_pulls(PullRole::Author),
+            self.mentions(),
+        )?;
+        let mut seen = HashSet::new();
+        let mut items = Vec::new();
+        for (role, pulls) in [(PullRole::Reviewer, review), (PullRole::Author, mine)] {
+            for pull in pulls {
+                if let Some(group) = group(role, &pull)
+                    && seen.insert(pull.reference.clone())
+                {
+                    items.push(AttentionItem { group, pull });
+                }
+            }
+        }
+        Ok(ForgeInbox { items, mentions })
+    }
+}
+
+pub fn connect(config: AccountConfig) -> Result<Arc<dyn Forge>> {
+    match config.account.kind {
+        ForgeKind::Gitlab => Ok(Arc::new(Gitlab::new(config)?)),
+        ForgeKind::Github | ForgeKind::Gitea => Err(Error::new(
+            ErrorCode::Unsupported,
+            "this service is not available yet",
+        )),
+    }
+}
+
+pub fn capabilities(kind: ForgeKind) -> ForgeCapabilities {
+    match kind {
+        ForgeKind::Gitlab => ForgeCapabilities {
+            request_changes: true,
+            auto_merge: true,
+            resolve_threads: true,
+            manual_jobs: true,
+            rotate_token: true,
+        },
+        ForgeKind::Github => ForgeCapabilities {
+            request_changes: true,
+            auto_merge: true,
+            resolve_threads: true,
+            ..ForgeCapabilities::default()
+        },
+        ForgeKind::Gitea => ForgeCapabilities {
+            request_changes: true,
+            auto_merge: true,
+            ..ForgeCapabilities::default()
+        },
+    }
+}
+
+/// What a failure says about the account.
+pub fn health(error: &Error) -> ForgeHealth {
+    match error.code {
+        ErrorCode::Network | ErrorCode::Timeout => ForgeHealth::Offline,
+        ErrorCode::AuthFailed => ForgeHealth::Refused,
+        ErrorCode::PermissionDenied => ForgeHealth::Denied,
+        ErrorCode::RateLimited => ForgeHealth::Limited,
+        _ => ForgeHealth::Failed,
+    }
+}
