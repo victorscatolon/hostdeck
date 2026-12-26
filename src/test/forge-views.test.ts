@@ -113,8 +113,9 @@ describe("a pull", () => {
     await until(() => button("Pipeline"));
     button("Pipeline").click();
     await until(() => button("integration"));
-    button("integration").click();
+    // The one that failed is already open.
     await until(() => expect(text()).toContain("Expected 200, received 504"));
+    expect(button("integration").getAttribute("aria-pressed")).toBe("true");
   });
   it("cancels both requests when closed", async () => {
     handlers.forge_pull = handlers.forge_threads = () => new Promise(() => undefined);
@@ -204,6 +205,22 @@ describe("acting on a pull", () => {
     button("Merge now").click();
     await until(() => expect(text()).toContain("Merged"));
     expect(actions()).toEqual([{ type: "merge", headSha: expect.stringMatching(/^401/) as string, squash: false, removeBranch: true, whenReady: false }]);
+  });
+  it("asks before running again what had passed, but not what failed", async () => {
+    const confirm = vi.spyOn(useUi(), "confirm").mockResolvedValue(false);
+    await start(412);
+    button("Pipeline").click();
+    await until(() => button("compile"));
+    button("compile").click();
+    await until(() => button("Run again"));
+    button("Run again").click();
+    await until(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(sent("forge_run_job")).toHaveLength(0);
+    button("integration").click();
+    await until(() => expect(button("Run again").hasAttribute("disabled")).toBe(false));
+    button("Run again").click();
+    await until(() => expect(sent("forge_run_job")).toHaveLength(1));
+    expect(confirm).toHaveBeenCalledTimes(1);
   });
   it("starts a manual job only after the confirmation", async () => {
     const confirm = vi.spyOn(useUi(), "confirm").mockResolvedValueOnce(false).mockResolvedValueOnce(true);

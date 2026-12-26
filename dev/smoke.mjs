@@ -1700,6 +1700,31 @@ const flows = {
     await closeTab(p, "monitoring desktop");
     await until(p, "desktop_close", closed + 1);
   },
+  async "git: from the inbox, a conversation is answered and resolved, and a pull is approved and merged"(p) {
+    const actions = async (n) => (await until(p, "forge_act", n)).map((a) => a.action);
+    const button = (name) => p.getByRole("button", { name, exact: true });
+    await rail(p, /^Git/);
+    await p.getByRole("button", { name: /Cache the product search/ }).click();
+    await p.getByRole("textbox", { name: "Write a reply" }).fill("It does now");
+    await button("Reply").click();
+    await p.getByText("It does now", { exact: true }).waitFor();
+    await button("Resolve").click();
+    await button("Reopen conversation").or(p.getByRole("button", { name: /search\/cache\.ts:42.*Resolved/ })).first().waitFor();
+    await button("Approve").click();
+    await p.getByText("Ready to merge", { exact: true }).waitFor();
+    await button("Merge").click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByText("platform/storefront").waitFor();
+    await shot(p, "git-merge");
+    assert.equal((await actions(3)).length, 3, "merged before the confirmation");
+    await dialog.getByRole("button", { name: "Merge now" }).click();
+    const sent = await actions(4);
+    const headSha = "418".repeat(10);
+    assert.deepEqual(sent.map((a) => a.type), ["reply", "resolve", "approve", "merge"]);
+    assert.equal(sent[2].headSha, headSha);
+    assert.deepEqual(sent[3], { type: "merge", headSha, squash: false, removeBranch: true, whenReady: false });
+    await p.getByText(/^Merged ·/).waitFor();
+  },
   async "observe: from the name of an application to its error, trace and logs"(p) {
     await p.keyboard.press("Control+K");
     await p.keyboard.type("middleware-core");

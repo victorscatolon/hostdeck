@@ -15,7 +15,7 @@ export default {
   tutorial: {
     gitlab: {
       open: "Abra a página do token e entre como sempre, com o segundo fator.", name: "Crie um token pessoal com o nome Hostdeck.", expiry: "Escolha a data de validade mais distante permitida.",
-      scope: "Marque o escopo api. Com read_api dá para ler, mas não comentar, aprovar nem fazer merge.", copy: "Crie, copie na hora, porque o site não mostra de novo, e cole acima.", test: "Clique em Testar.",
+      scope: "Marque o escopo api. Com read_api dá para ler, mas não comentar, aprovar nem fazer merge.", copy: "Crie, copie na hora, porque o site não mostra de novo, e cole acima.", test: "Clique em \"{button}\".",
     },
     problem: {
       refused: { when: "O token é recusado", then: "Confira se foi copiado inteiro, se não venceu e se não foi revogado." },
@@ -26,35 +26,36 @@ export default {
   },
   inbox: { clear: "Nada precisa de você agora", clearBody: "Revisões, problemas e menções aparecem aqui.", noMentions: "Não foi possível ler as menções de {name}. O resto está completo." },
   group: {
-    review: "Esperando sua revisão", reviewBody: "Você ainda não revisou, ou houve commits depois da sua revisão.", problem: "Suas, com problema", problemBody: "A pipeline falhou, há conflitos ou pediram mudanças.",
-    reply: "Suas, esperando sua resposta", replyBody: "A última mensagem de uma conversa aberta é de outra pessoa.", ready: "Suas, prontas para merge", readyBody: "Aprovadas, sem conflitos e sem nada falhando.",
+    review: "Esperando sua revisão", reviewBody: "Você ainda não revisou, ou houve commits depois da sua revisão.", problem: "Seus, com problema", problemBody: "A pipeline falhou, há conflitos ou pediram mudanças.",
+    reply: "Seus, esperando sua resposta", replyBody: "A última mensagem de uma conversa aberta é de outra pessoa.", ready: "Seus, prontos para merge", readyBody: "Aprovados, sem conflitos e sem nada falhando.",
     mentions: "Menções e issues", mentionsBody: "Saem da lista quando marcadas como concluídas no site.",
   },
-  role: { label: "Relação comigo", author: "Criadas por mim", reviewer: "Para eu revisar", assignee: "Atribuídas a mim", any: "Todas" },
-  state: { label: "Estado", open: "Abertas", merged: "Com merge", closed: "Fechadas" },
+  role: { label: "Relação comigo", author: "Criados por mim", reviewer: "Para eu revisar", assignee: "Atribuídos a mim", any: "Todos" },
+  state: { label: "Estado", open: "Abertos", merged: "Com merge", closed: "Fechados" },
+  is: { open: "Aberto", merged: "Com merge", closed: "Fechado" },
   pull: { draft: "Rascunho", conflicts: "Conflitos", comments: "Comentários", search: "Buscar pelo título", project: "grupo/projeto", none: "Nada encontrado", noneBody: "Tente outro filtro.", more: "Mostrar mais" },
   run: { pending: "Esperando", running: "Rodando", success: "Passou", failed: "Falhou", canceled: "Cancelada", skipped: "Pulada", manual: "Manual" },
   review: { pending: "não revisou", commented: "comentou", approved: "aprovou", changesRequested: "pediu mudanças" },
   detail: {
-    parts: "Partes", talk: "Conversa", pipeline: "Pipeline", history: "Mostrar atividade", noBody: "Sem descrição.", discard: "Descartar o texto que você não enviou?", discardConfirm: "Descartar", approvalsLeft: "Falta {n} aprovação | Faltam {n} aprovações", approved: "Aprovada",
-    mergeable: "Pronta para merge", blocked: "Ainda não pode receber merge: {why}",
+    parts: "Partes", talk: "Conversa", pipeline: "Pipeline", history: "Mostrar atividade", noBody: "Sem descrição.", discard: "Descartar o texto que você não enviou?", discardConfirm: "Descartar", approvalsLeft: "Falta {n} aprovação | Faltam {n} aprovações", approved: "Aprovado",
+    mergeable: "Pronto para merge", blocked: "Ainda não pode receber merge: {why}",
   },
   blocker: {
     draft: "é um rascunho", conflicts: "há conflitos", pipelineRunning: "a pipeline está rodando", pipelineFailed: "a pipeline precisa passar", approvals: "faltam aprovações", changesRequested: "pediram mudanças",
-    openThreads: "há conversas abertas", needsRebase: "precisa de rebase", notOpen: "não está aberta", checking: "o servidor ainda está verificando", other: "uma regra do projeto",
+    openThreads: "há conversas abertas", needsRebase: "precisa de rebase", notOpen: "não está aberto", checking: "o servidor ainda está verificando", other: "uma regra do projeto",
   },
   thread: {
     general: "Conversa", open: "Aberta", resolved: "Resolvida", edited: "editado", replyTo: "Escreva uma resposta", reply: "Responder", resolve: "Resolver", reopen: "Reabrir conversa", newComment: "Escreva um comentário", comment: "Comentar",
     markdown: "Aceita Markdown. Ctrl+Enter envia.",
   },
   act: {
-    approve: "Aprovar", unapprove: "Retirar minha aprovação", requestChanges: "Pedir mudanças", merge: "Fazer merge", mergeLater: "Merge quando estiver pronta", scheduled: "O merge será feito quando tudo estiver pronto.", cancelAutoMerge: "Cancelar merge automático",
-    draft: "Marcar como rascunho", ready: "Marcar como pronta", close: "Fechar sem merge", closeTitle: "Fechar {number} sem merge?", closeBody: "Dá para reabrir depois.", reopen: "Reabrir", more: "Mais ações",
+    approve: "Aprovar", unapprove: "Retirar minha aprovação", requestChanges: "Pedir mudanças", merge: "Fazer merge", mergeLater: "Merge quando estiver pronto", scheduled: "O merge será feito quando tudo estiver pronto.", cancelAutoMerge: "Cancelar merge automático",
+    draft: "Marcar como rascunho", ready: "Marcar como pronto", close: "Fechar sem merge", closeTitle: "Fechar {number} sem merge?", closeBody: "Dá para reabrir depois.", reopen: "Reabrir", more: "Mais ações",
     password: "Confirme a aprovação", passwordLabel: "Senha do site", passwordHint: "Este projeto pede a senha a cada aprovação. O Hostdeck não a guarda. Se a sua empresa entra com SAML, aprove no navegador.",
   },
   merge: {
     title: "Merge de {number}", into: "Para", approvals: "Aprovações", noApprovals: "Nenhuma", noPipeline: "Nenhuma", later: "Ainda falta: {why}. O serviço fará o merge sozinho quando isso for resolvido.", wait: "Esperar a pipeline passar",
-    squash: "Juntar os commits em um só (squash)", removeBranch: "Apagar a branch {branch}", now: "Fazer merge agora", schedule: "Merge quando estiver pronta",
+    squash: "Juntar os commits em um só (squash)", removeBranch: "Apagar a branch {branch}", now: "Fazer merge agora", schedule: "Merge quando estiver pronto",
   },
   failed: {
     changed: { title: "Mudou enquanto isso", action: "Nada foi feito. A tela já mostra a versão nova: olhe antes de tentar de novo." },
@@ -63,6 +64,6 @@ export default {
     rejected: { title: "O serviço não aceitou", action: "Nada foi feito. O motivo está abaixo." },
   },
   pipeline: {
-    jobs: "Jobs", pick: "Escolha um job para ver o log.", child: "outra pipeline", back: "Voltar à pipeline anterior", stale: "Não foi possível atualizar", truncated: "Só o fim do log é mostrado.", retry: "Rodar de novo", start: "Iniciar", cancel: "Cancelar job", startTitle: "Iniciar {name}?", startBody: "Jobs manuais costumam publicar em um ambiente.", log: "Log de {name}", noLog: "Ainda não há log.",
+    jobs: "Jobs", pick: "Escolha um job para ver o log.", child: "outra pipeline", back: "Voltar à pipeline anterior", stale: "Não foi possível atualizar", truncated: "Só o fim do log é mostrado.", retry: "Rodar de novo", start: "Iniciar", cancel: "Cancelar job", startTitle: "Iniciar {name}?", startBody: "Jobs manuais costumam publicar em um ambiente.", retryTitle: "Rodar {name} de novo?", retryBody: "Ele já passou. Se publica em um ambiente, publica outra vez.", cancelTitle: "Cancelar {name}?", cancelBody: "Se ele publica em um ambiente, pode ficar pela metade.", log: "Log de {name}", noLog: "Ainda não há log.",
   },
 };

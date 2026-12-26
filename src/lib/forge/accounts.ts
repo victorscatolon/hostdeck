@@ -41,7 +41,7 @@ export function tokenPage(kind: ForgeKind, address: string): string | null {
 }
 
 export function tutorial(kind: ForgeKind, address: string): { ways: TutorialWay[]; problems: { when: string; then: string }[] } {
-  const steps = (["open", "name", "expiry", "scope", "copy", "test"] as const).map((s) => t(`forge.tutorial.gitlab.${s}`));
+  const steps = (["open", "name", "expiry", "scope", "copy", "test"] as const).map((s) => t(`forge.tutorial.gitlab.${s}`, { button: t("observe.source.test") }));
   return {
     ways: [{ id: kind, label: KIND_NAMES[kind], steps, url: tokenPage(kind, address) }],
     problems: (["refused", "scope", "disabled", "silent"] as const).map((p) => ({ when: t(`forge.tutorial.problem.${p}.when`), then: t(`forge.tutorial.problem.${p}.then`) })),

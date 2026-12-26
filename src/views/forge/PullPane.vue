@@ -89,7 +89,7 @@ onBeforeUnmount(unregister);
           <IconButton :icon="RefreshCw" :size="14" :label="t('forge.refresh')" @click="load()" />
           <IconButton :icon="ExternalLink" :size="14" :label="t('forge.openInBrowser')" @click="openWeb(pull.url)" />
         </div>
-        <p class="mt-1 text-xs text-muted">{{ t(pull.draft ? "forge.pull.draft" : `forge.state.${pull.state}`) }} · {{ pull.author.name || pull.author.username }} · {{ timeAgo(pull.createdAt) }} · <span class="font-mono [overflow-wrap:anywhere]">{{ pull.sourceBranch }} → {{ pull.targetBranch }}</span></p>
+        <p class="mt-1 text-xs text-muted">{{ t(pull.draft ? "forge.pull.draft" : `forge.is.${pull.state}`) }} · {{ pull.author.name || pull.author.username }} · {{ timeAgo(pull.createdAt) }} · <span class="font-mono [overflow-wrap:anywhere]">{{ pull.sourceBranch }} → {{ pull.targetBranch }}</span></p>
         <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           <RunMark v-if="pull.pipeline" :state="pull.pipeline" text />
           <span v-if="detail.approvalsRequired || detail.approvedBy.length">{{ detail.approvalsLeft ? t("forge.detail.approvalsLeft", { n: detail.approvalsLeft }, detail.approvalsLeft) : t("forge.detail.approved") }}</span>

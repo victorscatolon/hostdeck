@@ -15,7 +15,7 @@ export default {
   tutorial: {
     gitlab: {
       open: "Open the token page and sign in as usual, with the second factor.", name: "Create a personal token named Hostdeck.", expiry: "Choose the latest expiry date allowed.",
-      scope: "Select the api scope. With read_api you can read, but not comment, approve or merge.", copy: "Create it, copy it right away, since the site does not show it again, and paste it above.", test: "Select Test.",
+      scope: "Select the api scope. With read_api you can read, but not comment, approve or merge.", copy: "Create it, copy it right away, since the site does not show it again, and paste it above.", test: "Select \"{button}\".",
     },
     problem: {
       refused: { when: "The token is refused", then: "Check that it was copied whole, has not expired and was not revoked." },
@@ -32,6 +32,7 @@ export default {
   },
   role: { label: "Relation with me", author: "Written by me", reviewer: "For me to review", assignee: "Assigned to me", any: "All" },
   state: { label: "State", open: "Open", merged: "Merged", closed: "Closed" },
+  is: { open: "Open", merged: "Merged", closed: "Closed" },
   pull: { draft: "Draft", conflicts: "Conflicts", comments: "Comments", search: "Search by title", project: "group/project", none: "Nothing found", noneBody: "Try another filter.", more: "Show more" },
   run: { pending: "Waiting", running: "Running", success: "Passed", failed: "Failed", canceled: "Canceled", skipped: "Skipped", manual: "Manual" },
   review: { pending: "not reviewed", commented: "commented", approved: "approved", changesRequested: "requested changes" },
@@ -63,6 +64,6 @@ export default {
     rejected: { title: "The service did not accept it", action: "Nothing was done. The reason is below." },
   },
   pipeline: {
-    jobs: "Jobs", pick: "Choose a job to see its log.", child: "another pipeline", back: "Back to the previous pipeline", stale: "Could not refresh", truncated: "Only the end of the log is shown.", retry: "Run again", start: "Start", cancel: "Cancel job", startTitle: "Start {name}?", startBody: "Manual jobs often publish to an environment.", log: "Log of {name}", noLog: "There is no log yet.",
+    jobs: "Jobs", pick: "Choose a job to see its log.", child: "another pipeline", back: "Back to the previous pipeline", stale: "Could not refresh", truncated: "Only the end of the log is shown.", retry: "Run again", start: "Start", cancel: "Cancel job", startTitle: "Start {name}?", startBody: "Manual jobs often publish to an environment.", retryTitle: "Run {name} again?", retryBody: "It has already passed. If it publishes to an environment, it will publish again.", cancelTitle: "Cancel {name}?", cancelBody: "If it publishes to an environment, it may stop halfway.", log: "Log of {name}", noLog: "There is no log yet.",
   },
 };
