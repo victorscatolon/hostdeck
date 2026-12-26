@@ -21,3 +21,4 @@ url = "2"
 
 [dev-dependencies]
 hostdeck-client = { workspace = true, features = ["testing"] }
+base64 = "0.23"

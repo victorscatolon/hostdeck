@@ -75,9 +75,18 @@ pub fn changed_lines(patch: &str) -> (u32, u32) {
     })
 }
 
-/// The patch of each file of `git diff`, by its name after the change, or the one it had when it was
-/// removed. `None` in what is not text or only changed its permissions.
-pub fn split_diff(diff: &str) -> HashMap<String, Option<String>> {
+/// A file of a diff.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Changed {
+    /// `None` in what is not text, or only changed its name or permissions.
+    pub patch: Option<String>,
+    /// When it was renamed.
+    pub old_path: Option<String>,
+}
+
+/// The files of `git diff`, by the name after the change, or the one it had when it was removed. Left
+/// out: what has neither text nor another name.
+pub fn split_diff(diff: &str) -> HashMap<String, Changed> {
     let mut out = HashMap::new();
     // Inside a patch every line starts with a space, a sign or a backslash.
     for part in diff.split("\ndiff --git ") {
@@ -87,15 +96,20 @@ pub fn split_diff(diff: &str) -> HashMap<String, Option<String>> {
             head.lines()
                 .find_map(|l| l.strip_prefix(mark))
                 .map(|name| unquote(name.trim_end_matches(['\t', '\r'])))
-                .filter(|name| name != "/dev/null")
         };
         let own = |mark: &str, side: &str| {
             named(mark).and_then(|name| name.strip_prefix(side).map(ToOwned::to_owned))
         };
-        let name = own("+++ ", "b/").or_else(|| own("--- ", "a/"));
+        let name = own("+++ ", "b/")
+            .or_else(|| own("--- ", "a/"))
+            .or_else(|| named("rename to "));
         if let Some(name) = name {
             let patch = start.and_then(|at| part.get(at..));
-            out.insert(name, patch.map(|p| p.trim_end_matches('\n').to_owned()));
+            let changed = Changed {
+                patch: patch.map(|p| p.trim_end_matches('\n').to_owned()),
+                old_path: named("rename from "),
+            };
+            out.insert(name, changed);
         }
     }
     out
@@ -146,20 +160,30 @@ mod tests {
             "@@ -1 +0,0 @@\n-bye\n\\ No newline at end of file\n",
             "diff --git \"a/a\\303\\247\\\"o.md\" \"b/a\\303\\247\\\"o.md\"\nnew file mode 100644\n--- /dev/null\n",
             "+++ \"b/a\\303\\247\\\"o.md\"\n@@ -0,0 +1 @@\n+x\n",
+            "diff --git a/old b/new\nsimilarity index 100%\nrename from old\nrename to new\n",
             "diff --git a/logo.png b/logo.png\nBinary files a/logo.png and b/logo.png differ\n",
         );
         let found = split_diff(diff);
         assert_eq!(
-            found["a.txt"].as_deref(),
+            found["a.txt"].patch.as_deref(),
             Some("@@ -1,2 +1,2 @@\n-diff --git a/x b/x\n+one\n two\n@@ -9 +9 @@\n-x\n+y")
         );
         assert!(
             found["gone file"]
+                .patch
                 .as_deref()
                 .unwrap()
                 .starts_with("@@ -1 +0,0 @@\n-bye")
         );
-        assert_eq!(found["aç\"o.md"].as_deref(), Some("@@ -0,0 +1 @@\n+x"));
+        assert_eq!(
+            found["aç\"o.md"].patch.as_deref(),
+            Some("@@ -0,0 +1 @@\n+x")
+        );
+        let renamed = Changed {
+            patch: None,
+            old_path: Some("old".into()),
+        };
+        assert_eq!(found["new"], renamed);
         assert!(!found.contains_key("logo.png"));
     }
 

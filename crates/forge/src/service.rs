@@ -170,7 +170,7 @@ pub fn capabilities(kind: ForgeKind) -> ForgeCapabilities {
     }
 }
 
-/// State of a group of jobs. One that may fail does not count.
+/// State of a group of jobs, `Skipped` without any. One that may fail does not count.
 pub(crate) fn stage_state(jobs: &[PipelineJob]) -> RunState {
     use RunState::*;
     let has = |state| jobs.iter().any(|j| j.state == state && !j.allow_failure);
@@ -183,10 +183,10 @@ pub(crate) fn stage_state(jobs: &[PipelineJob]) -> RunState {
         Canceled
     } else if has(Pending) {
         Pending
-    } else if every(Manual) || has(Manual) {
-        Manual
     } else if every(Skipped) {
         Skipped
+    } else if every(Manual) || has(Manual) {
+        Manual
     } else {
         Success
     }

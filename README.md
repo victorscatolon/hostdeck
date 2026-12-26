@@ -41,6 +41,8 @@ The installers do not have a Windows or Apple certificate yet, so the system war
   scripts and can send a request from inside a host. Collections can live in a git folder.
 - **Dashboards:** Grafana, Prometheus, New Relic, SigNoz, the clouds, the hosts and the databases on one screen, and a path from
   an error to its trace, its logs and the server.
+- **Git:** pull requests, conversations, changes, pipelines and issues of GitLab, GitHub, Gitea and Forgejo in one place, starting with
+  what waits for you. You approve, answer and merge without opening the site.
 - **Notes:** Markdown with links, backlinks, search, graph, canvas and bases, compatible with Obsidian vaults. Shell and SQL
   blocks run on your hosts and databases.
 - **AI agents:** an MCP server for Claude, ChatGPT, Cursor and others to use your hosts, databases, notes, APIs and dashboards. You

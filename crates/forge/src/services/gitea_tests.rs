@@ -66,7 +66,7 @@ fn node() -> Value {
         "created_at": "2026-12-01T10:00:00+03:00", "updated_at": "2026-12-02T10:00:00Z",
         "user": {"login": "carlos", "full_name": "Carlos"}, "merge_base": "m1",
         "labels": [{"id": 1, "name": "backend", "color": "428bca"}],
-        "requested_reviewers": [{"login": "bia"}],
+        "requested_reviewers": [{"login": "bia"}, {"login": "carlos"}],
         "head": {"ref": "feature/search", "sha": "abc", "repo_id": 1},
         "base": {"ref": "main", "sha": "b1", "repo_id": 1, "repo": {"full_name": "shop/web",
             "permissions": {"push": true}, "allow_merge_commits": true, "allow_rebase": true,
@@ -363,7 +363,7 @@ async fn comments_of_the_same_line_are_one_conversation() {
         // Only the newest servers have it.
         (
             "POST /api/v1/repos/shop/web/pulls/7/comments/1/replies",
-            404,
+            405,
             "{}".into(),
         ),
         (
@@ -555,7 +555,7 @@ async fn the_diff_joins_the_files_and_their_patches() {
         ok(
             "GET /api/v1/repos/shop/web/pulls/7/files",
             json!([
-                {"filename": "new.rs", "previous_filename": "old.rs", "status": "renamed", "changes": 0},
+                {"filename": "new.rs", "status": "renamed", "changes": 0},
                 {"filename": "a.rs", "status": "changed", "additions": 1, "deletions": 1, "changes": 2},
                 {"filename": "logo.png", "status": "added"}
             ]),
@@ -695,6 +695,65 @@ async fn a_merge_sends_the_commit_on_the_screen() {
         assert_eq!(changes(&server)[0].1, expected);
         let error = forge.act(&target(), &merge(""), None).await.unwrap_err();
         assert_eq!(error.code, ErrorCode::InvalidInput);
+    }
+}
+
+#[tokio::test]
+async fn a_merge_waits_for_the_server_to_check_the_pull() {
+    let (server, forge) = serve([
+        server_version("1.26.0"),
+        ok("GET /api/v1/repos/shop/web/pulls/7", node()),
+        (
+            "POST /api/v1/repos/shop/web/pulls/7/merge",
+            405,
+            r#"{"message": "Please try again later"}"#.into(),
+        ),
+    ])
+    .await;
+    let merge = PullAction::Merge {
+        head_sha: "abc".into(),
+        squash: false,
+        remove_branch: false,
+        when_ready: false,
+    };
+    let (pull, wait) = (target(), CHECK[1] * 2);
+    let tried = tokio::time::timeout(wait, forge.act(&pull, &merge, None)).await;
+    assert!(tried.is_err() && changes(&server).len() == 2);
+}
+
+#[test]
+fn a_status_of_a_workflow_without_a_name_has_only_the_job() {
+    let shown = |context: &str| {
+        let (group, job) = status(&check(context, "success"), None);
+        (group, job.name)
+    };
+    let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    assert_eq!(shown("/ test (push)"), pair("Status", "test (push)"));
+    assert_eq!(shown("CI / test (push)"), pair("CI", "test (push)"));
+    assert_eq!(shown("ci/test"), pair("Status", "ci/test"));
+}
+
+#[tokio::test]
+async fn the_history_tells_what_waits_to_be_merged() {
+    for (last, waits) in [
+        ("pull_scheduled_merge", true),
+        ("pull_cancel_scheduled_merge", false),
+    ] {
+        let (_server, forge) = serve([
+            me(),
+            ok(
+                "GET /api/v1/repos/shop/web/issues/7/timeline",
+                json!([{"type": "pull_scheduled_merge"}, {"type": last}, {"type": "comment"}]),
+            ),
+            ok("GET /api/v1/repos/shop/web/pulls/7/reviews", json!([])),
+            ok("GET /api/v1/repos/shop/web/pulls/7", node()),
+            ok(
+                "GET /api/v1/repos/shop/web/commits/abc/status",
+                json!({"statuses": []}),
+            ),
+        ])
+        .await;
+        assert_eq!(forge.pull(&target()).await.unwrap().auto_merge, waits);
     }
 }
 

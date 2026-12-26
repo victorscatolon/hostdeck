@@ -2,16 +2,18 @@
 //! rest: Actions only came to the API in 1.25, and Forgejo tells the version of Gitea it follows.
 use super::github::{check_state, seconds, stage};
 use crate::service::{AccountConfig, Forge, stage_state};
-use crate::text::{job_log, split_diff};
+use crate::text::{Changed, job_log, split_diff};
 use crate::value::{count, flag, id, list, some_text, text, time};
 use async_trait::async_trait;
 use futures::{StreamExt, TryStreamExt, stream};
 use hostdeck_client::{Auth, Http, HttpOptions, segment};
 use hostdeck_core::forge::*;
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use http::Method;
+use http::header::CONTENT_TYPE;
+use http::{HeaderMap, HeaderValue, Method};
 use serde_json::{Value, json};
 use std::collections::HashMap;
+use std::time::Duration;
 use tokio::sync::OnceCell;
 use url::Url;
 
@@ -24,6 +26,10 @@ const PAGES: usize = 20;
 /// Pages looked through for one with something to show, when part of the filter is applied here.
 const SKIPPED: usize = 5;
 const PARALLEL: usize = 4;
+/// Waits for the server to know whether a pull can be merged.
+const CHECK: [Duration; 2] = [Duration::from_millis(300), Duration::from_millis(700)];
+/// A merge waits longer, as the user is waiting for it.
+const MERGE_TRIES: usize = 12;
 /// Of a log. Only its end is shown.
 const MAX_LOG: usize = 32 * 1024 * 1024;
 const MAX_DIFF: usize = 24 * 1024 * 1024;
@@ -187,6 +193,27 @@ impl Gitea {
         self.pages(&path, &[], PAGES).await.map(|(found, _)| found)
     }
 
+    /// Waits for the checks to be merged by itself. Before the field for it, only the history told.
+    async fn is_scheduled(&self, pull: &PullRef, v: &Value) -> Result<bool> {
+        if v.get("auto_merge").is_some() || v["state"] != "open" {
+            return Ok(v["auto_merge"].is_object());
+        }
+        let path = format!("{}/issues/{}/timeline", repo(&pull.project)?, pull.number);
+        let events = match self.pages(&path, &[], PAGES).await {
+            // It needs a scope that reading a pull does not.
+            Err(e) if matches!(e.code, ErrorCode::NotFound | ErrorCode::PermissionDenied) => {
+                return Ok(false);
+            }
+            r => r?.0,
+        };
+        let last = events.iter().rev().find_map(|e| match e["type"].as_str() {
+            Some("pull_scheduled_merge") => Some(true),
+            Some("pull_cancel_scheduled_merge") => Some(false),
+            _ => None,
+        });
+        Ok(last.unwrap_or(false))
+    }
+
     /// The branch the pull goes to, with its rules. `Null` when it is gone or cannot be read.
     async fn target(&self, project: &str, branch: &str) -> Result<Value> {
         let path = format!("{}/branches/{}", repo(project)?, branch_path(branch));
@@ -198,11 +225,25 @@ impl Gitea {
         }
     }
 
+    /// The pull, once the server knows whether it can be merged. Reading it may start the check, and until
+    /// the end the answer is the same as with conflicts.
+    async fn checked(&self, place: &str) -> Result<Value> {
+        let mut v = self.get(place, &[]).await?;
+        for wait in CHECK {
+            if v["state"] != "open" || is_draft(&v) || flag(&v, "mergeable") {
+                break;
+            }
+            tokio::time::sleep(wait).await;
+            v = self.get(place, &[]).await?;
+        }
+        Ok(v)
+    }
+
     /// Everything about a pull, except its conversations.
     async fn read(&self, pull: &PullRef) -> Result<Read> {
         let place = place(pull)?;
         let me = self.me().await?;
-        let (v, reviews) = futures::try_join!(self.get(&place, &[]), self.reviews(&place))?;
+        let (v, reviews) = futures::try_join!(self.checked(&place), self.reviews(&place))?;
         let sha = text(&v["head"], "sha");
         let base = text(&v["base"], "ref");
         let (statuses, target) = futures::try_join!(
@@ -312,17 +353,27 @@ impl Gitea {
 
     async fn reply(&self, pull: &PullRef, thread: &str, body: &str) -> Result<()> {
         let thread = ThreadId::parse(thread)?;
-        let path = format!("{}/comments/{}/replies", place(pull)?, thread.comment);
-        match self
-            .change(Method::POST, &path, &json!({ "body": body }))
-            .await
-        {
-            // Older servers join in a conversation the comments of the same line.
-            Err(e) if e.code == ErrorCode::NotFound => {
+        let path = format!(
+            "api/v1/{}/comments/{}/replies",
+            place(pull)?,
+            thread.comment
+        );
+        let kind = HeaderValue::from_static("application/json");
+        let headers = HeaderMap::from_iter([(CONTENT_TYPE, kind)]);
+        let sent = serde_json::to_vec(&json!({ "body": body }))?;
+        let answer = self
+            .http
+            .send(Method::POST, &path, &[], headers, sent)
+            .await?;
+        match answer.status.as_u16() {
+            200..=299 => Ok(()),
+            // Older servers join in a conversation the comments of the same line. The path is another
+            // route there, so it may be the method that is refused.
+            404 | 405 => {
                 self.comment_line(pull, None, thread.path, thread.line, body)
                     .await
             }
-            r => r.map(drop),
+            _ => Err(self.http.failure(&answer)),
         }
     }
 
@@ -352,6 +403,17 @@ impl Gitea {
             "merge_when_checks_succeed": when_ready,
         });
         let path = format!("{place}/merge");
+        for _ in 0..MERGE_TRIES {
+            match self.change(Method::POST, &path, &body).await {
+                // The check may start again at any time, and until its end nothing is merged.
+                Err(e) if e.message.contains("try again later") => {
+                    tokio::time::sleep(CHECK[1]).await;
+                    // In some servers the check only goes on when someone reads the pull.
+                    self.get(&place, &[]).await?;
+                }
+                r => return r.map(drop),
+            }
+        }
         self.change(Method::POST, &path, &body).await.map(drop)
     }
 
@@ -661,8 +723,9 @@ fn reviewers(v: &Value, reviews: &[Value]) -> Vec<Reviewer> {
             None => out.push(Reviewer { user, state }),
         }
     }
+    // Also has who already reviewed, and the author after answering.
     for asked in list(v, "requested_reviewers").map(user) {
-        if !out.iter().any(|r| r.user.username == asked.username) {
+        if asked.username != author && !out.iter().any(|r| r.user.username == asked.username) {
             out.push(Reviewer {
                 user: asked,
                 state: ReviewState::Pending,
@@ -740,7 +803,7 @@ fn summary(
         head_sha: text(&v["head"], "sha"),
         labels: labels(v),
         pipeline: (!checks.is_empty()).then(|| stage_state(&checks)),
-        // Also while the server is still working it out, which it does not tell.
+        // Also while the server is still working it out: see `checked`.
         conflicts: state == PullState::Open && !draft && !flag(v, "mergeable"),
         approved: if required > 0 {
             official(reviews, &reviewers) >= required
@@ -896,9 +959,9 @@ fn started(v: &Value, key: &str) -> Option<i64> {
 fn status(v: &Value, site: Option<&Url>) -> (String, PipelineJob) {
     let context = text(v, "context");
     let state = v["status"].as_str().or_else(|| v["state"].as_str());
-    let (group, name) = context
-        .split_once(" / ")
-        .map_or(("Status", context.as_str()), |(group, name)| (group, name));
+    // A workflow without a name leaves only the bar in some servers.
+    let shown = context.strip_prefix("/ ").unwrap_or(&context);
+    let (group, name) = shown.split_once(" / ").unwrap_or(("Status", shown));
     let target = text(v, "target_url");
     let job = PipelineJob {
         name: name.to_owned(),
@@ -1004,8 +1067,9 @@ fn threads(comments: &[&Value], can_resolve: bool) -> Vec<PullThread> {
     out
 }
 
-fn file(v: &Value, patches: &mut HashMap<String, Option<String>>) -> PullFile {
+fn file(v: &Value, patches: &mut HashMap<String, Changed>) -> PullFile {
     let path = text(v, "filename");
+    let found = patches.remove(&path).unwrap_or_default();
     let change = match v["status"].as_str() {
         Some("added" | "copied") => FileChange::Added,
         Some("deleted" | "removed") => FileChange::Removed,
@@ -1013,11 +1077,14 @@ fn file(v: &Value, patches: &mut HashMap<String, Option<String>>) -> PullFile {
         _ => FileChange::Modified,
     };
     PullFile {
-        old_path: some_text(v, "previous_filename").unwrap_or_else(|| path.clone()),
+        // Older servers do not tell it with the file.
+        old_path: some_text(v, "previous_filename")
+            .or(found.old_path)
+            .unwrap_or_else(|| path.clone()),
         additions: count(v, "additions"),
         deletions: count(v, "deletions"),
         // Nothing to show in a file that only changed its name.
-        patch: patches.remove(&path).flatten().or_else(|| {
+        patch: found.patch.or_else(|| {
             (change == FileChange::Renamed && count(v, "changes") == 0).then(String::new)
         }),
         path,
@@ -1217,7 +1284,7 @@ impl Forge for Gitea {
             squash: repository["default_merge_style"] == "squash",
             squash_rule: squash_rule(repository),
             remove_branch: flag(repository, "default_delete_branch_after_merge"),
-            auto_merge: v["auto_merge"].is_object(),
+            auto_merge: self.is_scheduled(pull, &v).await?,
             changed_files: v["changed_files"].as_u64().and_then(|n| n.try_into().ok()),
             summary,
         })
