@@ -3,9 +3,11 @@ import type { ForgeCapabilities } from "@/ipc/bindings/ForgeCapabilities";
 import type { ForgeInbox } from "@/ipc/bindings/ForgeInbox";
 import type { ForgeTest } from "@/ipc/bindings/ForgeTest";
 import type { ForgeUser } from "@/ipc/bindings/ForgeUser";
+import type { JobAction } from "@/ipc/bindings/JobAction";
 import type { JobLog } from "@/ipc/bindings/JobLog";
 import type { Pipeline } from "@/ipc/bindings/Pipeline";
 import type { PipelineRef } from "@/ipc/bindings/PipelineRef";
+import type { PullAction } from "@/ipc/bindings/PullAction";
 import type { PullDetail } from "@/ipc/bindings/PullDetail";
 import type { PullFilter } from "@/ipc/bindings/PullFilter";
 import type { PullPage } from "@/ipc/bindings/PullPage";
@@ -58,6 +60,9 @@ const STAGES: [string, [string, RunState][]][] = [
 /** Git accounts with sample data. Nothing is asked to a real service. */
 export function forgeMock(fail: (code: "notFound", message: string) => never) {
   const find = (ref: PullRef) => byNumber(ref.number) ?? fail("notFound", "pull not found");
+  const said = new Map<number, PullThread[]>();
+  const done = new Map<number, Partial<PullDetail>>();
+  const jobStates = new Map<string, RunState>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const commands: Record<string, (a: any) => unknown> = {
     forge_capabilities: (): ForgeCapabilities => ({ requestChanges: true, autoMerge: true, resolveThreads: true, manualJobs: true, rotateToken: true }),
@@ -84,18 +89,45 @@ export function forgeMock(fail: (code: "notFound", message: string) => never) {
         summary, body: "## What changes\n\nShorter answers for the most common searches.\n\n- [x] Tests\n- [ ] Release note", assignees: [summary.author],
         approvedBy: summary.approved ? [CARLOS] : [], approvalsRequired: 1, approvalsLeft: summary.approved ? 0 : 1, iApproved: false,
         canApprove: summary.author !== ME, canMerge: true, passwordToApprove: false, blockers: summary.approved ? [] : ["approvals"],
-        pipeline: summary.pipeline && { project: "12", id: String(ref.number * 10) }, squash: false, removeBranch: true, autoMerge: false, changedFiles: 4,
+        pipeline: summary.pipeline && { project: "12", id: String(ref.number * 10) }, squash: false, removeBranch: true, autoMerge: false, changedFiles: 4, ...done.get(ref.number),
       };
     },
     forge_threads: ({ pull: ref }: { pull: PullRef }): PullThread[] => {
       const { openThreads, createdAt } = find(ref);
-      return [
+      const kept = said.get(ref.number);
+      if (kept) return kept;
+      const first: PullThread[] = [
         { id: "t0", resolvable: false, resolved: false, place: null, comments: [{ id: "c0", author: CARLOS, body: "added 2 commits", createdAt, edited: false, system: true }] },
         {
           id: "t1", resolvable: true, resolved: openThreads === 0, place: { path: "src/search/cache.ts", oldLine: null, newLine: 42 },
           comments: [{ id: "c1", author: FERNANDA, body: "Should this expire with the price list?", createdAt: createdAt + HOUR, edited: false, system: false }],
         },
       ];
+      said.set(ref.number, first);
+      return first;
+    },
+    forge_act: ({ pull: ref, action }: { pull: PullRef; action: PullAction }): null => {
+      const summary = find(ref);
+      const threads = commands.forge_threads({ pull: ref }) as PullThread[];
+      const comment = (body: string) => ({ id: `c${Date.now()}`, author: ME, body, createdAt: Date.now(), edited: false, system: false });
+      const change = (more: Partial<PullDetail>) => done.set(ref.number, { ...done.get(ref.number), ...more });
+      const thread = "thread" in action ? (threads.find((t) => t.id === action.thread) ?? fail("notFound", "thread not found")) : null;
+      if (action.type === "comment") threads.push({ id: `t${Date.now()}`, resolvable: false, resolved: false, place: null, comments: [comment(action.body)] });
+      else if (action.type === "reply") thread?.comments.push(comment(action.body));
+      else if (action.type === "resolve") Object.assign(thread ?? {}, { resolved: action.resolved });
+      else if (action.type === "approve") change({ iApproved: true, approvedBy: [ME], approvalsLeft: 0, blockers: [] });
+      else if (action.type === "unapprove") change({ iApproved: false, approvedBy: [], approvalsLeft: 1, blockers: ["approvals"] });
+      else if (action.type === "requestChanges") summary.myReview = "changesRequested";
+      else if (action.type === "cancelAutoMerge") change({ autoMerge: false });
+      else if (action.type === "setOpen") summary.state = action.open ? "open" : "closed";
+      else if (action.type === "setDraft") summary.draft = action.draft;
+      else if (action.whenReady) change({ autoMerge: true });
+      else summary.state = "merged";
+      return null;
+    },
+    forge_run_job: ({ job, action }: { job: string; action: JobAction }): null => {
+      jobStates.set(job, action === "cancel" ? "canceled" : "running");
+      return null;
     },
     forge_pipeline: ({ pipeline: reference }: { pipeline: PipelineRef }): Pipeline => {
       const state = byNumber(Number(reference.id) / 10)?.pipeline ?? "success";
@@ -103,7 +135,7 @@ export function forgeMock(fail: (code: "notFound", message: string) => never) {
         reference, state, branch: "feature", sha: "4f2a91c", url: "https://git.larkspur.example/pipelines/1", createdAt: Date.now() - HOUR, durationSecs: 312,
         stages: STAGES.map(([name, jobs], s) => {
           const real = jobs.map(([job, own], j) => ({
-            id: `${s}${j}`, name: job, state: own === "failed" ? state : own, allowFailure: false, url: "", startedAt: Date.now() - HOUR, durationSecs: 40 + 35 * j, child: null,
+            id: `${s}${j}`, name: job, state: jobStates.get(`${s}${j}`) ?? (own === "failed" ? state : own), allowFailure: false, url: "", startedAt: Date.now() - HOUR, durationSecs: 40 + 35 * j, child: null,
           }));
           return { name, state: real.at(-1)?.state ?? "success", jobs: real };
         }),

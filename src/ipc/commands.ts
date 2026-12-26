@@ -182,9 +182,11 @@ import type { ForgeCapabilities } from "./bindings/ForgeCapabilities";
 import type { ForgeInbox } from "./bindings/ForgeInbox";
 import type { ForgeKind } from "./bindings/ForgeKind";
 import type { ForgeTest } from "./bindings/ForgeTest";
+import type { JobAction } from "./bindings/JobAction";
 import type { JobLog } from "./bindings/JobLog";
 import type { Pipeline } from "./bindings/Pipeline";
 import type { PipelineRef } from "./bindings/PipelineRef";
+import type { PullAction } from "./bindings/PullAction";
 import type { PullDetail } from "./bindings/PullDetail";
 import type { PullFilter } from "./bindings/PullFilter";
 import type { PullPage } from "./bindings/PullPage";
@@ -727,6 +729,11 @@ export const forgePipeline = (accountId: string, pipeline: PipelineRef, connect:
 /** `project` is the one of the pipeline. */
 export const forgeJobLog = (accountId: string, project: string, job: string, connect: boolean, opId: string) =>
   invoke<JobLog>("forge_job_log", { accountId, project, job, connect, opId });
+/** After `timeout` or `network` it may have been done: read the pull again before repeating. */
+export const forgeAct = (accountId: string, pull: PullRef, action: PullAction, password: string | null, opId: string) =>
+  invoke<null>("forge_act", { accountId, pull, action, password, opId });
+export const forgeRunJob = (accountId: string, project: string, job: string, action: JobAction, opId: string) =>
+  invoke<null>("forge_run_job", { accountId, project, job, action, opId });
 
 // Observability. Those with `opId` are cancelled with `opCancel`.
 export const observeCapabilities = () => invoke<AllCapabilities>("observe_capabilities");

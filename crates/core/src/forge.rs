@@ -378,6 +378,58 @@ pub struct Pipeline {
     pub stages: Vec<PipelineStage>,
 }
 
+/// What the user does to a pull. The commit is the one that was on the screen: with another one there,
+/// the service must refuse.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+#[ts(export)]
+pub enum PullAction {
+    Comment {
+        body: String,
+    },
+    Reply {
+        thread: String,
+        body: String,
+    },
+    Resolve {
+        thread: String,
+        resolved: bool,
+    },
+    Approve {
+        head_sha: String,
+    },
+    Unapprove,
+    RequestChanges,
+    Merge {
+        head_sha: String,
+        squash: bool,
+        remove_branch: bool,
+        /// Merges by itself once everything the project asks for is there, instead of now.
+        when_ready: bool,
+    },
+    CancelAutoMerge,
+    SetOpen {
+        open: bool,
+    },
+    SetDraft {
+        draft: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum JobAction {
+    Retry,
+    /// For a manual job.
+    Start,
+    Cancel,
+}
+
 /// End of the log, as plain text.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]

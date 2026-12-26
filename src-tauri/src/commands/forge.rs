@@ -115,3 +115,37 @@ pub async fn forge_job_log(
     })
     .await
 }
+
+/// `password` is only for a project that asks for it on each approval, and is not kept.
+#[tauri::command]
+pub async fn forge_act(
+    app: App<'_>,
+    account_id: String,
+    pull: PullRef,
+    action: PullAction,
+    password: Option<Secret>,
+    op_id: String,
+) -> Result<()> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, true, &cancel).await?;
+        account.act(&pull, &action, password.as_ref()).await
+    })
+    .await
+}
+
+/// `project` is the one of the pipeline.
+#[tauri::command]
+pub async fn forge_run_job(
+    app: App<'_>,
+    account_id: String,
+    project: String,
+    job: String,
+    action: JobAction,
+    op_id: String,
+) -> Result<()> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, true, &cancel).await?;
+        account.run_job(&project, &job, action).await
+    })
+    .await
+}

@@ -2,6 +2,8 @@ import { CircleAlert, CircleCheck, CircleDashed, CircleDot, CirclePause, CircleP
 import type { AttentionGroup } from "@/ipc/bindings/AttentionGroup";
 import type { ForgeInbox } from "@/ipc/bindings/ForgeInbox";
 import type { ForgeKind } from "@/ipc/bindings/ForgeKind";
+import type { MergeBlocker } from "@/ipc/bindings/MergeBlocker";
+import type { PullDetail } from "@/ipc/bindings/PullDetail";
 import type { PullRef } from "@/ipc/bindings/PullRef";
 import type { PullSummary } from "@/ipc/bindings/PullSummary";
 import type { RunState } from "@/ipc/bindings/RunState";
@@ -17,6 +19,15 @@ export function groupInboxes(inboxes: ReadonlyMap<string, ForgeInbox>) {
 
 export const RUN_ICONS = { pending: CircleDashed, running: CircleDot, success: CircleCheck, failed: CircleAlert, canceled: CircleSlash, skipped: CirclePause, manual: CirclePlay };
 export const isMoving = (state: RunState | null | undefined) => state === "running" || state === "pending";
+
+/** What time or other people solve. With the rest, the author has something to do first. */
+const PASSING: MergeBlocker[] = ["pipelineRunning", "approvals", "changesRequested", "openThreads", "checking"];
+/** How the merge can be asked for: now, for when everything is ready, or not at all. */
+export function mergeKind({ summary, canMerge, blockers }: PullDetail, autoMerge: boolean): "now" | "later" | null {
+  if (summary.state !== "open" || !canMerge) return null;
+  if (!blockers.length) return "now";
+  return autoMerge && blockers.every((b) => PASSING.includes(b)) ? "later" : null;
+}
 
 /** `!12` in GitLab, `#12` in the others. */
 export const numberOf = (kind: ForgeKind, number: number) => `${kind === "gitlab" ? "!" : "#"}${number}`;

@@ -38,6 +38,17 @@ pub trait Forge: Send + Sync {
 
     async fn job_log(&self, project: &str, job: &str) -> Result<JobLog>;
 
+    /// `password` is for projects that ask for it on each approval. After a `Timeout` or `Network` it
+    /// is not known whether it was done: read the pull again before repeating.
+    async fn act(
+        &self,
+        pull: &PullRef,
+        action: &PullAction,
+        password: Option<&Secret>,
+    ) -> Result<()>;
+
+    async fn run_job(&self, project: &str, job: &str, action: JobAction) -> Result<()>;
+
     async fn inbox(&self) -> Result<ForgeInbox> {
         let (review, mine, mentions) = futures::try_join!(
             self.my_pulls(PullRole::Reviewer),

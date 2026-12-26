@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope } from "vue";
 import type { AttentionGroup } from "@/ipc/bindings/AttentionGroup";
 import type { ForgeInbox } from "@/ipc/bindings/ForgeInbox";
+import type { MergeBlocker } from "@/ipc/bindings/MergeBlocker";
+import type { PullDetail } from "@/ipc/bindings/PullDetail";
 import type { PullSummary } from "@/ipc/bindings/PullSummary";
 import { healthOf, newAccount, sendsInClear, tidyAccount, tokenPage } from "@/lib/forge/accounts";
 import { useLoad } from "@/lib/forge/load";
-import { groupInboxes, initials, numberOf } from "@/lib/forge/pulls";
+import { groupInboxes, initials, mergeKind, numberOf } from "@/lib/forge/pulls";
 import { useEntities } from "@/stores/entities";
 import { useForge } from "@/stores/forge";
 import { useVault } from "@/stores/vault";
@@ -42,6 +44,14 @@ describe("lists of pulls", () => {
   });
   it("name numbers and people as the services do", () => {
     expect([numberOf("gitlab", 3), numberOf("github", 3), initials("Ana Maria Lima"), initials("ana"), initials("")]).toEqual(["!3", "#3", "AL", "A", ""]);
+  });
+});
+
+describe("merge", () => {
+  const detail = (blockers: MergeBlocker[], canMerge = true) => ({ summary: { state: "open" }, canMerge, blockers }) as PullDetail;
+  it("is for now, for later or not offered", () => {
+    expect([mergeKind(detail([]), true), mergeKind(detail(["approvals", "pipelineRunning"]), true), mergeKind(detail(["approvals"]), false)]).toEqual(["now", "later", null]);
+    expect([mergeKind(detail(["approvals", "conflicts"]), true), mergeKind(detail([], false), true)]).toEqual([null, null]);
   });
 });
 

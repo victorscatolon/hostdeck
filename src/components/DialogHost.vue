@@ -52,6 +52,7 @@ const DIALOGS: Record<DialogName, Component> = {
   apiScripts: defineAsyncComponent(() => import("@/components/api/request/ScriptsDialog.vue")),
   apiLink: defineAsyncComponent(() => import("@/dialogs/api/LinkDialog.vue")),
   notebook: defineAsyncComponent(() => import("@/dialogs/notes/NotebookDialog.vue")),
+  forgeMerge: defineAsyncComponent(() => import("@/dialogs/forge/MergeDialog.vue")),
   forgeAccount: defineAsyncComponent(() => import("@/dialogs/forge/AccountDialog.vue")),
   observeSource: defineAsyncComponent(() => import("@/dialogs/observe/SourceDialog.vue")),
   observeWidget: defineAsyncComponent(() => import("@/dialogs/observe/WidgetDialog.vue")),
