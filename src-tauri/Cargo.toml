@@ -28,6 +28,7 @@ hostdeck-sync.workspace = true
 hostdeck-import.workspace = true
 hostdeck-containers.workspace = true
 hostdeck-observe.workspace = true
+hostdeck-boards.workspace = true
 hostdeck-notes.workspace = true
 hostdeck-api.workspace = true
 hostdeck-http.workspace = true

@@ -463,7 +463,8 @@ pub enum MoveStop {
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct MoveResult {
-    pub card: CardSummary,
+    /// `None` when the card moved, but could not be read again.
+    pub card: Option<CardSummary>,
     /// Steps taken now.
     pub steps: Vec<CardTransition>,
     pub stop: Option<MoveStop>,

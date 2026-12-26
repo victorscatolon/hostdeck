@@ -1,0 +1,377 @@
+//! Against recorded answers, written from the documentation of Atlassian.
+use super::*;
+use hostdeck_client::testing::{Request, Server};
+use hostdeck_core::Secret;
+
+const FIELDS: &str = r#"[
+  {"id":"customfield_10021","name":"Flagged","schema":{"type":"array","items":"option","custom":"com.atlassian.jira.plugin.system.customfieldtypes:multicheckboxes"}},
+  {"id":"customfield_10020","name":"Sprint","schema":{"type":"array","items":"json","custom":"com.pyxis.greenhopper.jira:gh-sprint"}}]"#;
+const CONFIG: &str = r#"{"id":7,"name":"Team","type":"scrum","location":{"type":"project","id":"100","key":"AB","name":"App"},
+  "columnConfig":{"columns":[{"name":"To Do","statuses":[{"id":"1"}]},{"name":"Doing","max":4,"statuses":[{"id":"2"},{"id":"3"}]},
+    {"name":"Test","statuses":[{"id":"4"}]},{"name":"Empty","statuses":[]}]},"ranking":{"rankCustomFieldId":10019}}"#;
+const STATUSES: &str = r#"[{"id":"1","name":"To Do","statusCategory":{"key":"new"}},{"id":"2","name":"In Progress","statusCategory":{"key":"indeterminate"}},
+  {"id":"3","name":"Review","statusCategory":{"key":"indeterminate"}},{"id":"4","name":"Test","statusCategory":{"key":"done"}}]"#;
+const CARD: &str = r#"{"id":"10","key":"AB-1","fields":{"summary":"Slow page","status":{"id":"1","name":"To Do","statusCategory":{"key":"new"}},
+  "issuetype":{"id":"3","name":"Task"},"project":{"id":"100"},"assignee":{"accountId":"u1","displayName":"Ana"},"labels":["web"],
+  "priority":{"id":"2","name":"High"},"duedate":"2026-02-01","updated":"2026-01-01T03:00:00.000+0300","customfield_10021":[{"id":"5","value":"Impediment"}],
+  "customfield_10020":[{"id":36,"state":"closed"},{"id":37,"state":"active"}],"description":null}}"#;
+const MYSELF: (&str, u16, &str) = (
+    "GET /rest/api/3/myself",
+    200,
+    r#"{"accountId":"u1","displayName":"Ana"}"#,
+);
+const FIELD: (&str, u16, &str) = ("GET /rest/api/3/field", 200, FIELDS);
+const LAYOUT: (&str, u16, &str) = ("GET /rest/agile/1.0/board/7/configuration", 200, CONFIG);
+const STATUS: (&str, u16, &str) = ("GET /rest/api/3/status", 200, STATUSES);
+
+fn jira(server: &Server) -> Jira {
+    let account = BoardAccount {
+        url: server.url(),
+        username: "ana@example.com".into(),
+        ..BoardAccount::default()
+    };
+    Jira::new(&AccountConfig {
+        account,
+        token: Secret::new("test-token"),
+    })
+    .unwrap()
+}
+
+fn sent(server: &Server, method: &str, path: &str) -> Vec<Value> {
+    let matches = |r: &&Request| r.method == method && r.target.starts_with(path);
+    let requests = server.requests();
+    let bodies = requests.iter().filter(matches);
+    bodies
+        .map(|r| serde_json::from_str(&r.body).unwrap_or_default())
+        .collect()
+}
+
+fn to(column: &str) -> MoveRequest {
+    MoveRequest {
+        card_id: "10".into(),
+        target: CardTarget {
+            column_id: column.into(),
+            ..CardTarget::default()
+        },
+        ..MoveRequest::default()
+    }
+}
+
+#[tokio::test]
+async fn reads_the_board() {
+    let sprints = r#"{"isLast":true,"values":[{"id":37,"state":"active","name":"Sprint 2","startDate":"2026-01-01T00:00:00.000Z"}]}"#;
+    let server = Server::start([
+        MYSELF,
+        LAYOUT,
+        STATUS,
+        ("GET /rest/agile/1.0/board/7/sprint", 200, sprints),
+    ])
+    .await;
+    let jira = jira(&server);
+    assert_eq!(jira.me().await.unwrap().name, "Ana");
+    let board = jira.board("7").await.unwrap();
+    let columns: Vec<_> = board
+        .columns
+        .iter()
+        .map(|c| (c.name.as_str(), c.statuses.len(), c.max))
+        .collect();
+    assert_eq!(
+        columns,
+        [
+            ("To Do", 1, None),
+            ("Doing", 2, Some(4)),
+            ("Test", 1, None),
+            ("Empty", 0, None)
+        ]
+    );
+    assert_eq!(board.columns[1].statuses[1].name, "Review");
+    assert_eq!(board.sprints[0].start_ms, Some(1_767_225_600_000));
+    assert!(board.can_rank);
+    let auth = server.requests()[0]
+        .header("authorization")
+        .map(str::to_owned);
+    assert!(auth.unwrap().starts_with("Basic "));
+}
+
+#[tokio::test]
+async fn a_board_without_sprints_is_not_an_error() {
+    let refused = r#"{"errorMessages":["The board does not support sprints"]}"#;
+    let server = Server::start([
+        LAYOUT,
+        STATUS,
+        ("GET /rest/agile/1.0/board/7/sprint", 400, refused),
+    ])
+    .await;
+    assert!(jira(&server).board("7").await.unwrap().sprints.is_empty());
+}
+
+#[tokio::test]
+async fn reads_every_page_of_cards() {
+    let first = format!(r#"{{"isLast":false,"nextPageToken":"n2","issues":[{CARD}]}}"#);
+    let second = r#"{"isLast":true,"issues":[{"id":"11","key":"AB-2","fields":{"summary":"b","flagged":false,"sprint":{"id":37},"status":{"id":"9","name":"Other"}}}]}"#;
+    let server = Server::start([
+        FIELD,
+        LAYOUT,
+        STATUS,
+        ("GET /rest/software/1.0/board/7/issue?fields=summary%2Cstatus%2Cissuetype%2Cproject%2Cassignee%2Clabels%2Cpriority%2Cduedate%2Cparent%2Cupdated%2Cflagged%2Csprint%2Ccustomfield_10021%2Ccustomfield_10020&maxResults=100&jql=sprint+in+openSprints%28%29&nextPageToken=n2", 200, second),
+        ("GET /rest/software/1.0/board/7/issue", 200, &first),
+    ])
+    .await;
+    let page = jira(&server).cards("7", &CardScope::Board).await.unwrap();
+    assert_eq!(page.cards.len(), 2);
+    let card = &page.cards[0];
+    assert_eq!(
+        (card.key.as_str(), card.column_id.as_deref()),
+        ("AB-1", Some("0"))
+    );
+    assert_eq!(card.sprint_id.as_deref(), Some("37"));
+    assert_eq!(card.url, Some(format!("{}/browse/AB-1", server.url())));
+    assert_eq!(card.updated_ms, Some(1_767_225_600_000));
+    assert!(card.flagged && !page.cards[1].flagged && !page.truncated);
+    assert_eq!(page.cards[1].column_id, None);
+}
+
+#[tokio::test]
+async fn plans_through_statuses_learned_from_other_cards() {
+    let steps = |to: &str, category: &str| {
+        format!(
+            r#"{{"transitions":[{{"id":"t{to}","name":"go","to":{{"id":"{to}","name":"{to}","statusCategory":{{"key":"{category}"}}}},
+            "fields":{{"resolution":{{"name":"Resolution","required":true,"schema":{{"type":"resolution"}},"allowedValues":[{{"id":"1","name":"Done"}}]}},
+            "comment":{{"name":"Comment","required":false,"schema":{{"type":"comments-page"}}}}}}}}]}}"#
+        )
+    };
+    let found = |id: &str, status: &str| {
+        format!(
+            r#"{{"isLast":true,"issues":[{{"id":"{id}","fields":{{"status":{{"id":"{status}"}}}}}}]}}"#
+        )
+    };
+    let (one, two, three) = (
+        steps("2", "indeterminate"),
+        steps("3", "indeterminate"),
+        steps("4", "done"),
+    );
+    let (in_two, in_three) = (found("22", "2"), found("33", "3"));
+    let statuses = r#"[{"id":"3","statuses":[{"id":"1"},{"id":"2"},{"id":"3"},{"id":"4"}]},{"id":"8","statuses":[{"id":"77"}]}]"#;
+    let search = "GET /rest/api/3/search/jql?jql=project+%3D+%22100%22+AND+issuetype+%3D+%223%22+AND+status+%3D+%22";
+    let (search_two, search_three) = (format!("{search}2"), format!("{search}3"));
+    let server = Server::start([
+        LAYOUT,
+        STATUS,
+        ("GET /rest/api/3/issue/10/transitions", 200, &one),
+        ("GET /rest/api/3/issue/22/transitions", 200, &two),
+        ("GET /rest/api/3/issue/33/transitions", 200, &three),
+        ("GET /rest/api/3/issue/10", 200, CARD),
+        ("GET /rest/api/3/project/100/statuses", 200, statuses),
+        (&search_two, 200, &in_two),
+        (&search_three, 200, &in_three),
+        ("GET /rest/api/3/search/jql", 200, r#"{"issues":[]}"#),
+    ])
+    .await;
+    let jira = jira(&server);
+    let plan = jira.plan("7", &to("2")).await.unwrap();
+    let path: Vec<_> = plan.steps.iter().map(|s| s.to.id.as_str()).collect();
+    assert_eq!(path, ["2", "3", "4"]);
+    assert!(plan.complete && !plan.through_done);
+    assert_eq!(plan.steps[0].fields.len(), 1);
+    assert_eq!(plan.steps[0].fields[0].kind, CardFieldKind::Option);
+    // Nothing was written, and the second time the map is ready.
+    let count = server.requests().len();
+    assert!(server.requests().iter().all(|r| r.method == "GET"));
+    jira.plan("7", &to("2")).await.unwrap();
+    assert_eq!(server.requests().len(), count + 2);
+    assert_eq!(
+        jira.plan("7", &to("3")).await.unwrap_err().code,
+        ErrorCode::InvalidInput
+    );
+}
+
+#[tokio::test]
+async fn reorders_without_changing_the_status() {
+    let steps = r#"{"transitions":[]}"#;
+    let failed = r#"{"entries":[{"issueId":10,"status":503,"errors":["try again later"]}]}"#;
+    let server = Server::start([
+        FIELD,
+        LAYOUT,
+        STATUS,
+        ("GET /rest/api/3/issue/10/transitions", 200, steps),
+        ("GET /rest/api/3/issue/10", 200, CARD),
+        (
+            "PUT /rest/agile/1.0/issue/rank | \"rankBeforeIssue\":\"11\"",
+            204,
+            "",
+        ),
+        ("PUT /rest/agile/1.0/issue/rank", 207, failed),
+    ])
+    .await;
+    let jira = jira(&server);
+    let mut request = to("0");
+    request.target.before_id = Some("11".into());
+    let moved = jira.move_card("7", &request).await.unwrap();
+    assert!(moved.steps.is_empty() && moved.stop.is_none());
+    request.target.before_id = Some("12".into());
+    let e = jira.move_card("7", &request).await.unwrap_err();
+    assert!(e.message.contains("try again later"));
+}
+
+#[tokio::test]
+async fn a_card_that_cannot_go_on_is_still_created() {
+    let steps =
+        r#"{"transitions":[{"id":"t2","name":"Start","to":{"id":"2","name":"In Progress"}}]}"#;
+    let meta = r#"{"total":2,"fields":[{"fieldId":"customfield_1","name":"Notes","required":true,"schema":{"type":"string","custom":"x:textarea"}},
+      {"fieldId":"summary","name":"Summary","required":true,"schema":{"type":"string"}}]}"#;
+    let server = Server::start([
+        FIELD,
+        LAYOUT,
+        STATUS,
+        (
+            "GET /rest/api/3/issue/createmeta/100/issuetypes/3",
+            200,
+            meta,
+        ),
+        ("GET /rest/api/3/issue/10/transitions", 200, steps),
+        (
+            "POST /rest/api/3/issue/10/transitions",
+            400,
+            r#"{"errorMessages":["Not allowed"]}"#,
+        ),
+        ("GET /rest/api/3/issue/10", 200, CARD),
+        ("POST /rest/api/3/issue", 201, r#"{"id":"10","key":"AB-1"}"#),
+        (
+            "POST /rest/agile/1.0/sprint/37/issue",
+            403,
+            r#"{"errorMessages":["No"]}"#,
+        ),
+    ])
+    .await;
+    let note = CardFieldValue::Text {
+        value: "**why**".into(),
+    };
+    let card = NewCard {
+        project_id: "100".into(),
+        type_id: "3".into(),
+        title: "Slow page".into(),
+        assignee_ids: vec!["u1".into()],
+        sprint_id: Some("37".into()),
+        target: to("1").target,
+        fields: CardFieldValues::from([("customfield_1".into(), note)]),
+        ..NewCard::default()
+    };
+    let result = jira(&server).create("7", &card).await.unwrap();
+    assert_eq!(result.card.key, "AB-1");
+    assert_eq!(
+        result.sprint_error.unwrap().code,
+        ErrorCode::PermissionDenied
+    );
+    assert!(
+        matches!(result.stop, Some(MoveStop::Failed { error }) if error.message.contains("Not allowed"))
+    );
+    let created: Vec<_> = sent(&server, "POST", "/rest/api/3/issue")
+        .into_iter()
+        .filter(|b| b["fields"].is_object())
+        .collect();
+    assert_eq!(created.len(), 1);
+    let fields = &created[0]["fields"];
+    assert_eq!(fields["assignee"]["accountId"], "u1");
+    assert_eq!(fields["customfield_1"]["type"], "doc");
+    assert!(fields.get("description").is_none());
+}
+
+#[tokio::test]
+async fn edits_one_field_at_a_time() {
+    let meta =
+        r#"{"fields":{"customfield_10021":{"allowedValues":[{"id":"5","value":"Impediment"}]}}}"#;
+    let server = Server::start([
+        FIELD,
+        LAYOUT,
+        STATUS,
+        ("GET /rest/api/3/issue/10/editmeta", 200, meta),
+        ("GET /rest/api/3/issue/10", 200, CARD),
+        ("PUT /rest/api/3/issue/10", 204, ""),
+        ("POST /rest/agile/1.0/backlog/issue", 204, ""),
+    ])
+    .await;
+    let jira = jira(&server);
+    let edit = async |change: CardChange, revision| {
+        jira.edit("7", "10", revision, &change).await.map(|_| ())
+    };
+    edit(CardChange::Flag { on: true }, None).await.unwrap();
+    edit(CardChange::Flag { on: false }, None).await.unwrap();
+    edit(CardChange::Assignees { ids: vec![] }, None)
+        .await
+        .unwrap();
+    edit(CardChange::Sprint { id: None }, None).await.unwrap();
+    let text = CardChange::Description {
+        markdown: "hi".into(),
+    };
+    let old = edit(text.clone(), Some("2020-01-01T00:00:00.000+0000")).await;
+    assert_eq!(old.unwrap_err().code, ErrorCode::RemoteChanged);
+    edit(text, Some("2026-01-01T03:00:00.000+0300"))
+        .await
+        .unwrap();
+    let sent = sent(&server, "PUT", "/rest/api/3/issue/10");
+    assert_eq!(sent.len(), 4);
+    assert_eq!(
+        sent[0]["fields"]["customfield_10021"],
+        json!([{ "id": "5" }])
+    );
+    assert_eq!(sent[1]["fields"], json!({ "customfield_10021": null }));
+    assert_eq!(sent[2]["fields"], json!({ "assignee": null }));
+    assert_eq!(sent[3]["fields"]["description"]["type"], "doc");
+}
+
+#[tokio::test]
+async fn reads_a_card_and_comments_on_it() {
+    let comment = |id: u8, author: &str| {
+        format!(
+            r#"{{"id":"{id}","author":{{"accountId":"{author}","displayName":"x"}},"body":{{"type":"doc","version":1,"content":[]}},
+          "created":"2026-01-01T00:00:00.000+0000","updated":"2026-01-01T00:00:00.000+0000"}}"#
+        )
+    };
+    let comments = format!(
+        r#"{{"total":60,"comments":[{},{}]}}"#,
+        comment(2, "u1"),
+        comment(1, "u2")
+    );
+    let made = comment(3, "u1");
+    let server = Server::start([
+        MYSELF,
+        FIELD,
+        LAYOUT,
+        STATUS,
+        ("GET /rest/api/3/issue/10/comment", 200, &comments),
+        ("POST /rest/api/3/issue/10/comment", 201, &made),
+        ("GET /rest/api/3/issue/10", 200, CARD),
+    ])
+    .await;
+    let jira = jira(&server);
+    let card = jira.card("7", "10").await.unwrap();
+    let ids: Vec<_> = card
+        .comments
+        .iter()
+        .map(|c| (c.id.as_str(), c.mine))
+        .collect();
+    assert_eq!(ids, [("1", false), ("2", true)]);
+    assert!(card.more_comments && card.description.editable);
+    assert!(!card.comments[0].edited);
+    assert!(
+        jira.comment("10", "ok [@Bia](mention:u2)")
+            .await
+            .unwrap()
+            .mine
+    );
+    let body = &sent(&server, "POST", "/rest/api/3/issue/10/comment")[0]["body"];
+    assert_eq!(body["content"][0]["content"][1]["attrs"]["id"], "u2");
+}
+
+#[tokio::test]
+async fn a_refused_token_is_not_shown() {
+    let server = Server::start([(
+        "GET /rest/api/3/myself",
+        401,
+        r#"{"message":"bad test-token"}"#,
+    )])
+    .await;
+    let e = jira(&server).me().await.unwrap_err();
+    assert_eq!(e.code, ErrorCode::AuthFailed);
+    assert!(!e.message.contains("test-token"), "{}", e.message);
+}

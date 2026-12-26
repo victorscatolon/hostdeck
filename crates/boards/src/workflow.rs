@@ -74,7 +74,7 @@ impl Workflow {
     pub fn plan(&self, from: &str, targets: &[String]) -> MovePlan {
         match self.path(from, targets) {
             Some(steps) => MovePlan {
-                through_done: passes_done(&steps).is_some(),
+                through_done: passes_done(&steps, targets).is_some(),
                 complete: true,
                 steps,
                 options: Vec::new(),
@@ -89,13 +89,12 @@ impl Workflow {
 
 type Cost = (usize, usize, usize);
 
-/// First conclusion before the last step.
-fn passes_done(steps: &[CardTransition]) -> Option<&CardStatus> {
-    let (_, before) = steps.split_last()?;
-    before
+/// First conclusion that is not where the card is going. A step chosen by hand may end in one.
+fn passes_done<'a>(steps: &'a [CardTransition], targets: &[String]) -> Option<&'a CardStatus> {
+    steps
         .iter()
         .map(|s| &s.to)
-        .find(|s| s.category == StatusCategory::Done)
+        .find(|s| s.category == StatusCategory::Done && !targets.contains(&s.id))
 }
 
 /// One card being moved.
@@ -157,7 +156,7 @@ async fn advance(
         let Some(path) = path else {
             return Ok(Some(MoveStop::Choose { options }));
         };
-        if let Some(done) = passes_done(&path).filter(|_| !request.allow_done) {
+        if let Some(done) = passes_done(&path, targets).filter(|_| !request.allow_done) {
             return Ok(Some(MoveStop::ConfirmDone {
                 status: done.clone(),
             }));
@@ -405,6 +404,29 @@ mod tests {
         request.fields.insert("resolution".into(), value);
         let walked = walk(&card, &mut real, &targets, &request).await.unwrap();
         assert_eq!(names(&walked.steps), ["done", "test"]);
+    }
+
+    #[tokio::test]
+    async fn a_chosen_step_that_concludes_is_confirmed() {
+        let real = workflow(&[("todo", &["done", "doing"])]);
+        let card = Fake::new("todo", real);
+        let mut map = Workflow::default();
+        let targets = ids(&["review"]);
+        let mut request = MoveRequest {
+            next_id: Some("todo>done".into()),
+            ..MoveRequest::default()
+        };
+        let walked = walk(&card, &mut map, &targets, &request).await.unwrap();
+        assert!(matches!(walked.stop, Some(MoveStop::ConfirmDone { .. })));
+        assert_eq!(card.at(), "todo");
+        request.allow_done = true;
+        let walked = walk(&card, &mut map, &targets, &request).await.unwrap();
+        assert_eq!(names(&walked.steps), ["done"]);
+        // When the conclusion is the target, there is nothing to confirm.
+        let card = Fake::new("todo", workflow(&[("todo", &["done"])]));
+        request.allow_done = false;
+        let walked = walk(&card, &mut map, &ids(&["done"]), &request).await;
+        assert!(walked.unwrap().stop.is_none());
     }
 
     #[tokio::test]

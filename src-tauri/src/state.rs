@@ -1,4 +1,5 @@
 use crate::api_preview::Previews;
+use crate::boards::Boards;
 use crate::clipboard::SecretClipboard;
 use crate::containers::Containers;
 use crate::delegate::Delegate;
@@ -186,6 +187,7 @@ pub struct AppState {
     pub previews: Previews,
     pub connector: Arc<Connector>,
     pub observe: Observe,
+    pub boards: Boards,
     pub containers: Arc<Containers>,
     pub files: Files,
     pub transfers: TransferManager,
@@ -255,6 +257,7 @@ impl AppState {
         };
         let api = Api::start(store.clone(), options)?;
         Ok(Self {
+            boards: Boards::new(store.clone()),
             store,
             notes,
             api,

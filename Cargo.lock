@@ -2817,6 +2817,7 @@ dependencies = [
  "async-trait",
  "futures",
  "hostdeck-api",
+ "hostdeck-boards",
  "hostdeck-containers",
  "hostdeck-core",
  "hostdeck-db",
@@ -2880,8 +2881,10 @@ name = "hostdeck-boards"
 version = "0.4.0"
 dependencies = [
  "async-trait",
+ "futures",
  "hostdeck-client",
  "hostdeck-core",
+ "http",
  "pulldown-cmark",
  "serde_json",
  "time",

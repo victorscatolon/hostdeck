@@ -1,5 +1,6 @@
 //! Thin layer between the UI and the core: commands, events and lifecycle.
 mod api_preview;
+mod boards;
 mod clipboard;
 mod commands;
 mod containers;
