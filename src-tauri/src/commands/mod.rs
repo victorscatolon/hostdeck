@@ -1,5 +1,6 @@
 //! Commands called by the UI. The contract is in `src/ipc/commands.ts`.
 mod api;
+mod boards;
 mod containers;
 mod credentials;
 mod db;
@@ -343,6 +344,22 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         observe::observe_host_summary,
         observe::dashboard_export,
         observe::dashboard_import,
+        boards::board_capabilities,
+        boards::board_test,
+        boards::board_list,
+        boards::board_open,
+        boards::board_cards,
+        boards::board_card,
+        boards::board_move_plan,
+        boards::board_move,
+        boards::board_card_edit,
+        boards::board_comment,
+        boards::board_card_types,
+        boards::board_new_card_fields,
+        boards::board_card_create,
+        boards::board_people,
+        boards::board_labels,
+        boards::board_priorities,
         sync::sync_status,
         sync::sync_configure,
         sync::sync_join,

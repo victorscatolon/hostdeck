@@ -64,6 +64,7 @@ async fn store_events(app: AppHandle) {
         match event {
             Ok(StoreEvent::Changed { kind, .. }) => {
                 state.observe.changed(kind).await;
+                state.boards.changed(kind);
                 if is_generic(kind) {
                     kinds.insert(kind.as_str());
                 }
@@ -78,6 +79,7 @@ async fn store_events(app: AppHandle) {
                 } else {
                     crate::api_preview::close_all(&app);
                     state.observe.forget_all();
+                    state.boards.forget_all();
                     state.observe.close_databases().await;
                 }
                 match state.store.vault_status().await {
@@ -90,6 +92,7 @@ async fn store_events(app: AppHandle) {
             // Missed notices: reload everything.
             Err(RecvError::Lagged(_)) => {
                 state.observe.forget_all();
+                state.boards.forget_all();
                 let all = EntityKind::ALL.into_iter().filter(|k| is_generic(*k));
                 kinds.extend(all.map(|k| k.as_str()));
             }

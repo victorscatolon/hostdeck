@@ -1,6 +1,25 @@
+use crate::connectors::jira::Jira;
 use async_trait::async_trait;
-use hostdeck_core::Result;
 use hostdeck_core::boards::*;
+use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use std::sync::Arc;
+
+/// A saved account with its token in hand.
+#[derive(Clone)]
+pub struct AccountConfig {
+    pub account: BoardAccount,
+    pub token: Secret,
+}
+
+pub fn connect(config: AccountConfig) -> Result<Arc<dyn BoardProvider>> {
+    match config.account.tool {
+        BoardTool::Jira => Ok(Arc::new(Jira::new(&config)?)),
+        BoardTool::AzureDevops | BoardTool::Trello => Err(Error::new(
+            ErrorCode::Unsupported,
+            "this tool is not available yet",
+        )),
+    }
+}
 
 /// What a connector does. Dropping a future cancels the request, but not what the server already
 /// received: a write without an answer is checked by reading, never repeated.
@@ -40,7 +59,8 @@ pub trait BoardProvider: Send + Sync {
     /// Fields beyond the ones of `NewCard`.
     async fn new_card_fields(&self, project_id: &str, type_id: &str) -> Result<Vec<CardField>>;
 
-    /// An error means that the card was not created.
+    /// An error means that the card was not created, except for `Timeout` and `Network`: the answer may
+    /// have been lost after it was, so the user has to look before trying again.
     async fn create(&self, board_id: &str, card: &NewCard) -> Result<CreateResult>;
 
     /// People who can receive a card of the board.

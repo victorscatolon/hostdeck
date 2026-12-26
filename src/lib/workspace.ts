@@ -59,6 +59,7 @@ function parsePane(v: unknown): PaneSpec | null {
     case "containers":
     case "snippets":
     case "dashboards":
+    case "boards":
     case "credentials":
     case "identities":
     case "sync":
@@ -87,6 +88,8 @@ function parsePane(v: unknown): PaneSpec | null {
       return str(v.fileId) ? { kind: "noteFile", fileId: v.fileId } : null;
     case "dashboard":
       return str(v.dashboardId) ? { kind: "dashboard", dashboardId: v.dashboardId } : null;
+    case "board":
+      return str(v.linkId) ? { kind: "board", linkId: v.linkId } : null;
     case "explore":
       return { kind: "explore", source: parseSourceRef(v.source), query: parseObserveQuery(v.query), minutes: typeof v.minutes === "number" ? v.minutes : undefined };
     case "service": {

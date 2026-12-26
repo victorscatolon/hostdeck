@@ -3,7 +3,11 @@ import type { CardSummary } from "./CardSummary";
 import type { CardTransition } from "./CardTransition";
 import type { MoveStop } from "./MoveStop";
 
-export type MoveResult = { card: CardSummary, 
+export type MoveResult = { 
+/**
+ * `None` when the card moved, but could not be read again.
+ */
+card: CardSummary | null, 
 /**
  * Steps taken now.
  */

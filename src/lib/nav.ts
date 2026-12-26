@@ -6,7 +6,7 @@ import type { SingletonKind } from "./layout";
  * kept to be reused. `notes` is not a page: it switches the side bar.
  */
 export const NAV_GROUPS: (SingletonKind | "notes")[][] = [
-  ["deck", "terminals", "tunnels", "containers", "apis", "dashboards"],
+  ["deck", "terminals", "tunnels", "containers", "apis", "dashboards", "boards"],
   ["notes", "snippets", "credentials", "identities"],
 ];
 /** About the app itself, at the bottom of the rail. */

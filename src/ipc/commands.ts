@@ -147,6 +147,26 @@ import type { TerminalConnection } from "./bindings/TerminalConnection";
 import type { TerminalEvent } from "./bindings/TerminalEvent";
 import type { TerminalSize } from "./bindings/TerminalSize";
 import type { TextFile } from "./bindings/TextFile";
+import type { Board } from "./bindings/Board";
+import type { BoardCapabilities } from "./bindings/BoardCapabilities";
+import type { BoardInfo } from "./bindings/BoardInfo";
+import type { BoardTool } from "./bindings/BoardTool";
+import type { BoardUser } from "./bindings/BoardUser";
+import type { Card } from "./bindings/Card";
+import type { CardChange } from "./bindings/CardChange";
+import type { CardComment } from "./bindings/CardComment";
+import type { CardField } from "./bindings/CardField";
+import type { CardLabel } from "./bindings/CardLabel";
+import type { CardPage } from "./bindings/CardPage";
+import type { CardScope } from "./bindings/CardScope";
+import type { CardSummary } from "./bindings/CardSummary";
+import type { CardTypeInfo } from "./bindings/CardTypeInfo";
+import type { CreateResult } from "./bindings/CreateResult";
+import type { MovePlan } from "./bindings/MovePlan";
+import type { MoveRequest } from "./bindings/MoveRequest";
+import type { MoveResult } from "./bindings/MoveResult";
+import type { NamedItem } from "./bindings/NamedItem";
+import type { NewCard } from "./bindings/NewCard";
 import type { BoardAccount } from "./bindings/BoardAccount";
 import type { BoardLink } from "./bindings/BoardLink";
 import type { TotpCode } from "./bindings/TotpCode";
@@ -720,3 +740,33 @@ export const containerResources = (source: ContainerSource) => invoke<ContainerR
 /** Never forces. `ids` are the names in the case of volumes. */
 export const containerResourceRemove = (source: ContainerSource, kind: ContainerResourceKind, ids: string[]) =>
   invoke<ContainerOutcome[]>("container_resource_remove", { source, kind, ids });
+
+// Boards of Jira, Azure DevOps and Trello. What reads takes an `opId` for `opCancel`; what writes always goes to the end.
+export const boardCapabilities = () => invoke<Record<BoardTool, BoardCapabilities>>("board_capabilities");
+/** `account` may not have been saved yet; `secret` replaces the saved token. */
+export const boardTest = (account: BoardAccount, secret: string | null, opId: string) => invoke<BoardUser>("board_test", { account, secret, opId });
+export const boardList = (accountId: string, opId: string) => invoke<BoardInfo[]>("board_list", { accountId, opId });
+export const boardOpen = (accountId: string, boardId: string, opId: string) => invoke<Board>("board_open", { accountId, boardId, opId });
+export const boardCards = (accountId: string, boardId: string, scope: CardScope, opId: string) =>
+  invoke<CardPage>("board_cards", { accountId, boardId, scope, opId });
+export const boardCard = (accountId: string, boardId: string, cardId: string, opId: string) =>
+  invoke<Card>("board_card", { accountId, boardId, cardId, opId });
+/** How the card would get to the column; nothing is moved. */
+export const boardMovePlan = (accountId: string, boardId: string, request: MoveRequest, opId: string) =>
+  invoke<MovePlan>("board_move_plan", { accountId, boardId, request, opId });
+/** A rejection means that nothing changed. The card may stop on the way: see `stop`. */
+export const boardMove = (accountId: string, boardId: string, request: MoveRequest) => invoke<MoveResult>("board_move", { accountId, boardId, request });
+export const boardCardEdit = (accountId: string, boardId: string, cardId: string, revision: string | null, change: CardChange) =>
+  invoke<CardSummary>("board_card_edit", { accountId, boardId, cardId, revision, change });
+export const boardComment = (accountId: string, cardId: string, markdown: string) => invoke<CardComment>("board_comment", { accountId, cardId, markdown });
+export const boardCardTypes = (accountId: string, boardId: string, opId: string) => invoke<CardTypeInfo[]>("board_card_types", { accountId, boardId, opId });
+/** Required fields beyond the title. */
+export const boardNewCardFields = (accountId: string, projectId: string, typeId: string, opId: string) =>
+  invoke<CardField[]>("board_new_card_fields", { accountId, projectId, typeId, opId });
+/** After `timeout` or `network` the card may exist: look before trying again. */
+export const boardCardCreate = (accountId: string, boardId: string, card: NewCard) => invoke<CreateResult>("board_card_create", { accountId, boardId, card });
+export const boardPeople = (accountId: string, boardId: string, text: string, opId: string) =>
+  invoke<BoardUser[]>("board_people", { accountId, boardId, text, opId });
+export const boardLabels = (accountId: string, boardId: string, text: string, opId: string) =>
+  invoke<CardLabel[]>("board_labels", { accountId, boardId, text, opId });
+export const boardPriorities = (accountId: string, boardId: string, opId: string) => invoke<NamedItem[]>("board_priorities", { accountId, boardId, opId });

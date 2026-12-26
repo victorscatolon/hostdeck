@@ -1,0 +1,213 @@
+/* eslint-disable @typescript-eslint/only-throw-error -- the format of the errors of the core */
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { mount, type VueWrapper } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
+import { boardEntities, boardsMock } from "../../dev/mock/boards";
+import MoveDialog from "@/dialogs/boards/MoveDialog.vue";
+import NewCardDialog from "@/dialogs/boards/NewCardDialog.vue";
+import { i18n } from "@/i18n";
+import type { CardSummary } from "@/ipc/bindings/CardSummary";
+import type { CreateResult } from "@/ipc/bindings/CreateResult";
+import type { MoveRequest } from "@/ipc/bindings/MoveRequest";
+import type { NewCard } from "@/ipc/bindings/NewCard";
+import { useEntities } from "@/stores/entities";
+import { useUi, type DialogMap } from "@/stores/ui";
+import { useVault } from "@/stores/vault";
+import BoardPane from "@/views/boards/BoardPane.vue";
+
+/** The board against the core of the simulator, which has a workflow. */
+type Args = Record<string, unknown>;
+let calls: [string, Args][];
+let handlers: Record<string, (a: Args) => unknown>;
+type Pane = VueWrapper<InstanceType<typeof BoardPane>>;
+const open: (() => void)[] = [];
+const global = { plugins: [i18n] };
+const sent = (cmd: string) => calls.filter(([c]) => c === cmd).map(([, a]) => a);
+const until = <T>(check: () => T) => vi.waitFor(check, { timeout: 5000, interval: 20 });
+
+beforeEach(() => {
+  setActivePinia(createPinia());
+  i18n.global.locale.value = "en";
+  calls = [];
+  handlers = {};
+  const core = boardsMock({
+    fail: (code, message = "", detail = null) => {
+      throw { code, message, detail };
+    },
+  }) as Record<string, (a: Args) => unknown>;
+  mockIPC(async (cmd, args) => {
+    const a = JSON.parse(JSON.stringify(args ?? {})) as Args;
+    calls.push([cmd, a]);
+    if (cmd === "entity_save") return a.value;
+    const run = handlers[cmd] ?? core[cmd];
+    return run ? structuredClone(await run(a)) : null;
+  });
+  const entities = useEntities();
+  Object.assign(entities.lists, boardEntities());
+  entities.loaded = true;
+  useVault().status = { state: "unlocked", keychainAvailable: false, keychainEnabled: false };
+});
+afterEach(() => {
+  open.splice(0).forEach((close) => close());
+  document.body.innerHTML = "";
+  clearMocks();
+});
+
+async function board(linkId = "bl-shop") {
+  const pane = mount(BoardPane, { global, attachTo: document.body, props: { leafId: "leaf", pane: { kind: "board", linkId }, visible: true, active: true } });
+  open.push(() => pane.unmount());
+  await until(() => expect(pane.findAll("[data-column]").length).toBeGreaterThan(0));
+  return pane as Pane;
+}
+const keysOf = (pane: Pane, column: string) => pane.findAll(`[data-column="${column}"] [data-card]`).map((c) => c.attributes("data-card"));
+const press = (pane: Pane, id: string, key: string, altKey = false) => pane.get(`[data-card="${id}"]`).trigger("keydown", { key, altKey });
+const dialog = <K extends keyof DialogMap>(name: K) => useUi().dialogs.find((d) => d.name === name)?.props as DialogMap[K] | undefined;
+
+describe("the board", () => {
+  it("shows the cards of the active sprint in their columns", async () => {
+    const pane = await board();
+    expect(keysOf(pane, "0")).toEqual(["SHOP-41", "SHOP-44", "SHOP-47"]);
+    expect(keysOf(pane, "1")).toEqual(["SHOP-38", "SHOP-39"]);
+    expect(pane.get('[data-column="1"] header').text()).toContain("2/3");
+  });
+  it("moves through the workflow with the keyboard and says the steps", async () => {
+    const pane = await board();
+    // From Doing to Test there is a step in between.
+    await press(pane, "SHOP-38", "ArrowRight", true);
+    expect(keysOf(pane, "2")).toEqual(["SHOP-38", "SHOP-35"]);
+    expect(sent("board_move")[0]).toMatchObject({ accountId: "ba-jira", boardId: "7", request: { cardId: "SHOP-38", allowDone: false, target: { columnId: "2", beforeId: "SHOP-35" } } });
+    await until(() => expect(useUi().toasts.at(-1)?.body).toBe("In progress → Review → Test"));
+    expect(document.activeElement?.getAttribute("data-card")).toBe("SHOP-38");
+  });
+  it("a refused move puts the card back and says why", async () => {
+    const pane = await board();
+    await press(pane, "SHOP-47", "ArrowRight", true);
+    expect(keysOf(pane, "1")).toContain("SHOP-47");
+    await until(() => expect(useUi().toasts.at(-1)?.error?.code).toBe("permissionDenied"));
+    await nextTick();
+    expect(keysOf(pane, "0")).toEqual(["SHOP-41", "SHOP-44", "SHOP-47"]);
+  });
+  it("reorders in the same column, and does nothing at the edge", async () => {
+    const pane = await board();
+    await press(pane, "SHOP-41", "ArrowUp", true);
+    expect(sent("board_move")).toEqual([]);
+    await press(pane, "SHOP-41", "ArrowDown", true);
+    expect(keysOf(pane, "0")).toEqual(["SHOP-44", "SHOP-41", "SHOP-47"]);
+    expect(sent("board_move")[0]).toMatchObject({ request: { target: { columnId: "0", beforeId: "SHOP-47" } } });
+  });
+  it("is dragged with the pointer, and Escape gives up", async () => {
+    const pane = await board();
+    const column = pane.get('[data-column="1"]').element;
+    document.elementFromPoint = () => column;
+    const point = (type: string, x: number, on: EventTarget = window) => on.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, clientX: x, clientY: 50, pointerType: "mouse" }));
+    const card = pane.get('[data-card="SHOP-44"]').element;
+    point("pointerdown", 10, card);
+    point("pointermove", 200);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    point("pointerup", 200);
+    expect(sent("board_move")).toEqual([]);
+    point("pointerdown", 10, card);
+    point("pointermove", 200);
+    point("pointerup", 200);
+    await nextTick();
+    expect(keysOf(pane, "1")).toEqual(["SHOP-38", "SHOP-39", "SHOP-44"]);
+    expect(sent("board_move")[0]).toMatchObject({ request: { cardId: "SHOP-44", target: { columnId: "1", beforeId: null, afterId: "SHOP-39" } } });
+  });
+  it("a move that needs an answer opens the question with where the card is", async () => {
+    const pane = await board();
+    await press(pane, "SHOP-35", "ArrowRight", true);
+    await until(() => expect(dialog("boardMove")).toBeDefined());
+    const props = dialog("boardMove")!;
+    expect(props.stop.type).toBe("fields");
+    expect(props.card.status.name).toBe("Test");
+    await nextTick();
+    expect(keysOf(pane, "2")).toEqual(["SHOP-35"]);
+  });
+  it("filters without losing the count of the limit", async () => {
+    const pane = await board();
+    await pane.get("[role=toolbar] input").setValue("coupon");
+    expect(pane.findAll("[data-card]").length).toBe(1);
+    expect(pane.get('[data-column="1"] header').text()).toContain("2/3");
+  });
+  it("keeps the old data when the refresh fails, and says so", async () => {
+    const pane = await board();
+    handlers.board_open = () => {
+      throw { code: "network", message: "", detail: null };
+    };
+    await pane.get('[aria-label="Refresh"]').trigger("click");
+    await until(() => expect(pane.text()).toContain("Could not refresh"));
+    expect(pane.findAll("[data-card]").length).toBeGreaterThan(3);
+  });
+  it("opens a card with its comments, and sends another", async () => {
+    const pane = await board();
+    await pane.get('[data-card="SHOP-41"]').trigger("click");
+    await until(() => expect(pane.get("aside").text()).toContain("Bea Lindqvist"));
+    const text = pane.get("aside form textarea");
+    await text.setValue("Fixed in the branch");
+    await text.trigger("keydown", { key: "Enter", ctrlKey: true });
+    await until(() => expect(sent("board_comment")).toEqual([{ accountId: "ba-jira", cardId: "SHOP-41", markdown: "Fixed in the branch" }]));
+    await until(() => expect((text.element as HTMLTextAreaElement).value).toBe(""));
+  });
+});
+
+const click = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")].find((b) => b.textContent.trim() === text)!.click();
+
+describe("a move that stopped", () => {
+  const link = boardEntities().boardLink[0];
+  const at = { id: "4", name: "Test", category: "doing" as const };
+  const done = { id: "5", name: "Done", category: "done" as const };
+  const card = { id: "SHOP-35", key: "SHOP-35", title: "Invoice", status: at } as CardSummary;
+  const request: MoveRequest = { cardId: "SHOP-35", target: { columnId: "3", statusId: null, laneId: null, beforeId: null, afterId: null }, fields: {}, allowDone: false, nextId: null };
+  const ask = (stop: DialogMap["boardMove"]["stop"]) => {
+    const onMoved = vi.fn();
+    const w = mount(MoveDialog, { global, attachTo: document.body, props: { link, card, request, stop, columns: [], onMoved } });
+    open.push(() => w.unmount());
+    return { w, onMoved };
+  };
+  it("asks before a conclusion and keeps the step that was chosen", async () => {
+    let n = 0;
+    handlers.board_move = () => (n++ ? { card, steps: [], stop: null } : { card, steps: [], stop: { type: "confirmDone", status: done } });
+    const { w } = ask({ type: "choose", options: [{ id: "31", name: "Close", to: done, fields: [] }] });
+    await nextTick();
+    document.querySelector<HTMLInputElement>("[role=dialog] input[type=radio]")!.click();
+    await nextTick();
+    click("Continue");
+    await until(() => expect(document.body.textContent).toContain("counts as done"));
+    expect(sent("board_move")[0]).toMatchObject({ request: { nextId: "31", allowDone: false } });
+    click("Go through it anyway");
+    await until(() => expect(w.emitted("close")).toBeTruthy());
+    expect(sent("board_move")[1]).toMatchObject({ request: { nextId: "31", allowDone: true } });
+  });
+  it("does not go on without the required field", async () => {
+    ask({ type: "fields", transition: { id: "4-5", name: "Done", to: done, fields: [{ id: "resolution", name: "Resolution", kind: "text", required: true, options: [] }] } });
+    await nextTick();
+    click("Continue");
+    await nextTick();
+    expect(sent("board_move")).toEqual([]);
+    expect(document.body.textContent).toContain("Resolution");
+  });
+});
+
+describe("a new card", () => {
+  it("goes to the last sprint and the column asked, and remembers the choices", async () => {
+    const entities = useEntities();
+    const link = { ...entities.lists.boardLink[0], lastSprintId: "s11" };
+    entities.lists.boardLink = [link];
+    const core = boardsMock({ fail: () => undefined as never }) as Record<string, (a: Args) => Promise<unknown>>;
+    const onCreated = vi.fn<(result: CreateResult) => void>();
+    const w = mount(NewCardDialog, { global, attachTo: document.body, props: { link, board: (await core.board_open({ boardId: "7" })) as DialogMap["boardCardNew"]["board"], columnId: "2", sprintId: null, onCreated } });
+    open.push(() => w.unmount());
+    await until(() => expect(document.querySelector<HTMLButtonElement>("[role=dialog] button[type=submit]")?.disabled).toBe(false));
+    const title = document.querySelector<HTMLInputElement>("[role=dialog] form input")!;
+    title.value = "Try the new form";
+    title.dispatchEvent(new Event("input"));
+    await nextTick();
+    document.querySelector<HTMLFormElement>("[role=dialog] form")!.requestSubmit();
+    await until(() => expect(onCreated).toHaveBeenCalled());
+    expect(sent("board_card_create")[0].card as NewCard).toMatchObject({ title: "Try the new form", sprintId: "s11", target: { columnId: "2" }, projectId: "7", typeId: "3" });
+    expect(sent("entity_save")[0]).toMatchObject({ kind: "boardLink", value: { lastSprintId: "s11", lastProjectId: "7", lastTypeId: "3" } });
+    expect(onCreated.mock.calls[0][0].card.status.name).toBe("Test");
+  });
+});
