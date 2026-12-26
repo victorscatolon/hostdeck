@@ -36,6 +36,13 @@ describe("git accounts", () => {
     expect(tutorial("github", "github.com").ways.every((w) => w.url === null)).toBe(true);
     expect([...ways.flatMap((w) => w.steps), ...problems.map((p) => p.then)].filter((s) => /forge\.|[{}]/.test(s))).toEqual([]);
   });
+  it("tell the permissions that Gitea asks for one by one", () => {
+    const { ways, problems } = tutorial("gitea", "https://git.example/base/");
+    expect(ways.map((w) => w.url)).toEqual(["https://git.example/base/user/settings/applications"]);
+    expect(ways[0].steps).toHaveLength(6);
+    expect(ways[0].steps.join(" ")).toContain("notification");
+    expect(problems.some((p) => p.then.includes("write:repository"))).toBe(true);
+  });
   it("warn only when the token would really travel in the open", () => {
     const at = (url: string, hostId: string | null = null) => sendsInClear({ ...newAccount(), url, hostId });
     expect([at("http://git.example"), at("https://git.example"), at("http://localhost:3000"), at("http://git.example", "h1")]).toEqual([true, false, false, false]);

@@ -156,6 +156,7 @@ and limits are those of the moment of the decision.
 | [0132](0132-acting-on-a-pull.md) | An action is sent once, with the commit on the screen |
 | [0133](0133-projects-issues-and-creating.md) | Projects, issues and creating pull requests |
 | [0134](0134-news-of-the-git-accounts.md) | What the git accounts announce is worked out from the inbox |
+| [0135](0135-gitea-by-what-each-server-has.md) | Gitea and Forgejo by what each server has |
 
 ## Boards
 

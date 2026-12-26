@@ -3014,6 +3014,7 @@ dependencies = [
  "futures",
  "hostdeck-client",
  "hostdeck-core",
+ "http",
  "serde_json",
  "time",
  "tokio",
