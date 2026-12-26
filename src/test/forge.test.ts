@@ -1,0 +1,136 @@
+/* eslint-disable @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- the format of the errors of the core */
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { createPinia, setActivePinia } from "pinia";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { effectScope } from "vue";
+import type { AttentionGroup } from "@/ipc/bindings/AttentionGroup";
+import type { ForgeInbox } from "@/ipc/bindings/ForgeInbox";
+import type { PullSummary } from "@/ipc/bindings/PullSummary";
+import { healthOf, newAccount, sendsInClear, tidyAccount, tokenPage } from "@/lib/forge/accounts";
+import { useLoad } from "@/lib/forge/load";
+import { groupInboxes, initials, numberOf } from "@/lib/forge/pulls";
+import { useEntities } from "@/stores/entities";
+import { useForge } from "@/stores/forge";
+import { useVault } from "@/stores/vault";
+
+const pull = (number: number, updatedAt: number) => ({ reference: { project: "g/p", number }, updatedAt }) as PullSummary;
+const inbox = (...items: [AttentionGroup, number, number][]): ForgeInbox => ({ items: items.map(([group, n, at]) => ({ group, pull: pull(n, at) })), mentions: [], mentionsError: null });
+const fail = (code: string) => ({ code, message: "x", detail: null });
+
+describe("git accounts", () => {
+  it("open the token page of the server of the account", () => {
+    expect(tokenPage("gitlab", " https://git.example/base/ ")).toBe("https://git.example/base/-/user_settings/personal_access_tokens?name=Hostdeck&scopes=api");
+    expect(tokenPage("gitlab", "git.example")).toBeNull();
+  });
+  it("warn only when the token would really travel in the open", () => {
+    const at = (url: string, hostId: string | null = null) => sendsInClear({ ...newAccount(), url, hostId });
+    expect([at("http://git.example"), at("https://git.example"), at("http://localhost:3000"), at("http://git.example", "h1")]).toEqual([true, false, false, false]);
+  });
+  it("are saved without what was typed around the address", () => {
+    expect(tidyAccount({ ...newAccount(), url: " https://git.example// ", hostId: "", caCertPath: " " })).toMatchObject({ url: "https://git.example", hostId: null, caCertPath: null });
+  });
+  it("tell a server that does not answer from a refused token", () => {
+    expect(["network", "timeout", "authFailed", "notFound"].map((c) => healthOf(fail(c) as never))).toEqual(["offline", "offline", "refused", "failed"]);
+    expect(healthOf(null)).toBe("ok");
+  });
+});
+
+describe("lists of pulls", () => {
+  it("join the accounts in the order of the groups, most recent first", () => {
+    const groups = groupInboxes(new Map([["a", inbox(["ready", 1, 5], ["review", 2, 1])], ["b", inbox(["review", 3, 9])]]));
+    expect(groups.map((g) => [g.group, g.items.map((i) => `${i.accountId}${i.pull.reference.number}`)])).toEqual([["review", ["b3", "a2"]], ["ready", ["a1"]]]);
+  });
+  it("name numbers and people as the services do", () => {
+    expect([numberOf("gitlab", 3), numberOf("github", 3), initials("Ana Maria Lima"), initials("ana"), initials("")]).toEqual(["!3", "#3", "AL", "A", ""]);
+  });
+});
+
+describe("loading", () => {
+  beforeEach(() => mockIPC(() => undefined));
+  afterEach(clearMocks);
+
+  it("keeps the last answer when a refresh fails", async () => {
+    const answers = [() => Promise.resolve(1), () => Promise.reject(fail("network"))];
+    const one = effectScope().run(() => useLoad(() => answers.shift()!()))!;
+    await one.load();
+    await one.load(true);
+    expect([one.data.value, one.error.value?.code]).toEqual([1, "network"]);
+  });
+  it("drops a late answer and never lets the automatic one interrupt", async () => {
+    const ends: ((n: number) => void)[] = [];
+    const ask = vi.fn(() => new Promise<number>((resolve) => ends.push(resolve)));
+    const one = effectScope().run(() => useLoad(ask))!;
+    const first = one.load();
+    await one.load(true);
+    expect(ask).toHaveBeenCalledTimes(1);
+    const second = one.load();
+    ends[1](2);
+    ends[0](1);
+    await Promise.all([first, second]);
+    expect(one.data.value).toBe(2);
+    expect(ask.mock.calls.map((c) => (c as unknown[])[0])).toEqual([true, true]);
+  });
+});
+
+describe("inbox of every account", () => {
+  const asked: [string, boolean][] = [];
+  let answer: () => unknown;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    setActivePinia(createPinia());
+    asked.length = 0;
+    answer = () => inbox(["review", 1, 1]);
+    mockIPC((cmd, args) => {
+      if (cmd !== "forge_inbox") return;
+      const { accountId, connect } = args as { accountId: string; connect: boolean };
+      asked.push([accountId, connect]);
+      return answer();
+    });
+  });
+  afterEach(() => {
+    clearMocks();
+    vi.useRealTimers();
+  });
+  const setVault = (state: "locked" | "unlocked") => (useVault().status = { state, keychainAvailable: false, keychainEnabled: false });
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+
+  it("starts by itself without opening a connection, and is forgotten when the vault locks", async () => {
+    setVault("unlocked");
+    useEntities().lists.forgeAccount = [{ ...newAccount(), id: "a" }];
+    const forge = useForge();
+    await settle();
+    expect(asked).toEqual([["a", false]]);
+    expect(forge.count).toBe(1);
+    setVault("locked");
+    await settle();
+    expect(forge.count).toBe(0);
+  });
+  it("asks again for another address but not for another name", async () => {
+    setVault("unlocked");
+    const account = { ...newAccount(), id: "a" };
+    useEntities().lists.forgeAccount = [account];
+    useForge();
+    await settle();
+    useEntities().lists.forgeAccount = [{ ...account, name: "Other" }];
+    await settle();
+    expect(asked).toHaveLength(1);
+    useEntities().lists.forgeAccount = [{ ...account, url: "https://other.example" }];
+    await settle();
+    expect(asked).toHaveLength(2);
+  });
+  it("leaves a silent server alone for longer, and asks at once when the window comes back", async () => {
+    setVault("unlocked");
+    useEntities().lists.forgeAccount = [{ ...newAccount(), id: "a" }];
+    answer = () => { throw fail("network"); };
+    const forge = useForge();
+    await settle();
+    await vi.advanceTimersByTimeAsync(180_000 * 3);
+    expect(asked.length).toBeLessThan(4);
+    answer = () => inbox();
+    const before = asked.length;
+    window.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(asked).toHaveLength(before + 1);
+    expect(forge.errorOf("a")).toBeNull();
+  });
+});

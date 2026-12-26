@@ -60,6 +60,7 @@ function parsePane(v: unknown): PaneSpec | null {
     case "snippets":
     case "dashboards":
     case "boards":
+    case "git":
     case "credentials":
     case "identities":
     case "sync":
@@ -86,6 +87,8 @@ function parsePane(v: unknown): PaneSpec | null {
       return str(v.notebookId) ? { kind: "noteGraph", notebookId: v.notebookId, noteId: str(v.noteId) ? v.noteId : null } : null;
     case "noteFile":
       return str(v.fileId) ? { kind: "noteFile", fileId: v.fileId } : null;
+    case "pull":
+      return str(v.accountId) && str(v.project) && typeof v.number === "number" ? { kind: "pull", accountId: v.accountId, project: v.project, number: v.number, title: str(v.title) ? v.title : "" } : null;
     case "dashboard":
       return str(v.dashboardId) ? { kind: "dashboard", dashboardId: v.dashboardId } : null;
     case "board":

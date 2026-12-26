@@ -1,4 +1,4 @@
-import { Activity, ArrowLeftRight, Braces, ChartLine, Container, Database, FileText, Folder, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Monitor, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareKanban, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
+import { Activity, ArrowLeftRight, Braces, ChartLine, Container, Database, FileText, Folder, GitMerge, GitPullRequest, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Monitor, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareKanban, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { t } from "@/i18n";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
@@ -30,7 +30,7 @@ export const sideName = (side: FileSide) =>
 
 const NOTE_ICONS = { markdown: NotebookText, canvas: Shapes, base: Table2 };
 /** Icon of each page, the same in the rail and in the tab. */
-export const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, apis: Braces, tunnels: Network, containers: Container, snippets: ScrollText, dashboards: LayoutDashboard, boards: SquareKanban, credentials: KeySquare, identities: IdCard, sync: RefreshCw, settings: Settings };
+export const ICONS = { git: GitMerge, deck: LayoutGrid, terminals: SquareTerminal, apis: Braces, tunnels: Network, containers: Container, snippets: ScrollText, dashboards: LayoutDashboard, boards: SquareKanban, credentials: KeySquare, identities: IdCard, sync: RefreshCw, settings: Settings };
 
 /** With the id of the pane, a local terminal shows the folder it is in. */
 export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
@@ -93,6 +93,8 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
       const file = useNotes().fileById.get(pane.fileId);
       return { ...base, icon: Paperclip, title: file?.name ?? t("notes.shell.missing") };
     }
+    case "pull":
+      return { ...base, icon: GitPullRequest, title: pane.title || `${pane.project} ${pane.number}`, subtitle: pane.project, hostId: null };
     case "dashboard":
       return { ...base, icon: LayoutDashboard, title: entities.dashboardById.get(pane.dashboardId)?.name ?? t("observe.dashboard.missing") };
     case "board": {
