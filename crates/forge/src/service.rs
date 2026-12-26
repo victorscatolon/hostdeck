@@ -1,4 +1,5 @@
 use crate::attention::group;
+use crate::services::github::Github;
 use crate::services::gitlab::Gitlab;
 use async_trait::async_trait;
 use hostdeck_core::forge::*;
@@ -85,7 +86,8 @@ pub trait Forge: Send + Sync {
 pub fn connect(config: AccountConfig) -> Result<Arc<dyn Forge>> {
     match config.account.kind {
         ForgeKind::Gitlab => Ok(Arc::new(Gitlab::new(config)?)),
-        ForgeKind::Github | ForgeKind::Gitea => Err(Error::new(
+        ForgeKind::Github => Ok(Arc::new(Github::new(config)?)),
+        ForgeKind::Gitea => Err(Error::new(
             ErrorCode::Unsupported,
             "this service is not available yet",
         )),
@@ -99,6 +101,7 @@ pub fn capabilities(kind: ForgeKind) -> ForgeCapabilities {
             auto_merge: true,
             resolve_threads: true,
             manual_jobs: true,
+            cancel_jobs: true,
             rotate_token: true,
         },
         ForgeKind::Github => ForgeCapabilities {
@@ -112,6 +115,28 @@ pub fn capabilities(kind: ForgeKind) -> ForgeCapabilities {
             auto_merge: true,
             ..ForgeCapabilities::default()
         },
+    }
+}
+
+/// State of a group of jobs. One that may fail does not count.
+pub(crate) fn stage_state(jobs: &[PipelineJob]) -> RunState {
+    use RunState::*;
+    let has = |state| jobs.iter().any(|j| j.state == state && !j.allow_failure);
+    let every = |state| jobs.iter().all(|j| j.state == state);
+    if jobs.iter().any(|j| j.state == Running) {
+        Running
+    } else if has(Failed) {
+        Failed
+    } else if has(Canceled) {
+        Canceled
+    } else if has(Pending) {
+        Pending
+    } else if every(Manual) || has(Manual) {
+        Manual
+    } else if every(Skipped) {
+        Skipped
+    } else {
+        Success
     }
 }
 

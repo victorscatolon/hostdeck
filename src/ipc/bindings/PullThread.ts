@@ -4,6 +4,10 @@ import type { ThreadPlace } from "./ThreadPlace";
 
 export type PullThread = { id: string, resolvable: boolean, resolved: boolean, 
 /**
+ * It takes answers in place.
+ */
+canReply: boolean, 
+/**
  * Where in the changes; `None` in the general conversation.
  */
 place: ThreadPlace | null, comments: Array<PullComment>, };

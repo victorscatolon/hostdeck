@@ -194,6 +194,17 @@ describe("acting on a pull", () => {
     button("Approve").click();
     await until(() => expect(sent("forge_act")[0].password).toBe("secret"));
   });
+  it("offers only what the service can do", async () => {
+    handlers.forge_capabilities = () => ({ requestChanges: true, autoMerge: false, resolveThreads: false, manualJobs: false, cancelJobs: false, rotateToken: false });
+    await start(409);
+    expect(() => button("Resolve")).toThrow();
+    expect(() => button("Merge when ready")).toThrow();
+    button("Pipeline").click();
+    await until(() => button("staging"));
+    button("staging").click();
+    await until(() => expect(text()).toContain("Manual"));
+    expect(() => button("Start")).toThrow();
+  });
   it("merges only after the confirmation", async () => {
     await start(401);
     const opened = vi.spyOn(useUi(), "open");

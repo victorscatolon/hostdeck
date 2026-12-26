@@ -2,6 +2,10 @@
 
 export type ForgeCapabilities = { requestChanges: boolean, autoMerge: boolean, resolveThreads: boolean, manualJobs: boolean, 
 /**
+ * One job can be canceled without stopping the others.
+ */
+cancelJobs: boolean, 
+/**
  * The token can be replaced through the API.
  */
 rotateToken: boolean, };

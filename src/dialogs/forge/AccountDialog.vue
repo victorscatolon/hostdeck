@@ -116,7 +116,7 @@ const failure = computed(() => saving.error.value ?? testing.error.value);
           </UiField>
         </div>
       </details>
-      <TokenTestResult v-if="tested" :user="tested.user.name || tested.user.username" :expires="tested.tokenExpiresOn" :missing="tested.missingScopes.map((s) => t('forge.account.missingScope', { scope: s }))" />
+      <TokenTestResult v-if="tested" :user="tested.user.name || tested.user.username" :expires="tested.tokenExpiresOn" :missing="tested.missingScopes.map((s) => t(s === 'read:org' ? 'forge.account.missingOrg' : 'forge.account.missingScope', { scope: s }))" />
       <UiError v-if="failure" :error="failure" inline />
     </form>
     <template #footer>

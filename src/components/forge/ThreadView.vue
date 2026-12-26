@@ -48,7 +48,7 @@ const place = computed(() => {
           <MarkdownView class="selectable" :body="c.body" :note-id="null" notebook-id="" compact embedded />
         </div>
       </article>
-      <div class="border-t border-line px-3 py-2.5">
+      <div v-if="thread.canReply" class="border-t border-line px-3 py-2.5">
         <CommentBox v-model="draft" :label="t('forge.thread.replyTo')" :button="t('forge.thread.reply')" :send="(body) => act({ type: 'reply', thread: thread.id, body })">
           <button v-if="canResolve && thread.resolvable" type="button" class="btn ml-auto" :disabled="resolving.busy.value" @click="resolve">{{ t(thread.resolved ? "forge.thread.reopen" : "forge.thread.resolve") }}</button>
         </CommentBox>

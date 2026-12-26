@@ -6,7 +6,7 @@ export default {
     add: "Add account", edit: "Edit {name}", all: "All accounts", label: "Account", service: "Service", url: "Address", urlHint: "The one you open in the browser.",
     token: "Access token", network: "Network and certificate", routeHint: "For a server that only answers inside a network.", newToken: "New token",
     deleteOf: "Delete {name}", deleteTitle: "Delete {name}?", deleteBody: "The token leaves Hostdeck, but keeps working until you revoke it on the site.",
-    missing: "Account not found", missingBody: "It was deleted, or has not been synced to this computer yet.", missingScope: "Commenting, approving and merging: the token needs the {scope} scope.",
+    missing: "Account not found", missingBody: "It was deleted, or has not been synced to this computer yet.", missingScope: "Commenting, approving and merging: the token needs the {scope} scope.", missingOrg: "Seeing teams and organizations: the token needs the {scope} scope.",
   },
   health: {
     ok: "Connected", waiting: "Connecting", offline: "No connection", refused: "Token refused", failed: "Failed",
@@ -17,9 +17,20 @@ export default {
       open: "Open the token page and sign in as usual, with the second factor.", name: "Create a personal token named Hostdeck.", expiry: "Choose the latest expiry date allowed.",
       scope: "Select the api scope. With read_api you can read, but not comment, approve or merge.", copy: "Create it, copy it right away, since the site does not show it again, and paste it above.", test: "Select \"{button}\".",
     },
+    classic: {
+      label: "Classic token", open: "Open the token page and sign in as usual, with the second factor. The name and the scopes are already filled in.", expiry: "Choose how long it is valid.",
+      scope: "Check that repo and read:org are selected.", copy: "Generate it, copy it right away, since the site does not show it again, and paste it above.",
+      sso: "If the organization uses single sign-on: in the list of tokens, select Configure SSO and authorize the organization.", test: "Select \"{button}\".",
+    },
+    granular: {
+      label: "Fine-grained token", open: "For organizations that block the classic one. Open the token page and sign in as usual.", owner: "In Resource owner, choose the organization. The token only works for one.",
+      repos: "Choose the repositories.", permissions: "Check the permissions: read and write in Contents, Pull requests, Issues and Actions, and read in Commit statuses.", copy: "Generate it, copy it right away and paste it above.",
+      approval: "If the organization has to approve it, nothing of it shows up until an administrator does.", test: "Select \"{button}\".",
+    },
     problem: {
+      sso: { when: "An organization is missing or denies access", then: "Authorize the token in the single sign-on of the organization, or ask an administrator to approve it." },
       refused: { when: "The token is refused", then: "Check that it was copied whole, has not expired and was not revoked." },
-      scope: { when: "Something is not allowed", then: "Create another token with the api scope." },
+      scope: { when: "Something is not allowed", then: "Create another token with the {scope} scope." },
       disabled: { when: "The page does not let you create a token", then: "The company may have turned it off. Ask whoever manages the server." },
       silent: { when: "The server does not answer", then: "Check the address and the VPN, or go through an SSH host in Network and certificate." },
     },
@@ -49,7 +60,7 @@ export default {
     markdown: "Markdown works. Ctrl+Enter sends.",
   },
   act: {
-    approve: "Approve", unapprove: "Remove my approval", requestChanges: "Request changes", merge: "Merge", mergeLater: "Merge when ready", scheduled: "It will be merged once everything is ready.", cancelAutoMerge: "Cancel automatic merge",
+    approve: "Approve", unapprove: "Remove my approval", requestChanges: "Request changes", changesTitle: "Request changes", changesLabel: "What has to change", merge: "Merge", mergeLater: "Merge when ready", scheduled: "It will be merged once everything is ready.", cancelAutoMerge: "Cancel automatic merge",
     draft: "Mark as draft", ready: "Mark as ready", close: "Close without merging", closeTitle: "Close {number} without merging?", closeBody: "It can be reopened later.", reopen: "Reopen", more: "More actions",
     password: "Confirm the approval", passwordLabel: "Password of the site", passwordHint: "This project asks for it on every approval. Hostdeck does not keep it. If your company signs in with SAML, approve in the browser.",
   },
