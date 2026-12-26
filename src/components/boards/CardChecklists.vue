@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Plus, X } from "@lucide/vue";
-import { computed, ref, shallowReactive } from "vue";
+import { ref, shallowReactive } from "vue";
 import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
+import UiCheck from "@/components/ui/UiCheck.vue";
 import type { Checklist } from "@/ipc/bindings/Checklist";
 import type { ChecklistChange } from "@/ipc/bindings/ChecklistChange";
 import { boardChecklist } from "@/ipc/commands";
@@ -16,7 +17,6 @@ const ui = useUi();
 const busy = ref(false);
 const texts = shallowReactive<Record<string, string>>({});
 const doneOf = (list: Checklist) => list.items.filter((i) => i.done).length;
-const empty = computed(() => !lists.value.length);
 
 async function change(what: ChecklistChange) {
   if (busy.value) return false;
@@ -31,10 +31,9 @@ async function change(what: ChecklistChange) {
     busy.value = false;
   }
 }
-async function check(itemId: string, box: HTMLInputElement) {
-  const done = box.checked;
-  // If it was refused, the box goes back to what the tool has.
-  if (!(await change({ type: "check", itemId, done }))) box.checked = !done;
+async function create() {
+  const name = (await ui.prompt({ title: t("boards.card.checklistNew"), label: t("common.name") }))?.trim();
+  if (name) await change({ type: "create", name });
 }
 async function add(checklistId: string) {
   const name = texts[checklistId]?.trim();
@@ -43,12 +42,12 @@ async function add(checklistId: string) {
 </script>
 <template>
   <section class="mt-5" :aria-label="t('boards.card.checklist')">
-    <header v-if="empty" class="flex items-center gap-1"><h3 class="font-semibold">{{ t("boards.card.checklist") }}</h3><IconButton :icon="Plus" :size="13" :disabled="busy" :label="t('boards.card.checklistNew')" @click="change({ type: 'create', name: t('boards.card.checklist') })" /></header>
+    <header class="mb-1 flex items-center gap-1"><h3 class="font-semibold">{{ t("boards.card.checklist") }}</h3><IconButton :icon="Plus" :size="13" :disabled="busy" :label="t('boards.card.checklistNew')" @click="create" /></header>
     <section v-for="list in lists" :key="list.id" class="mb-3" :aria-label="list.name">
-      <h3 class="mb-1 flex items-center gap-2 font-semibold"><span class="min-w-0 truncate">{{ list.name }}</span><span class="text-xs font-normal tabular-nums text-muted">{{ doneOf(list) }}/{{ list.items.length }}</span></h3>
+      <h4 class="mb-1 flex items-center gap-2 font-medium"><span class="min-w-0 truncate">{{ list.name }}</span><span class="text-xs font-normal tabular-nums text-muted">{{ doneOf(list) }}/{{ list.items.length }}</span></h4>
       <ul>
         <li v-for="item in list.items" :key="item.id" class="group flex items-start gap-1">
-          <label class="flex min-w-0 flex-1 items-start gap-2 py-1"><input type="checkbox" class="mt-0.5" :checked="item.done" :disabled="busy" @change="check(item.id, $event.target as HTMLInputElement)" /><span class="min-w-0 [overflow-wrap:anywhere]" :class="item.done && 'text-muted line-through'">{{ item.name }}</span></label>
+          <UiCheck class="flex-1 items-start! py-1" :model-value="item.done" :disabled="busy" @update:model-value="change({ type: 'check', itemId: item.id, done: $event === true })"><span class="[overflow-wrap:anywhere]" :class="item.done && 'text-muted line-through'">{{ item.name }}</span></UiCheck>
           <IconButton class="opacity-0 focus-visible:opacity-100 group-hover:opacity-100" :icon="X" :size="13" :disabled="busy" :label="t('boards.pickList.remove', { name: item.name })" @click="change({ type: 'remove', checklistId: list.id, itemId: item.id })" />
         </li>
       </ul>

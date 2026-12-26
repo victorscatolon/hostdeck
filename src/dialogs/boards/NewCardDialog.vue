@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, w
 import { useI18n } from "vue-i18n";
 import CardFields from "@/components/boards/CardFields.vue";
 import PickList from "@/components/boards/PickList.vue";
+import UiCheck from "@/components/ui/UiCheck.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
 import UiError from "@/components/ui/UiError.vue";
 import UiField from "@/components/ui/UiField.vue";
@@ -168,7 +169,7 @@ const save = () => {
       <UiError v-if="saving.error.value" :error="saving.error.value" :action="unsure ? t('boards.newCard.unsure') : undefined" inline />
     </form>
     <template #footer>
-      <label v-if="types?.length" class="mr-auto flex items-center gap-2 text-muted"><input v-model="another" type="checkbox" />{{ t("boards.newCard.another") }}</label>
+      <UiCheck v-if="types?.length" v-model="another" class="mr-auto" :label="t('boards.newCard.another')" />
       <button type="button" class="btn" @click="emit('close')">{{ t("common.cancel") }}</button>
       <button type="submit" form="board-card-form" class="btn btn-primary" :disabled="saving.busy.value || !types?.length || !fields"><UiSpinner v-if="saving.busy.value" />{{ t("boards.newCard.create") }}</button>
     </template>

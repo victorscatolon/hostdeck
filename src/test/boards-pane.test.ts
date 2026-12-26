@@ -200,20 +200,28 @@ describe("the parts of a card", () => {
     await until(() => expect(pane.get("aside").text()).toContain("Attachments"));
     return { pane, side: pane.get("aside") };
   };
-  it("checks an item, and puts the box back when it is refused", async () => {
+  it("checks an item, and leaves the box as it is when it is refused", async () => {
     const { side } = await panel("bl-home", "t-1");
-    const box = () => side.findAll<HTMLInputElement>("li input[type=checkbox]")[1];
+    const box = () => side.findAll("section[aria-label=Checklist] li [role=checkbox]")[1];
     expect(side.text()).toContain("1/2");
-    await box().setValue(true);
+    await box().trigger("click");
     await until(() => expect(side.text()).toContain("2/2"));
     expect(sent("board_checklist")).toEqual([{ accountId: "ba-trello", cardId: "t-1", change: { type: "check", itemId: "i2", done: true } }]);
     handlers.board_checklist = () => {
       throw { code: "permissionDenied", message: "", detail: null };
     };
-    await box().setValue(false);
+    await box().trigger("click");
     await until(() => expect(useUi().toasts.at(-1)?.error?.code).toBe("permissionDenied"));
-    await until(() => expect(box().element.checked).toBe(true));
+    await until(() => expect(box().attributes("aria-checked")).toBe("true"));
     expect(side.text()).toContain("2/2");
+  });
+  it("creates another checklist with the name that was typed", async () => {
+    const { side } = await panel("bl-home", "t-1");
+    await side.get('[aria-label="New checklist"]').trigger("click");
+    dialog("prompt")!.resolve("After the truck");
+    await until(() => expect(side.text()).toContain("After the truck"));
+    expect(side.text()).toContain("Before the truck");
+    expect(sent("board_checklist")[0]).toMatchObject({ change: { type: "create", name: "After the truck" } });
   });
   it("creates a subtask and opens one of this board", async () => {
     const { pane, side } = await panel("bl-shop", "SHOP-41");
@@ -338,7 +346,7 @@ describe("a new card", () => {
     const w = mount(NewCardDialog, { global, attachTo: document.body, props: { link, board: (await core.board_open({ boardId: "7" })) as DialogMap["boardCardNew"]["board"], columnId: "0", sprintId: "s10", onCreated } });
     open.push(() => w.unmount());
     await until(() => expect(document.querySelector<HTMLButtonElement>("[role=dialog] button[type=submit]")?.disabled).toBe(false));
-    [...document.querySelectorAll("[role=dialog] label")].find((l) => l.textContent.trim() === "Create another")!.querySelector("input")!.click();
+    [...document.querySelectorAll<HTMLElement>("[role=dialog] label")].find((l) => l.textContent.trim() === "Create another")!.click();
     const title = document.querySelector<HTMLInputElement>("[role=dialog] form input")!;
     for (const name of ["First", "Second"]) {
       title.value = name;
