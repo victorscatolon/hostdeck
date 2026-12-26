@@ -1727,6 +1727,73 @@ const flows = {
     const saved = (await until(p, "entity_save", before + 1)).slice(before).filter((s) => s.kind === "widget");
     assert.ok(saved.some((s) => s.value.title === "Orders today" && s.value.place.h === 3));
   },
+  async "agents: allow items, ask about production and start"(p) {
+    await rail(p, "AI agents");
+    await p.getByText("Nothing is allowed yet").waitFor();
+    const access = (name) => p.getByRole("radiogroup", { name: `Access to ${name}` });
+    await access("gitea").getByRole("radio", { name: "Write" }).click();
+    let saved = (await until(p, "mcp_config_set")).at(-1).value;
+    assert.equal(Object.values(saved.grants.hosts)[0], "write");
+    // Production asks first, and giving up changes nothing.
+    await access("web-01").getByRole("radio", { name: "Write" }).click();
+    await p.getByRole("dialog").getByText("web-01").waitFor();
+    await p.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    assert.equal((await args(p, "mcp_config_set")).length, 1);
+    await access("web-01").getByRole("radio", { name: "Read" }).click();
+    saved = (await until(p, "mcp_config_set", 2)).at(-1).value;
+    assert.deepEqual(Object.values(saved.grants.hosts).sort(), ["read", "write"]);
+    await p.getByRole("tab", { name: /^Keys/ }).click();
+    assert.equal(await p.getByRole("radio", { name: "Write" }).count(), 0);
+    await p.getByRole("button", { name: "Start", exact: true }).click();
+    await p.getByText("On, at 127.0.0.1:47613").waitFor();
+    await p.getByRole("button", { name: "Stop", exact: true }).click();
+    await p.getByText("Off", { exact: true }).waitFor();
+  },
+  async "agents: a change waits for the answer and stays in the log"(p) {
+    await p.goto(`${BASE}?agents`);
+    await rail(p, "AI agents");
+    await p.getByText("SELECT id, status, total").waitFor();
+    await p.evaluate(() => {
+      globalThis.__mock.mcp.ask({});
+      globalThis.__mock.mcp.ask({ tool: "delete_file", action: "delete", detail: "/var/www/old", destructive: true });
+    });
+    const dialog = p.getByRole("dialog");
+    await dialog.getByText("systemctl restart php8.3-fpm").waitFor();
+    await dialog.getByText("1 more waiting").waitFor();
+    // Neither Esc nor Enter allows anything by accident.
+    await p.keyboard.press("Escape");
+    assert.equal((await args(p, "mcp_answer")).length, 0);
+    await shot(p, "agents-request");
+    await dialog.getByRole("button", { name: "Allow", exact: true }).click();
+    await dialog.getByText("/var/www/old").waitFor();
+    assert.equal(await dialog.getByRole("button", { name: /Always allow/ }).count(), 0);
+    assert.equal(await p.evaluate(() => document.activeElement.textContent.trim()), "Don't allow");
+    await p.keyboard.press("Enter");
+    await dialog.waitFor({ state: "detached" });
+    assert.deepEqual((await args(p, "mcp_answer")).map((a) => a.answer), ["allow", "deny"]);
+    await p.getByLabel("Filter the activity").fill("var/www/old");
+    const row = p.locator("[data-test=agent-log] li");
+    await row.getByText("Not allowed").waitFor();
+    await row.getByRole("button").click();
+    await row.getByText("delete_file").waitFor();
+  },
+  async "agents: install in each program, with the token only when asked"(p) {
+    await rail(p, "AI agents");
+    await p.getByRole("tab", { name: "Install" }).click();
+    await p.getByText('claude mcp add --scope user --transport stdio hostdeck -- "C:\\Program Files\\Hostdeck\\hostdeck.exe" --mcp').waitFor();
+    for (const name of ["Claude", "ChatGPT / Codex", "ChatGPT in the browser", "Cursor", "Antigravity", "OpenCode", "VS Code (Copilot)", "Another program"]) {
+      await p.getByRole("button", { name, exact: true }).click();
+      await p.getByRole("heading", { name, exact: true }).waitFor();
+    }
+    assert.equal((await args(p, "mcp_token")).length, 0);
+    await p.getByRole("button", { name: "Show the token" }).click();
+    await p.getByText(/^Bearer /).waitFor();
+    await p.getByRole("tab", { name: "Options" }).click();
+    await p.getByLabel("Port", { exact: true }).fill("80");
+    await p.getByText("Use a port from 1024 to 65535.").waitFor();
+    await p.getByRole("button", { name: "Choose folder" }).click();
+    assert.equal((await until(p, "mcp_config_set")).at(-1).value.localFolder, "C:\\Users\\alex\\Sync");
+  },
   async "containers: filter, stop, start and what fails"(p) {
     await containers(p);
     await p.getByPlaceholder("Search containers").fill("redis");
