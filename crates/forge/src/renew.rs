@@ -2,7 +2,7 @@
 //! replaced, and revokes the new one too if someone tries to replace with the old one.
 use crate::service::{Forge, NewToken};
 use async_trait::async_trait;
-use hostdeck_core::{Result, Secret};
+use hostdeck_core::{Error, Result, Secret};
 use std::sync::Arc;
 
 /// Where the token of the account lives.
@@ -14,8 +14,12 @@ pub trait TokenHome: Send + Sync {
     async fn token(&self) -> Result<Secret>;
     /// The account, with the token saved now.
     async fn open(&self) -> Result<Arc<dyn Forge>>;
-    async fn keep(&self, new: NewToken) -> Result<()>;
+    /// May be called again with the same token when it fails.
+    async fn keep(&self, new: &NewToken) -> Result<()>;
 }
+
+/// In the `detail` of the error when the old token no longer exists and the new one was lost.
+const NOT_SAVED: &str = "tokenNotSaved";
 
 /// Tells whether the other devices can get the new token. Never drop this future: the old token is
 /// revoked before the new one arrives.
@@ -34,7 +38,13 @@ pub async fn renew(home: &dyn TokenHome, expires_on: &str) -> Result<bool> {
     // A refused token stops here, before it can revoke the one that took its place.
     account.username().await?;
     let new = account.renew_token(expires_on).await?;
-    home.keep(new).await?;
+    if home.keep(&new).await.is_err() {
+        // The old one is already revoked: there is nothing to go back to.
+        home.keep(&new).await.map_err(|e| {
+            let message = format!("the new token could not be saved ({:?})", e.code);
+            Error::internal(message).with_detail(NOT_SAVED)
+        })?;
+    }
     Ok(syncs && home.sync().await.is_ok())
 }
 
@@ -43,8 +53,8 @@ mod tests {
     use super::*;
     use crate::{AccountConfig, connect};
     use hostdeck_client::testing::Server;
+    use hostdeck_core::ErrorCode;
     use hostdeck_core::forge::ForgeAccount;
-    use hostdeck_core::{Error, ErrorCode};
     use std::sync::Mutex;
 
     /// One of the computers of the user.
@@ -56,6 +66,8 @@ mod tests {
         syncs: bool,
         /// Has something to send.
         changed: Mutex<bool>,
+        /// Times that saving still fails.
+        failures: Mutex<usize>,
     }
 
     impl Device {
@@ -66,6 +78,7 @@ mod tests {
                 cloud: cloud.cloned(),
                 syncs: true,
                 changed: Mutex::new(false),
+                failures: Mutex::new(0),
             }
         }
         fn has(&self) -> String {
@@ -104,7 +117,12 @@ mod tests {
                 channels: None,
             })
         }
-        async fn keep(&self, new: NewToken) -> Result<()> {
+        async fn keep(&self, new: &NewToken) -> Result<()> {
+            let mut failures = self.failures.lock().unwrap();
+            if *failures > 0 {
+                *failures -= 1;
+                return Err(Error::new(ErrorCode::Io, "disk full"));
+            }
             *self.token.lock().unwrap() = new.token.expose().to_owned();
             *self.changed.lock().unwrap() = true;
             Ok(())
@@ -167,5 +185,22 @@ mod tests {
         device.syncs = false;
         assert!(!renew(&device, "2027-12-01").await.unwrap());
         assert_eq!(device.has(), "new");
+    }
+
+    #[tokio::test]
+    async fn a_token_that_was_not_saved_is_tried_once_more() {
+        let server = gitlab(200).await;
+        let cloud = Arc::new(Mutex::new("old".to_owned()));
+        let mut device = Device::new(&server, Some(&cloud));
+        device.failures = Mutex::new(1);
+        assert!(renew(&device, "2027-12-01").await.unwrap());
+        assert_eq!((device.has(), replaced(&server)), ("new".into(), 1));
+
+        device.failures = Mutex::new(usize::MAX);
+        let error = renew(&device, "2027-12-01").await.unwrap_err();
+        assert_eq!(error.detail.as_deref(), Some(NOT_SAVED));
+        assert_eq!(error.message, "the new token could not be saved (Io)");
+        // The server was not asked to replace it a second time because of the failure.
+        assert_eq!(replaced(&server), 2);
     }
 }

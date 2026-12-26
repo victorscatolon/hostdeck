@@ -13,7 +13,7 @@ export default {
   renew: {
     open: "Renovar", of: "Token de {name}", title: "Renovar o token de {name}", until: "Válido até", hint: "Muitos servidores aceitam no máximo um ano.", go: "Renovar token", body: "O servidor cria um token novo e revoga o atual. O Hostdeck guarda o novo, sem precisar abrir o site.",
     alone: "Os outros computadores vão precisar do token novo", aloneBody: "A sincronização das senhas está desligada. Depois de renovar, a conta para de funcionar neles até você digitar um token novo lá.", done: "Token renovado.", notSynced: "Token renovado, mas só neste computador", notSyncedBody: "Os outros recebem quando a sincronização voltar a funcionar.",
-    unsure: "Pode ter sido renovado. Se a conta mostrar token recusado, crie outro no site.",
+    unsure: "Pode ter sido renovado. Se a conta mostrar token recusado, crie outro no site.", lostTitle: "Não foi possível salvar o token novo", lost: "O token foi trocado, mas não pôde ser salvo. Crie outro no site e digite-o na conta.",
   },
   health: {
     ok: "Conectada", waiting: "Conectando", offline: "Sem conexão", refused: "Token recusado", failed: "Falhou",

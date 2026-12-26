@@ -60,6 +60,17 @@ pub struct Connector {
 }
 
 impl Connector {
+    pub fn new(emit: Emit, store: Store) -> Self {
+        let delegate = Arc::new(Delegate::new(emit, store.clone()));
+        Self {
+            store,
+            ssh: SshManager::new(delegate.clone()),
+            delegate,
+            opening: Mutex::default(),
+            ftp: Mutex::default(),
+        }
+    }
+
     pub async fn open(&self, host_id: &str, cancel: &CancellationToken) -> Result<SshConnection> {
         if let Some(open) = self.ssh.connection(host_id) {
             // Already connected: works even with the vault locked, so as not to take down what is
@@ -233,15 +244,7 @@ impl AppState {
     pub async fn start(emit: Emit, dir: PathBuf, updates: bool) -> Result<Self> {
         std::fs::create_dir_all(&dir)?;
         let store = Store::open(&dir.join("hostdeck.db")).await?;
-        let delegate = Arc::new(Delegate::new(emit.clone(), store.clone()));
-        let ssh = SshManager::new(delegate.clone());
-        let connector = Arc::new(Connector {
-            store: store.clone(),
-            ssh,
-            delegate,
-            opening: Mutex::default(),
-            ftp: Mutex::default(),
-        });
+        let connector = Arc::new(Connector::new(emit.clone(), store.clone()));
         let files = Files::new(connector.clone());
         let transfers = TransferManager::new(files.clone(), TransferOptions::default());
         let (external, external_events) =
