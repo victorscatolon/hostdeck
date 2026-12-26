@@ -6,6 +6,7 @@ import { globalShortcutSet } from "./ipc/commands";
 import { displayCombo } from "./lib/combo";
 import { toAppError } from "./lib/errors";
 import { bindCoreEvents } from "./lib/events";
+import { openWaiting } from "./lib/notifications";
 import { mayLeaveApp } from "./lib/notes/actions";
 import { lockNoteDocs, unlockNoteDocs } from "./lib/notes/doc";
 import { forgetNotes } from "./lib/notes/lock";
@@ -17,6 +18,7 @@ import { useConnections } from "./stores/connections";
 import { useEntities } from "./stores/entities";
 import { useForwards } from "./stores/forwards";
 import { useKeymap } from "./stores/keymap";
+import { useMcp } from "./stores/mcp";
 import { useNotes } from "./stores/notes";
 import { usePrefs } from "./stores/prefs";
 import { useSync } from "./stores/sync";
@@ -49,6 +51,7 @@ async function start() {
     useConnections().load(),
     useForwards().load(),
     useSync().load(),
+    useMcp().load(),
     useTransfers().subscribe(),
   ]);
   const first = !started.value;
@@ -58,6 +61,7 @@ async function start() {
     await restoreSession().catch(ui.fail);
     followSession();
   }
+  openWaiting();
   void useContainers().start();
   void useTerminals().loadShells().catch(() => undefined);
   // After the preferences, which may turn the check off.

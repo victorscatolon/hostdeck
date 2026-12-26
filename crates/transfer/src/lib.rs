@@ -30,7 +30,7 @@ pub use text::MAX_TEXT_BYTES;
 fn api_is_send(
     files: &'static Files,
     manager: &'static TransferManager,
-    r: &'static hostdeck_core::files::FileRef,
+    r: &'static portopus_core::files::FileRef,
     cancel: &'static tokio_util::sync::CancellationToken,
 ) {
     fn send<T: Send + 'static>(_: T) {}
@@ -44,7 +44,7 @@ fn api_is_send(
     send(files.search(r, "", cancel, |_| {}));
     send(files.read_text(r));
     send(files.write_text(r, String::new(), None));
-    let direction = hostdeck_core::files::SyncDirection::Both;
+    let direction = portopus_core::files::SyncDirection::Both;
     send(folder_compare(files, r, r, direction, cancel));
     send(folder_apply(manager, files, r, r, &[], cancel));
     send(files.send_to_inbox("", &[], cancel));
@@ -56,7 +56,7 @@ fn api_is_send(
 #[allow(dead_code)]
 fn external_api_is_send(
     editor: &'static ExternalEditor,
-    r: &'static hostdeck_core::files::FileRef,
+    r: &'static portopus_core::files::FileRef,
     cancel: &'static tokio_util::sync::CancellationToken,
 ) {
     fn send<T: Send + 'static>(_: T) {}

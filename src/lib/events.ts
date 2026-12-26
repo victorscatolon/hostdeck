@@ -7,11 +7,13 @@ import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
 import { useForwards } from "@/stores/forwards";
 import { useKeymap } from "@/stores/keymap";
+import { useMcp } from "@/stores/mcp";
 import { useNotes } from "@/stores/notes";
 import { usePrefs } from "@/stores/prefs";
 import { useSync } from "@/stores/sync";
 import { useUi } from "@/stores/ui";
 import { useVault } from "@/stores/vault";
+import { noticeClicked } from "./notifications";
 import { baseName } from "./paths";
 
 const on = <K extends keyof AppEvents>(name: K, handler: (payload: AppEvents[K]) => void) =>
@@ -46,6 +48,13 @@ export async function bindCoreEvents(): Promise<UnlistenFn> {
     on("ssh:auth-prompt", (p) => connections.ask({ type: "auth", ...p })),
     on("forwards:changed", useForwards().set),
     on("containers:engines", useContainers().set),
+    on("notification:opened", noticeClicked),
+    on("mcp:changed", () => {
+      if (useVault().ready) useMcp().refresh().catch(ui.fail);
+    }),
+    on("mcp:activity", (e) => {
+      if (useVault().ready) useMcp().record(e);
+    }),
     on("sync:status", useSync().set),
     on("files:external-edit", ({ file, status, message }) => {
       const name = baseName(file.path);

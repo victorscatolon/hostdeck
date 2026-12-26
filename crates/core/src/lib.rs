@@ -1,12 +1,15 @@
 //! Models, errors and contracts shared by the core. No UI or platform dependency.
 pub mod api;
+pub mod boards;
 pub mod containers;
 pub mod db;
 pub mod desktop;
 pub mod error;
 pub mod files;
+pub mod forge;
 pub mod hlc;
 pub mod import;
+pub mod mcp;
 pub mod model;
 pub mod notes;
 pub mod observe;

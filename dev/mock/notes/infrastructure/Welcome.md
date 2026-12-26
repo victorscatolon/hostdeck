@@ -8,7 +8,7 @@ cssclasses: []
 Everything the on-call person needs, in one place. Start with [[On-call guide]] or the [[Infrastructure map.canvas|map]].
 
 > [!tip] Looking for a server?
-> Every server note has a `hostdeck://` link. For example [web-01](hostdeck://host/h-web1) opens the host.
+> Every server note has a `portopus://` link. For example [web-01](portopus://host/h-web1) opens the host.
 
 ## Areas
 

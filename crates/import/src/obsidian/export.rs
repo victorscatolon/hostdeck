@@ -2,12 +2,12 @@
 use super::{
     Issues, Progress, blocking, check, find_notebook, join, key, place, settings, split_extension,
 };
-use hostdeck_core::db::JobProgress;
-use hostdeck_core::notes::{
+use portopus_core::db::JobProgress;
+use portopus_core::notes::{
     Note, NoteBookmark, NoteFile, NoteFolder, Notebook, ObsidianIssueKind, ObsidianReport,
 };
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_store::Store;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_store::Store;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::fs::{File, FileTimes, OpenOptions};

@@ -1,4 +1,4 @@
-const host = require("hostdeck:host");
+const host = require("portopus:host");
 const { inspect } = require("inspect");
 
 /** Of one line; the native side limits the total. */

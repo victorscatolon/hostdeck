@@ -1,6 +1,6 @@
-use hostdeck_core::model::{VaultState, VaultStatus};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_vault::{KdfParams, PasswordSlot, SymmetricKey, Vault, VaultHeader, keychain};
+use portopus_core::model::{VaultState, VaultStatus};
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_vault::{KdfParams, PasswordSlot, SymmetricKey, Vault, VaultHeader, keychain};
 use sqlx::Row;
 use std::sync::{Arc, PoisonError};
 

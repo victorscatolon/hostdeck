@@ -15,7 +15,7 @@ const BASE = process.env.MOCK_URL ?? "http://127.0.0.1:1421/";
 const OUT = process.env.TOUR_OUT ?? fileURLToPath(new URL("../docs/screenshots/tour.gif", import.meta.url));
 /** ffmpeg reads still images at 25 per second, so times are multiples of this. */
 const TICK = 40;
-const dir = mkdtempSync(join(tmpdir(), "hostdeck-tour-"));
+const dir = mkdtempSync(join(tmpdir(), "portopus-tour-"));
 const frames = [];
 const problems = [];
 
@@ -60,7 +60,7 @@ try {
   const rail = (name) => p.getByRole("navigation").first().getByRole("button", { name });
   const card = (host, name) => p.locator("article", { hasText: host }).first().getByRole("button", { name }).first();
 
-  await p.goto(`${BASE}?theme=dark`);
+  await p.goto(`${BASE}?theme=dark&agents`);
   await p.waitForSelector("nav", { timeout: 40_000 });
   await p.evaluate(() => {
     const cursor = document.createElement("div");
@@ -130,6 +130,16 @@ try {
   await p.getByRole("article", { name: "Orders today" }).getByText("3,182").waitFor();
   await p.waitForTimeout(700);
   await frame(2000);
+
+  await click(rail("AI agents"));
+  await caption("AI agents");
+  await frame(1800);
+  await p.evaluate(() => globalThis.__mock.mcp.ask({}));
+  await p.getByRole("dialog").waitFor();
+  await p.waitForTimeout(400);
+  await frame(1400);
+  await click(p.getByRole("dialog").getByRole("button", { name: "Allow", exact: true }));
+  await frame(1200);
 
   await click(p.locator("aside").getByText("office-pc", { exact: true }), { button: "right" });
   await caption("Remote access");

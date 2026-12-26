@@ -2,9 +2,9 @@ use super::{FlowOptions, Source, TerminalReceiver, TerminalSession, create};
 use crate::session::lock;
 use crate::shell::typed_command;
 use bytes::{Bytes, BytesMut};
-use hostdeck_core::ssh::{TerminalEvent, TerminalSize};
-use hostdeck_core::{Error, Result};
 use portable_pty::{Child, ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use portopus_core::ssh::{TerminalEvent, TerminalSize};
+use portopus_core::{Error, Result};
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::PathBuf;
@@ -100,7 +100,7 @@ fn spawn(options: &LocalTerminalOptions) -> Result<Pty> {
     let failed = |what: &str| {
         let what = what.to_owned();
         move |e: Box<dyn std::error::Error + Send + Sync>| {
-            Error::new(hostdeck_core::ErrorCode::Io, format!("could not {what}"))
+            Error::new(portopus_core::ErrorCode::Io, format!("could not {what}"))
                 .with_detail(e.to_string())
         }
     };
@@ -221,7 +221,7 @@ pub async fn open_local_terminal(
     let (exit_tx, exit_rx) = oneshot::channel();
     let thread = |name: &str, body: Box<dyn FnOnce() + Send>| {
         std::thread::Builder::new()
-            .name(format!("hostdeck-pty-{name}"))
+            .name(format!("portopus-pty-{name}"))
             .spawn(body)
     };
     thread("read", Box::new(move || read_loop(reader, &shared)))?;

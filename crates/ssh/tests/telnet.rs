@@ -3,8 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::ssh::{BoxStream, SshChannels, TerminalEvent, TerminalSize};
-use hostdeck_ssh::*;
+use portopus_core::ssh::{BoxStream, SshChannels, TerminalEvent, TerminalSize};
+use portopus_ssh::*;
 use std::time::Duration;
 
 async fn session(stream: BoxStream) {

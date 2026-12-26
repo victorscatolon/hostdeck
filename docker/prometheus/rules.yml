@@ -1,5 +1,5 @@
 groups:
-  - name: hostdeck
+  - name: portopus
     rules:
       - alert: AlwaysFiring
         expr: vector(1)

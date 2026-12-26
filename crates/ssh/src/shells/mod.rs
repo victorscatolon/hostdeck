@@ -1,14 +1,14 @@
 //! Shells installed on this computer, and how to open them so that they tell where each command
 //! starts and ends. The scripts are loaded on opening: the user's files are never changed.
-use hostdeck_core::ssh::{LocalShell, ShellKind};
+use portopus_core::ssh::{LocalShell, ShellKind};
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-const BASH: &str = include_str!("hostdeck.bash");
-const ZSH: &str = include_str!("hostdeck.zsh");
-const POWERSHELL: &str = include_str!("hostdeck.ps1");
-const WSL: &str = include_str!("hostdeck-wsl.sh");
+const BASH: &str = include_str!("portopus.bash");
+const ZSH: &str = include_str!("portopus.zsh");
+const POWERSHELL: &str = include_str!("portopus.ps1");
+const WSL: &str = include_str!("portopus-wsl.sh");
 
 /// What starts a shell.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -151,8 +151,8 @@ pub fn write_scripts(dir: &Path) -> std::io::Result<()> {
     let zsh = dir.join("zsh");
     std::fs::create_dir_all(&zsh)?;
     for (path, text) in [
-        (dir.join("hostdeck.bash"), BASH),
-        (dir.join("hostdeck-wsl.sh"), WSL),
+        (dir.join("portopus.bash"), BASH),
+        (dir.join("portopus-wsl.sh"), WSL),
         (zsh.join(".zshenv"), ZSH),
     ] {
         // Rewriting it could catch another shell in the middle of reading.
@@ -190,7 +190,7 @@ pub fn shell_command(
     let args: Vec<String> = match (shell.kind, scripts) {
         (ShellKind::PowerShell, None) => vec!["-NoLogo".into()],
         (ShellKind::PowerShell, Some((_, mark))) => {
-            env(&mut command, "HOSTDECK_MARK", mark.into());
+            env(&mut command, "PORTOPUS_MARK", mark.into());
             let script = POWERSHELL
                 .lines()
                 .filter(|l| !l.starts_with('#'))
@@ -208,17 +208,17 @@ pub fn shell_command(
             vec!["--login".into(), "-i".into()]
         }
         (ShellKind::Bash, Some((dir, mark))) => {
-            env(&mut command, "HOSTDECK_MARK", mark.into());
+            env(&mut command, "PORTOPUS_MARK", mark.into());
             if cfg!(any(windows, target_os = "macos")) {
-                env(&mut command, "HOSTDECK_LOGIN", "1".into());
+                env(&mut command, "PORTOPUS_LOGIN", "1".into());
             }
-            let file = dir.join("hostdeck.bash").to_string_lossy().into_owned();
+            let file = dir.join("portopus.bash").to_string_lossy().into_owned();
             vec!["--init-file".into(), file, "-i".into()]
         }
         (ShellKind::Zsh, Some((dir, mark))) => {
-            env(&mut command, "HOSTDECK_MARK", mark.into());
+            env(&mut command, "PORTOPUS_MARK", mark.into());
             let own = std::env::var_os("ZDOTDIR").unwrap_or_default();
-            env(&mut command, "HOSTDECK_ZDOTDIR", own);
+            env(&mut command, "PORTOPUS_ZDOTDIR", own);
             env(&mut command, "ZDOTDIR", dir.join("zsh").into());
             login()
         }
@@ -237,10 +237,10 @@ pub fn shell_command(
             let mut shared: Vec<String> = std::env::var("WSLENV").into_iter().collect();
             shared.extend(extra.iter().map(|(k, _)| (*k).clone()));
             if let Some((dir, mark)) = scripts {
-                env(&mut command, "HOSTDECK_MARK", mark.into());
-                env(&mut command, "HOSTDECK_SHELL", dir.into());
-                shared.push("HOSTDECK_MARK:HOSTDECK_SHELL/p".into());
-                let start = ". \"$HOSTDECK_SHELL/hostdeck-wsl.sh\"";
+                env(&mut command, "PORTOPUS_MARK", mark.into());
+                env(&mut command, "PORTOPUS_SHELL", dir.into());
+                shared.push("PORTOPUS_MARK:PORTOPUS_SHELL/p".into());
+                let start = ". \"$PORTOPUS_SHELL/portopus-wsl.sh\"";
                 args.extend(["-e", "sh", "-c", start].map(String::from));
             }
             env(&mut command, "WSLENV", shared.join(":").into());

@@ -60,7 +60,7 @@ Details: [ADR 0010](decisions/0010-key-hierarchy.md).
   and the sync configuration.
 - `secret_copy` copies without passing through the WebView, asks the system to leave the value out of the clipboard history
   and clears it after 30 seconds by default, and on exit, if it is still there.
-- Error messages and logs are written without secrets. Logs go only to stderr, at `warn` level unless `HOSTDECK_LOG` says
+- Error messages and logs are written without secrets. Logs go only to stderr, at `warn` level unless `PORTOPUS_LOG` says
   otherwise; `russh` stays at `warn` because its debug output includes signature data.
 - Dump and restore never put a password in the arguments of a process ([ADR 0048](decisions/0048-dump-and-restore.md)).
 
@@ -143,8 +143,34 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
 - Google Cloud, Azure and AWS use the login of their CLI. Those credentials stay in memory and are not saved.
 - Logs, errors and labels may have been written by anyone: they are shown as text, never as HTML. They stay in memory only.
 - An imported dashboard has no source, and its queries are shown and only run after the user agrees.
-- The tools for AI agents exist in the code, but nothing calls them yet
-  ([ADR 0104](decisions/0104-tools-for-agents.md)).
+
+## Boards
+
+- The token stays in the vault and goes only to the address of its account. In Jira and Azure DevOps it may allow more than the boards
+  need: create it with the least scope and an end date.
+- Cards, comments and files are read when shown and are not saved on the disk. A file is only written where the user chooses, with a
+  name cleaned of folders, and pictures are shown only when asked for.
+- What is written in a card came from other people: it is shown without HTML, and a title only appears in a notification of the
+  system if the user wants it.
+- What the user does appears in the tool in their name, for the whole team. The label of a blocked card in Trello and Azure DevOps too.
+- The branch of a card is created with the git of this computer, without a shell, and never over changes that were not committed.
+
+## AI agents
+
+- The MCP server is off until the user starts it, and only listens on 127.0.0.1. Every request needs a token, and those with the
+  `Host` or `Origin` of a web page are refused.
+- Agents only reach what was chosen on the page, and nothing is chosen at first. A change waits for the user in the window, by
+  default always ([ADR 0151](decisions/0151-permissions-of-the-agents.md)).
+- **What an agent reads leaves this computer**, for the provider of its model: files, rows, notes, cards and the values of the keys that
+  were allowed. Shapes of secrets are masked in what comes from the observability sources and in the log, as best effort; files,
+  notes and query results are not masked.
+- A text the agent reads may try to give it orders. Read each request before allowing it, above all "Always allow".
+- Boards are allowed one by one, although the token of the account reaches others
+  ([ADR 0147](decisions/0147-boards-for-the-agents.md)). There is no tool to delete a card.
+- With writing on a host, a command can do whatever the account of that host can.
+- `mcp.json`, in the data folder, has a token that changes at each start and is removed when the server stops. A process
+  running as the user can read it and act as an agent, within the same permissions.
+- When the vault locks, what agents were doing stops and their sessions close.
 
 ## The app itself
 
@@ -152,7 +178,7 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
   are allowed because the terminal and the editor need them ([ADR 0054](decisions/0054-csp-and-frozen-prototype.md)).
 - The window's permissions are listed one by one in `src-tauri/capabilities/main.json`.
 - There is no telemetry and no crash reporting. The app connects to the servers the user opens, to the sync provider if there
-  is one, to the observability sources the user adds, to the addresses of the API requests the user sends, and to GitHub to look for a new version when it opens and once a day. A preference turns that off.
+  is one, to the observability sources and the git services the user adds, to the addresses of the API requests the user sends, and to GitHub to look for a new version when it opens and once a day. A preference turns that off.
 - Updates are verified with the public key embedded in the build ([release.md](release.md)).
 - Cryptography comes from established crates (`argon2`, `chacha20poly1305`, `rustls` with `ring`, `russh`). `unsafe` is denied
   in the workspace.

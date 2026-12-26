@@ -1,23 +1,27 @@
 use crate::api_preview::Previews;
+use crate::boards::Boards;
 use crate::clipboard::SecretClipboard;
 use crate::containers::Containers;
 use crate::delegate::Delegate;
+use crate::events::Emit;
+use crate::forge::Forges;
+use crate::mcp::Mcp;
 use crate::observe::Observe;
 use crate::pasted::PastedImages;
 use crate::resolve;
 use async_trait::async_trait;
-use hostdeck_api::{Api, ApiHosts, ApiOptions};
-use hostdeck_core::ssh::{ConnectionInfo, ConnectionState, LocalShell, SshChannels, SshDelegate};
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_db::{DbSession, QueryHandle};
-use hostdeck_desktop::DesktopSession;
-use hostdeck_http::HostDialer;
-use hostdeck_notes::Notes;
-use hostdeck_ssh::{LocalTunnel, SshConnection, SshManager, TerminalSession, detect_shells};
-use hostdeck_store::Store;
-use hostdeck_sync::oauth::OAuthClients;
-use hostdeck_sync::{Providers, SshConnector, SyncEngine, SyncOptions, SyncScheduler};
-use hostdeck_transfer::{
+use portopus_api::{Api, ApiHosts, ApiOptions};
+use portopus_core::ssh::{ConnectionInfo, ConnectionState, LocalShell, SshChannels, SshDelegate};
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_db::{DbSession, QueryHandle};
+use portopus_desktop::DesktopSession;
+use portopus_http::HostDialer;
+use portopus_notes::Notes;
+use portopus_ssh::{LocalTunnel, SshConnection, SshManager, TerminalSession, detect_shells};
+use portopus_store::Store;
+use portopus_sync::oauth::OAuthClients;
+use portopus_sync::{Providers, SshConnector, SyncEngine, SyncOptions, SyncScheduler};
+use portopus_transfer::{
     ExternalEditEvent, ExternalEditor, Files, FtpTarget, RemoteProvider, TransferManager,
     TransferOptions,
 };
@@ -26,7 +30,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::AppHandle;
 use tokio::sync::mpsc;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
@@ -57,13 +60,24 @@ pub struct Connector {
 }
 
 impl Connector {
+    pub fn new(emit: Emit, store: Store) -> Self {
+        let delegate = Arc::new(Delegate::new(emit, store.clone()));
+        Self {
+            store,
+            ssh: SshManager::new(delegate.clone()),
+            delegate,
+            opening: Mutex::default(),
+            ftp: Mutex::default(),
+        }
+    }
+
     pub async fn open(&self, host_id: &str, cancel: &CancellationToken) -> Result<SshConnection> {
         if let Some(open) = self.ssh.connection(host_id) {
             // Already connected: works even with the vault locked, so as not to take down what is
             // in use.
             if matches!(
                 open.info().state,
-                hostdeck_core::ssh::ConnectionState::Connected
+                portopus_core::ssh::ConnectionState::Connected
             ) {
                 return Ok(open);
             }
@@ -185,7 +199,11 @@ pub struct AppState {
     pub api: Api,
     pub previews: Previews,
     pub connector: Arc<Connector>,
-    pub observe: Observe,
+    pub observe: Arc<Observe>,
+    pub boards: Arc<Boards>,
+    pub forges: Forges,
+    /// Server for the AI agents.
+    pub mcp: Mcp,
     pub containers: Arc<Containers>,
     pub files: Files,
     pub transfers: TransferManager,
@@ -223,18 +241,10 @@ impl Drop for Op {
 }
 
 impl AppState {
-    pub async fn start(app: &AppHandle, dir: PathBuf, updates: bool) -> Result<Self> {
+    pub async fn start(emit: Emit, dir: PathBuf, updates: bool) -> Result<Self> {
         std::fs::create_dir_all(&dir)?;
         let store = Store::open(&dir.join("hostdeck.db")).await?;
-        let delegate = Arc::new(Delegate::new(app.clone(), store.clone()));
-        let ssh = SshManager::new(delegate.clone());
-        let connector = Arc::new(Connector {
-            store: store.clone(),
-            ssh,
-            delegate,
-            opening: Mutex::default(),
-            ftp: Mutex::default(),
-        });
+        let connector = Arc::new(Connector::new(emit.clone(), store.clone()));
         let files = Files::new(connector.clone());
         let transfers = TransferManager::new(files.clone(), TransferOptions::default());
         let (external, external_events) =
@@ -254,12 +264,29 @@ impl AppState {
             link_poll: LINK_POLL,
         };
         let api = Api::start(store.clone(), options)?;
+        let observe = Arc::new(Observe::new(connector.clone()));
+        let boards = Arc::new(Boards::new(store.clone()));
+        let mcp = Mcp::new(crate::mcp::Parts {
+            store: store.clone(),
+            notes: notes.clone(),
+            api: api.clone(),
+            connector: connector.clone(),
+            observe: observe.clone(),
+            boards: boards.clone(),
+            files: files.clone(),
+            transfers: transfers.clone(),
+            dir: dir.clone(),
+            emit,
+        });
         Ok(Self {
+            boards,
             store,
             notes,
             api,
             previews: Previews::default(),
-            observe: Observe::new(connector.clone()),
+            forges: Forges::new(connector.clone()),
+            observe,
+            mcp,
             containers: Containers::new(connector.clone(), dir.join("containers.json")),
             connector,
             files,
@@ -366,6 +393,7 @@ impl AppState {
     async fn shutdown(&self) {
         self.clipboard.clear_now();
         self.containers.stop();
+        self.mcp.stop().await;
         for op in lock(&self.ops).values() {
             op.cancel();
         }
@@ -386,7 +414,7 @@ impl AppState {
 /// `oauth.json` in the data folder replaces the client IDs embedded at build time.
 fn oauth_clients(dir: &Path) -> OAuthClients {
     // In GitHub Actions, a secret that does not exist arrives as an empty variable.
-    let embedded = option_env!("HOSTDECK_OAUTH_CLIENTS")
+    let embedded = option_env!("PORTOPUS_OAUTH_CLIENTS")
         .filter(|json| !json.trim().is_empty())
         .unwrap_or("{}")
         .to_owned();

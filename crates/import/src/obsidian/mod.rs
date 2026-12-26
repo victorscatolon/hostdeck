@@ -8,12 +8,12 @@ mod walk;
 pub use export::export;
 pub use import::{import, preview};
 
-use hostdeck_core::db::JobProgress;
-use hostdeck_core::notes::{
+use portopus_core::db::JobProgress;
+use portopus_core::notes::{
     Note, NoteFile, NoteFolder, Notebook, ObsidianIssue, ObsidianIssueKind, ObsidianVault,
 };
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_store::Store;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_store::Store;
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};

@@ -1,8 +1,8 @@
 //! Processes whose input and output are the connection, on this computer or on a host.
 use futures::FutureExt;
 use futures::future::BoxFuture;
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Error, ErrorCode, Result};
 use std::io;
 use std::pin::Pin;
 use std::process::Stdio;
@@ -118,7 +118,7 @@ impl Process {
 }
 
 /// Until the first byte of an HTTP answer arrives, whatever goes wrong is told by what the process
-/// writes and by how it ends: the reading then fails with a `hostdeck_core::Error` inside.
+/// writes and by how it ends: the reading then fails with a `portopus_core::Error` inside.
 pub(crate) struct ProcessStream {
     process: Process,
     spoke: bool,

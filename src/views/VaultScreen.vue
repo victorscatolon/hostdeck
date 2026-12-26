@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { KeyRound, LayoutGrid } from "@lucide/vue";
+import { KeyRound } from "@lucide/vue";
 import { save } from "@tauri-apps/plugin-dialog";
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -9,6 +9,7 @@ import UiField from "@/components/ui/UiField.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
 import type { AppError } from "@/ipc/bindings/AppError";
 import { fileWriteText } from "@/ipc/commands";
+import symbol from "../../docs/brand/portopus-symbol.svg";
 import { copyText } from "@/lib/clipboard";
 import { toAppError } from "@/lib/errors";
 import { useUi } from "@/stores/ui";
@@ -82,7 +83,7 @@ async function copyKit() {
   ui.ok(t("vault.kitCopied"));
 }
 async function saveKit() {
-  const path = await save({ defaultPath: "hostdeck-recovery-kit.txt" });
+  const path = await save({ defaultPath: "portopus-recovery-kit.txt" });
   if (!path || !vault.pendingKit) return;
   await fileWriteText({ side: { type: "local" }, path }, `${t("vault.kitFileHeader")}\n\n${vault.pendingKit}\n`, null);
   ui.ok(t("vault.kitSaved"));
@@ -93,8 +94,8 @@ async function saveKit() {
     <div />
     <div class="w-full max-w-[380px] py-8" :class="mode === 'kit' && 'max-w-[480px]'">
       <div class="mb-6 flex items-center gap-2 text-muted">
-        <LayoutGrid :size="18" class="text-accent" aria-hidden="true" />
-        <span class="font-semibold text-text">Hostdeck</span>
+        <img :src="symbol" class="h-6" alt="" />
+        <span class="font-semibold text-text">Portopus</span>
       </div>
 
       <div v-if="mode === 'loading'">

@@ -1,7 +1,7 @@
 //! TLS for the drivers that receive a connection of ours.
-use hostdeck_core::db::DbTarget;
-use hostdeck_core::model::TlsMode;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::db::DbTarget;
+use portopus_core::model::TlsMode;
+use portopus_core::{Error, ErrorCode, Result};
 use rustls::client::WebPkiServerVerifier;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, ring, verify_tls12_signature, verify_tls13_signature};

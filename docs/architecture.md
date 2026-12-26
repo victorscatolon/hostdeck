@@ -1,6 +1,6 @@
 # Architecture
 
-Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the system WebView. The central record is the
+Portopus is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the system WebView. The central record is the
 **host**: terminal, files, tunnels and databases all start from a saved host and reuse its connection when they can.
 
 ## Principles
@@ -32,7 +32,11 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/formats` | Reads and writes Postman, OpenAPI, Swagger, Insomnia, OpenCollection, HAR, `.http` files and cURL; code for other languages. No I/O, except for Postman v3 folders | core |
 | `crates/api` | API client: index, variables, sending, runner, history, linked folders | core, store, http, script, formats |
 | `crates/containers` | Docker and Podman: finding them, containers, logs, images, volumes and networks | core |
-| `crates/observe` | Observability: connectors for other tools, host metrics over SSH, shared queries, dashboard files, tools for agents | core |
+| `crates/client` | HTTP with the token of an account, only to its origin: observability, Git and boards | core |
+| `crates/observe` | Observability: connectors for other tools, host metrics over SSH, shared queries, dashboard files, tools for agents | core, client |
+| `crates/forge` | Git services (GitLab, GitHub, and Gitea or Forgejo): pull requests, conversations, pipelines and what asks for attention | core, client |
+| `crates/boards` | Boards of Jira, Azure DevOps and Trello: cards, moves through a workflow, news, what the agents do in them | core, client |
+| `crates/mcp` | Server for the AI agents: protocol, HTTP, the process they start, definitions of the tools, persistent shell | core, observe |
 | `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
 | `src` | Vue interface | the IPC contract |
 | `dev` | IPC simulator and browser tests, outside the production bundle | `src` |
@@ -132,6 +136,12 @@ queries and respects the limits of the source. Every connector answers in the sa
 tool the data came from. Automatic refresh never opens a connection. See ADRs
 [0100](decisions/0100-one-contract-for-every-source.md) and [0103](decisions/0103-shared-queries.md).
 
+**Boards.** `Boards`, in `src-tauri/src/boards.rs`, keeps the accounts ready while the vault is open. Every tool answers through the
+`BoardProvider` trait, so the interface does not know which one the cards came from, and hides what `capabilities` says the tool does
+not have. Cards are never saved here. A move in Jira may take several steps: the core walks them and stops when it needs the user. See
+ADRs [0140](decisions/0140-boards-of-other-tools.md), [0141](decisions/0141-the-way-through-a-workflow.md) and
+[0146](decisions/0146-news-of-the-boards.md).
+
 **Sync.** The scheduler runs on startup, on unlocking, a few seconds after a change, at an interval and on request. The engine
 receives, merges and sends through a `SyncProvider`. See [sync-protocol.md](sync-protocol.md).
 
@@ -145,7 +155,7 @@ sessions or transfers. See [security.md](security.md#limitations).
 1. Implement it in the crate it belongs to, with tests there. Types that cross the boundary go in `crates/core`, with
    `#[derive(TS)]` and `#[ts(export)]`.
 2. Add the wrapper in `src-tauri/src/commands/<area>.rs` and register it in `handler()`, in `commands/mod.rs`.
-3. Run `cargo test -p hostdeck-core` to regenerate the types, and add the function to `src/ipc/commands.ts`.
+3. Run `cargo test -p portopus-core` to regenerate the types, and add the function to `src/ipc/commands.ts`.
 4. Answer it in the simulator, `dev/mock/ipc.ts`. Unknown commands fail there with `unsupported`.
 5. Put any new text in both `src/i18n/en.ts` and `src/i18n/pt-BR.ts`.
 
@@ -168,10 +178,18 @@ with its own component goes in `src/lib/notes/markdown/blocks.ts`.
 **A format of API collections.** Read it into the `Document` of `crates/formats` and teach `detect.rs` to recognise it. Whatever has no
 equivalent becomes a note of the import report. Add the damaged input test that the other formats have.
 
+**A tool for the AI agents.** Describe it in `crates/mcp/src/tools.rs` and implement it in `src-tauri/src/mcp`: find the item with
+the functions of `access.rs`, which check the permission, and call `Call::approve` before any change. Test it in
+`src-tauri/src/mcp/tests.rs`, which runs the core without a window.
+
 **An observability source.** Implement `TelemetrySource` in `crates/observe/src/connectors/`, add a variant to `SourceKind`, its
 line in `connect` and `capabilities` (`crates/observe/src/source.rs`), and its fields in the source dialog. Requests go through
-`http.rs`, which keeps the token in the origin of the source. Test it with recorded answers (`testing.rs`) and, when there is an
+`crates/client`, which keeps the token in the origin of the source. Test it with recorded answers (`testing.rs`) and, when there is an
 image, against a real server in `docker/compose.yml`.
+
+**A tool with boards.** Implement `BoardProvider` in `crates/boards/src/connectors/`, add a variant to `BoardTool`, and its line in
+`connect` and `capabilities` (`crates/boards/src/provider.rs`). In the interface, add it to `src/lib/boards/accounts.ts`. `holds` has to be
+exact: it is what keeps the AI agents inside the boards the user allowed. Test it with recorded answers.
 
 **A sync provider.** Implement `SyncProvider` (create, read, list, delete) in `crates/sync/src/provider/`, add a variant to
 `SyncProviderConfig` and to `SavedSyncConfig` in `crates/store`, and a form in `src/components/SyncProviderForm.vue`. Never

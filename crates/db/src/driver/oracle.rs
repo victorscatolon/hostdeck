@@ -8,13 +8,13 @@ use crate::dialect::{float_text, hex, quote_text};
 use crate::error::{DbResult, Fail};
 use crate::lexer::Flavor;
 use async_trait::async_trait;
-use hostdeck_core::db::{CellKind, DbTarget, ResultColumn, Row};
-use hostdeck_core::model::{DbDriver, TlsMode};
-use hostdeck_core::{Error, ErrorCode, Secret};
 use oracledb::{
     Config, Connection, ErrorKind, JsonValue, Metadata, OracleIntervalDS, OracleIntervalYM,
     OracleTimestamp, Vector, VectorData,
 };
+use portopus_core::db::{CellKind, DbTarget, ResultColumn, Row};
+use portopus_core::model::{DbDriver, TlsMode};
+use portopus_core::{Error, ErrorCode, Secret};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
@@ -495,7 +495,7 @@ impl Driver for Oracle {
         let (ready, opened) = oneshot::channel();
         let (tasks, inbox) = mpsc::channel(1);
         std::thread::Builder::new()
-            .name("hostdeck-oracle".to_owned())
+            .name("portopus-oracle".to_owned())
             .spawn(move || {
                 let conn = open(&target).and_then(|conn| {
                     let session = conn.session_id().and_then(|sid| {

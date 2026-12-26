@@ -12,12 +12,12 @@ mod winscp;
 
 use credential::CredentialDraft;
 
-use hostdeck_core::import::{
+use portopus_core::import::{
     ImportEntry, ImportPassword, ImportPreview, ImportSource, ImportSummary,
 };
-use hostdeck_core::model::{DbConnection, HostProtocol};
-use hostdeck_core::{Error, Result, Secret};
-use hostdeck_store::Store;
+use portopus_core::model::{DbConnection, HostProtocol};
+use portopus_core::{Error, Result, Secret};
+use portopus_store::Store;
 use std::path::{Path, PathBuf};
 use zeroize::Zeroizing;
 

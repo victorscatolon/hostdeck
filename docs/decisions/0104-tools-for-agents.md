@@ -11,3 +11,6 @@ every answer says that its content is not to be trusted.
 **Consequences.** Nothing is reachable by an agent until the server and its permission screen exist. Masking is best effort: the
 permission screen has to say that logs go to the provider of the model. Tools of the future server that change something need a
 confirmation of their own, because the text these return may try to trigger them.
+
+**Later.** The server exists since [0150](0150-mcp-server-in-the-app.md), and the permissions are in
+[0151](0151-permissions-of-the-agents.md).

@@ -1,9 +1,9 @@
 //! Names and content of the objects in the storage.
 use base64::{Engine, engine::general_purpose::STANDARD};
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_store::Change;
-use hostdeck_vault::{PasswordSlot, SealedKey, SymmetricKey};
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_store::Change;
+use portopus_vault::{PasswordSlot, SealedKey, SymmetricKey};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::io::{Read, Write};
 use zeroize::Zeroizing;
@@ -282,7 +282,7 @@ impl Meta {
     pub(crate) fn unlock(
         &self,
         name: &str,
-        password: &hostdeck_core::Secret,
+        password: &portopus_core::Secret,
     ) -> Result<SymmetricKey> {
         self.slot
             .open(password)?
@@ -393,9 +393,9 @@ mod tests {
 
     #[test]
     fn metadata_detects_tampering_and_newer_versions() {
-        let password = hostdeck_core::Secret::new("pw");
+        let password = portopus_core::Secret::new("pw");
         let envelope =
-            PasswordSlot::create(&password, hostdeck_vault::KdfParams::INSECURE_FAST).unwrap();
+            PasswordSlot::create(&password, portopus_vault::KdfParams::INSECURE_FAST).unwrap();
         let key = SymmetricKey::random().unwrap();
         let meta = Meta::new("m", "e", false, &key, envelope).unwrap();
         let mut back = Meta::from_bytes(&meta.to_bytes().unwrap()).unwrap();

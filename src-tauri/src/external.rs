@@ -1,4 +1,4 @@
-use hostdeck_core::{Error, Result};
+use portopus_core::{Error, Result};
 use std::path::Path;
 use std::process::{Command, Stdio};
 

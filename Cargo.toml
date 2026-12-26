@@ -8,10 +8,10 @@ exclude = ["vendor"]
 tiberius = { path = "vendor/tiberius" }
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/victorscatolon/hostdeck"
+repository = "https://github.com/victorscatolon/portopus"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -22,22 +22,26 @@ expect_used = "deny"
 panic = "deny"
 
 [workspace.dependencies]
-hostdeck-core = { path = "crates/core" }
-hostdeck-vault = { path = "crates/vault" }
-hostdeck-store = { path = "crates/store" }
-hostdeck-ssh = { path = "crates/ssh" }
-hostdeck-transfer = { path = "crates/transfer" }
-hostdeck-db = { path = "crates/db" }
-hostdeck-desktop = { path = "crates/desktop" }
-hostdeck-sync = { path = "crates/sync" }
-hostdeck-import = { path = "crates/import" }
-hostdeck-observe = { path = "crates/observe" }
-hostdeck-containers = { path = "crates/containers" }
-hostdeck-notes = { path = "crates/notes" }
-hostdeck-http = { path = "crates/http" }
-hostdeck-script = { path = "crates/script" }
-hostdeck-formats = { path = "crates/formats" }
-hostdeck-api = { path = "crates/api" }
+portopus-core = { path = "crates/core" }
+portopus-vault = { path = "crates/vault" }
+portopus-store = { path = "crates/store" }
+portopus-ssh = { path = "crates/ssh" }
+portopus-transfer = { path = "crates/transfer" }
+portopus-db = { path = "crates/db" }
+portopus-desktop = { path = "crates/desktop" }
+portopus-sync = { path = "crates/sync" }
+portopus-import = { path = "crates/import" }
+portopus-observe = { path = "crates/observe" }
+portopus-client = { path = "crates/client" }
+portopus-forge = { path = "crates/forge" }
+portopus-containers = { path = "crates/containers" }
+portopus-notes = { path = "crates/notes" }
+portopus-http = { path = "crates/http" }
+portopus-script = { path = "crates/script" }
+portopus-formats = { path = "crates/formats" }
+portopus-api = { path = "crates/api" }
+portopus-boards = { path = "crates/boards" }
+portopus-mcp = { path = "crates/mcp" }
 async-trait = "0.1"
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }

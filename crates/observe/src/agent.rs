@@ -1,19 +1,17 @@
-//! Tools an AI agent can call, ready for an MCP server: definitions, permissions, limits, masking
-//! and the record of what was asked. They only read. The server and its screens are not here.
+//! Tools an AI agent can call to investigate: definitions, permissions, limits and masking. They only
+//! read. The server that offers them is in `crates/mcp`, and the log of the calls in `src-tauri`.
 use async_trait::async_trait;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::observe::*;
+use portopus_core::{Error, ErrorCode, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{BTreeSet, VecDeque};
-use std::sync::{Mutex, PoisonError};
+use std::collections::BTreeSet;
 
 const MAX_ROWS: u32 = 200;
 const MAX_POINTS: u32 = 120;
 const MAX_PERIOD_MS: u64 = 7 * 24 * 3600 * 1000;
 const DEFAULT_MINUTES: u64 = 60;
 const MAX_TEXT: usize = 2000;
-const MAX_RECORDS: usize = 500;
 
 /// Goes with every answer: what comes from the sources may have been written by anyone.
 const NOTICE: &str =
@@ -47,23 +45,16 @@ pub trait AgentBackend: Send + Sync {
     async fn error(&self, source: &SourceRef, id: &str, range: TimeRange) -> Result<ErrorDetail>;
     async fn trace(&self, source: &SourceRef, id: &str, range: TimeRange) -> Result<Trace>;
     async fn search(&self, text: &str) -> Result<SearchResult>;
+    async fn catalog(
+        &self,
+        source: &SourceRef,
+        request: CatalogRequest,
+    ) -> Result<Vec<CatalogItem>>;
     fn now_ms(&self) -> u64;
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AgentRecord {
-    pub at_ms: u64,
-    pub tool: String,
-    pub source: Option<SourceRef>,
-    /// What was asked, never what was answered.
-    pub request: String,
-    pub error: Option<ErrorCode>,
 }
 
 pub struct AgentTools<B> {
     backend: B,
-    records: Mutex<VecDeque<AgentRecord>>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -77,6 +68,8 @@ struct Arguments {
     trace_id: String,
     id: String,
     expression: String,
+    preset: String,
+    kind: Option<CatalogKind>,
     data_source: String,
     signal: Signal,
     minutes: Option<u64>,
@@ -85,7 +78,7 @@ struct Arguments {
 
 /// Name, description and JSON Schema of each tool, in the format of MCP's `tools/list`.
 pub fn definitions() -> Value {
-    let source = json!({ "type": "object", "description": "The `source` value from list_sources" });
+    let source = json!({ "type": "string", "description": "Name or id of a source, SSH host or SQL database, from list_access" });
     let text = |d: &str| json!({ "type": "string", "description": d });
     let number = |d: &str| json!({ "type": "integer", "minimum": 1, "description": d });
     let minutes = number("How far back to look (default 60, up to 7 days)");
@@ -111,12 +104,6 @@ pub fn definitions() -> Value {
         })
     };
     json!([
-        tool(
-            "list_sources",
-            "Sources this agent may query and what each one supports.",
-            json!({}),
-            &[]
-        ),
         tool(
             "search_resources",
             "Finds applications, dashboards and containers by name.",
@@ -150,62 +137,46 @@ pub fn definitions() -> Value {
             &["source", "traceId"]
         ),
         tool(
-            "query",
-            "Runs a read-only query in the language of the source.",
+            "source_catalog",
+            "What a source has to ask for: ready-made queries, metrics, services, environments and, in Grafana, data sources.",
             json!({
-                "source": source, "expression": text("PromQL, LogQL, NRQL, KQL or SQL"),
+                "source": source,
+                "kind": { "type": "string", "enum": ["presets", "metrics", "services", "environments", "dataSources"] },
+                "text": text("Part of the name"), "dataSource": text("Grafana only: uid of the data source"),
+            }),
+            &["source", "kind"]
+        ),
+        tool(
+            "query_source",
+            "Runs a read-only query in the language of the source, or one of its ready-made ones.",
+            json!({
+                "source": source, "expression": text("PromQL, LogQL, NRQL, KQL or SQL: see `languages` in list_access"),
+                "preset": text("Id from source_catalog, instead of an expression"),
                 "signal": { "type": "string", "enum": ["metrics", "logs", "errors", "traces", "alerts"] },
                 "dataSource": text("Grafana only: uid of the data source"),
                 "minutes": minutes, "limit": limit,
             }),
-            &["source", "expression"]
+            &["source"]
         ),
     ])
 }
 
 impl<B: AgentBackend> AgentTools<B> {
     pub fn new(backend: B) -> Self {
-        Self {
-            backend,
-            records: Mutex::default(),
-        }
-    }
-
-    /// Newest first.
-    pub fn records(&self) -> Vec<AgentRecord> {
-        let records = self.records.lock().unwrap_or_else(PoisonError::into_inner);
-        records.iter().rev().cloned().collect()
+        Self { backend }
     }
 
     pub async fn call(&self, tool: &str, arguments: Value) -> Result<Value> {
-        let mut request = arguments.clone();
-        mask_all(&mut request);
-        let request = request.to_string();
-        let parsed: Result<Arguments> = serde_json::from_value(arguments)
-            .map_err(|e| Error::invalid(format!("invalid arguments: {e}")));
-        let source = parsed.as_ref().ok().and_then(|a| a.source.clone());
-        let result = match parsed {
-            Ok(arguments) => self.run(tool, arguments).await,
-            Err(e) => Err(e),
-        };
-        let mut records = self.records.lock().unwrap_or_else(PoisonError::into_inner);
-        if records.len() == MAX_RECORDS {
-            records.pop_front();
-        }
-        records.push_back(AgentRecord {
-            at_ms: self.backend.now_ms(),
-            tool: tool.chars().take(60).collect(),
-            source,
-            request: request.chars().take(MAX_TEXT).collect(),
-            error: result.as_ref().err().map(|e| e.code),
-        });
-        drop(records);
+        let arguments: Arguments = serde_json::from_value(arguments)
+            .map_err(|e| Error::invalid(format!("invalid arguments: {e}")))?;
+        let result = self.run(tool, arguments).await;
         let mut data = result.map_err(|e| Error::new(e.code, mask(&e.message)))?;
         mask_all(&mut data);
         Ok(json!({ "notice": NOTICE, "data": data }))
     }
 
-    async fn allowed(&self) -> Result<Vec<AgentSource>> {
+    /// Sources the agent may query.
+    pub async fn allowed(&self) -> Result<Vec<AgentSource>> {
         let permissions = self.backend.permissions().await?;
         if !permissions.enabled {
             return Err(denied());
@@ -220,20 +191,16 @@ impl<B: AgentBackend> AgentTools<B> {
 
     async fn run(&self, tool: &str, a: Arguments) -> Result<Value> {
         let allowed = self.allowed().await?;
-        match tool {
-            "list_sources" => return Ok(serde_json::to_value(allowed)?),
-            "search_resources" => {
-                let mut result = self.backend.search(&a.text).await?;
-                result
-                    .found
-                    .retain(|f| allowed.iter().any(|s| s.source == f.source));
-                // The failures name sources the agent may not know about.
-                result
-                    .failures
-                    .retain(|f| allowed.iter().any(|s| s.name == f.source_name));
-                return Ok(serde_json::to_value(result)?);
-            }
-            _ => {}
+        if tool == "search_resources" {
+            let mut result = self.backend.search(&a.text).await?;
+            result
+                .found
+                .retain(|f| allowed.iter().any(|s| s.source == f.source));
+            // The failures name sources the agent may not know about.
+            result
+                .failures
+                .retain(|f| allowed.iter().any(|s| s.name == f.source_name));
+            return Ok(serde_json::to_value(result)?);
         }
         let source = a
             .source
@@ -262,20 +229,35 @@ impl<B: AgentBackend> AgentTools<B> {
                     self.backend.trace(&source, &a.trace_id, range).await?,
                 )?);
             }
+            "source_catalog" => {
+                let request = CatalogRequest {
+                    kind: a
+                        .kind
+                        .ok_or_else(|| Error::invalid("the kind is missing"))?,
+                    text: a.text,
+                    data_source: a.data_source,
+                };
+                let mut items = self.backend.catalog(&source, request).await?;
+                items.truncate(MAX_ROWS as usize);
+                return Ok(serde_json::to_value(items)?);
+            }
             "search_logs" => Signal::Logs,
             "list_errors" => Signal::Errors,
-            "query" if !a.expression.trim().is_empty() => a.signal,
-            "query" => return Err(Error::invalid("the expression is missing")),
+            "query_source" if a.expression.trim().is_empty() && a.preset.is_empty() => {
+                return Err(Error::invalid("give an expression or a preset"));
+            }
+            "query_source" => a.signal,
             _ => return Err(Error::invalid("unknown tool")),
+        };
+        let (expression, preset) = if tool == "query_source" {
+            (a.expression, a.preset)
+        } else {
+            Default::default()
         };
         let query = ObserveQuery {
             signal,
-            expression: if tool == "query" {
-                a.expression
-            } else {
-                String::new()
-            },
-            preset: String::new(),
+            expression,
+            preset,
             data_source: a.data_source,
             filters: QueryFilters {
                 service: a.service,
@@ -306,7 +288,8 @@ fn denied() -> Error {
     )
 }
 
-fn mask_all(value: &mut Value) {
+/// Hides secrets in every text and cuts the long ones.
+pub fn mask_all(value: &mut Value) {
     match value {
         Value::String(text) => {
             let masked = mask(text);
@@ -444,6 +427,7 @@ fn url_password(word: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
 
     struct Fake {
         permissions: AgentPermissions,
@@ -501,6 +485,15 @@ mod tests {
                 }],
             })
         }
+        async fn catalog(&self, _: &SourceRef, r: CatalogRequest) -> Result<Vec<CatalogItem>> {
+            let item = CatalogItem {
+                id: r.text,
+                name: String::new(),
+                detail: String::new(),
+                signal: None,
+            };
+            Ok(vec![item; 300])
+        }
         fn now_ms(&self) -> u64 {
             1_800_000_000_000
         }
@@ -540,8 +533,7 @@ mod tests {
         assert_eq!(code(&tools_without, "prod").await, denied);
         assert_eq!(code(&tools_without, "other").await, denied);
         assert_eq!(code(&tools(true, true), "prod").await, None);
-        let listed = tools_without.call("list_sources", json!({})).await.unwrap();
-        assert_eq!(listed["data"].as_array().unwrap().len(), 1);
+        assert_eq!(tools_without.allowed().await.unwrap().len(), 1);
         let found = tools_without
             .call("search_resources", json!({ "text": "x" }))
             .await
@@ -551,7 +543,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn limits_masks_and_records() {
+    async fn limits_and_masks() {
         let tools = tools(true, false);
         let answer = tools
             .call(
@@ -567,18 +559,11 @@ mod tests {
         let asked = tools.backend.asked.lock().unwrap()[0].clone();
         assert_eq!(asked.limit, MAX_ROWS);
         assert_eq!(asked.range.to_ms - asked.range.from_ms, MAX_PERIOD_MS);
-        let records = tools.records();
-        assert_eq!(records.len(), 1);
-        assert!(
-            !records[0].request.contains("abcdef"),
-            "{}",
-            records[0].request
-        );
-        assert_eq!(
-            code(&tools, "other").await,
-            Some(ErrorCode::PermissionDenied)
-        );
-        assert_eq!(tools.records()[0].error, Some(ErrorCode::PermissionDenied));
+        let catalog = json!({ "source": source("dev"), "kind": "metrics", "text": "cpu" });
+        let catalog = tools.call("source_catalog", catalog).await.unwrap();
+        assert_eq!(catalog["data"].as_array().unwrap().len(), 200);
+        let empty = tools.call("query_source", json!({ "source": source("dev") }));
+        assert_eq!(empty.await.unwrap_err().code, ErrorCode::InvalidInput);
     }
 
     #[test]
@@ -590,7 +575,7 @@ mod tests {
             .map(|t| t["name"].as_str().unwrap().to_owned())
             .collect();
         assert_eq!(names.len(), 7);
-        assert!(definitions()[2]["inputSchema"]["properties"]["onlyErrors"].is_object());
+        assert!(definitions()[1]["inputSchema"]["properties"]["onlyErrors"].is_object());
     }
 
     #[test]

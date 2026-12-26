@@ -6,10 +6,10 @@
 
 ## Goal
 
-Create, organise, send and test HTTP requests inside Hostdeck, opening the files people already have: Postman collections and
+Create, organise, send and test HTTP requests inside Portopus, opening the files people already have: Postman collections and
 environments, OpenAPI and Swagger, and the other common formats. Postman scripts run, and what goes in can come out again.
 
-What Hostdeck adds to a Postman-like client is what it already has:
+What Portopus adds to a Postman-like client is what it already has:
 
 - a request can leave **from a saved host**, so an API that only listens on the server's `localhost` needs no public port and
   no tunnel to set up;
@@ -111,7 +111,7 @@ Postman opens the same files.
   to a partial file that is then renamed, as in [ADR 0031](decisions/0031-safe-writes.md).
 - A file with a conflict marker or invalid YAML shows the error on that request only. A missing folder keeps the link, with an
   option to locate it.
-- Hostdeck does not run git commands. An existing collection can be moved to a folder, and back to the vault.
+- Portopus does not run git commands. An existing collection can be moved to a folder, and back to the vault.
 
 ## Features
 
@@ -351,7 +351,7 @@ On demand:
 - **Engine:** a service in `docker/compose.yml` that echoes requests, with redirects, slow and broken answers, compression, digest, OAuth,
   a private CA and client certificates; also reached only from inside SSH.
 - **Linked folders:** changes from outside during an edit, a merge conflict, a deleted folder, links leading out; no secret in any file.
-- **Scripts:** the same collections in Newman and in Hostdeck, comparing each test. Newman is a development tool and is not shipped.
+- **Scripts:** the same collections in Newman and in Portopus, comparing each test. Newman is a development tool and is not shipped.
 - **Interface:** store and variable tests, smoke flows and the end-to-end run on Windows.
 - **Targets**, to be recorded in [performance.md](performance.md): a collection with 5 thousand requests opens without blocking the
   interface; a 50 MB response does not freeze it; the installer has 27.7 MB, above the target of 20 MB, which was accepted.

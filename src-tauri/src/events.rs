@@ -1,10 +1,12 @@
 //! Passes low-volume changes on to the UI and takes care of the background tasks.
 use crate::state::{AppState, lock, now_ms};
-use hostdeck_core::model::{EntityKind, Forward, Host, VaultState};
-use hostdeck_core::ssh::{ConnectionInfo, ConnectionState};
-use hostdeck_store::StoreEvent;
-use serde_json::json;
+use portopus_core::model::{EntityKind, Forward, Host, VaultState};
+use portopus_core::ssh::{ConnectionInfo, ConnectionState};
+use portopus_core::{Error, Result};
+use portopus_store::StoreEvent;
+use serde_json::{Value, json};
 use std::collections::{BTreeSet, HashSet};
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
@@ -18,7 +20,19 @@ const IDLE_CHECK: Duration = Duration::from_secs(20);
 const FORWARD_STATS: Duration = Duration::from_secs(2);
 const DETECT_DELAY: Duration = Duration::from_millis(1500);
 
-fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
+/// Sends an event to the UI. The core gets this instead of the app, so that it can be tested without
+/// a window.
+pub type Emit = Arc<dyn Fn(&str, Value) -> Result<()> + Send + Sync>;
+
+pub fn emitter(app: &AppHandle) -> Emit {
+    let app = app.clone();
+    Arc::new(move |event, payload| {
+        app.emit(event, payload)
+            .map_err(|e| Error::internal(format!("could not reach the interface: {e}")))
+    })
+}
+
+pub(crate) fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
     if let Err(e) = app.emit(event, payload) {
         tracing::warn!("event {event} was not delivered: {e}");
     }
@@ -64,6 +78,8 @@ async fn store_events(app: AppHandle) {
         match event {
             Ok(StoreEvent::Changed { kind, .. }) => {
                 state.observe.changed(kind).await;
+                state.boards.changed(kind);
+                state.forges.changed(kind);
                 if is_generic(kind) {
                     kinds.insert(kind.as_str());
                 }
@@ -75,9 +91,15 @@ async fn store_events(app: AppHandle) {
                     // What was found while it was locked was not announced.
                     state.containers.prune_hosts().await;
                     emit(&app, CONTAINER_ENGINES, state.containers.list());
+                    if let Err(e) = state.mcp.unlocked().await {
+                        tracing::warn!("the MCP server did not start: {e}");
+                    }
                 } else {
+                    state.mcp.locked().await;
                     crate::api_preview::close_all(&app);
                     state.observe.forget_all();
+                    state.boards.forget_all();
+                    state.forges.forget_all();
                     state.observe.close_databases().await;
                 }
                 match state.store.vault_status().await {
@@ -90,6 +112,8 @@ async fn store_events(app: AppHandle) {
             // Missed notices: reload everything.
             Err(RecvError::Lagged(_)) => {
                 state.observe.forget_all();
+                state.boards.forget_all();
+                state.forges.forget_all();
                 let all = EntityKind::ALL.into_iter().filter(|k| is_generic(*k));
                 kinds.extend(all.map(|k| k.as_str()));
             }
@@ -120,7 +144,7 @@ async fn notes(app: AppHandle) {
             Err(RecvError::Lagged(_)) => emit(
                 &app,
                 "notes:changed",
-                hostdeck_core::notes::NotesChanged::default(),
+                portopus_core::notes::NotesChanged::default(),
             ),
             Err(RecvError::Closed) => return,
         }
@@ -136,7 +160,7 @@ async fn api(app: AppHandle) {
             Err(RecvError::Lagged(_)) => emit(
                 &app,
                 "api:changed",
-                hostdeck_core::api::ApiChanged::default(),
+                portopus_core::api::ApiChanged::default(),
             ),
             Err(RecvError::Closed) => return,
         }
@@ -200,7 +224,7 @@ async fn detect_os(app: &AppHandle, host_id: &str) {
     if known(&host) {
         return;
     }
-    match hostdeck_ssh::detect_os(&connection, &CancellationToken::new()).await {
+    match portopus_ssh::detect_os(&connection, &CancellationToken::new()).await {
         Ok(Some(os)) => {
             // Read again: the host may have been edited in the meantime.
             let Ok(mut host) = state.store.get::<Host>(host_id).await else {
@@ -302,11 +326,15 @@ async fn idle_lock(app: AppHandle) {
     loop {
         tokio::time::sleep(IDLE_CHECK).await;
         state.observe.close_idle_databases().await;
+        state.mcp.close_idle().await;
         let Ok(p) = state.store.preferences().await else {
             continue;
         };
         let idle = now_ms().saturating_sub(state.last_touch.load(Ordering::Relaxed));
-        if p.lock_after_minutes > 0 && idle >= u64::from(p.lock_after_minutes) * 60_000 {
+        if p.lock_after_minutes > 0
+            && idle >= u64::from(p.lock_after_minutes) * 60_000
+            && !state.mcp.keeps_unlocked().await
+        {
             state.store.lock();
         }
     }

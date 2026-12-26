@@ -1,6 +1,6 @@
-use hostdeck_core::Result;
-use hostdeck_core::model::EntityKind;
-use hostdeck_vault::Vault;
+use portopus_core::Result;
+use portopus_core::model::EntityKind;
+use portopus_vault::Vault;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sqlx::{Row, Sqlite, Transaction};

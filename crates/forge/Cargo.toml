@@ -1,0 +1,24 @@
+[package]
+name = "portopus-forge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+portopus-core.workspace = true
+portopus-client.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+tokio.workspace = true
+http = "1"
+serde_json.workspace = true
+time = { version = "0.3", default-features = false, features = ["std", "parsing"] }
+url = "2"
+
+[dev-dependencies]
+portopus-client = { workspace = true, features = ["testing"] }
+base64 = "0.23"

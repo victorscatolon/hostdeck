@@ -570,7 +570,7 @@ export function notesMock({ emit, fail, job, cancelled, locked }: Host) {
     notes_search: async (a) => (await wait(30), search(a.notebookId, a.query).slice(0, a.limit)),
     notes_graph: (a) => graph(a.notebookId, a.options),
     notes_for_entity: (a) => {
-      const link = new RegExp(`hostdeck://${escapeRegex(a.kind)}/${escapeRegex(a.id)}(?![\\w-])`);
+      const link = new RegExp(`portopus://${escapeRegex(a.kind)}/${escapeRegex(a.id)}(?![\\w-])`);
       return live(null).filter((n) => link.test(n.body)).map(metaOf);
     },
     notes_base_query: (a) => {

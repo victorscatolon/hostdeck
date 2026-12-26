@@ -3,8 +3,6 @@ use super::channels::{Clipboard, Sound};
 use super::{MAX_CHANNEL_MESSAGE, Reader, Tls, error, layout, tls};
 use crate::rdp_file::split_account;
 use crate::{DesktopTarget, Secret};
-use hostdeck_core::ssh::{BoxStream, SshDelegate};
-use hostdeck_core::{Error, ErrorCode, Result};
 use ironrdp::cliprdr::CliprdrClient;
 use ironrdp::connector::connection_activation::ConnectionActivationFactory;
 use ironrdp::connector::credssp::{CredsspAuth, CredsspSequence};
@@ -24,6 +22,8 @@ use ironrdp::rdpsnd::client::Rdpsnd;
 use ironrdp_egfx::client::{GraphicsPipelineClient, GraphicsPipelineHandler};
 use ironrdp_tokio::MovableTokioFramed;
 use ironrdp_tokio::bytes::{Bytes, BytesMut};
+use portopus_core::ssh::{BoxStream, SshDelegate};
+use portopus_core::{Error, ErrorCode, Result};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::pin::Pin;
 use std::time::Duration;
@@ -89,7 +89,7 @@ fn config(target: &DesktopTarget) -> Config {
         bitmap: None,
         client_build: 0,
         // Not the name of this computer, which is nobody's business.
-        client_name: "HOSTDECK".to_owned(),
+        client_name: "PORTOPUS".to_owned(),
         client_dir: String::new(),
         platform: if cfg!(windows) {
             MajorPlatformType::WINDOWS
@@ -330,7 +330,7 @@ pub fn read_by_hint<'a, S: AsyncRead + Send + Unpin + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hostdeck_core::model::DesktopProtocol;
+    use portopus_core::model::DesktopProtocol;
 
     fn target() -> DesktopTarget {
         DesktopTarget {

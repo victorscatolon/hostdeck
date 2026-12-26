@@ -9,10 +9,10 @@ use crate::plan::{
 use crate::sftp::lock;
 use crate::text::discard;
 use futures::stream::{FuturesUnordered, StreamExt};
-use hostdeck_core::files::{
+use portopus_core::files::{
     FileRef, FileSide, OverwritePolicy, TransferInfo, TransferRequest, TransferState,
 };
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
@@ -325,7 +325,7 @@ impl TransferManager {
                 let seq = state.next;
                 state.next += 1;
                 let task = Arc::new(Task {
-                    id: hostdeck_core::new_id(),
+                    id: portopus_core::new_id(),
                     batch,
                     source,
                     target,
@@ -868,7 +868,7 @@ impl Inner {
                         .style()
                         .contains(&task.source.path, &task.target.path)
                     && source.stat(&task.source.path).await?.kind
-                        == hostdeck_core::files::FileKind::Dir
+                        == portopus_core::files::FileKind::Dir
                 {
                     return Err(Error::invalid("cannot copy a folder into itself"));
                 }

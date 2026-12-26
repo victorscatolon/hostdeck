@@ -3,10 +3,10 @@
 mod common;
 use async_trait::async_trait;
 use common::*;
-use hostdeck_core::files::*;
-use hostdeck_core::ssh::*;
-use hostdeck_core::{ErrorCode, Result, Secret};
-use hostdeck_transfer::{FtpTarget, FtpTls, TransferOptions, folder_apply, folder_compare};
+use portopus_core::files::*;
+use portopus_core::ssh::*;
+use portopus_core::{ErrorCode, Result, Secret};
+use portopus_transfer::{FtpTarget, FtpTls, TransferOptions, folder_apply, folder_compare};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -29,8 +29,8 @@ use Server::*;
 impl Server {
     fn container(self) -> &'static str {
         match self {
-            Vs | VsTls | VsImplicit => "hostdeck-test-vsftpd-1",
-            Pro | ProTls => "hostdeck-test-proftpd-1",
+            Vs | VsTls | VsImplicit => "portopus-test-vsftpd-1",
+            Pro | ProTls => "portopus-test-proftpd-1",
         }
     }
     fn target(self) -> FtpTarget {
@@ -43,7 +43,7 @@ impl Server {
         };
         FtpTarget {
             // See docs/decisions/0034.
-            address: std::env::var("HOSTDECK_TEST_FTP").unwrap_or_else(|_| "127.0.0.1".into()),
+            address: std::env::var("PORTOPUS_TEST_FTP").unwrap_or_else(|_| "127.0.0.1".into()),
             port,
             username: "deck".into(),
             password: Secret::new("deck-test"),
@@ -392,7 +392,7 @@ async fn folders(server: Server) {
         assert!(env.get(&format!("q/{}/{i}", i % 7)) == random(3000 + i, i as u64));
     }
     assert!(env.path("q/just a folder").is_dir());
-    let left = format!("find '{}' -name '.hostdeck*' | wc -l", env.remote);
+    let left = format!("find '{}' -name '.portopus*' | wc -l", env.remote);
     assert_eq!(env.sh(&left).await, "0");
     let mut found = 0;
     env.files
@@ -406,7 +406,19 @@ async fn folders(server: Server) {
     env.finish().await;
 }
 
+/// On a busy machine the drop may arrive after the last byte. There is no interruption to test then,
+/// and it starts over with new connections.
 async fn interrupted(server: Server) {
+    for _ in 0..5 {
+        if interrupted_in_the_middle(server).await {
+            return;
+        }
+    }
+    panic!("the transfer always ended before the drop");
+}
+
+/// `false` if a transfer ended before the drop.
+async fn interrupted_in_the_middle(server: Server) -> bool {
     let env = env(server).await;
     let data = random(160 * MB, 4);
     env.put("new", &data);
@@ -417,12 +429,16 @@ async fn interrupted(server: Server) {
         env.until(id, |t| t.done_bytes > half).await;
         killer.fire().await;
         let info = env.settled(id).await;
+        if info.state == TransferState::Done {
+            return false;
+        }
         assert_eq!(info.state, TransferState::Failed, "{info:?}");
         assert_eq!(
             info.error.clone().unwrap().code,
             ErrorCode::Network,
             "{info:?}"
         );
+        true
     };
     let resumed = async |id: &str| {
         let first = env
@@ -436,7 +452,11 @@ async fn interrupted(server: Server) {
 
     let killer = env.killer().await;
     let id = env.start(env.l("new"), env.r("target"), OverwritePolicy::Overwrite);
-    drop_at(&id, killer).await;
+    if !drop_at(&id, killer).await {
+        assert_eq!(env.remote_sha("target").await, sha(&data));
+        env.finish().await;
+        return false;
+    }
     let kept = env.sh(&format!("cat '{}/target'", env.remote)).await;
     assert_eq!(kept, "original");
     env.manager.retry(&id).unwrap();
@@ -445,7 +465,11 @@ async fn interrupted(server: Server) {
 
     let killer = env.killer().await;
     let id = env.start(env.r("target"), env.l("back"), OverwritePolicy::Ask);
-    drop_at(&id, killer).await;
+    if !drop_at(&id, killer).await {
+        assert!(env.get("back") == data);
+        env.finish().await;
+        return false;
+    }
     assert!(!env.path("back").exists());
     let id = env.start(env.r("target"), env.l("back"), OverwritePolicy::Resume);
     resumed(&id).await;
@@ -465,6 +489,7 @@ async fn interrupted(server: Server) {
     let kept = env.sh(&format!("cat '{}/target'", env.remote)).await;
     assert_eq!(kept, "original");
     env.finish().await;
+    true
 }
 
 async fn sync(server: Server) {
@@ -630,7 +655,7 @@ async fn never_falls_back_to_plain_text() {
         container: "",
     };
     let provider = provider(ftp);
-    let files = hostdeck_transfer::Files::new(provider);
+    let files = portopus_transfer::Files::new(provider);
     let dir = FileRef {
         side: FileSide::Remote {
             host_id: "h".into(),
@@ -700,7 +725,7 @@ async fn iis() -> u16 {
 
 #[tokio::test]
 async fn minimal_server_with_dos_listing() {
-    let files = hostdeck_transfer::Files::new(provider(Ftp {
+    let files = portopus_transfer::Files::new(provider(Ftp {
         target: FtpTarget {
             address: "127.0.0.1".into(),
             port: iis().await,

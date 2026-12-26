@@ -15,7 +15,7 @@ export default {
     unreadable: { title: "Could not be read", body: "These items were left out." },
     renamed: { title: "Renamed", body: "The name does not work on every system or was already taken. Links to these items may stop working." },
     brokenLink: { title: "Links to nothing", body: "They point to notes or files that are not in the vault. The text stays as it is." },
-    pluginSyntax: { title: "Community plugins", body: "Hostdeck does not run these plugins. What they use stays in the note as text." },
+    pluginSyntax: { title: "Community plugins", body: "Portopus does not run these plugins. What they use stays in the note as text." },
     setting: { title: "Settings and bookmarks", body: "These have no equivalent, or could not be understood." },
   },
   import: {
@@ -50,7 +50,7 @@ export default {
     title: "Export {name}",
     body: "Writes the notes and attachments to a folder that Obsidian and other programs can open. The trash is left out.",
     warning: "The exported files are not encrypted",
-    warningBody: "Anyone with access to the folder can read them. Hostdeck does not protect or delete them later.",
+    warningBody: "Anyone with access to the folder can read them. Portopus does not protect or delete them later.",
     parent: "Save in",
     folder: "New folder",
     folderHint: "It is created if it does not exist. If it does, it must be empty.",

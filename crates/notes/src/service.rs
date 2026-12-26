@@ -4,10 +4,10 @@ use crate::links::{Item, ItemId, Names, check_name, clean_name};
 use crate::rename::relink;
 use crate::search::{Mentions, Query};
 use crate::{graph, text};
-use hostdeck_core::model::{Entity, EntityKind, VaultState};
-use hostdeck_core::notes::*;
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_store::{Store, StoreEvent, note_revision};
+use portopus_core::model::{Entity, EntityKind, VaultState};
+use portopus_core::notes::*;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_store::{Store, StoreEvent, note_revision};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard, Weak};
 use std::time::Duration;
@@ -723,7 +723,7 @@ impl Notes {
     ) -> Result<NoteDoc> {
         check_name(name)?;
         let note = Note {
-            id: hostdeck_core::new_id(),
+            id: portopus_core::new_id(),
             notebook_id: notebook_id.to_owned(),
             folder_id: folder_id.map(str::to_owned),
             name: name.to_owned(),
@@ -794,7 +794,7 @@ impl Notes {
                     },
                     None => {
                         let folder = NoteFolder {
-                            id: hostdeck_core::new_id(),
+                            id: portopus_core::new_id(),
                             notebook_id: notebook.clone(),
                             parent_id: parent,
                             name: part.clone(),
@@ -1226,7 +1226,7 @@ impl Notes {
         self.read(move |index| graph::graph(index, &notebook, &options))
             .await
     }
-    /// Notes with a `hostdeck://host/<id>` or `hostdeck://database/<id>` link.
+    /// Notes with a `portopus://host/<id>` or `portopus://database/<id>` link.
     pub async fn for_entity(&self, kind: &str, id: &str) -> Result<Vec<NoteMeta>> {
         let (kind, id) = (kind.to_owned(), id.to_owned());
         self.read(move |index| Ok(index.for_entity(&kind, &id)))
@@ -1515,8 +1515,8 @@ impl<'a> Edit<'a> {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use hostdeck_core::Secret;
-    use hostdeck_vault::KdfParams;
+    use portopus_core::Secret;
+    use portopus_vault::KdfParams;
 
     async fn eventually(check: impl Fn() -> bool) {
         for _ in 0..200 {

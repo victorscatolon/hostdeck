@@ -1,9 +1,9 @@
 //! Local terminals: which shell to open and what is known about the folder it is in.
 use crate::commands::App;
-use hostdeck_core::model::TerminalProfile;
-use hostdeck_core::ssh::{Completion, CompletionKind, LocalShell, ShellKind, TerminalSize};
-use hostdeck_core::{Error, Result, new_id};
-use hostdeck_ssh::{LocalTerminalOptions, shell_command, write_scripts};
+use portopus_core::model::TerminalProfile;
+use portopus_core::ssh::{Completion, CompletionKind, LocalShell, ShellKind, TerminalSize};
+use portopus_core::{Error, Result, new_id};
+use portopus_ssh::{LocalTerminalOptions, shell_command, write_scripts};
 use serde::Deserialize;
 use std::collections::BTreeSet;
 use std::io::Read;

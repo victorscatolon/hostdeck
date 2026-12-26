@@ -6,9 +6,9 @@ use crate::driver::Item;
 use crate::error::Fail;
 use crate::lexer::{Flavor, Splitter};
 use crate::session::{Inner, Next, next_item};
-use hostdeck_core::db::{CellKind, ExportFormat, JobProgress, ResultColumn, Row};
-use hostdeck_core::model::DbDriver;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::db::{CellKind, ExportFormat, JobProgress, ResultColumn, Row};
+use portopus_core::model::DbDriver;
+use portopus_core::{Error, ErrorCode, Result};
 use std::fmt::Write as _;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -73,7 +73,7 @@ impl PendingFile {
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
         let temp = tempfile::Builder::new()
-            .prefix(".hostdeck-")
+            .prefix(".portopus-")
             .suffix(".part")
             .tempfile_in(dir)?;
         let file = tokio::fs::File::from_std(temp.reopen()?);

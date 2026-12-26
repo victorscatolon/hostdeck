@@ -1,9 +1,9 @@
 //! SigNoz, cloud or self-hosted, through the v5 query API (0.92 or newer).
-use crate::http::{Auth, Http, HttpOptions, segment};
+use crate::http::{Auth, Http, segment};
 use crate::{SourceConfig, TelemetrySource};
 use async_trait::async_trait;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::observe::*;
+use portopus_core::{Error, ErrorCode, Result};
 use reqwest::Method;
 use reqwest::header::{HeaderMap, HeaderValue};
 use serde_json::{Map, Value, json};
@@ -41,11 +41,7 @@ impl Signoz {
             }
             _ => Auth::None,
         };
-        let http = Http::new(HttpOptions::from_config(
-            &config,
-            config.source.url.clone(),
-            auth,
-        ))?;
+        let http = Http::new(config.http_options(config.source.url.clone(), auth))?;
         Ok(Self { http })
     }
 

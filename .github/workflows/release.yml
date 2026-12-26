@@ -57,7 +57,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Optional: without it, the build has no Google Drive, Dropbox or OneDrive.
-          HOSTDECK_OAUTH_CLIENTS: ${{ secrets.HOSTDECK_OAUTH_CLIENTS }}
+          PORTOPUS_OAUTH_CLIENTS: ${{ secrets.PORTOPUS_OAUTH_CLIENTS || secrets.HOSTDECK_OAUTH_CLIENTS }}
       - uses: actions/upload-artifact@v7
         with:
           name: installers-${{ runner.os }}
@@ -84,7 +84,7 @@ jobs:
       - run: node dev/release.ts assets built release
       - run: node dev/release.ts notes > notes.md
       # gh keeps the release as a draft until every file is uploaded, then publishes it and creates the tag.
-      - run: gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "Hostdeck $VERSION" --notes-file notes.md --latest
+      - run: gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "Portopus $VERSION" --notes-file notes.md --latest
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}

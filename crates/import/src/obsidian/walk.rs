@@ -1,7 +1,7 @@
 //! Reading of the folder, which is never changed.
 use super::{Issues, check, folder_name, join, key, split_extension};
-use hostdeck_core::notes::{NoteFormat, ObsidianIssueKind};
-use hostdeck_core::{Error, Result};
+use portopus_core::notes::{NoteFormat, ObsidianIssueKind};
+use portopus_core::{Error, Result};
 use std::fs::{File, Metadata};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -24,7 +24,7 @@ pub enum Kind {
 pub struct Item {
     pub kind: Kind,
     pub folder: Option<usize>,
-    /// As Hostdeck keeps it: without extension in the notes.
+    /// As Portopus keeps it: without extension in the notes.
     pub name: String,
     /// Relative to the vault, with extension.
     pub path: String,
@@ -152,7 +152,7 @@ impl Vault {
                 });
             } else if !kind.is_file() {
                 self.issues.add(K::Unreadable, &path, "");
-            } else if meta.len() > hostdeck_store::NOTE_FILE_LIMIT {
+            } else if meta.len() > portopus_store::NOTE_FILE_LIMIT {
                 self.issues.add(K::TooLarge, &path, meta.len().to_string());
             } else {
                 let (stem, ext) = split_extension(&name);

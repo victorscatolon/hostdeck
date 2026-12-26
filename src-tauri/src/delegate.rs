@@ -1,17 +1,17 @@
+use crate::events::Emit;
 use crate::state::lock;
 use async_trait::async_trait;
-use hostdeck_core::ssh::{AuthPrompt, ConnectionInfo, HostKeyDecision, HostKeyInfo, SshDelegate};
-use hostdeck_core::{Error, Result, Secret, new_id};
-use hostdeck_store::Store;
+use portopus_core::ssh::{AuthPrompt, ConnectionInfo, HostKeyDecision, HostKeyInfo, SshDelegate};
+use portopus_core::{Error, Result, Secret, new_id};
+use portopus_store::Store;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter};
 use tokio::sync::oneshot;
 
 /// Takes to the UI the decisions only the user can make and waits for the answer.
 pub struct Delegate {
-    app: AppHandle,
+    emit: Emit,
     store: Store,
     keys: Mutex<HashMap<String, oneshot::Sender<bool>>>,
     prompts: Mutex<HashMap<String, oneshot::Sender<Option<Vec<Secret>>>>>,
@@ -34,9 +34,9 @@ struct PromptBody {
 }
 
 impl Delegate {
-    pub fn new(app: AppHandle, store: Store) -> Self {
+    pub fn new(emit: Emit, store: Store) -> Self {
         Self {
-            app,
+            emit,
             store,
             keys: Mutex::default(),
             prompts: Mutex::default(),
@@ -44,13 +44,15 @@ impl Delegate {
     }
 
     fn send<T: Serialize + Clone>(&self, event: &str, request_id: String, body: T) -> Result<()> {
-        self.app
-            .emit(event, Request { request_id, body })
-            .map_err(|e| Error::internal(format!("could not reach the interface: {e}")))
+        let request = serde_json::to_value(Request { request_id, body })?;
+        (self.emit)(event, request)
     }
 
     pub fn connection_changed(&self, info: ConnectionInfo) {
-        if let Err(e) = self.app.emit("ssh:connection", info) {
+        let sent = serde_json::to_value(info)
+            .map_err(Error::from)
+            .and_then(|info| (self.emit)("ssh:connection", info));
+        if let Err(e) = sent {
             tracing::warn!("could not send a connection event: {e}");
         }
     }

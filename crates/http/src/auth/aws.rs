@@ -4,8 +4,8 @@ use super::{Subject, find, flag, given, has, param};
 use crate::address::encode_component;
 use crate::pem::to_hex;
 use crate::{Auth, date};
-use hostdeck_core::{Error, Result};
 use percent_encoding::percent_decode_str;
+use portopus_core::{Error, Result};
 use sha2::Sha256;
 
 pub(super) async fn apply(auth: &Auth, to: &mut Subject<'_>, now: u64) -> Result<()> {
@@ -198,7 +198,7 @@ fn canonical_query(query: &str) -> String {
 mod tests {
     use super::super::testing::{Sample, auth};
     use super::*;
-    use hostdeck_core::api::ApiAuthKind;
+    use portopus_core::api::ApiAuthKind;
 
     const TIME: u64 = 1_440_938_160;
 

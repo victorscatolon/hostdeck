@@ -1,5 +1,7 @@
 //! Persisted entities. Each becomes an encrypted JSON record; the sync merge is per top-level
 //! field. New fields need `#[serde(default)]`.
+use crate::boards::{BoardAccount, BoardLink};
+use crate::forge::ForgeAccount;
 use crate::observe::{Dashboard, ObserveSource, ServiceLink, Widget};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -51,10 +53,15 @@ pub enum EntityKind {
     RemoteDesktop,
     /// Terminal over Telnet or a serial port.
     TerminalConnection,
+    /// Account in a git service.
+    ForgeAccount,
+    /// Account of Jira, Azure DevOps or Trello.
+    BoardAccount,
+    BoardLink,
 }
 
 impl EntityKind {
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 33] = [
         Self::Group,
         Self::Host,
         Self::Identity,
@@ -85,6 +92,9 @@ impl EntityKind {
         Self::ServiceLink,
         Self::RemoteDesktop,
         Self::TerminalConnection,
+        Self::ForgeAccount,
+        Self::BoardAccount,
+        Self::BoardLink,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -119,6 +129,9 @@ impl EntityKind {
             Self::ServiceLink => "serviceLink",
             Self::RemoteDesktop => "remoteDesktop",
             Self::TerminalConnection => "terminalConnection",
+            Self::ForgeAccount => "forgeAccount",
+            Self::BoardAccount => "boardAccount",
+            Self::BoardLink => "boardLink",
         }
     }
 
@@ -195,7 +208,10 @@ entity!(
     Widget,
     ServiceLink,
     RemoteDesktop,
-    TerminalConnection
+    TerminalConnection,
+    ForgeAccount,
+    BoardAccount,
+    BoardLink
 );
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -796,6 +812,14 @@ pub struct Preferences {
     pub deck_metrics: bool,
     /// Looks for a new version when the app opens and once a day.
     pub check_updates: bool,
+    /// Notifications of the system for Git and boards, with Portopus out of sight.
+    pub system_notifications: bool,
+    /// Shows the title of the item in them, which may appear on a locked screen.
+    pub notification_titles: bool,
+    /// What the boards do not announce.
+    pub board_notices_off: Vec<crate::boards::CardNewsKind>,
+    /// Name of the branch of a card, with `{key}`, `{title}` and `{type}`.
+    pub board_branch: String,
 }
 
 impl Default for Preferences {
@@ -828,6 +852,10 @@ impl Default for Preferences {
             query_page_size: 500,
             deck_metrics: true,
             check_updates: true,
+            system_notifications: true,
+            notification_titles: false,
+            board_notices_off: Vec::new(),
+            board_branch: "feature/{key}-{title}".into(),
         }
     }
 }

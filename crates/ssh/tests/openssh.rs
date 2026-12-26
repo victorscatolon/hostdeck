@@ -3,10 +3,10 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::model::{Forward, ForwardKind};
-use hostdeck_core::ssh::*;
-use hostdeck_core::{ErrorCode, Secret, new_id};
-use hostdeck_ssh::*;
+use portopus_core::model::{Forward, ForwardKind};
+use portopus_core::ssh::*;
+use portopus_core::{ErrorCode, Secret, new_id};
+use portopus_ssh::*;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -62,7 +62,7 @@ async fn agent() {
     #[cfg(windows)]
     let path = {
         use tokio::net::windows::named_pipe::ServerOptions;
-        let path = format!(r"\\.\pipe\hostdeck-test-{}", new_id());
+        let path = format!(r"\\.\pipe\portopus-test-{}", new_id());
         let first = ServerOptions::new().create(&path).unwrap();
         let name = path.clone();
         let pipes = futures::stream::unfold(first, move |pipe| {
@@ -77,7 +77,7 @@ async fn agent() {
     };
     #[cfg(unix)]
     let path = {
-        let path = std::env::temp_dir().join(format!("hostdeck-{}", new_id()));
+        let path = std::env::temp_dir().join(format!("portopus-{}", new_id()));
         let listener = tokio::net::UnixListener::bind(&path).unwrap();
         let conns = futures::stream::unfold(listener, |l| async move {
             Some((l.accept().await.map(|(s, _)| s), l))

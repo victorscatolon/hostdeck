@@ -17,7 +17,7 @@ const decode = (text: string) => {
 /** Destination written in `[text](url)`, without the angle brackets. */
 export function classifyUrl(raw: string): LinkTarget {
   const url = raw.trim().replace(/^<([\s\S]*)>$/, "$1");
-  const entity = /^hostdeck:\/\/(host|database)\/([^/?#\s]+)\/?$/i.exec(url);
+  const entity = /^(?:portopus|hostdeck):\/\/(host|database)\/([^/?#\s]+)\/?$/i.exec(url);
   if (entity) return { type: "entity", kind: entity[1].toLowerCase() as "host" | "database", id: decode(entity[2]) };
   if (/^(https?:\/\/|mailto:)./i.test(url)) return { type: "external", url };
   if (/^www\./i.test(url)) return { type: "external", url: `https://${url}` };
@@ -58,4 +58,4 @@ const IMAGE = /\.(png|jpe?g|gif|webp|svg|bmp|avif|ico)$/i;
 export const isImageName = (name: string) => IMAGE.test(name);
 /** Text safe inside `[...]` of a Markdown link. */
 export const escapeLabel = (text: string) => text.replace(/[[\]\\]/g, "\\$&");
-export const entityLink = (kind: "host" | "database", id: string, name: string) => `[${escapeLabel(name)}](hostdeck://${kind}/${encodeURIComponent(id)})`;
+export const entityLink = (kind: "host" | "database", id: string, name: string) => `[${escapeLabel(name)}](portopus://${kind}/${encodeURIComponent(id)})`;

@@ -3,10 +3,10 @@ use super::Api;
 use super::records::drop_values;
 use crate::secrets::{self, Owner, Settler};
 use crate::vars::{COLLECTION_VALUES, Variables};
-use hostdeck_core::api::*;
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::{Error, Result};
-use hostdeck_store::{ApiRecord, ApiWrite};
+use portopus_core::api::*;
+use portopus_core::model::EntityKind;
+use portopus_core::{Error, Result};
+use portopus_store::{ApiRecord, ApiWrite};
 use std::collections::{HashMap, HashSet};
 
 fn no_globals() -> ApiEnvironment {
@@ -71,7 +71,7 @@ impl Api {
             })
             .await?;
         if value.id.is_empty() {
-            value.id = hostdeck_core::new_id();
+            value.id = portopus_core::new_id();
             if value.sort == 0.0 {
                 value.sort = last.floor() + 1.0;
             }
@@ -249,7 +249,7 @@ impl Api {
         &self,
         collection_id: &str,
         environment_id: Option<&str>,
-        changes: &HashMap<(ApiScope, String), Option<(hostdeck_core::Secret, bool)>>,
+        changes: &HashMap<(ApiScope, String), Option<(portopus_core::Secret, bool)>>,
     ) -> Result<()> {
         let kept = |scope: &ApiScope| {
             Some(match scope {

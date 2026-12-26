@@ -135,6 +135,8 @@ function follow(e: Event) {
         <UiSwitch :model-value="p.restoreSession" :label="t('settings.restoreSession')" :hint="t('settings.restoreSessionHint')" @update:model-value="set({ restoreSession: $event })" />
         <UiSwitch :model-value="p.verticalTabs" :label="t('settings.verticalTabs')" @update:model-value="set({ verticalTabs: $event })" />
         <UiSwitch :model-value="p.deckMetrics" :label="t('settings.deckMetrics')" :hint="t('settings.deckMetricsHint')" @update:model-value="set({ deckMetrics: $event })" />
+        <UiSwitch :model-value="p.systemNotifications" :label="t('notices.system')" :hint="t('notices.systemHint')" @update:model-value="set({ systemNotifications: $event })" />
+        <UiSwitch :model-value="p.notificationTitles" :disabled="!p.systemNotifications" :label="t('notices.titles')" :hint="t('notices.titlesHint')" @update:model-value="set({ notificationTitles: $event })" />
       </section>
       <section id="set-terminal" class="group-set">
         <h2>{{ t("settings.terminal") }}</h2>

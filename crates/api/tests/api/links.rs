@@ -533,7 +533,7 @@ async fn a_literal_secret_in_a_file_does_not_reach_the_interface() {
     let (d, root) = linked("http://x").await;
     let file = root.join("Orders/List.request.yaml");
     let text = std::fs::read_to_string(&file).unwrap();
-    let at = text.find("{{vault:hostdeck-").unwrap();
+    let at = text.find("{{vault:portopus-").unwrap();
     let end = at + text[at..].find("}}").unwrap() + 2;
     std::fs::write(&file, text.replace(&text[at..end], "typed-by-hand")).unwrap();
     until("the typed secret", || async {

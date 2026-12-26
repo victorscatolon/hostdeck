@@ -1,10 +1,10 @@
 use super::App;
 use super::entities::copy_secret;
 use crate::state::now_ms;
-use hostdeck_core::model::{Credential, PasswordOptions, SnippetCall, TotpCode};
-use hostdeck_core::template::{self, Filled, Shell};
-use hostdeck_core::{Error, Result, Secret};
-use hostdeck_vault::{Totp, generate_password};
+use portopus_core::model::{Credential, PasswordOptions, SnippetCall, TotpCode};
+use portopus_core::template::{self, Filled, Shell};
+use portopus_core::{Error, Result, Secret};
+use portopus_vault::{Totp, generate_password};
 use std::collections::BTreeMap;
 
 async fn code(app: &App<'_>, secret_id: &str) -> Result<TotpCode> {

@@ -1,5 +1,5 @@
-use hostdeck_core::ssh::HostKeyInfo;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::ssh::HostKeyInfo;
+use portopus_core::{Error, ErrorCode, Result};
 use russh::keys::{Algorithm, EcdsaCurve, HashAlg, PublicKey};
 use russh::{Preferred, kex};
 use std::borrow::Cow;

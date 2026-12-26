@@ -5,9 +5,9 @@ use crate::files::{Files, cancellable};
 use crate::names::local_name;
 use crate::sftp::lock;
 use crate::text::discard;
-use hostdeck_core::files::{FileKind, FileRef, FileSide, FileVersion};
-use hostdeck_core::{Error, ErrorCode, Result};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
+use portopus_core::files::{FileKind, FileRef, FileSide, FileVersion};
+use portopus_core::{Error, ErrorCode, Result};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs::File;
@@ -18,7 +18,9 @@ use std::time::Duration;
 use tokio::sync::{Notify, mpsc};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-const PREFIX: &str = "hostdeck-edit-";
+const PREFIX: &str = "portopus-edit-";
+/// Prefix from before the app was renamed: such a folder may hold a change that was not uploaded.
+const OLD_PREFIX: &str = "hostdeck-edit-";
 const LOCK_FILE: &str = ".lock";
 /// Marks a change that was saved but not uploaded; a folder containing it is never deleted.
 const UNSENT: &str = ".unsent";
@@ -129,7 +131,7 @@ impl ExternalEditor {
             return Err(Error::invalid(format!("not a file: {}", file.path)));
         }
         // One folder per file keeps the original name, which the editor uses to recognise the type.
-        let dir = self.inner.root.join(hostdeck_core::new_id());
+        let dir = self.inner.root.join(portopus_core::new_id());
         let path = dir.join(local_name(endpoint.style().file_name(&file.path)));
         let made = dir.clone();
         blocking(move || Ok(std::fs::create_dir(made)?)).await?;
@@ -346,7 +348,7 @@ async fn copy(
     );
     let job = CopyJob {
         reader,
-        source_key: &hostdeck_core::new_id(),
+        source_key: &portopus_core::new_id(),
         target,
         path,
         replace,
@@ -437,7 +439,9 @@ fn remove_stale(base: &Path) {
         return;
     };
     for item in items.flatten() {
-        let is_session = item.file_name().to_string_lossy().starts_with(PREFIX)
+        let name = item.file_name();
+        let name = name.to_string_lossy();
+        let is_session = (name.starts_with(PREFIX) || name.starts_with(OLD_PREFIX))
             && item.file_type().is_ok_and(|t| t.is_dir());
         if !is_session {
             continue;
@@ -473,20 +477,25 @@ mod tests {
     fn stale_sessions_keep_unsent_edits() {
         let base = tempfile::tempdir().unwrap();
         let session = |name: &str| {
-            let root = base.path().join(format!("{PREFIX}{name}"));
+            let root = base.path().join(name);
             std::fs::create_dir_all(root.join("x")).unwrap();
             std::fs::write(root.join("x/a.txt"), "contént").unwrap();
             std::fs::write(root.join(LOCK_FILE), "").unwrap();
             root
         };
-        let (stale, unsent, live) = (session("a"), session("b"), session("c"));
+        let (stale, unsent, live) = (
+            session("portopus-edit-a"),
+            session("hostdeck-edit-b"),
+            session("portopus-edit-c"),
+        );
+        let old = session("hostdeck-edit-d");
         std::fs::write(unsent.join("x").join(UNSENT), "").unwrap();
         let held = File::open(live.join(LOCK_FILE)).unwrap();
         held.try_lock().unwrap();
         let other = base.path().join("other");
         std::fs::create_dir(&other).unwrap();
         remove_stale(base.path());
-        assert!(!stale.exists());
+        assert!(!stale.exists() && !old.exists());
         assert!(unsent.join("x/a.txt").exists());
         assert!(live.join("x/a.txt").exists());
         assert!(other.exists());

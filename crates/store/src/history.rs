@@ -1,5 +1,5 @@
-use hostdeck_core::Result;
-use hostdeck_core::db::QueryHistoryItem;
+use portopus_core::Result;
+use portopus_core::db::QueryHistoryItem;
 use sqlx::Row;
 
 use crate::{Store, db};
@@ -15,7 +15,7 @@ impl Store {
     }
 
     async fn history_add_limited(&self, item: &QueryHistoryItem, limit: u32) -> Result<()> {
-        let id = hostdeck_core::new_id();
+        let id = portopus_core::new_id();
         let data = self.seal_json(AAD, &id, item)?;
         let connection = self.unlocked()?.blind_id(AAD, &item.connection_id)?;
         let _guard = self.0.write.lock().await;
@@ -105,8 +105,8 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hostdeck_core::Secret;
-    use hostdeck_vault::KdfParams;
+    use portopus_core::Secret;
+    use portopus_vault::KdfParams;
 
     #[tokio::test]
     async fn oldest_items_are_dropped_above_the_limit() {

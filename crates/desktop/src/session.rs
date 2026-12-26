@@ -1,7 +1,7 @@
 //! What the two protocols have in common: the shared screen, the pace of the frames and the end.
 use crate::{Screen, wire};
-use hostdeck_core::desktop::{DesktopEvent, DesktopInput};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::desktop::{DesktopEvent, DesktopInput};
+use portopus_core::{Error, ErrorCode, Result};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;

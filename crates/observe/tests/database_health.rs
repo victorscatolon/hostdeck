@@ -1,10 +1,10 @@
-//! The health queries in the read-only session of `hostdeck-db`.
+//! The health queries in the read-only session of `portopus-db`.
 #![allow(clippy::unwrap_used, clippy::panic)]
-use hostdeck_core::db::{DbTarget, QueryEvent};
-use hostdeck_core::model::{DbDriver, TlsMode};
-use hostdeck_core::{Error, ErrorCode, Secret};
-use hostdeck_db::{DbSession, ExecuteRequest, open};
-use hostdeck_observe::database::health_queries;
+use portopus_core::db::{DbTarget, QueryEvent};
+use portopus_core::model::{DbDriver, TlsMode};
+use portopus_core::{Error, ErrorCode, Secret};
+use portopus_db::{DbSession, ExecuteRequest, open};
+use portopus_observe::database::health_queries;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -118,7 +118,7 @@ async fn sees_a_slow_query(target: DbTarget, sleep: &'static str) {
 
 #[tokio::test]
 async fn sqlite_size_in_a_read_only_session() {
-    let path = std::env::temp_dir().join(format!("hostdeck-health-{}.db", std::process::id()));
+    let path = std::env::temp_dir().join(format!("portopus-health-{}.db", std::process::id()));
     let of = |path: &Path, read_only| DbTarget {
         file_path: Some(path.to_str().unwrap().into()),
         password: None,
@@ -137,7 +137,7 @@ async fn sqlite_size_in_a_read_only_session() {
 #[tokio::test]
 #[ignore = "requires docker/compose.yml"]
 async fn mysql() {
-    let root = target(DbDriver::Mysql, "root", "hostdeck-test", "hostdeck");
+    let root = target(DbDriver::Mysql, "root", "portopus-test", "portopus");
     all_answer(root.clone()).await;
     sees_a_slow_query(root, "SELECT SLEEP(9)").await;
 }
@@ -147,7 +147,7 @@ async fn mysql() {
 #[ignore = "requires docker/compose.yml"]
 async fn mysql_without_privileges_fails_instead_of_showing_a_part() {
     let of = |database| target(DbDriver::Mysql, "deck", "deck-test", database);
-    let session = open(of("hostdeck")).await.unwrap();
+    let session = open(of("portopus")).await.unwrap();
     for id in [
         "connections",
         "activeQueries",
@@ -181,7 +181,7 @@ async fn mysql_without_privileges_fails_instead_of_showing_a_part() {
 #[tokio::test]
 #[ignore = "requires docker/compose.yml"]
 async fn postgres() {
-    let deck = target(DbDriver::Postgres, "deck", "deck-test", "hostdeck");
+    let deck = target(DbDriver::Postgres, "deck", "deck-test", "portopus");
     all_answer(deck.clone()).await;
     sees_a_slow_query(deck, "SELECT pg_sleep(9)").await;
 }
@@ -190,7 +190,7 @@ async fn postgres() {
 #[tokio::test]
 #[ignore = "requires docker/compose.yml"]
 async fn postgres_without_privileges_fails_instead_of_showing_a_part() {
-    let deck = target(DbDriver::Postgres, "deck", "deck-test", "hostdeck");
+    let deck = target(DbDriver::Postgres, "deck", "deck-test", "portopus");
     let session = open(deck).await.unwrap();
     for id in ["activeQueries", "slowQueries", "locks", "replicationLag"] {
         let sql = sql(DbDriver::Postgres, id).replace("current_user", "'pg_database_owner'::name");
@@ -224,7 +224,7 @@ async fn clickhouse() {
         DbDriver::Clickhouse,
         "deck",
         "deck-test",
-        "hostdeck",
+        "portopus",
     ))
     .await;
 }

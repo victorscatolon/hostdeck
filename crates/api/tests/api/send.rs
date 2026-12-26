@@ -100,7 +100,7 @@ async fn variables_are_replaced_everywhere_by_precedence() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn saved_keys_are_read_by_name() {
-    use hostdeck_core::model::{Credential, CredentialField, CredentialKind};
+    use portopus_core::model::{Credential, CredentialField, CredentialKind};
     let server = Server::echo().await;
     let d = deck().await;
     let main = d

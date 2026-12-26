@@ -1,6 +1,6 @@
 //! Descriptions of gRPC services, from `.proto` files or from what the server says.
-use hostdeck_core::api::{ApiGrpc, ApiGrpcMethod, ApiGrpcService};
-use hostdeck_core::{Error, Result};
+use portopus_core::api::{ApiGrpc, ApiGrpcMethod, ApiGrpcService};
+use portopus_core::{Error, Result};
 use prost_reflect::prost_types::FileDescriptorProto;
 use prost_reflect::{DescriptorPool, FieldDescriptor, Kind, MessageDescriptor, MethodDescriptor};
 use std::collections::BTreeSet;

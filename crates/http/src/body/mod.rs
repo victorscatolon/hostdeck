@@ -8,8 +8,8 @@ mod xpath;
 pub(crate) use text::mime;
 pub use text::{decode_text, language};
 
-use hostdeck_core::api::{ApiBodyText, ApiLanguage};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::api::{ApiBodyText, ApiLanguage};
+use portopus_core::{Error, ErrorCode, Result};
 
 /// Text of a body, for the screen.
 ///

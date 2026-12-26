@@ -28,8 +28,8 @@ use crate::mask::Masks;
 use crate::payload::Payload;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use hostdeck_core::api::{ApiAuthKind, secret_auth_param};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::api::{ApiAuthKind, secret_auth_param};
+use portopus_core::{Error, ErrorCode, Result};
 
 /// The request to authenticate, already with the other headers.
 pub(crate) struct Subject<'a> {
@@ -178,7 +178,7 @@ pub(crate) fn hostile_challenge(header: &str) {
 pub(crate) mod testing {
     use super::*;
     use crate::Body;
-    use hostdeck_core::Secret;
+    use portopus_core::Secret;
 
     pub fn auth(kind: ApiAuthKind, params: &[(&str, &str)]) -> Auth {
         Auth {

@@ -1,10 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::ErrorCode;
-use hostdeck_core::db::*;
-use hostdeck_core::model::{DbDriver, TlsMode};
-use hostdeck_db::{open, test_connection};
+use portopus_core::ErrorCode;
+use portopus_core::db::*;
+use portopus_core::model::{DbDriver, TlsMode};
+use portopus_db::{open, test_connection};
 use std::time::{Duration, Instant};
 
 const PG: DbDriver = DbDriver::Postgres;
@@ -416,14 +416,14 @@ async fn tls_modes_and_errors() {
         .is_err()
     );
     let e = test_connection(DbTarget {
-        password: Some(hostdeck_core::Secret::new("wrong-password")),
+        password: Some(portopus_core::Secret::new("wrong-password")),
         ..target(PG)
     })
     .await
     .unwrap_err();
     assert_eq!(e.code, ErrorCode::AuthFailed);
     assert!(!format!("{e:?}").contains("wrong-password"));
-    let Ok(ca) = std::env::var("HOSTDECK_TEST_PG_TLS_CA") else {
+    let Ok(ca) = std::env::var("PORTOPUS_TEST_PG_TLS_CA") else {
         return;
     };
     // Server with a certificate for `db.internal.test`, reached through 127.0.0.1 as in a tunnel.

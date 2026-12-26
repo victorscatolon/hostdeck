@@ -1,5 +1,5 @@
 //! What a log line says: level, error type and the part that repeats.
-use hostdeck_core::observe::LogLevel;
+use portopus_core::observe::LogLevel;
 use serde_json::Value;
 
 /// Without ANSI sequences and control characters.

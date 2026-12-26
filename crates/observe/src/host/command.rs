@@ -1,8 +1,8 @@
 //! Fixed scripts and the meaning of their failures. Names and numbers go as arguments, so they are
 //! never read as code, and the login shell of the user does not matter.
 use crate::remote::{Output, quote, run};
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Error, ErrorCode, Result};
 
 /// A session without a login shell may lack these folders in the PATH.
 macro_rules! script {

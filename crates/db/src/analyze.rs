@@ -2,9 +2,9 @@
 //! `sqlparser` does not understand falls back to a conservative token-based reading.
 use crate::dialect::speaks_sql;
 use crate::lexer::{Flavor, Kind, Lexer, Splitter, Token};
-use hostdeck_core::db::{Danger, DangerKind};
-use hostdeck_core::model::DbDriver;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::db::{Danger, DangerKind};
+use portopus_core::model::DbDriver;
+use portopus_core::{Error, ErrorCode, Result};
 use sqlparser::ast::{
     self, AlterTableOperation, BinaryOperator, Expr, FromTable, GroupByExpr, InTarget, MergeAction,
     ObjectName, SelectItem, SetExpr, Statement, TableFactor, UnaryOperator, Value, Visit, Visitor,

@@ -3,8 +3,8 @@ use crate::assemble::{Assembly, flag, text};
 use crate::common::unsupported;
 use crate::detect::Source;
 use crate::{Document, ReadOptions, yaml};
-use hostdeck_core::Result;
-use hostdeck_core::api::{ApiFormat, ApiRequest, ApiSpec};
+use portopus_core::Result;
+use portopus_core::api::{ApiFormat, ApiRequest, ApiSpec};
 use serde_json::Value;
 
 mod auth;

@@ -1,5 +1,5 @@
 [package]
-name = "hostdeck-transfer"
+name = "portopus-transfer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,7 +14,7 @@ default = ["external-edit"]
 external-edit = ["dep:notify"]
 
 [dependencies]
-hostdeck-core.workspace = true
+portopus-core.workspace = true
 async-trait.workspace = true
 futures.workspace = true
 tokio.workspace = true

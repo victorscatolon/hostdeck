@@ -11,7 +11,7 @@ Security vulnerability? Do not open a public PR; see SECURITY.md.
 
 ## Checklist
 
-- [ ] The checks in [CONTRIBUTING.md](https://github.com/victorscatolon/hostdeck/blob/develop/CONTRIBUTING.md#checks-before-a-pull-request) pass
+- [ ] The checks in [CONTRIBUTING.md](https://github.com/victorscatolon/portopus/blob/develop/CONTRIBUTING.md#checks-before-a-pull-request) pass
 - [ ] Tests cover the change, or it needs none
 - [ ] Visible changes are in `CHANGELOG.md`, under `Unreleased`
 - [ ] New UI text exists in English and Brazilian Portuguese

@@ -1,4 +1,4 @@
-const host = require("hostdeck:host");
+const host = require("portopus:host");
 const { describe, title } = require("inspect");
 
 const open = new Set();

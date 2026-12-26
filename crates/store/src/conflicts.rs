@@ -1,7 +1,7 @@
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::sync::SyncConflict;
-use hostdeck_core::{Error, Hlc, Result};
-use hostdeck_vault::Vault;
+use portopus_core::model::EntityKind;
+use portopus_core::sync::SyncConflict;
+use portopus_core::{Error, Hlc, Result};
+use portopus_vault::Vault;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};

@@ -6,9 +6,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::digest::KeyInit;
 use hmac::{Hmac, Mac};
-use hostdeck_core::{Error, ErrorCode, Result};
 use md4::{Digest, Md4};
 use md5::Md5;
+use portopus_core::{Error, ErrorCode, Result};
 
 const SIGNATURE: &[u8; 8] = b"NTLMSSP\0";
 /// Unicode, request target, NTLM, always sign, extended session security, target info, 128 and 56.
@@ -234,7 +234,7 @@ pub(crate) mod tests {
     use super::super::testing::auth;
     use super::*;
     use crate::pem::{hex, to_hex};
-    use hostdeck_core::api::ApiAuthKind;
+    use portopus_core::api::ApiAuthKind;
 
     const INFO: &str = "02000c0044006f006d00610069006e0001000c005300650072007600650072000000 0000";
 

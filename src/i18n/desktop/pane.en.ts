@@ -1,6 +1,6 @@
 export default {
   screen: "Screen of {name}", tools: "Remote screen",
-  keysHint: "The keys go to the remote computer. Press {combo} to go back to Hostdeck.",
+  keysHint: "The keys go to the remote computer. Press {combo} to go back to Portopus.",
   connecting: "Connecting to {name}", ended: "The remote computer ended the session", endedBody: "Reconnect to open the screen of {name} again.",
   cancelled: "Connection cancelled", cancelledBody: "Nothing is open on {name}.", connect: "Connect", reconnect: "Reconnect", edit: "Edit connection",
   missing: "Connection not found", missingBody: "It was deleted, here or on another device.",

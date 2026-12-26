@@ -1,8 +1,8 @@
 use super::{App, progress};
-use hostdeck_core::db::JobProgress;
-use hostdeck_core::notes::*;
-use hostdeck_core::{Error, Result};
-use hostdeck_import::obsidian;
+use portopus_core::db::JobProgress;
+use portopus_core::notes::*;
+use portopus_core::{Error, Result};
+use portopus_import::obsidian;
 use std::path::Path;
 use tauri::ipc::{Channel, InvokeBody, Request, Response};
 
@@ -261,7 +261,7 @@ pub async fn note_file_add_path(
         .ok_or_else(|| Error::invalid("not a file"))?
         .to_string_lossy();
     let size = tokio::fs::metadata(path).await?.len();
-    if size > hostdeck_store::NOTE_FILE_LIMIT {
+    if size > portopus_store::NOTE_FILE_LIMIT {
         return Err(Error::invalid("the attachment is too large"));
     }
     let data = tokio::fs::read(path).await?;

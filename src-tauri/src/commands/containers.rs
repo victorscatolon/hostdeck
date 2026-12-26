@@ -1,10 +1,10 @@
 use super::App;
 use crate::containers::check_id;
-use hostdeck_containers::Engine;
-use hostdeck_core::containers::*;
-use hostdeck_core::model::{Environment, Host, VaultState};
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_store::{Store, StoreEvent};
+use portopus_containers::Engine;
+use portopus_core::containers::*;
+use portopus_core::model::{Environment, Host, VaultState};
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_store::{Store, StoreEvent};
 use tauri::ipc::{Channel, IpcResponse};
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::mpsc;
@@ -266,7 +266,7 @@ pub async fn container_resource_remove(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hostdeck_core::Secret;
+    use portopus_core::Secret;
 
     async fn store(dir: &tempfile::TempDir) -> Store {
         let store = Store::open(&dir.path().join("test.db")).await.unwrap();

@@ -234,7 +234,7 @@ where
                         return Ok(token);
                     }
                     Ok(Some(_)) => (),
-                    // Hostdeck: the interrupted request ends in a message of
+                    // Portopus: the interrupted request ends in a message of
                     // its own, with or without an error, and the
                     // acknowledgement always comes in the next one.
                     Ok(None) | Err(crate::Error::Server(_)) => break,

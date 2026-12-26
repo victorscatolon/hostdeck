@@ -1,11 +1,12 @@
 {
-  "name": "hostdeck",
+  "name": "portopus",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "MIT",
+  "homepage": "https://portopus.dev",
   "repository": {
     "type": "git",
-    "url": "https://github.com/victorscatolon/hostdeck.git"
+    "url": "https://github.com/victorscatolon/portopus.git"
   },
   "type": "module",
   "packageManager": "pnpm@10.34.6",

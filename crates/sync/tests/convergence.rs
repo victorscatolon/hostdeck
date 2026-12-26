@@ -3,8 +3,8 @@
 mod common;
 
 use common::{Cloud, Device, NOW, Rng, assert_converged};
-use hostdeck_core::model::{Host, Keymap};
-use hostdeck_core::notes::{NoteFile, NoteRecord};
+use portopus_core::model::{Host, Keymap};
+use portopus_core::notes::{NoteFile, NoteRecord};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -162,8 +162,8 @@ async fn simulate(seed: u64) -> usize {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 async fn three_devices_converge_despite_faults_and_wrong_clocks() {
-    // HOSTDECK_SEEDS widens the search outside the normal run.
-    let seeds = std::env::var("HOSTDECK_SEEDS").map_or(40, |s| s.parse().unwrap());
+    // PORTOPUS_SEEDS widens the search outside the normal run.
+    let seeds = std::env::var("PORTOPUS_SEEDS").map_or(40, |s| s.parse().unwrap());
     let runs: Vec<_> = (1..=seeds)
         .map(|seed| tokio::spawn(simulate(seed)))
         .collect();

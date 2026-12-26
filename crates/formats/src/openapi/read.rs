@@ -7,7 +7,7 @@ use super::text;
 use crate::ReadOptions;
 use crate::assemble::{Assembly, fields, list, scalar, variable};
 use crate::common::shorten;
-use hostdeck_core::api::{ApiNoteCode, ApiNoteLevel, ApiVariable};
+use portopus_core::api::{ApiNoteCode, ApiNoteLevel, ApiVariable};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 

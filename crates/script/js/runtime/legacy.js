@@ -1,5 +1,5 @@
 // The API from before `pm`, still common in old collections.
-const host = require("hostdeck:host");
+const host = require("portopus:host");
 const { config } = host;
 const { api: pm, strict } = require("pm");
 

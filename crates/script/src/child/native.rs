@@ -4,7 +4,7 @@ use super::host::Host;
 use super::{crypto, libs, web};
 use crate::dynamic;
 use crate::protocol::{Answer, Call, Event, Kind, Response, Run};
-use hostdeck_core::api::{ApiLog, ApiScope, ApiTest};
+use portopus_core::api::{ApiLog, ApiScope, ApiTest};
 use rquickjs::function::Opt;
 use rquickjs::{ArrayBuffer, Ctx, Exception, FromJs, Function, IntoJs, Object, Value};
 use serde::Deserialize;

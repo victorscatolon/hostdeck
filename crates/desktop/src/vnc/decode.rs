@@ -3,7 +3,7 @@
 use super::{Canvas, closed, lost};
 use crate::Rect;
 use flate2::{Decompress, FlushDecompress};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt};
 
 /// Rows decoded before each drawing. It is also the side of the tiles of ZRLE.

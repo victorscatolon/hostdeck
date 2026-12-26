@@ -3,7 +3,7 @@
 **Context.** A drop in the middle of an upload must not destroy the original, and the upload has to continue later.
 
 **Decision.**
-- Writes to `.hostdeck-<hash>.part` in the same directory. The hash covers source, destination, and the source's size and
+- Writes to `.portopus-<hash>.part` in the same directory. The hash covers source, destination, and the source's size and
   date: if it changes, the old partial is not recognised.
 - Requests go in parallel, with an 8 MiB window per task and acknowledgement in order. A resume goes back one window, the
   most that may have been left with holes.

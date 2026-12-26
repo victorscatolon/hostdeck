@@ -5,12 +5,12 @@ use crate::observe::OpenHost;
 use crate::state::{Connector, lock};
 use async_trait::async_trait;
 use futures::StreamExt;
-use hostdeck_containers::{Dial, Distro, Engine, Found, LocalDial, RemoteDial, StdioDial};
-use hostdeck_core::containers::*;
-use hostdeck_core::model::Host;
-use hostdeck_core::ssh::{ConnectionState, SshChannels, TerminalSize};
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_ssh::LocalTerminalOptions;
+use portopus_containers::{Dial, Distro, Engine, Found, LocalDial, RemoteDial, StdioDial};
+use portopus_core::containers::*;
+use portopus_core::model::Host;
+use portopus_core::ssh::{ConnectionState, SshChannels, TerminalSize};
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_ssh::LocalTerminalOptions;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::OsString;
 use std::io::Write;
@@ -58,16 +58,16 @@ impl System {
 #[async_trait]
 impl Places for System {
     async fn local(&self, cancel: &CancellationToken) -> Result<Vec<Found>> {
-        hostdeck_containers::detect_local(cancel).await
+        portopus_containers::detect_local(cancel).await
     }
     async fn distros(&self, cancel: &CancellationToken) -> Result<Vec<Distro>> {
-        hostdeck_containers::wsl_distros(cancel).await
+        portopus_containers::wsl_distros(cancel).await
     }
     async fn wsl(&self, distro: &str, cancel: &CancellationToken) -> Result<Vec<Found>> {
-        hostdeck_containers::detect_wsl(distro, cancel).await
+        portopus_containers::detect_wsl(distro, cancel).await
     }
     async fn host(&self, host_id: &str, cancel: &CancellationToken) -> Result<Vec<Found>> {
-        hostdeck_containers::detect_remote(&self.channels(host_id), cancel).await
+        portopus_containers::detect_remote(&self.channels(host_id), cancel).await
     }
     async fn hosts(&self) -> Result<HashSet<String>> {
         let hosts = self.0.store.list::<Host>().await?;
@@ -589,7 +589,7 @@ fn exec_command(engine: ContainerEngine, container_id: &str) -> Result<Vec<Strin
 }
 
 /// The same on a host, whose PATH without a login lacks the folders where macOS and rootless Docker
-/// keep the programs. They are the ones `hostdeck-containers` looks in.
+/// keep the programs. They are the ones `portopus-containers` looks in.
 pub fn remote_exec_command(engine: ContainerEngine, container_id: &str) -> Result<Vec<String>> {
     let script = concat!(
         "PATH=\"$PATH:/usr/local/bin:/opt/homebrew/bin:/opt/podman/bin:$HOME/bin:$HOME/.docker/bin",
@@ -623,7 +623,7 @@ fn address(engine: ContainerEngine, path: &str) -> Vec<(String, OsString)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hostdeck_core::ssh::{BoxStream, RemoteProcess};
+    use portopus_core::ssh::{BoxStream, RemoteProcess};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// `None` fails.

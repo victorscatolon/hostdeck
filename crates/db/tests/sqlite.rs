@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::ErrorCode;
-use hostdeck_core::db::*;
-use hostdeck_db::{csv_preview, dump, open, restore, test_connection};
+use portopus_core::ErrorCode;
+use portopus_core::db::*;
+use portopus_db::{csv_preview, dump, open, restore, test_connection};
 use std::time::{Duration, Instant};
 
 /// An empty file is an empty database; opening does not create files, so that a typo shows up.

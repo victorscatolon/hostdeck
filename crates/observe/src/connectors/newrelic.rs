@@ -1,12 +1,12 @@
 //! New Relic through NerdGraph, its GraphQL API. Only queries, never mutations.
-use crate::http::{Auth, Http, HttpOptions};
+use crate::http::{Auth, Http};
 use crate::source::unsupported;
 use crate::{SourceConfig, TelemetrySource};
 use async_trait::async_trait;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::observe::*;
+use portopus_core::{Error, ErrorCode, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -93,7 +93,7 @@ impl NewRelic {
                 ));
             }
         };
-        let http = Http::new(HttpOptions::from_config(&config, base, auth))?;
+        let http = Http::new(config.http_options(base, auth))?;
         let issues_http = http
             .clone()
             .with_header("nerd-graph-unsafe-experimental-opt-in", "AiIssues")?;
@@ -1955,7 +1955,7 @@ mod tests {
                 },
                 ..ObserveSource::default()
             },
-            secret: Some(hostdeck_core::Secret::new("k")),
+            secret: Some(portopus_core::Secret::new("k")),
             channels: None,
         };
         let host = |region| {

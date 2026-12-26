@@ -5,8 +5,8 @@ use crate::hostkey::{self, Verdict};
 use crate::manager::SshOptions;
 use crate::stream::Guarded;
 use crate::x11::X11Clients;
-use hostdeck_core::ssh::{BoxStream, HostKeyDecision, SshDelegate, SshTarget};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::ssh::{BoxStream, HostKeyDecision, SshDelegate, SshTarget};
+use portopus_core::{Error, ErrorCode, Result};
 
 use russh::client::{self, ChannelOpenHandle, DisconnectReason, Msg};
 use russh::keys::{PublicKey, PublicKeyOrCertificate};
@@ -312,7 +312,7 @@ impl Session {
         let known = hostkey::parse_known(&delegate.known_keys(&hop.address, hop.port).await?)?;
         let mut config = client::Config::default();
         config.client_id =
-            SshId::Standard(concat!("SSH-2.0-Hostdeck_", env!("CARGO_PKG_VERSION")).into());
+            SshId::Standard(concat!("SSH-2.0-Portopus_", env!("CARGO_PKG_VERSION")).into());
         config.preferred = hostkey::preferred(&known);
         config.keepalive_interval =
             (hop.keepalive_secs > 0).then(|| Duration::from_secs(hop.keepalive_secs.into()));

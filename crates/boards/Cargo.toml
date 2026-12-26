@@ -1,0 +1,27 @@
+[package]
+name = "portopus-boards"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+portopus-core.workspace = true
+portopus-client.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+http = "1"
+jiff = "1"
+tokio.workspace = true
+html5ever = "0.40"
+pulldown-cmark = { version = "0.13", default-features = false }
+time = { version = "0.3", default-features = false, features = ["std", "formatting", "parsing", "macros"] }
+
+[dev-dependencies]
+portopus-client = { workspace = true, features = ["testing"] }
+tempfile = "3"

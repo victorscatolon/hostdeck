@@ -11,8 +11,8 @@ use crate::detect::Source;
 use crate::fill::Values;
 use crate::postman::names;
 use crate::{Document, OutFile, WriteOptions};
-use hostdeck_core::Result;
-use hostdeck_core::api::{
+use portopus_core::Result;
+use portopus_core::api::{
     ApiAuth, ApiAuthKind, ApiBody, ApiBodyMode, ApiConversionNote, ApiExample, ApiFolder,
     ApiFormField, ApiFormat, ApiLanguage, ApiNoteCode, ApiParam, ApiRequest, ApiRequestKind,
 };
@@ -531,7 +531,7 @@ pub fn write(
         .collect();
     let log = json!({"log": {
         "version": "1.2",
-        "creator": {"name": "Hostdeck", "version": env!("CARGO_PKG_VERSION")},
+        "creator": {"name": "Portopus", "version": env!("CARGO_PKG_VERSION")},
         "pages": pages,
         "entries": entries,
         "comment": collection.description,
@@ -583,7 +583,7 @@ fn entry_request(
     hidden(&mut query, options, notes);
     if let Some(a) = auth.filter(|a| a.kind != ApiAuthKind::None) {
         let secret = a.params.iter().any(|(k, v)| {
-            hostdeck_core::api::secret_auth_param(k)
+            portopus_core::api::secret_auth_param(k)
                 && (!v.value.is_empty() || v.secret_id.is_some())
                 && !is_reference(&v.value)
         });

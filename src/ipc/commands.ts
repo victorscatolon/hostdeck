@@ -3,6 +3,10 @@
  * name in snake_case and the same arguments. Errors arrive as `AppError`.
  */
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { BoardInbox } from "@/ipc/bindings/BoardInbox";
+import type { BranchStart } from "@/ipc/bindings/BranchStart";
+import type { FoundCard } from "@/ipc/bindings/FoundCard";
+import type { InboxMark } from "@/ipc/bindings/InboxMark";
 import type { JsonValue } from "@/ipc/bindings/serde_json/JsonValue";
 import type { OpenedTerminal } from "@/ipc/bindings/OpenedTerminal";
 import type { LocalShell } from "@/ipc/bindings/LocalShell";
@@ -112,6 +116,10 @@ import type { NoteMatches } from "./bindings/NoteMatches";
 import type { NoteMeta } from "./bindings/NoteMeta";
 import type { NoteProperty } from "./bindings/NoteProperty";
 import type { NoteSaved } from "./bindings/NoteSaved";
+import type { McpActivity } from "./bindings/McpActivity";
+import type { McpAnswer } from "./bindings/McpAnswer";
+import type { McpConfig } from "./bindings/McpConfig";
+import type { McpStatus } from "./bindings/McpStatus";
 import type { NotesChanged } from "./bindings/NotesChanged";
 import type { NotesTree } from "./bindings/NotesTree";
 import type { NoteTag } from "./bindings/NoteTag";
@@ -147,10 +155,66 @@ import type { TerminalConnection } from "./bindings/TerminalConnection";
 import type { TerminalEvent } from "./bindings/TerminalEvent";
 import type { TerminalSize } from "./bindings/TerminalSize";
 import type { TextFile } from "./bindings/TextFile";
+import type { Board } from "./bindings/Board";
+import type { BoardCapabilities } from "./bindings/BoardCapabilities";
+import type { BoardInfo } from "./bindings/BoardInfo";
+import type { BoardTool } from "./bindings/BoardTool";
+import type { BoardUser } from "./bindings/BoardUser";
+import type { Card } from "./bindings/Card";
+import type { CardAttachment } from "./bindings/CardAttachment";
+import type { CardChange } from "./bindings/CardChange";
+import type { CardChild } from "./bindings/CardChild";
+import type { CardComment } from "./bindings/CardComment";
+import type { CardField } from "./bindings/CardField";
+import type { CardLabel } from "./bindings/CardLabel";
+import type { CardHistory } from "./bindings/CardHistory";
+import type { CardPage } from "./bindings/CardPage";
+import type { CardScope } from "./bindings/CardScope";
+import type { CardSummary } from "./bindings/CardSummary";
+import type { CardTypeInfo } from "./bindings/CardTypeInfo";
+import type { Checklist } from "./bindings/Checklist";
+import type { ChecklistChange } from "./bindings/ChecklistChange";
+import type { CreateResult } from "./bindings/CreateResult";
+import type { MovePlan } from "./bindings/MovePlan";
+import type { MoveRequest } from "./bindings/MoveRequest";
+import type { MoveResult } from "./bindings/MoveResult";
+import type { NamedItem } from "./bindings/NamedItem";
+import type { NewCard } from "./bindings/NewCard";
+import type { BoardAccount } from "./bindings/BoardAccount";
+import type { BoardLink } from "./bindings/BoardLink";
 import type { TotpCode } from "./bindings/TotpCode";
 import type { TransferInfo } from "./bindings/TransferInfo";
 import type { TransferRequest } from "./bindings/TransferRequest";
 import type { X11Status } from "./bindings/X11Status";
+import type { CreatedPull } from "./bindings/CreatedPull";
+import type { ForgeBranch } from "./bindings/ForgeBranch";
+import type { ForgePerson } from "./bindings/ForgePerson";
+import type { ForgeProject } from "./bindings/ForgeProject";
+import type { IssueAction } from "./bindings/IssueAction";
+import type { IssueDetail } from "./bindings/IssueDetail";
+import type { IssueFilter } from "./bindings/IssueFilter";
+import type { IssuePage } from "./bindings/IssuePage";
+import type { IssueRef } from "./bindings/IssueRef";
+import type { NewIssue } from "./bindings/NewIssue";
+import type { NewPull } from "./bindings/NewPull";
+import type { PipelineSummary } from "./bindings/PipelineSummary";
+import type { ProjectDetail } from "./bindings/ProjectDetail";
+import type { ForgeAccount } from "./bindings/ForgeAccount";
+import type { ForgeCapabilities } from "./bindings/ForgeCapabilities";
+import type { ForgeInbox } from "./bindings/ForgeInbox";
+import type { ForgeKind } from "./bindings/ForgeKind";
+import type { ForgeTest } from "./bindings/ForgeTest";
+import type { JobAction } from "./bindings/JobAction";
+import type { JobLog } from "./bindings/JobLog";
+import type { Pipeline } from "./bindings/Pipeline";
+import type { PipelineRef } from "./bindings/PipelineRef";
+import type { PullAction } from "./bindings/PullAction";
+import type { PullDetail } from "./bindings/PullDetail";
+import type { PullDiff } from "./bindings/PullDiff";
+import type { PullFilter } from "./bindings/PullFilter";
+import type { PullPage } from "./bindings/PullPage";
+import type { PullRef } from "./bindings/PullRef";
+import type { PullThread } from "./bindings/PullThread";
 import type { VaultStatus } from "./bindings/VaultStatus";
 import type { Workspace } from "./bindings/Workspace";
 
@@ -171,6 +235,9 @@ export interface EntityMap {
   serviceLink: ServiceLink;
   remoteDesktop: RemoteDesktop;
   terminalConnection: TerminalConnection;
+  boardAccount: BoardAccount;
+  boardLink: BoardLink;
+  forgeAccount: ForgeAccount;
 }
 export type EditableKind = keyof EntityMap;
 
@@ -192,6 +259,12 @@ export interface AppEvents {
   "api:device-code": { opId: string; userCode: string; verificationUrl: string; expiresAt: number };
   /** The whole list, whenever an engine appears, goes away or changes state. */
   "containers:engines": ContainerEngineInfo[];
+  /** `target` of the notification that was clicked. */
+  "notification:opened": string;
+  /** The server started or stopped, a change waits for the user, or the core changed the permissions: read again. */
+  "mcp:changed": null;
+  /** New line of the log, or a new state of one. */
+  "mcp:activity": McpActivity;
   /** File open in an external editor: uploaded, or changed on the server in the meantime. */
   "files:external-edit": { file: FileRef; status: "uploaded" | "remoteChanged" | "failed"; message: string | null };
 }
@@ -246,6 +319,8 @@ export const sessionGet = () => invoke<JsonValue>("session_get");
 export const sessionSet = (value: JsonValue) => invoke<void>("session_set", { value });
 /** Combination that brings the window to the front from any program. Empty turns it off. */
 export const globalShortcutSet = (combo: string) => invoke<void>("global_shortcut_set", { combo });
+/** Notification of the system. Use `announce`, which follows the preferences. */
+export const notificationShow = (notice: { title: string; body: string; target: string }) => invoke<void>("notification_show", { notice });
 
 // SSH
 export const sshConfigPreview = (path: string | null) => invoke<SshConfigEntry[]>("ssh_config_preview", { path });
@@ -492,7 +567,7 @@ export const notesPropertyValues = (notebookId: string, name: string) => invoke<
 export const notesSearch = (notebookId: string | null, query: string, limit: number) =>
   invoke<NoteMatches[]>("notes_search", { notebookId, query, limit });
 export const notesGraph = (notebookId: string, options: NoteGraphOptions) => invoke<NoteGraph>("notes_graph", { notebookId, options });
-/** Notes with a `hostdeck://host/<id>` or `hostdeck://database/<id>` link. */
+/** Notes with a `portopus://host/<id>` or `portopus://database/<id>` link. */
 export const notesForEntity = (kind: "host" | "database", id: string) => invoke<NoteMeta[]>("notes_for_entity", { kind, id });
 /** `source` is the YAML of the base; `view` null is the first; `context` is the note that shows it. */
 export const notesBaseQuery = (notebookId: string, source: string, view: string | null, context: string | null) =>
@@ -661,6 +736,55 @@ export const updatesEnabled = () => invoke<boolean>("updates_enabled");
 export const updatePrepare = () => invoke<boolean>("update_prepare");
 export const updateRestart = () => invoke<void>("update_restart");
 
+// Git accounts. `connect: false`, of the automatic refresh, never opens an SSH connection.
+export const forgeCapabilities = (kind: ForgeKind) => invoke<ForgeCapabilities>("forge_capabilities", { kind });
+/** `account` may not have been saved yet; `token` replaces the saved one. */
+export const forgeTest = (account: ForgeAccount, token: string | null, opId: string) => invoke<ForgeTest>("forge_test", { account, token, opId });
+export const forgeInbox = (accountId: string, connect: boolean, opId: string) => invoke<ForgeInbox>("forge_inbox", { accountId, connect, opId });
+export const forgePulls = (accountId: string, filter: PullFilter, connect: boolean, opId: string) =>
+  invoke<PullPage>("forge_pulls", { accountId, filter, connect, opId });
+export const forgePull = (accountId: string, pull: PullRef, connect: boolean, opId: string) =>
+  invoke<PullDetail>("forge_pull", { accountId, pull, connect, opId });
+export const forgeThreads = (accountId: string, pull: PullRef, connect: boolean, opId: string) =>
+  invoke<PullThread[]>("forge_threads", { accountId, pull, connect, opId });
+export const forgeDiff = (accountId: string, pull: PullRef, connect: boolean, opId: string) =>
+  invoke<PullDiff>("forge_diff", { accountId, pull, connect, opId });
+export const forgePipeline = (accountId: string, pipeline: PipelineRef, connect: boolean, opId: string) =>
+  invoke<Pipeline>("forge_pipeline", { accountId, pipeline, connect, opId });
+/** `project` is the one of the pipeline. */
+export const forgeJobLog = (accountId: string, project: string, job: string, connect: boolean, opId: string) =>
+  invoke<JobLog>("forge_job_log", { accountId, project, job, connect, opId });
+/** After `timeout` or `network` it may have been done: read the pull again before repeating. */
+export const forgeAct = (accountId: string, pull: PullRef, action: PullAction, password: string | null, opId: string) =>
+  invoke<null>("forge_act", { accountId, pull, action, password, opId });
+export const forgeRunJob = (accountId: string, project: string, job: string, action: JobAction, opId: string) =>
+  invoke<null>("forge_run_job", { accountId, project, job, action, opId });
+export const forgeProjects = (accountId: string, text: string, connect: boolean, opId: string) =>
+  invoke<ForgeProject[]>("forge_projects", { accountId, text, connect, opId });
+export const forgeProject = (accountId: string, project: string, connect: boolean, opId: string) =>
+  invoke<ProjectDetail>("forge_project", { accountId, project, connect, opId });
+export const forgeBranches = (accountId: string, project: string, text: string, connect: boolean, opId: string) =>
+  invoke<ForgeBranch[]>("forge_branches", { accountId, project, text, connect, opId });
+/** Who can review or be responsible for something in the project. */
+export const forgePeople = (accountId: string, project: string, text: string, connect: boolean, opId: string) =>
+  invoke<ForgePerson[]>("forge_people", { accountId, project, text, connect, opId });
+export const forgePipelines = (accountId: string, project: string, connect: boolean, opId: string) =>
+  invoke<PipelineSummary[]>("forge_pipelines", { accountId, project, connect, opId });
+/** As in `forgeAct`, after `timeout` or `network` it may have been created. */
+export const forgeCreatePull = (accountId: string, pull: NewPull, opId: string) => invoke<CreatedPull>("forge_create_pull", { accountId, pull, opId });
+export const forgeIssues = (accountId: string, filter: IssueFilter, connect: boolean, opId: string) =>
+  invoke<IssuePage>("forge_issues", { accountId, filter, connect, opId });
+export const forgeIssue = (accountId: string, issue: IssueRef, connect: boolean, opId: string) =>
+  invoke<IssueDetail>("forge_issue", { accountId, issue, connect, opId });
+export const forgeIssueThreads = (accountId: string, issue: IssueRef, connect: boolean, opId: string) =>
+  invoke<PullThread[]>("forge_issue_threads", { accountId, issue, connect, opId });
+export const forgeActOnIssue = (accountId: string, issue: IssueRef, action: IssueAction, opId: string) =>
+  invoke<null>("forge_act_on_issue", { accountId, issue, action, opId });
+export const forgeCreateIssue = (accountId: string, issue: NewIssue, opId: string) => invoke<IssueRef>("forge_create_issue", { accountId, issue, opId });
+
+/** Never cancelled: the old token is revoked before the new one arrives. False when the other devices will not get it by the sync. */
+export const forgeRenewToken = (accountId: string, expiresOn: string) => invoke<boolean>("forge_renew_token", { accountId, expiresOn });
+
 // Observability. Those with `opId` are cancelled with `opCancel`.
 export const observeCapabilities = () => invoke<AllCapabilities>("observe_capabilities");
 /** `source` may not have been saved yet; `secret` replaces the saved one. */
@@ -712,3 +836,66 @@ export const containerResources = (source: ContainerSource) => invoke<ContainerR
 /** Never forces. `ids` are the names in the case of volumes. */
 export const containerResourceRemove = (source: ContainerSource, kind: ContainerResourceKind, ids: string[]) =>
   invoke<ContainerOutcome[]>("container_resource_remove", { source, kind, ids });
+
+// Boards of Jira, Azure DevOps and Trello. What reads takes an `opId` for `opCancel`; what writes always goes to the end.
+export const boardCapabilities = () => invoke<Record<BoardTool, BoardCapabilities>>("board_capabilities");
+/** `account` may not have been saved yet; `secret` replaces the saved token. */
+export const boardTest = (account: BoardAccount, secret: string | null, opId: string) => invoke<BoardUser>("board_test", { account, secret, opId });
+export const boardList = (accountId: string, opId: string) => invoke<BoardInfo[]>("board_list", { accountId, opId });
+export const boardOpen = (accountId: string, boardId: string, opId: string) => invoke<Board>("board_open", { accountId, boardId, opId });
+export const boardCards = (accountId: string, boardId: string, scope: CardScope, opId: string) =>
+  invoke<CardPage>("board_cards", { accountId, boardId, scope, opId });
+export const boardCard = (accountId: string, boardId: string, cardId: string, opId: string) =>
+  invoke<Card>("board_card", { accountId, boardId, cardId, opId });
+/** How the card would get to the column; nothing is moved. */
+export const boardMovePlan = (accountId: string, boardId: string, request: MoveRequest, opId: string) =>
+  invoke<MovePlan>("board_move_plan", { accountId, boardId, request, opId });
+/** A rejection means that nothing changed. The card may stop on the way: see `stop`. */
+export const boardMove = (accountId: string, boardId: string, request: MoveRequest) => invoke<MoveResult>("board_move", { accountId, boardId, request });
+export const boardCardEdit = (accountId: string, boardId: string, cardId: string, change: CardChange) =>
+  invoke<CardSummary>("board_card_edit", { accountId, boardId, cardId, change });
+export const boardComment = (accountId: string, cardId: string, markdown: string) => invoke<CardComment>("board_comment", { accountId, cardId, markdown });
+/** All the checklists of the card after the change. */
+export const boardChecklist = (accountId: string, cardId: string, change: ChecklistChange) => invoke<Checklist[]>("board_checklist", { accountId, cardId, change });
+export const boardChildAdd = (accountId: string, boardId: string, cardId: string, title: string) =>
+  invoke<CardChild>("board_child_add", { accountId, boardId, cardId, title });
+export const boardHistory = (accountId: string, boardId: string, cardId: string, opId: string) =>
+  invoke<CardHistory>("board_history", { accountId, boardId, cardId, opId });
+/** Sends a file of the disk. */
+export const boardAttach = (accountId: string, boardId: string, cardId: string, path: string) =>
+  invoke<CardAttachment>("board_attach", { accountId, boardId, cardId, path });
+export const boardAttachmentRead = (accountId: string, boardId: string, cardId: string, attachmentId: string, opId: string) =>
+  invoke<ArrayBuffer>("board_attachment_read", { accountId, boardId, cardId, attachmentId, opId });
+export const boardAttachmentSave = (accountId: string, boardId: string, cardId: string, attachmentId: string, path: string) =>
+  invoke<void>("board_attachment_save", { accountId, boardId, cardId, attachmentId, path });
+/** `mark` is the one of the last answer. Without it there are no news. */
+export const boardInbox = (accountId: string, mark: InboxMark | null, opId: string) => invoke<BoardInbox>("board_inbox", { accountId, mark, opId });
+export const boardFind = (accountId: string, text: string, opId: string) => invoke<FoundCard[]>("board_find", { accountId, text, opId });
+/** A board where a card found by itself can be opened, one of `preferred` if possible. */
+export const boardLocate = (accountId: string, cardId: string, preferred: string[], opId: string) => invoke<string>("board_locate", { accountId, cardId, preferred, opId });
+export const boardBranch = (folder: string, name: string) => invoke<BranchStart>("board_branch", { folder, name });
+export const boardCardTypes = (accountId: string, boardId: string, opId: string) => invoke<CardTypeInfo[]>("board_card_types", { accountId, boardId, opId });
+/** Required fields beyond the title. */
+export const boardNewCardFields = (accountId: string, projectId: string, typeId: string, opId: string) =>
+  invoke<CardField[]>("board_new_card_fields", { accountId, projectId, typeId, opId });
+/** After `timeout` or `network` the card may exist: look before trying again. */
+export const boardCardCreate = (accountId: string, boardId: string, card: NewCard) => invoke<CreateResult>("board_card_create", { accountId, boardId, card });
+export const boardPeople = (accountId: string, boardId: string, text: string, opId: string) =>
+  invoke<BoardUser[]>("board_people", { accountId, boardId, text, opId });
+export const boardLabels = (accountId: string, boardId: string, text: string, opId: string) =>
+  invoke<CardLabel[]>("board_labels", { accountId, boardId, text, opId });
+export const boardPriorities = (accountId: string, boardId: string, opId: string) => invoke<NamedItem[]>("board_priorities", { accountId, boardId, opId });
+
+// Server for the AI agents
+export const mcpStatus = () => invoke<McpStatus>("mcp_status");
+export const mcpConfigGet = () => invoke<McpConfig>("mcp_config_get");
+export const mcpConfigSet = (value: McpConfig) => invoke<void>("mcp_config_set", { value });
+/** Fails with `conflict`, and the port in `detail`, when another program uses the port. */
+export const mcpStart = () => invoke<void>("mcp_start");
+export const mcpStop = () => invoke<void>("mcp_stop");
+/** Token of the HTTP address. `reset` makes another, and the old one stops working. */
+export const mcpToken = (reset: boolean) => invoke<string>("mcp_token", { reset });
+/** Newest first. */
+export const mcpActivity = () => invoke<McpActivity[]>("mcp_activity");
+export const mcpActivityClear = () => invoke<void>("mcp_activity_clear");
+export const mcpAnswer = (id: string, answer: McpAnswer) => invoke<void>("mcp_answer", { id, answer });

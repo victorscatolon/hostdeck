@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use reqwest::Url;
 use serde::Deserialize;
 

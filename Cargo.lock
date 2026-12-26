@@ -2810,443 +2810,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "hostdeck"
-version = "0.4.0"
-dependencies = [
- "arboard",
- "async-trait",
- "futures",
- "hostdeck-api",
- "hostdeck-containers",
- "hostdeck-core",
- "hostdeck-db",
- "hostdeck-desktop",
- "hostdeck-http",
- "hostdeck-import",
- "hostdeck-notes",
- "hostdeck-observe",
- "hostdeck-script",
- "hostdeck-ssh",
- "hostdeck-store",
- "hostdeck-sync",
- "hostdeck-transfer",
- "hostdeck-vault",
- "png",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-clipboard-manager",
- "tauri-plugin-dialog",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "tauri-plugin-updater",
- "tauri-plugin-window-state",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "hostdeck-api"
-version = "0.4.0"
-dependencies = [
- "async-trait",
- "base64 0.23.1",
- "futures",
- "hostdeck-core",
- "hostdeck-formats",
- "hostdeck-http",
- "hostdeck-script",
- "hostdeck-ssh",
- "hostdeck-store",
- "hostdeck-vault",
- "serde",
- "serde_json",
- "sha1",
- "sha2 0.11.3",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
-name = "hostdeck-containers"
-version = "0.4.0"
-dependencies = [
- "async-trait",
- "bytes",
- "futures",
- "hostdeck-core",
- "http-body-util",
- "hyper",
- "hyper-util",
- "serde",
- "serde_json",
- "time",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
-name = "hostdeck-core"
-version = "0.4.0"
-dependencies = [
- "async-trait",
- "serde",
- "serde_json",
- "thiserror 2.0.24",
- "tokio",
- "ts-rs",
- "uuid",
- "zeroize",
-]
-
-[[package]]
-name = "hostdeck-db"
-version = "0.4.0"
-dependencies = [
- "async-trait",
- "bson",
- "futures",
- "hostdeck-core",
- "mongodb",
- "oracledb",
- "reqwest",
- "russh",
- "rustls",
- "serde",
- "serde_json",
- "sqlparser",
- "sqlx",
- "tempfile",
- "tiberius",
- "tokio",
- "tokio-rustls",
- "tokio-util",
- "tracing",
- "webpki-roots",
-]
-
-[[package]]
-name = "hostdeck-desktop"
-version = "0.4.0"
-dependencies = [
- "aes",
- "async-trait",
- "des",
- "flate2",
- "getrandom 0.4.4",
- "hostdeck-core",
- "ironrdp",
- "ironrdp-egfx",
- "ironrdp-server",
- "ironrdp-tokio",
- "lz4_flex",
- "md-5 0.11.0",
- "num-bigint 0.5.1",
- "rcgen",
- "sha2 0.11.3",
- "tokio",
- "tokio-rustls",
- "tokio-util",
- "tracing",
- "tracing-subscriber",
- "webpki-roots",
- "winreg 0.56.0",
- "x509-cert",
-]
-
-[[package]]
-name = "hostdeck-formats"
-version = "0.4.0"
-dependencies = [
- "hostdeck-core",
- "jsonschema",
- "proptest",
- "saphyr-parser",
- "serde",
- "serde_json",
- "tempfile",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "hostdeck-http"
-version = "0.4.0"
-dependencies = [
- "aes",
- "async-trait",
- "base64 0.23.1",
- "brotli",
- "bytes",
- "cbc",
- "des",
- "encoding_rs",
- "flate2",
- "futures",
- "getrandom 0.4.4",
- "hmac 0.13.0",
- "hostdeck-core",
- "http",
- "http-body-util",
- "hyper",
- "hyper-util",
- "md-5 0.11.0",
- "md4",
- "p12-keystore",
- "p256",
- "p384",
- "p521",
- "percent-encoding",
- "pkcs8",
- "prost",
- "prost-reflect",
- "protox",
- "psl",
- "rcgen",
- "regex",
- "ring",
- "rsa",
- "rustls-native-certs",
- "ruzstd",
- "serde",
- "serde_json",
- "sha1",
- "sha2 0.11.3",
- "tempfile",
- "tokio",
- "tokio-rustls",
- "tokio-stream",
- "tokio-tungstenite",
- "tokio-util",
- "tonic",
- "tonic-health",
- "tonic-reflection",
- "url",
- "webpki-roots",
- "x509-parser",
- "zeroize",
-]
-
-[[package]]
-name = "hostdeck-import"
-version = "0.4.0"
-dependencies = [
- "aes",
- "argon2",
- "base64 0.23.1",
- "cbc",
- "flate2",
- "hmac 0.13.0",
- "hostdeck-core",
- "hostdeck-notes",
- "hostdeck-store",
- "hostdeck-vault",
- "pbkdf2",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "tokio",
- "tokio-util",
- "zeroize",
- "zip",
-]
-
-[[package]]
-name = "hostdeck-notes"
-version = "0.4.0"
-dependencies = [
- "hostdeck-core",
- "hostdeck-store",
- "hostdeck-vault",
- "pulldown-cmark",
- "regex",
- "saphyr-parser",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
-name = "hostdeck-observe"
-version = "0.4.0"
-dependencies = [
- "async-trait",
- "base64 0.23.1",
- "bytes",
- "futures",
- "hmac 0.13.0",
- "hostdeck-core",
- "hostdeck-db",
- "http-body-util",
- "hyper",
- "hyper-util",
- "reqwest",
- "rustls",
- "rustls-platform-verifier",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "time",
- "tokio",
- "tokio-rustls",
- "tokio-util",
- "tracing",
- "url",
- "zeroize",
-]
-
-[[package]]
-name = "hostdeck-script"
-version = "0.4.0"
-dependencies = [
- "aes",
- "aes-gcm",
- "async-trait",
- "base64 0.23.1",
- "brotli-decompressor",
- "cbc",
- "encoding_rs",
- "futures",
- "getrandom 0.4.4",
- "hmac 0.13.0",
- "hostdeck-core",
- "p256",
- "p384",
- "p521",
- "pbkdf2",
- "regex",
- "rquickjs",
- "rsa",
- "serde",
- "serde_json",
- "sha1",
- "sha2 0.11.3",
- "tokio",
- "tokio-util",
- "tracing",
- "url",
- "zeroize",
-]
-
-[[package]]
-name = "hostdeck-ssh"
-version = "0.4.0"
-dependencies = [
- "async-trait",
- "bytes",
- "futures",
- "getrandom 0.4.4",
- "hostdeck-core",
- "portable-pty",
- "russh",
- "serial2-tokio",
- "subtle",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
-name = "hostdeck-store"
-version = "0.4.0"
-dependencies = [
- "hostdeck-core",
- "hostdeck-vault",
- "proptest",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "sqlx",
- "tempfile",
- "tokio",
- "tracing",
- "zeroize",
-]
-
-[[package]]
-name = "hostdeck-sync"
-version = "0.4.0"
-dependencies = [
- "async-trait",
- "base64 0.23.1",
- "flate2",
- "futures",
- "getrandom 0.4.4",
- "hmac 0.13.0",
- "hostdeck-core",
- "hostdeck-store",
- "hostdeck-vault",
- "opendal",
- "opendal-http-transport-reqwest",
- "proptest",
- "reqwest",
- "russh",
- "russh-sftp",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
- "zeroize",
-]
-
-[[package]]
-name = "hostdeck-transfer"
-version = "0.4.0"
-dependencies = [
- "async-trait",
- "futures",
- "hostdeck-core",
- "nix 0.32.0",
- "notify",
- "russh",
- "russh-sftp",
- "serde",
- "sha2 0.11.3",
- "tempfile",
- "tokio",
- "tokio-rustls",
- "tokio-util",
- "tracing",
- "webpki-roots",
- "zeroize",
-]
-
-[[package]]
-name = "hostdeck-vault"
-version = "0.4.0"
-dependencies = [
- "argon2",
- "base64 0.23.1",
- "chacha20poly1305",
- "getrandom 0.4.4",
- "hmac 0.13.0",
- "hostdeck-core",
- "keyring",
- "serde",
- "serde_json",
- "sha1",
- "sha2 0.11.3",
- "zeroize",
-]
-
-[[package]]
 name = "html5ever"
 version = "0.40.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4605,6 +4168,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f56455fff36934a9500d69062aec1c77037179b6f0669e4d5d6b72b84722d6a3"
 
 [[package]]
+name = "mac-notification-sys"
+version = "0.6.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3742d444d053d3eef0787b08bebde4839dd4540195c8313d119dc4eccbc444a5"
+dependencies = [
+ "cc",
+ "log",
+ "objc2",
+ "objc2-foundation",
+ "time",
+ "uuid",
+]
+
+[[package]]
 name = "macro_magic"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5092,6 +4669,20 @@ dependencies = [
  "walkdir",
  "windows-sys 0.101.0",
  "xxhash-rust",
+]
+
+[[package]]
+name = "notify-rust"
+version = "4.19.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "218ebf2ec539038fbd9ffbc292e78a186586efcf1e39e51a2df102d0b9b4ef46"
+dependencies = [
+ "futures-lite",
+ "log",
+ "mac-notification-sys",
+ "serde",
+ "tauri-winrt-notification",
+ "zbus 6.9.0",
 ]
 
 [[package]]
@@ -6302,6 +5893,522 @@ dependencies = [
 ]
 
 [[package]]
+name = "portopus"
+version = "0.5.0"
+dependencies = [
+ "arboard",
+ "async-trait",
+ "dirs",
+ "futures",
+ "notify-rust",
+ "png",
+ "portopus-api",
+ "portopus-boards",
+ "portopus-client",
+ "portopus-containers",
+ "portopus-core",
+ "portopus-db",
+ "portopus-desktop",
+ "portopus-forge",
+ "portopus-http",
+ "portopus-import",
+ "portopus-mcp",
+ "portopus-notes",
+ "portopus-observe",
+ "portopus-script",
+ "portopus-ssh",
+ "portopus-store",
+ "portopus-sync",
+ "portopus-transfer",
+ "portopus-vault",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-clipboard-manager",
+ "tauri-plugin-dialog",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-updater",
+ "tauri-plugin-window-state",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "portopus-api"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "futures",
+ "portopus-core",
+ "portopus-formats",
+ "portopus-http",
+ "portopus-script",
+ "portopus-ssh",
+ "portopus-store",
+ "portopus-vault",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "portopus-boards"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "futures",
+ "html5ever",
+ "http",
+ "jiff",
+ "portopus-client",
+ "portopus-core",
+ "pulldown-cmark",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "time",
+ "tokio",
+]
+
+[[package]]
+name = "portopus-client"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "bytes",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "portopus-core",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "portopus-containers"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "futures",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "portopus-core",
+ "serde",
+ "serde_json",
+ "time",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "portopus-core"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "ts-rs",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
+name = "portopus-db"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "bson",
+ "futures",
+ "mongodb",
+ "oracledb",
+ "portopus-core",
+ "reqwest",
+ "russh",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sqlparser",
+ "sqlx",
+ "tempfile",
+ "tiberius",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "tracing",
+ "webpki-roots",
+]
+
+[[package]]
+name = "portopus-desktop"
+version = "0.5.0"
+dependencies = [
+ "aes",
+ "async-trait",
+ "des",
+ "flate2",
+ "getrandom 0.4.4",
+ "ironrdp",
+ "ironrdp-egfx",
+ "ironrdp-server",
+ "ironrdp-tokio",
+ "lz4_flex",
+ "md-5 0.11.0",
+ "num-bigint 0.5.1",
+ "portopus-core",
+ "rcgen",
+ "sha2 0.11.3",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "webpki-roots",
+ "winreg 0.56.0",
+ "x509-cert",
+]
+
+[[package]]
+name = "portopus-forge"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "futures",
+ "http",
+ "portopus-client",
+ "portopus-core",
+ "serde_json",
+ "time",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "portopus-formats"
+version = "0.5.0"
+dependencies = [
+ "jsonschema",
+ "portopus-core",
+ "proptest",
+ "saphyr-parser",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "portopus-http"
+version = "0.5.0"
+dependencies = [
+ "aes",
+ "async-trait",
+ "base64 0.23.1",
+ "brotli",
+ "bytes",
+ "cbc",
+ "des",
+ "encoding_rs",
+ "flate2",
+ "futures",
+ "getrandom 0.4.4",
+ "hmac 0.13.0",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "md-5 0.11.0",
+ "md4",
+ "p12-keystore",
+ "p256",
+ "p384",
+ "p521",
+ "percent-encoding",
+ "pkcs8",
+ "portopus-core",
+ "prost",
+ "prost-reflect",
+ "protox",
+ "psl",
+ "rcgen",
+ "regex",
+ "ring",
+ "rsa",
+ "rustls-native-certs",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "tokio-stream",
+ "tokio-tungstenite",
+ "tokio-util",
+ "tonic",
+ "tonic-health",
+ "tonic-reflection",
+ "url",
+ "webpki-roots",
+ "x509-parser",
+ "zeroize",
+]
+
+[[package]]
+name = "portopus-import"
+version = "0.5.0"
+dependencies = [
+ "aes",
+ "argon2",
+ "base64 0.23.1",
+ "cbc",
+ "flate2",
+ "hmac 0.13.0",
+ "pbkdf2",
+ "portopus-core",
+ "portopus-notes",
+ "portopus-store",
+ "portopus-vault",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "portopus-mcp"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "bytes",
+ "getrandom 0.4.4",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "portopus-core",
+ "portopus-observe",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "portopus-notes"
+version = "0.5.0"
+dependencies = [
+ "portopus-core",
+ "portopus-store",
+ "portopus-vault",
+ "pulldown-cmark",
+ "regex",
+ "saphyr-parser",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "portopus-observe"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "futures",
+ "hmac 0.13.0",
+ "portopus-client",
+ "portopus-core",
+ "portopus-db",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "time",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "tracing",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "portopus-script"
+version = "0.5.0"
+dependencies = [
+ "aes",
+ "aes-gcm",
+ "async-trait",
+ "base64 0.23.1",
+ "brotli-decompressor",
+ "cbc",
+ "encoding_rs",
+ "futures",
+ "getrandom 0.4.4",
+ "hmac 0.13.0",
+ "p256",
+ "p384",
+ "p521",
+ "pbkdf2",
+ "portopus-core",
+ "regex",
+ "rquickjs",
+ "rsa",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.11.3",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "portopus-ssh"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "futures",
+ "getrandom 0.4.4",
+ "portable-pty",
+ "portopus-core",
+ "russh",
+ "serial2-tokio",
+ "subtle",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "portopus-store"
+version = "0.5.0"
+dependencies = [
+ "portopus-core",
+ "portopus-vault",
+ "proptest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
+name = "portopus-sync"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "flate2",
+ "futures",
+ "getrandom 0.4.4",
+ "hmac 0.13.0",
+ "opendal",
+ "opendal-http-transport-reqwest",
+ "portopus-core",
+ "portopus-store",
+ "portopus-vault",
+ "proptest",
+ "reqwest",
+ "russh",
+ "russh-sftp",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
+name = "portopus-transfer"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "futures",
+ "nix 0.32.0",
+ "notify",
+ "portopus-core",
+ "russh",
+ "russh-sftp",
+ "serde",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "tracing",
+ "webpki-roots",
+ "zeroize",
+]
+
+[[package]]
+name = "portopus-vault"
+version = "0.5.0"
+dependencies = [
+ "argon2",
+ "base64 0.23.1",
+ "chacha20poly1305",
+ "getrandom 0.4.4",
+ "hmac 0.13.0",
+ "keyring",
+ "portopus-core",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.11.3",
+ "zeroize",
+]
+
+[[package]]
 name = "potential_utf"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7431,7 +7538,7 @@ dependencies = [
  "once_cell",
  "serde",
  "sha2 0.11.3",
- "zbus",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -8747,7 +8854,7 @@ dependencies = [
  "thiserror 2.0.24",
  "url",
  "windows",
- "zbus",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -8763,7 +8870,7 @@ dependencies = [
  "tokio",
  "tracing",
  "windows-sys 0.61.2",
- "zbus",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -8911,6 +9018,17 @@ dependencies = [
  "dunce",
  "embed-resource",
  "toml",
+]
+
+[[package]]
+name = "tauri-winrt-notification"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f37a6c354fd28fc9e322ed9bd47e3959576dad28c9d58ea1cf888cce1c7ccb36"
+dependencies = [
+ "thiserror 2.0.24",
+ "windows",
+ "windows-version",
 ]
 
 [[package]]
@@ -10807,9 +10925,35 @@ dependencies = [
  "uuid",
  "windows-sys 0.61.2",
  "winnow",
- "zbus_macros",
+ "zbus_macros 5.19.0",
  "zbus_names",
  "zvariant",
+]
+
+[[package]]
+name = "zbus"
+version = "6.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e4adc72f1c326825fe21d3f56b348c70f0c300910f33154204b9b661f0803142"
+dependencies = [
+ "async-trait",
+ "bitflags 2.13.2",
+ "endi",
+ "futures-core",
+ "hex",
+ "libc",
+ "ordered-stream",
+ "serde",
+ "serde_repr",
+ "uds_windows",
+ "uuid",
+ "windows-sys 0.101.0",
+ "winnow",
+ "zbus_macros 6.9.0",
+ "zbus_utils",
+ "zcheapstr",
+ "zocket",
+ "zruntime",
 ]
 
 [[package]]
@@ -10820,7 +10964,7 @@ checksum = "74801d001b9e7729adb4f1825b67b398185fed424749aa3d8bacf70417137d9a"
 dependencies = [
  "keyring-core",
  "secret-service",
- "zbus",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -10839,6 +10983,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "zbus_macros"
+version = "6.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "20a1d9475002d1c9c4384c132dc115c530a26780472885d271202e1c7366e375"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+ "zbus_utils",
+]
+
+[[package]]
 name = "zbus_names"
 version = "4.3.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10847,6 +11003,19 @@ dependencies = [
  "serde",
  "winnow",
  "zvariant",
+]
+
+[[package]]
+name = "zbus_utils"
+version = "6.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b180774785a9d3ae6695dbf0d0baac91eb4facef62f7be0007d3e3965d86fc6"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde",
+ "syn 3.0.10",
+ "winnow",
 ]
 
 [[package]]
@@ -10982,6 +11151,29 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[package]]
+name = "zocket"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c1011bb7a399425406a26c6f596feccb54832e0aa26faec7281561a5c514cc1"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "zruntime"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "48c0667dd8e1db295f4b839a567215743351653ab1668026f47bf8ebc848eb23"
+dependencies = [
+ "futures-core",
+ "futures-io",
+ "libc",
+ "windows-sys 0.61.2",
+ "zocket",
+]
 
 [[package]]
 name = "zune-core"

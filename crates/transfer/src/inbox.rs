@@ -3,15 +3,15 @@ use crate::copy::{CopyJob, Counters, Partials, Progress, budget};
 use crate::endpoint::Endpoint;
 use crate::files::Files;
 use crate::text::discard;
-use hostdeck_core::files::{FileKind, FileSide};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::files::{FileKind, FileSide};
+use portopus_core::{Error, ErrorCode, Result};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicU64;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio_util::sync::CancellationToken;
 
 /// Under the home folder and readable only by the user. Only what was sent from here lives in it.
-const INBOX: [&str; 3] = [".cache", "hostdeck", "inbox"];
+const INBOX: [&str; 3] = [".cache", "portopus", "inbox"];
 const KEEP: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 /// Above this, the files panel is the right place: it has progress, pause and resume.
 pub const MAX_INBOX_BYTES: u64 = 100 * 1024 * 1024;
@@ -86,7 +86,7 @@ fn unique_name(file: &Path) -> String {
         .map(|n| n.to_string_lossy().replace(char::is_control, "_"))
         .unwrap_or_else(|| "file".to_owned());
     // The end of the id is random; the beginning is the time.
-    let id = hostdeck_core::new_id();
+    let id = portopus_core::new_id();
     format!("{}-{name}", &id[id.len() - 8..])
 }
 
@@ -112,7 +112,7 @@ async fn send(
     );
     let job = CopyJob {
         reader: Endpoint::Local.open_read(&source).await?,
-        source_key: &hostdeck_core::new_id(),
+        source_key: &portopus_core::new_id(),
         target: endpoint,
         path,
         replace: false,

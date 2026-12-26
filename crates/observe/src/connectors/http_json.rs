@@ -1,10 +1,10 @@
 //! Any JSON API: one GET, and the value at a path of the answer.
-use crate::http::{Auth, Http, HttpOptions};
+use crate::http::{Auth, Http};
 use crate::source::unsupported;
 use crate::{SourceConfig, TelemetrySource};
 use async_trait::async_trait;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, Result};
+use portopus_core::observe::*;
+use portopus_core::{Error, Result};
 use serde_json::Value;
 use url::Url;
 
@@ -26,7 +26,7 @@ impl HttpJson {
         // `Http` ends its base with a slash, which would change the address that was typed.
         let auth = Auth::from_source(&source.username, config.secret.clone());
         let origin = url.origin().ascii_serialization();
-        let http = Http::new(HttpOptions::from_config(&config, origin, auth))?;
+        let http = Http::new(config.http_options(origin, auth))?;
         // With `./` a colon in the first segment is not taken for a scheme.
         let mut target = format!("./{}", url.path().trim_start_matches('/'));
         if let Some(query) = url.query() {
@@ -198,7 +198,7 @@ impl TelemetrySource for HttpJson {
 mod tests {
     use super::*;
     use crate::testing::Server;
-    use hostdeck_core::{ErrorCode, Secret};
+    use portopus_core::{ErrorCode, Secret};
 
     const RANGE: TimeRange = TimeRange {
         from_ms: 1_000,

@@ -1,8 +1,8 @@
 //! Damaged files give an error or a document, never a panic nor a long wait.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::api::ApiFormat;
-use hostdeck_formats::postman::v3;
-use hostdeck_formats::{Document, Input, ReadOptions, WriteOptions, curl, read, write};
+use portopus_core::api::ApiFormat;
+use portopus_formats::postman::v3;
+use portopus_formats::{Document, Input, ReadOptions, WriteOptions, curl, read, write};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -19,9 +19,9 @@ impl Random {
     }
 }
 
-/// `HOSTDECK_ROUNDS=5000` for a longer run.
+/// `PORTOPUS_ROUNDS=5000` for a longer run.
 fn rounds() -> usize {
-    let rounds = std::env::var("HOSTDECK_ROUNDS").ok();
+    let rounds = std::env::var("PORTOPUS_ROUNDS").ok();
     rounds.and_then(|r| r.parse().ok()).unwrap_or(60)
 }
 

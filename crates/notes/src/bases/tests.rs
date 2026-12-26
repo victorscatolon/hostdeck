@@ -1,5 +1,5 @@
 use super::*;
-use hostdeck_core::ErrorCode;
+use portopus_core::ErrorCode;
 
 /// 2024-06-15 12:00 in UTC.
 const NOW: u64 = 1_718_452_800_000;
@@ -916,7 +916,7 @@ fn odd_expressions_never_panic() {
     }
 }
 
-/// `cargo test -p hostdeck-notes --release bases -- --ignored --nocapture`
+/// `cargo test -p portopus-notes --release bases -- --ignored --nocapture`
 #[test]
 #[ignore = "benchmark"]
 fn benchmark() {

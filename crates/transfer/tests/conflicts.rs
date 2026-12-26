@@ -1,9 +1,9 @@
 //! Conflicts between local folders, without any server.
 use async_trait::async_trait;
-use hostdeck_core::files::*;
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Error, Result};
-use hostdeck_transfer::{Files, RemoteProvider, TransferManager, TransferOptions};
+use portopus_core::files::*;
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Error, Result};
+use portopus_transfer::{Files, RemoteProvider, TransferManager, TransferOptions};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 

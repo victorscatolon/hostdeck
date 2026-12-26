@@ -17,7 +17,7 @@ import ResultTable from "./ResultTable.vue";
 import SeriesChart from "./SeriesChart.vue";
 import TraceList from "./TraceList.vue";
 
-/** An answer drawn as the widget asks. `preset` says what a table of Hostdeck itself measures. */
+/** An answer drawn as the widget asks. `preset` says what a table of Portopus itself measures. */
 const props = defineProps<{ kind: WidgetKind; result: QueryResult; range: TimeRange; label: string; preset?: string }>();
 defineEmits<{ trace: [traceId: string]; error: [group: ErrorGroup]; openTrace: [trace: TraceSummary] }>();
 const { t } = useI18n();

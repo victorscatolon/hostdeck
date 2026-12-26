@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Activity, Box, Braces, ChartLine, Cloud, Cog, Command, Database, FileCode, FileInput, FilePlus, KeySquare, LayoutDashboard, LayoutGrid, NotebookText, Plus, ScrollText, Search, Server, Shapes, SquareTerminal, Table2 } from "@lucide/vue";
+import { Activity, Box, Braces, ChartLine, Cloud, Cog, Command, Database, FileCode, FileInput, FilePlus, KeySquare, LayoutDashboard, LayoutGrid, NotebookText, Plus, ScrollText, Search, Server, Shapes, SquareKanban, SquareTerminal, Table2 } from "@lucide/vue";
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { computed, nextTick, ref, shallowRef, watch, type Component } from "vue";
 import { useI18n } from "vue-i18n";
@@ -11,6 +11,8 @@ import type { FoundResource } from "@/ipc/bindings/FoundResource";
 import { newRemoteItems, openDatabase, openFiles, openHost, openLocalTerminal, openRemote, profileMenu, toggleSyncInput } from "@/lib/actions";
 import { newCollection, newRequest, openApi, openLinkedFolder, openRequest, openRunner } from "@/lib/api/collections/actions";
 import { methodLabel } from "@/lib/api/method";
+import { openBoard } from "@/lib/boards/accounts";
+import { cardKey, openFound, useCardSearch } from "@/lib/boards/found";
 import { displayCombo, isMac } from "@/lib/combo";
 import { copyValue, credentialText, projectPaths } from "@/lib/credentials";
 import { newCredential, newDb, newForward, newGroup, newHost, newIdentity, newProfile, newSnippet } from "@/lib/defaults";
@@ -52,7 +54,7 @@ interface Entry {
   id: string;
   /** Logo shown instead of the icon. */
   brand?: { os?: string | null; driver?: DbDriver };
-  type: "host" | "database" | "credential" | "snippet" | "query" | "workspace" | "note" | "desktop" | "connection" | "collection" | "request" | "dashboard" | "application" | "container" | "unit" | "resource" | "action";
+  type: "host" | "database" | "credential" | "snippet" | "query" | "workspace" | "note" | "desktop" | "connection" | "collection" | "request" | "dashboard" | "application" | "container" | "unit" | "resource" | "board" | "card" | "action";
   icon: Component;
   title: string;
   detail: string;
@@ -292,6 +294,15 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
     search: d.name,
     run: () => openDashboard(d.id),
   })),
+  ...entities.lists.boardLink.map((l): Entry => ({
+    id: `k:${l.id}`,
+    type: "board",
+    icon: SquareKanban,
+    title: l.name,
+    detail: entities.lists.boardAccount.find((a) => a.id === l.accountId)?.name ?? "",
+    search: l.name,
+    run: () => openBoard(l.id),
+  })),
   ...favorites.value.map((l): Entry => {
     const source = { type: "source" as const, sourceId: l.sourceId };
     return {
@@ -372,16 +383,29 @@ const remote = computed(() =>
     return { id: foundKey(r), type: resource.kind, icon: FOUND_ICONS[resource.kind], title: resource.name, detail: [r.sourceName, resource.detail, resource.environment].filter(Boolean).join(" · "), search: "", env: applicationEnv(resource.environment, source), run };
   }),
 );
-const failures = computed(() => (failed.value ? t("observe.explore.search.unavailable") : found.value?.failures.length ? t("observe.explore.search.failed", { names: found.value.failures.map((f) => f.sourceName).join(", ") }) : ""));
+const { found: foundCards, searching: searchingCards, failed: failedCards } = useCardSearch(() => text.value, () => !onlyNotes.value);
+const cards = computed(() =>
+  foundCards.value.map((c): Entry => ({
+    id: `t:${cardKey(c)}`,
+    type: "card",
+    icon: SquareKanban,
+    title: c.card.title,
+    detail: [c.card.key, c.place, c.card.status.name].filter(Boolean).join(" · "),
+    search: "",
+    run: () => openFound(c).catch(ui.fail),
+  })),
+);
+const failures = computed(() => (failedCards.value.length ? t("observe.explore.search.failed", { names: failedCards.value.join(", ") }) : failed.value ? t("observe.explore.search.unavailable") : found.value?.failures.length ? t("observe.explore.search.failed", { names: found.value.failures.map((f) => f.sourceName).join(", ") }) : ""));
 /** Searching finds names; for the content there is Explore. */
 const inLogs = computed<Entry[]>(() => {
   const wanted = text.value.trim();
   if (onlyNotes.value || wanted.length < MIN_TEXT) return [];
   return [{ id: "logs", type: "action", icon: Search, title: t("observe.explore.search.logs", { text: wanted }), detail: "", search: "", run: () => openExplore(null, "logs", { text: wanted }) }];
 });
-const results = computed(() => [...local.value, ...remote.value, ...inLogs.value]);
+const results = computed(() => [...local.value, ...cards.value, ...remote.value, ...inLogs.value]);
 /** Rows that start another part of the list. */
-const remoteAt = computed(() => local.value.length);
+const cardsAt = computed(() => local.value.length);
+const remoteAt = computed(() => cardsAt.value + cards.value.length);
 
 /**
  * The selection is an entry, not a position: results that arrive later never change what Enter does. While nothing but the search
@@ -392,14 +416,14 @@ const index = computed(() => results.value.findIndex((e) => e.id === current.val
 function settle() {
   if (index.value >= 0) return;
   const first = results.value[0];
-  const early = (asking.value && !local.value.length) || (first?.id === "logs" && searching.value);
+  const early = (asking.value && !local.value.length) || (first?.id === "logs" && (searching.value || searchingCards.value));
   current.value = first && !early ? first.id : null;
 }
 watch(text, () => {
   current.value = null;
   settle();
 });
-watch([results, searching, asking], settle, { immediate: true });
+watch([results, searching, searchingCards, asking], settle, { immediate: true });
 watch(index, async () => {
   await nextTick();
   list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
@@ -443,6 +467,7 @@ const selected = computed(() => results.value[index.value]);
         />
         <ul id="palette-list" ref="list" role="listbox" class="min-h-0 flex-1 overflow-y-auto p-1.5" :aria-label="t('actions.palette')">
           <template v-for="(e, i) in results" :key="e.id">
+          <li v-if="i === cardsAt && cards.length" role="presentation" class="px-2.5 pb-1 pt-2.5 text-2xs font-medium text-faint">{{ t("boards.search.section") }}</li>
           <li v-if="i === remoteAt && remote.length" role="presentation" class="px-2.5 pb-1 pt-2.5 text-2xs font-medium text-faint">{{ t("observe.explore.search.section") }}</li>
           <li
             :id="`p-${i}`"
@@ -462,10 +487,10 @@ const selected = computed(() => results.value[index.value]);
             <span v-else-if="e.type !== 'action'" class="text-xs text-faint">{{ t(`palette.type.${e.type}`) }}</span>
           </li>
           </template>
-          <li v-if="!local.length && !remote.length && !searching && !asking" class="px-3 py-6 text-muted">{{ t("palette.nothing", { text }) }}</li>
+          <li v-if="!local.length && !cards.length && !remote.length && !searching && !searchingCards && !asking" class="px-3 py-6 text-muted">{{ t("palette.nothing", { text }) }}</li>
         </ul>
-        <p v-if="searching || failures" class="flex shrink-0 items-center gap-1.5 px-4 pb-1.5 text-xs text-faint" role="status">
-          <template v-if="searching"><UiSpinner :size="11" />{{ t("observe.explore.search.searching") }}</template>
+        <p v-if="searching || searchingCards || failures" class="flex shrink-0 items-center gap-1.5 px-4 pb-1.5 text-xs text-faint" role="status">
+          <template v-if="searching || searchingCards"><UiSpinner :size="11" />{{ t(searching ? "observe.explore.search.searching" : "boards.search.searching") }}</template>
           <span v-else class="truncate">{{ failures }}</span>
         </p>
         <footer v-if="selected?.type === 'host'" class="flex gap-4 border-t border-line px-4 py-1.5 text-xs text-muted">

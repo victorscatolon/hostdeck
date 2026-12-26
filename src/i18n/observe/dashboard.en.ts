@@ -5,7 +5,7 @@ export default {
   widgets: "no widgets | {n} widget | {n} widgets", favorite: "Add {name} to favorites", unfavorite: "Remove {name} from favorites",
   rename: "Rename", renameTitle: "Rename {name}", menuOf: "Actions of {name}", more: "More actions", settings: "Dashboard settings",
   deleteTitle: "Delete the dashboard {name}?", deleteBody: "This cannot be undone. | Its widget is deleted too. This cannot be undone. | Its {n} widgets are deleted too. This cannot be undone.", deleteWidget: "Delete the widget {name}?",
-  exportTitle: "Export {name}", exportBody: "The file has the widgets and the names of the sources, without tokens, addresses or hosts. The queries go as they were written and may contain internal names: check them before sharing.", exported: "Dashboard exported", file: "Hostdeck dashboard",
+  exportTitle: "Export {name}", exportBody: "The file has the widgets and the names of the sources, without tokens, addresses or hosts. The queries go as they were written and may contain internal names: check them before sharing.", exported: "Dashboard exported", file: "Portopus dashboard",
   controls: "Dashboard controls", period: "Period", refreshEvery: "Automatic refresh", refresh: "Refresh now", manual: "No automatic refresh",
   lastMinutes: "Last {n} minutes | Last minute | Last {n} minutes", lastHours: "Last {n} hours | Last hour | Last {n} hours", lastDays: "Last {n} days | Last day | Last {n} days",
   everySecs: "Every {n} seconds | Every second | Every {n} seconds", everyMinutes: "Every {n} minutes | Every minute | Every {n} minutes",

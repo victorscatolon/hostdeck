@@ -1,13 +1,13 @@
 //! From the source file to the vault, with made-up data in the real format of both programs.
 #![allow(clippy::unwrap_used)]
 use aes::cipher::{BlockModeEncrypt, KeyIvInit, block_padding::Pkcs7};
-use hostdeck_core::import::{ImportPassword, ImportSource};
-use hostdeck_core::model::{
+use portopus_core::import::{ImportPassword, ImportSource};
+use portopus_core::model::{
     AuthMethodKind, DbConnection, DbDriver, Group, GroupScope, Host, HostProtocol,
 };
-use hostdeck_core::{ErrorCode, Secret};
-use hostdeck_store::Store;
-use hostdeck_vault::KdfParams;
+use portopus_core::{ErrorCode, Secret};
+use portopus_store::Store;
+use portopus_vault::KdfParams;
 use serde_json::json;
 use std::path::PathBuf;
 use tempfile::TempDir;
@@ -60,7 +60,7 @@ async fn winscp() {
     .concat();
     std::fs::write(&file, text).unwrap();
     let source = ImportSource::Winscp;
-    let preview = hostdeck_import::preview(&store, source, Some(file.clone()), None, None)
+    let preview = portopus_import::preview(&store, source, Some(file.clone()), None, None)
         .await
         .unwrap();
     let by = |name: &str| {
@@ -80,7 +80,7 @@ async fn winscp() {
     assert!(preview.entries.iter().all(|e| !e.exists));
 
     let ids = ["internal", "Gateway", "master", "ftp"].map(|n| by(n).id);
-    let made = hostdeck_import::run(&store, source, Some(file.clone()), None, &ids, None)
+    let made = portopus_import::run(&store, source, Some(file.clone()), None, &ids, None)
         .await
         .unwrap();
     assert_eq!(
@@ -116,12 +116,12 @@ async fn winscp() {
     assert_eq!(host("internal").group_id.as_ref(), Some(&groups[0].id));
     assert!(host("master").group_id.is_none());
 
-    let again = hostdeck_import::preview(&store, source, Some(file.clone()), None, None)
+    let again = portopus_import::preview(&store, source, Some(file.clone()), None, None)
         .await
         .unwrap();
     let repeated = again.entries.iter().filter(|e| e.exists).count();
     assert_eq!(repeated, 4);
-    let error = hostdeck_import::run(&store, source, Some(file), None, &[by("s3").id], None).await;
+    let error = portopus_import::run(&store, source, Some(file), None, &[by("s3").id], None).await;
     assert_eq!(error.unwrap_err().code, ErrorCode::Unsupported);
 }
 
@@ -163,7 +163,7 @@ async fn dbeaver() {
     std::fs::write(&config, [&iv[..], body].concat()).unwrap();
 
     let source = ImportSource::Dbeaver;
-    let preview = hostdeck_import::preview(&store, source, Some(file.clone()), None, None)
+    let preview = portopus_import::preview(&store, source, Some(file.clone()), None, None)
         .await
         .unwrap();
     let by = |name: &str| {
@@ -178,7 +178,7 @@ async fn dbeaver() {
     assert_eq!(by("through the tunnel").via, ["bob@gw:22"]);
     assert_eq!(by("legado").unsupported.as_deref(), Some("db2"));
     let ids = ["shop", "through the tunnel", "file"].map(|n| by(n).id);
-    let made = hostdeck_import::run(&store, source, Some(file.clone()), None, &ids, None)
+    let made = portopus_import::run(&store, source, Some(file.clone()), None, &ids, None)
         .await
         .unwrap();
     assert_eq!((made.hosts, made.databases), (1, 3));
@@ -211,26 +211,26 @@ async fn dbeaver() {
     assert!(db("shop").read_only);
     assert_eq!(db("file").driver, DbDriver::Sqlite);
     assert_eq!(db("file").file_path.as_deref(), Some("C:/data/x.db"));
-    let again = hostdeck_import::preview(&store, source, Some(file.clone()), None, None)
+    let again = portopus_import::preview(&store, source, Some(file.clone()), None, None)
         .await
         .unwrap();
     assert_eq!(again.entries.iter().filter(|e| e.exists).count(), 3);
 
     // Master password on the project: the connections remain visible, only the passwords do not.
     std::fs::write(&config, [1u8; 48]).unwrap();
-    let locked = hostdeck_import::preview(&store, source, Some(file.clone()), None, None)
+    let locked = portopus_import::preview(&store, source, Some(file.clone()), None, None)
         .await
         .unwrap();
     let shop = locked.entries.iter().find(|e| e.name == "shop").unwrap();
     assert_eq!(shop.password, ImportPassword::Unreadable);
 
     std::fs::write(&file, "{}").unwrap();
-    let error = hostdeck_import::preview(&store, source, Some(file), None, None)
+    let error = portopus_import::preview(&store, source, Some(file), None, None)
         .await
         .unwrap_err();
     assert_eq!(error.code, ErrorCode::InvalidInput);
     let missing =
-        hostdeck_import::preview(&store, source, Some(dir.path().join("nothing")), None, None)
+        portopus_import::preview(&store, source, Some(dir.path().join("nothing")), None, None)
             .await;
     assert_eq!(missing.unwrap_err().code, ErrorCode::NotFound);
 }

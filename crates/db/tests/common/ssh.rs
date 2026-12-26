@@ -1,7 +1,7 @@
 //! Minimal `SshChannels` over `russh`, only for the tests.
 use async_trait::async_trait;
-use hostdeck_core::ssh::{BoxStream, RemoteProcess, SshChannels};
-use hostdeck_core::{Error, Result};
+use portopus_core::ssh::{BoxStream, RemoteProcess, SshChannels};
+use portopus_core::{Error, Result};
 use russh::client::{self, Handle};
 use russh::{ChannelMsg, Disconnect};
 use std::sync::Arc;
@@ -21,9 +21,9 @@ impl client::Handler for Trust {
 
 pub struct Ssh(Handle<Trust>);
 
-/// `HOSTDECK_TEST_SSH_PORT` changes the server when the compose one lacks the tools.
+/// `PORTOPUS_TEST_SSH_PORT` changes the server when the compose one lacks the tools.
 pub async fn connect() -> Arc<Ssh> {
-    let port = std::env::var("HOSTDECK_TEST_SSH_PORT")
+    let port = std::env::var("PORTOPUS_TEST_SSH_PORT")
         .ok()
         .and_then(|p| p.parse().ok())
         .unwrap_or(42022);

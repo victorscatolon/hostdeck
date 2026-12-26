@@ -1,5 +1,5 @@
-//! Syntax of community plugins, which Hostdeck keeps but does not run.
-use hostdeck_core::notes::NoteFormat;
+//! Syntax of community plugins, which Portopus keeps but does not run.
+use portopus_core::notes::NoteFormat;
 use std::collections::BTreeSet;
 
 /// Community plugins whose syntax the note uses. They stay as text.
@@ -8,7 +8,7 @@ pub fn plugins(name: &str, format: NoteFormat, body: &str) -> BTreeSet<&'static 
     if format != NoteFormat::Markdown {
         return found;
     }
-    let (front, start) = hostdeck_notes::frontmatter::split(body);
+    let (front, start) = portopus_notes::frontmatter::split(body);
     if name.to_lowercase().ends_with(".excalidraw")
         || front.is_some_and(|f| f.lines().any(|l| l.starts_with("excalidraw-plugin:")))
     {

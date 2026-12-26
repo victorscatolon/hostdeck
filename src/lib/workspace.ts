@@ -59,8 +59,11 @@ function parsePane(v: unknown): PaneSpec | null {
     case "containers":
     case "snippets":
     case "dashboards":
+    case "boards":
+    case "git":
     case "credentials":
     case "identities":
+    case "agents":
     case "sync":
     case "settings":
       return { kind: v.kind };
@@ -85,8 +88,15 @@ function parsePane(v: unknown): PaneSpec | null {
       return str(v.notebookId) ? { kind: "noteGraph", notebookId: v.notebookId, noteId: str(v.noteId) ? v.noteId : null } : null;
     case "noteFile":
       return str(v.fileId) ? { kind: "noteFile", fileId: v.fileId } : null;
+    case "pull":
+    case "issue":
+      return str(v.accountId) && str(v.project) && typeof v.number === "number" ? { kind: v.kind, accountId: v.accountId, project: v.project, number: v.number, title: str(v.title) ? v.title : "" } : null;
     case "dashboard":
       return str(v.dashboardId) ? { kind: "dashboard", dashboardId: v.dashboardId } : null;
+    case "board":
+      return str(v.linkId) ? { kind: "board", linkId: v.linkId } : null;
+    case "card":
+      return str(v.accountId) && str(v.boardId) && str(v.cardId) ? { kind: "card", accountId: v.accountId, boardId: v.boardId, cardId: v.cardId, title: str(v.title) ? v.title : "" } : null;
     case "explore":
       return { kind: "explore", source: parseSourceRef(v.source), query: parseObserveQuery(v.query), minutes: typeof v.minutes === "number" ? v.minutes : undefined };
     case "service": {

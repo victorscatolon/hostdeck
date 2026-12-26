@@ -4,7 +4,7 @@ use super::{flag, given, param};
 use crate::Auth;
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE_NO_PAD};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use serde_json::{Map, Value};
 use zeroize::Zeroizing;
 

@@ -26,6 +26,6 @@ export default {
   x11: {
     label: "Open graphical programs here (X11)", hint: "Windows of programs on this host open on this computer. Turn it on only for servers you trust: a hostile one can read the keys and the screen of your other X programs.",
     applies: "Applies to terminals opened from now on.", checking: "Looking for an X server on this computer", ok: "X server found.", missing: "No X server answered on this computer",
-    install: { windows: "Install VcXsrv and start it before opening the terminal.", mac: "Install XQuartz, sign in to the system again and open it before the terminal.", linux: "Open Hostdeck inside a graphical session with X11 or XWayland." },
+    install: { windows: "Install VcXsrv and start it before opening the terminal.", mac: "Install XQuartz, sign in to the system again and open it before the terminal.", linux: "Open Portopus inside a graphical session with X11 or XWayland." },
   },
 };

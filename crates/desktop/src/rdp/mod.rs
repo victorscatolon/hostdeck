@@ -11,9 +11,6 @@ use crate::session::{Backend, Command, Output, Start, start};
 use crate::{DesktopReceiver, DesktopSession, DesktopTarget, Rect, Screen, wire};
 use channels::{Clipboard, MAX_TEXT};
 use connect::{connect, fit, read_by_hint, read_pdu, redirected, step};
-use hostdeck_core::desktop::DesktopEvent;
-use hostdeck_core::ssh::{BoxStream, SshDelegate};
-use hostdeck_core::{Error, Result};
 use input::Input;
 use ironrdp::cliprdr::pdu::{ClipboardFormat, ClipboardFormatId, OwnedFormatDataResponse};
 use ironrdp::cliprdr::{Client, CliprdrClient, CliprdrSvcMessages};
@@ -33,6 +30,9 @@ use ironrdp::session::{
     ActiveStage, ActiveStageBuilder, ActiveStageOutput, SessionError, encode_fastpath_input,
 };
 use ironrdp_tokio::MovableTokioFramed;
+use portopus_core::desktop::DesktopEvent;
+use portopus_core::ssh::{BoxStream, SshDelegate};
+use portopus_core::{Error, Result};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncWriteExt, ReadHalf, WriteHalf};

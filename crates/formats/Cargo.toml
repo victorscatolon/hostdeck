@@ -1,5 +1,5 @@
 [package]
-name = "hostdeck-formats"
+name = "portopus-formats"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ publish = false
 workspace = true
 
 [dependencies]
-hostdeck-core.workspace = true
+portopus-core.workspace = true
 serde.workspace = true
 # The order of the keys of a file is part of what is written back.
 serde_json.workspace = true

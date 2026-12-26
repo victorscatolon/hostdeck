@@ -1,16 +1,16 @@
 //! Turns records into destinations ready to connect, with the secrets in hand.
 use crate::state::{AppState, Connector};
-use hostdeck_core::db::DbTarget;
-use hostdeck_core::model::{
+use portopus_core::db::DbTarget;
+use portopus_core::model::{
     AuthConfig, AuthMethodKind, DbConnection, DbDriver, DesktopProtocol, Environment, Host,
     HostProtocol, Identity, RemoteDesktop,
 };
-use hostdeck_core::ssh::{AuthPrompt, AuthPromptField, BoxStream, SshAuth, SshChannels, SshTarget};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_desktop::DesktopTarget;
-use hostdeck_ssh::LocalTunnel;
-use hostdeck_store::Store;
-use hostdeck_transfer::{FtpTarget, FtpTls};
+use portopus_core::ssh::{AuthPrompt, AuthPromptField, BoxStream, SshAuth, SshChannels, SshTarget};
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_desktop::DesktopTarget;
+use portopus_ssh::LocalTunnel;
+use portopus_store::Store;
+use portopus_transfer::{FtpTarget, FtpTls};
 use std::path::PathBuf;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
@@ -306,7 +306,7 @@ pub async fn open_stream(
     let work = async {
         let stream: BoxStream = match host_id {
             Some(id) => c.open(id, cancel).await?.open_tcp(address, port).await?,
-            None => Box::new(hostdeck_ssh::dial(address, port, CONNECT_TIMEOUT).await?),
+            None => Box::new(portopus_ssh::dial(address, port, CONNECT_TIMEOUT).await?),
         };
         Ok(stream)
     };

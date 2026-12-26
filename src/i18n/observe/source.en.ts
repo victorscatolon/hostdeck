@@ -1,6 +1,6 @@
 export default {
-  missing: "Source not found", list: "Sources", new: "Add source", newOf: "New source: {name}", newBody: "Choose the tool to query. Hosts and databases already in Hostdeck need no source.",
-  body: "Tools outside Hostdeck, only queried and never changed. Hosts and databases already here can be used in widgets without adding anything.",
+  missing: "Source not found", list: "Sources", new: "Add source", newOf: "New source: {name}", newBody: "Choose the tool to query. Hosts and databases already in Portopus need no source.",
+  body: "Tools outside Portopus, only queried and never changed. Hosts and databases already here can be used in widgets without adding anything.",
   none: "No external source", noneBody: "Add Grafana, Prometheus, New Relic, a cloud or a simple HTTP check.",
   edit: "Edit {name}", deleteOf: "Delete {name}", deleteTitle: "Delete the source {name}?", deleteBody: "No widget uses it. The saved token goes with it.", deleteUsed: "These widgets use it and will ask for another source:",
   usedBy: "not in use | {n} widget | {n} widgets", via: "via {name}", host: "SSH host", database: "Database",

@@ -1,6 +1,6 @@
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::observe::{Dashboard, ObserveSource, ServiceLink, Widget};
-use hostdeck_core::{ErrorCode, Result};
+use portopus_core::model::EntityKind;
+use portopus_core::observe::{Dashboard, ObserveSource, ServiceLink, Widget};
+use portopus_core::{ErrorCode, Result};
 
 use crate::Store;
 
@@ -30,7 +30,7 @@ impl Store {
         self.delete_with(EntityKind::Dashboard, id, related).await
     }
 
-    async fn delete_with(
+    pub(crate) async fn delete_with(
         &self,
         kind: EntityKind,
         id: &str,

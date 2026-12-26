@@ -1,6 +1,6 @@
 //! System keychain. Without the `keychain` feature the functions exist, but report it as
 //! unavailable.
-use hostdeck_core::Result;
+use portopus_core::Result;
 
 use crate::SymmetricKey;
 
@@ -10,8 +10,8 @@ const SERVICE: &str = "app.hostdeck.vault";
 #[cfg(feature = "keychain")]
 mod imp {
     use super::{Result, SERVICE, SymmetricKey};
-    use hostdeck_core::{Error, ErrorCode};
     use keyring::v1::{Entry, Error as KeyringError};
+    use portopus_core::{Error, ErrorCode};
     use zeroize::Zeroizing;
 
     fn fail(e: &KeyringError) -> Error {
@@ -52,7 +52,7 @@ mod imp {
 #[cfg(not(feature = "keychain"))]
 mod imp {
     use super::{Result, SymmetricKey};
-    use hostdeck_core::{Error, ErrorCode};
+    use portopus_core::{Error, ErrorCode};
 
     fn unsupported() -> Error {
         Error::new(
@@ -95,7 +95,7 @@ mod tests {
     #[test]
     #[ignore = "uses the real system keychain"]
     fn real_keychain_round_trip() {
-        let id = format!("test-{}", hostdeck_core::new_id());
+        let id = format!("test-{}", portopus_core::new_id());
         let key = SymmetricKey::random().unwrap();
         save(&id, &key).unwrap();
         assert_eq!(load(&id).unwrap().expose(), key.expose());

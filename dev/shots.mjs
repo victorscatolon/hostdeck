@@ -182,6 +182,17 @@ const scenes = [
     await p.getByRole("dialog").getByLabel("Vault", { exact: true }).click();
     await p.getByRole("option", { name: /Work vault/ }).click();
   }],
+  ["agents-dark", "dark", 1440, 900, "agents", (p) => rail(p, "AI agents")],
+  ["agents-install", "light", 1280, 800, "agents", async (p) => {
+    await rail(p, "AI agents");
+    await p.getByRole("tab", { name: "Install" }).click();
+  }],
+  ["agents-request", "dark", 1280, 800, "agents", async (p) => {
+    await rail(p, "AI agents");
+    await p.evaluate(() => globalThis.__mock.mcp.ask({}));
+    await p.getByRole("dialog").waitFor();
+  }],
+  ["agents-pt", "light", 1280, 800, "agents&locale=pt-BR", (p) => rail(p, "Agentes de IA")],
   ["tunnels", "dark", 1280, 800, "", (p) => rail(p, /tunnels/i)],
   ["snippets", "light", 1280, 800, "", (p) => rail(p, /snippets/i)],
   ["identities", "dark", 1280, 800, "", (p) => rail(p, /identities/i)],
@@ -360,6 +371,20 @@ const scenes = [
     await p.getByLabel("Iterations").fill("2");
     await p.getByRole("button", { name: /^Run \d+ requests$/ }).click();
     await p.getByRole("button", { name: "Export report" }).waitFor({ timeout: 20_000 });
+  }],
+  ["git-pt", "light", 1280, 800, "locale=pt-BR", (p) => rail(p, /^Git/)],
+  ["git-pull-pt", "dark", 1280, 800, "locale=pt-BR", async (p) => {
+    await rail(p, /^Git/);
+    await p.getByRole("button", { name: /Cache the product search/ }).click();
+  }],
+  ["git-project-pt", "light", 1280, 800, "locale=pt-BR", async (p) => {
+    await rail(p, /^Git/);
+    await p.getByRole("tab", { name: "Projetos", exact: true }).click();
+    await p.getByRole("button", { name: /platform\/storefront/ }).click();
+  }],
+  ["git-account-pt", "dark", 1280, 800, "locale=pt-BR", async (p) => {
+    await rail(p, /^Git/);
+    await p.getByRole("button", { name: "Adicionar conta", exact: true }).first().click();
   }],
 ];
 

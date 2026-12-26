@@ -1,6 +1,6 @@
 //! Fixed, read-only commands on a host.
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Error, ErrorCode, Result};
 use std::time::Duration;
 use tokio::io::AsyncReadExt;
 

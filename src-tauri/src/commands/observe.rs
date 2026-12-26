@@ -1,15 +1,15 @@
 use super::App;
-use hostdeck_core::model::DbConnection;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, Result, Secret};
-use hostdeck_observe::source::{capabilities, database_capabilities, host_capabilities};
-use hostdeck_observe::transfer;
+use portopus_core::model::DbConnection;
+use portopus_core::observe::*;
+use portopus_core::{Error, Result, Secret};
+use portopus_observe::source::{capabilities, database_capabilities, host_capabilities};
+use portopus_observe::transfer;
 use std::collections::HashMap;
 use std::future::Future;
 use tokio_util::sync::CancellationToken;
 
 /// Runs until it ends or `op_cancel` is called.
-async fn cancellable<T>(
+pub(super) async fn cancellable<T>(
     app: &App<'_>,
     op_id: &str,
     work: impl AsyncFnOnce(CancellationToken) -> Result<T>,

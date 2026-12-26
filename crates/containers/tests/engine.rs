@@ -1,9 +1,9 @@
 //! Real Docker and Podman. Docker is the one that runs `docker/compose.yml`, on Windows inside
 //! WSL, and it may be in use: everything here has a name of its own and nothing else is touched.
 #![allow(clippy::unwrap_used, clippy::panic)]
-use hostdeck_containers::{Engine, StdioDial, detect_local, detect_wsl, wsl_distros};
-use hostdeck_core::ErrorCode;
-use hostdeck_core::containers::{
+use portopus_containers::{Engine, StdioDial, detect_local, detect_wsl, wsl_distros};
+use portopus_core::ErrorCode;
+use portopus_core::containers::{
     ContainerAction, ContainerEngine, ContainerEngineState, ContainerEvent, ContainerHealth,
     ContainerItem, ContainerLogLine, ContainerOutcome, ContainerResourceKind, ContainerState,
     ContainerStats, ContainerStream,
@@ -19,7 +19,7 @@ use tokio_util::sync::CancellationToken;
 const LIMIT: Duration = Duration::from_secs(40);
 
 fn distro() -> String {
-    std::env::var("HOSTDECK_TEST_WSL").unwrap_or_else(|_| "Ubuntu-24.04".into())
+    std::env::var("PORTOPUS_TEST_WSL").unwrap_or_else(|_| "Ubuntu-24.04".into())
 }
 
 /// Runs where Docker is.
@@ -60,7 +60,7 @@ impl Lab {
         let (cli, image) = match kind {
             ContainerEngine::Docker => (vec!["docker".to_owned()], "busybox:1.37"),
             ContainerEngine::Podman => {
-                let filter = "label=hostdeck.test=podman";
+                let filter = "label=portopus.test=podman";
                 let id = run(&["docker", "ps", "-q", "--filter", filter]).unwrap();
                 let id = id
                     .lines()
@@ -78,7 +78,7 @@ impl Lab {
             engine: Engine::new(Arc::new(StdioDial { program, args })),
             cli,
             image,
-            name: format!("hostdeck-test-{}-{next}", std::process::id()),
+            name: format!("portopus-test-{}-{next}", std::process::id()),
             own: Vec::new(),
         };
         if lab.try_cli(&["image", "inspect", image]).is_err() {
@@ -373,7 +373,7 @@ async fn shows_the_detail(kind: ContainerEngine) {
         }
     };
     timeout(LIMIT, healthy).await.unwrap();
-    let missing = lab.engine.inspect("hostdeck-test-nothing", &never()).await;
+    let missing = lab.engine.inspect("portopus-test-nothing", &never()).await;
     assert_eq!(missing.unwrap_err().code, ErrorCode::NotFound);
 }
 
@@ -486,14 +486,14 @@ async fn says_why_an_engine_does_not_answer() {
     };
     let off = [
         "env",
-        "DOCKER_HOST=unix:///hostdeck-test.sock",
+        "DOCKER_HOST=unix:///portopus-test.sock",
         "docker",
         "system",
         "dial-stdio",
     ];
     let error = of(&off).await;
     assert_eq!(error.code, ErrorCode::Network, "{error:?}");
-    let error = of(&["hostdeck-test-missing", "system", "dial-stdio"]).await;
+    let error = of(&["portopus-test-missing", "system", "dial-stdio"]).await;
     assert_eq!(error.code, ErrorCode::Unsupported, "{error:?}");
     if cfg!(windows) {
         let args = [
@@ -515,7 +515,7 @@ async fn says_why_an_engine_does_not_answer() {
             .await
             .unwrap_err();
         assert_eq!(error.code, ErrorCode::PermissionDenied, "{error:?}");
-        let engine = StdioDial::wsl("hostdeck-test-missing", ContainerEngine::Docker);
+        let engine = StdioDial::wsl("portopus-test-missing", ContainerEngine::Docker);
         let error = Engine::new(Arc::new(engine))
             .version(&never())
             .await
@@ -535,7 +535,7 @@ async fn finds_docker() {
         let distros = wsl_distros(&never()).await.unwrap();
         let own = distros.iter().find(|d| d.name == distro()).unwrap();
         assert!(own.running);
-        assert!(detect_wsl("hostdeck-test-missing", &never()).await.is_err());
+        assert!(detect_wsl("portopus-test-missing", &never()).await.is_err());
         detect_wsl(&distro(), &never()).await.unwrap()
     } else {
         assert!(

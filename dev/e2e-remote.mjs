@@ -1,9 +1,9 @@
 /**
  * End to end of the remote connections on the real app (WebView2 + core). Windows only. The executable has its own
- * identifier and debugging port, so that it runs next to an installed Hostdeck:
+ * identifier and debugging port, so that it runs next to an installed Portopus:
  *   pnpm tauri build --no-bundle --config dev/e2e-remote.conf.json
  *   docker compose -f docker/compose.yml up -d --build ssh telnetd vnc xrdp
- * Usage: node dev/e2e-remote.mjs <path to hostdeck.exe> [filter]. SHOTS_DIR=folder keeps screenshots.
+ * Usage: node dev/e2e-remote.mjs <path to portopus.exe> [filter]. SHOTS_DIR=folder keeps screenshots.
  * The filter `^speed` only measures the screens and needs no service. Uses a disposable data folder.
  */
 import assert from "node:assert/strict";
@@ -18,14 +18,14 @@ const exe = process.argv[2];
 assert(exe, "give the path to the executable");
 const CDP = "http://127.0.0.1:9380";
 const PASSWORD = "test master password";
-const dir = mkdtempSync(join(tmpdir(), "hostdeck-e2e-remote-"));
+const dir = mkdtempSync(join(tmpdir(), "portopus-e2e-remote-"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
 assert(!(await fetch(`${CDP}/json/version`).catch(() => null)), "the debugging port is in use by another program");
 
 async function launch(profile) {
   const child = spawn(exe, [], {
-    env: { ...process.env, HOSTDECK_DATA_DIR: join(dir, profile, "data"), WEBVIEW2_USER_DATA_FOLDER: join(dir, profile, "webview"), HOSTDECK_LOG: "warn" },
+    env: { ...process.env, PORTOPUS_DATA_DIR: join(dir, profile, "data"), WEBVIEW2_USER_DATA_FOLDER: join(dir, profile, "webview"), PORTOPUS_LOG: "warn" },
     stdio: ["ignore", "inherit", "inherit"],
   });
   const started = Date.now();
@@ -100,7 +100,7 @@ async function unlock() {
 }
 
 const filter = process.argv[3] ? new RegExp(process.argv[3]) : null;
-const SSH_PORT = Number(process.env.HOSTDECK_TEST_SSH_PORT ?? 42022);
+const SSH_PORT = Number(process.env.PORTOPUS_TEST_SSH_PORT ?? 42022);
 const secret = (value) => ipc("secret_set", { id: null, value });
 const save = (kind, value) => ipc("entity_save", { kind, value: { id: "", tags: [], ...value } });
 const desktop = (name, extra) => save("remoteDesktop", { name, protocol: "vnc", hostId: null, address: "127.0.0.1", clipboard: true, ...extra });

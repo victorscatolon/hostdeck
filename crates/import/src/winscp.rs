@@ -1,8 +1,8 @@
 //! `WinSCP.ini`: sections `[Sessions\Folder/Name]`, with names and values escaped as `%XX`.
 use crate::{Draft, HostDraft, Item, Login, filled, read_file};
-use hostdeck_core::import::ImportPassword;
-use hostdeck_core::model::HostProtocol;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::import::ImportPassword;
+use portopus_core::model::HostProtocol;
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use zeroize::Zeroizing;

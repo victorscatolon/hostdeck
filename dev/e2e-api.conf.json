@@ -1,10 +1,10 @@
 {
-  "identifier": "app.hostdeck.e2eapi",
+  "identifier": "app.portopus.e2eapi",
   "app": {
     "windows": [
       {
         "label": "main",
-        "title": "Hostdeck",
+        "title": "Portopus",
         "width": 1320,
         "height": 840,
         "minWidth": 760,
