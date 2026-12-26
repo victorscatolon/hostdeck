@@ -617,11 +617,13 @@ impl Azure {
             futures::try_join!(self.type_fields(project, card_type), self.fields(project))?;
         let fields = missing.iter().filter_map(|name| {
             let field = of_type.iter().find(|f| f["referenceName"] == **name)?;
-            Some(parse::field(
-                field,
-                general.get(name).unwrap_or(&Value::Null),
-                true,
-            ))
+            let general = general.get(name).unwrap_or(&Value::Null);
+            let mut field = parse::field(field, general, true);
+            if layout.controls(name) {
+                field.kind = CardFieldKind::Unsupported;
+                field.options.clear();
+            }
+            Some(field)
         });
         let fields: Vec<_> = fields.collect();
         if fields.len() < missing.len() {
@@ -654,14 +656,44 @@ impl Azure {
         })
     }
 
-    async fn values(&self, project: &str, values: &CardFieldValues) -> Result<Set> {
+    /// What a form fills in. Creating and moving go through here, so this is where a field that is not of
+    /// the type, or that only the app writes, is refused.
+    async fn values(
+        &self,
+        layout: &Layout,
+        card_type: &str,
+        values: &CardFieldValues,
+    ) -> Result<Set> {
         if values.is_empty() {
             return Ok(Set::new());
         }
-        let fields = self.fields(project).await?;
+        let project = &layout.project;
+        let (of_type, fields) =
+            futures::try_join!(self.type_fields(project, card_type), self.fields(project))?;
         let kind = |id: &str| fields.get(id).and_then(|f| f["type"].as_str());
         let mut set = Set::new();
-        for (id, value) in values {
+        for (wanted, value) in values {
+            let lower = wanted.trim().to_lowercase();
+            // The tool also accepts the name on the screen, in any case.
+            let same: Vec<_> = of_type
+                .iter()
+                .filter(|f| {
+                    [&f["referenceName"], &f["name"]]
+                        .iter()
+                        .any(|name| text(name).to_lowercase() == lower)
+                })
+                .map(|f| text(&f["referenceName"]))
+                .collect();
+            if layout.controls(&lower) || same.iter().any(|id| layout.controls(id)) {
+                return Err(Error::invalid(format!(
+                    "the field {wanted} cannot be filled in here: it says where the card is"
+                )));
+            }
+            let [id] = same.as_slice() else {
+                return Err(Error::invalid(format!(
+                    "{card_type} has no field {wanted}, or has more than one with this name"
+                )));
+            };
             let value = match value {
                 CardFieldValue::Text { value } if kind(id) == Some("html") => {
                     json!(html::to_html(value))
@@ -742,7 +774,7 @@ impl Azure {
             .place(&request.target, &card_type, &state)
             .ok_or_else(|| Error::invalid("the column does not take this type of card"))?;
         let (values, rank) = futures::try_join!(
-            self.values(&layout.project, &request.fields),
+            self.values(layout, &card_type, &request.fields),
             self.rank(board_id, layout, &request.card_id, &request.target)
         )?;
         set.extend(values);
@@ -1344,15 +1376,32 @@ impl BoardProvider for Azure {
             self.type_fields(project_id, type_id),
             self.fields(project_id)
         )?;
+        // Filled in with the one of the team.
+        let teams: Vec<_> = lock(&self.layouts)
+            .values()
+            .filter(|l| l.project == project_id)
+            .map(|l| l.team_field.clone())
+            .collect();
         Ok(of_type
             .iter()
             .filter(|f| f["alwaysRequired"] == true && f["defaultValue"].is_null())
+            .filter(|f| !teams.contains(&text(&f["referenceName"])))
             .filter(|f| !OWN.contains(&f["referenceName"].as_str().unwrap_or_default()))
             .map(|f| {
                 let name = text(&f["referenceName"]);
                 parse::field(f, general.get(&name).unwrap_or(&Value::Null), true)
             })
             .collect())
+    }
+
+    async fn accepts(
+        &self,
+        board_id: &str,
+        card_type: &str,
+        values: &CardFieldValues,
+    ) -> Result<()> {
+        let layout = self.layout(board_id).await?;
+        self.values(&layout, card_type, values).await.map(drop)
     }
 
     async fn create(&self, board_id: &str, new: &NewCard) -> Result<CreateResult> {
@@ -1383,7 +1432,7 @@ impl BoardProvider for Azure {
         if let Some(date) = &new.due {
             set.push(self.due(project, card_type, Some(date)).await?);
         }
-        set.extend(self.values(project, &new.fields).await?);
+        set.extend(self.values(&layout, card_type, &new.fields).await?);
         let path = format!(
             "{}/_apis/wit/workitems/${}",
             segment(project),

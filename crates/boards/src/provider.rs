@@ -136,6 +136,16 @@ pub trait BoardProvider: Send + Sync {
     /// Fields beyond the ones of `NewCard`.
     async fn new_card_fields(&self, project_id: &str, type_id: &str) -> Result<Vec<CardField>>;
 
+    /// Refuses, before anything is sent, values that creating or moving a card of this type would refuse.
+    async fn accepts(
+        &self,
+        _board_id: &str,
+        _card_type: &str,
+        _values: &CardFieldValues,
+    ) -> Result<()> {
+        Ok(())
+    }
+
     /// An error means that the card was not created, except for `Timeout` and `Network`: the answer may
     /// have been lost after it was, so the user has to look before trying again.
     async fn create(&self, board_id: &str, card: &NewCard) -> Result<CreateResult>;

@@ -55,6 +55,7 @@ const STORY_FIELDS: Route = (
     "GET /p1/_apis/wit/workitemtypes/User%20Story/fields?",
     200,
     r#"{"value":[{"referenceName":"System.Title","name":"Title","alwaysRequired":true},{"referenceName":"System.Description","name":"Description"},
+      {"referenceName":"System.AreaPath","name":"Area Path"},{"referenceName":"System.State","name":"State"},{"referenceName":"Custom.Team","name":"Squad","alwaysRequired":true,"defaultValue":"A"},
       {"referenceName":"Microsoft.VSTS.Common.Priority","name":"Priority","allowedValues":["1","2"],"defaultValue":"2","alwaysRequired":true},
       {"referenceName":"Microsoft.VSTS.Scheduling.DueDate","name":"Due"},
       {"referenceName":"Custom.Hours","name":"Hours","alwaysRequired":true,"allowedValues":[]},
@@ -734,4 +735,94 @@ async fn a_card_is_only_of_the_boards_of_its_team() {
     assert!(!azure.holds(ID, "13").await.unwrap());
     assert!(!azure.holds(ID, "14").await.unwrap());
     assert!(!azure.holds(ID, "../12").await.unwrap());
+}
+
+#[tokio::test]
+async fn a_field_never_takes_the_card_to_another_place() {
+    let server = server!(
+        READ,
+        WRITTEN,
+        ("POST /p1/_apis/wit/workitems/$User%20Story?", 200, ITEM),
+    );
+    let azure = azure(&server);
+    let with = |name: &str, value: &str| {
+        let value = CardFieldValue::Text {
+            value: value.into(),
+        };
+        CardFieldValues::from([(name.to_owned(), value)])
+    };
+    let new = |fields: CardFieldValues| NewCard {
+        type_id: "User Story".into(),
+        title: "Pay".into(),
+        target: to("c2").target,
+        fields,
+        ..NewCard::default()
+    };
+    for name in [
+        "System.AreaPath",
+        "system.areapath",
+        "Area Path",
+        " AREA path ",
+        "System.AreaId",
+        "System.State",
+        "state",
+        "System.IterationPath",
+        "WEF_1_Kanban.Column",
+        "wef_other_Kanban.Lane",
+        "microsoft.vsts.common.stackrank",
+        "Custom.Unknown",
+    ] {
+        let fields = with(name, "Shop\\\\Other");
+        let refused = [
+            azure.accepts(ID, "User Story", &fields).await.err(),
+            azure.create(ID, &new(fields.clone())).await.err(),
+            azure
+                .move_card(ID, &MoveRequest { fields, ..to("c4") })
+                .await
+                .err(),
+        ];
+        for error in refused {
+            assert_eq!(error.expect(name).code, ErrorCode::InvalidInput, "{name}");
+        }
+    }
+    let writes = |r: &hostdeck_client::testing::Request| {
+        r.method == "PATCH" || r.target.contains("/workitems/$")
+    };
+    assert!(!server.requests().iter().any(writes));
+
+    // A field of the type still goes, by the name the tool knows it by.
+    for name in ["Custom.Cause", "cause"] {
+        azure.create(ID, &new(with(name, "Code"))).await.unwrap();
+        let fields = with(name, "Code");
+        let request = MoveRequest { fields, ..to("c4") };
+        azure.move_card(ID, &request).await.unwrap();
+    }
+    for sent in bodies(&server, "PATCH", "/p1/_apis/wit/workitems/12") {
+        let set = written(&sent);
+        assert!(!set.contains_key("cause"));
+        assert!(!set.contains_key(AREA));
+    }
+    let sent = bodies(&server, "POST", "/p1/_apis/wit/workitems/$");
+    assert_eq!(sent.len(), 2);
+    assert!(sent.iter().all(|s| written(s)["Custom.Cause"] == "Code"));
+}
+
+#[tokio::test]
+async fn the_field_of_the_team_can_be_another_one() {
+    let areas = (
+        "GET /p1/t1/_apis/work/teamsettings/teamfieldvalues?",
+        200,
+        r#"{"field":{"referenceName":"Custom.Team"},"defaultValue":"A","values":[{"value":"A","includeChildren":false}]}"#,
+    );
+    let server = server!(READ, areas);
+    let azure = azure(&server);
+    for name in ["Custom.Team", "custom.team", "Squad"] {
+        let value = CardFieldValue::Text { value: "B".into() };
+        let request = MoveRequest {
+            fields: CardFieldValues::from([(name.to_owned(), value)]),
+            ..to("c4")
+        };
+        assert!(azure.move_card(ID, &request).await.is_err(), "{name}");
+    }
+    assert!(bodies(&server, "PATCH", "/p1/").is_empty());
 }

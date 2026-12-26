@@ -228,8 +228,14 @@ fn stopped(stop: &MoveStop) -> Value {
     }
 }
 
+/// Without breaks, so that a value cannot look like another line of what the user reads.
+fn one_line(text: &str) -> String {
+    let breaks = |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}');
+    text.replace(breaks, " ").trim().to_owned()
+}
+
 fn header(card: &CardSummary) -> String {
-    format!("{} {}", card.key, card.title).trim().to_owned()
+    one_line(&format!("{} {}", card.key, card.title))
 }
 
 fn date(value: &str) -> Result<String> {
@@ -354,7 +360,7 @@ impl Desk<'_> {
     async fn labels(&self, wanted: &[String]) -> Result<Vec<(String, String)>> {
         let mut all = Vec::new();
         for name in wanted {
-            let name = name.trim();
+            let name = &one_line(name);
             let found = self.provider.labels(self.board_id(), name).await?;
             all.push(match pick(&found, name, "label", |l| (&l.id, &l.name)) {
                 Ok(label) => (label.id.clone(), label.name.clone()),
@@ -577,10 +583,14 @@ impl Desk<'_> {
             .flat_map(|t| t.fields.clone())
             .collect();
         request.fields = self.values(&known, &a.fields).await?;
+        let card_type = card.card_type.as_ref().map_or("", |t| &t.id);
+        self.provider
+            .accepts(self.board_id(), card_type, &request.fields)
+            .await?;
 
         let mut detail = header(&card);
         let mut line = |name: &str, value: &str| {
-            let _ = write!(detail, "\n{name}: {value}");
+            let _ = write!(detail, "\n{}: {}", one_line(name), one_line(value));
         };
         let name_of = |id: Option<&String>| {
             let found = board.columns.iter().find(|c| Some(&c.id) == id);
@@ -615,7 +625,7 @@ impl Desk<'_> {
     }
 
     pub async fn create(&self, a: &Create) -> Result<Prepared> {
-        let title = a.title.trim();
+        let title = one_line(&a.title);
         if title.is_empty() {
             return Err(Error::invalid("the card has no title"));
         }
@@ -626,6 +636,7 @@ impl Desk<'_> {
         let (project_id, type_id) = (kind.project.id.clone(), kind.card_type.id.clone());
         let known = self.provider.new_card_fields(&project_id, &type_id).await?;
         let fields = self.values(&known, &a.fields).await?;
+        self.provider.accepts(id, &type_id, &fields).await?;
         let missing: Vec<_> = known
             .iter()
             .filter(|f| f.required && !fields.contains_key(&f.id))
@@ -657,10 +668,10 @@ impl Desk<'_> {
         let due = a.due.as_deref().filter(|d| !d.trim().is_empty());
         let due = due.map(date).transpose()?;
 
-        let mut detail = title.to_owned();
+        let mut detail = title.clone();
         let mut line = |name: &str, value: &str| {
             if !value.is_empty() {
-                let _ = write!(detail, "\n{name}: {value}");
+                let _ = write!(detail, "\n{}: {}", one_line(name), one_line(value));
             }
         };
         let joined =
@@ -694,7 +705,7 @@ impl Desk<'_> {
             action: Action::Create(Box::new(NewCard {
                 project_id,
                 type_id,
-                title: title.to_owned(),
+                title,
                 description: a.description.clone(),
                 assignee_ids: ids(people),
                 label_ids: ids(labels),
@@ -745,11 +756,16 @@ impl Desk<'_> {
         let mut detail = header(card);
         let mut changes = Vec::new();
         let mut add = |name: &'static str, shown: &str, change: CardChange| {
+            // The description is the last one, and the only one with lines of its own.
+            let shown = match change {
+                CardChange::Description { .. } => shown.to_owned(),
+                _ => one_line(shown),
+            };
             let _ = write!(detail, "\n{name}: {shown}");
             changes.push((name, change));
         };
         if let Some(title) = &a.title {
-            let value = title.trim().to_owned();
+            let value = one_line(title);
             if value.is_empty() {
                 return Err(Error::invalid("the card has no title"));
             }
@@ -1077,6 +1093,12 @@ mod tests {
         async fn new_card_fields(&self, _: &str, _: &str) -> Result<Vec<CardField>> {
             Ok(self.fields.clone())
         }
+        async fn accepts(&self, _: &str, _: &str, values: &CardFieldValues) -> Result<()> {
+            match values.contains_key("System.State") {
+                true => Err(Error::invalid("not here")),
+                false => Ok(()),
+            }
+        }
         async fn create(&self, _: &str, card: &NewCard) -> Result<CreateResult> {
             if self.refuses == Some("create") {
                 return Err(Error::new(ErrorCode::Timeout, "no answer"));
@@ -1339,5 +1361,51 @@ mod tests {
         let prepared = desk(&fake, &link).edit(&arguments(a)).await.unwrap();
         let error = desk(&fake, &link).run(prepared).await.unwrap_err();
         assert!(error.message.contains("Already changed: title, assignees"));
+    }
+
+    #[tokio::test]
+    async fn what_the_connector_refuses_is_never_shown_for_approval() {
+        let fake = Fake {
+            plan: MovePlan {
+                complete: true,
+                ..MovePlan::default()
+            },
+            ..Fake::default()
+        };
+        let link = link(None);
+        let a = json!({ "card": "10", "title": "x", "column": "Doing", "fields": { "System.State": "Closed" } });
+        let desk = desk(&fake, &link);
+        assert_eq!(
+            refused(desk.create(&arguments(a.clone())).await),
+            "not here"
+        );
+        assert_eq!(refused(desk.change_place(&arguments(a)).await), "not here");
+        assert!(fake.sent().is_empty());
+    }
+
+    #[tokio::test]
+    async fn no_value_looks_like_another_line() {
+        let fake = Fake {
+            plan: MovePlan {
+                complete: true,
+                ..MovePlan::default()
+            },
+            ..Fake::default()
+        };
+        let link = link(None);
+        let desk = desk(&fake, &link);
+        let title = "Pay\r\ncolumn: To do\u{2028}x\u{0}";
+        let a = json!({ "card": "10", "title": title, "column": "Doing", "labels": ["a\nsprint: One"],
+            "fields": { "x\nlane: y": "1\n2" } });
+        let new = desk.create(&arguments(a.clone())).await.unwrap();
+        assert_eq!(new.detail.lines().count(), 7, "{}", new.detail);
+        assert!(new.detail.starts_with("Pay  column: To do x\n"));
+        desk.run(new).await.unwrap();
+        let sent: NewCard = serde_json::from_str(&fake.sent()[0]).unwrap();
+        assert_eq!(sent.title, "Pay  column: To do x");
+        let edit = desk.edit(&arguments(a.clone())).await.unwrap();
+        assert_eq!(edit.detail.lines().count(), 3, "{}", edit.detail);
+        let moved = desk.change_place(&arguments(a)).await.unwrap();
+        assert_eq!(moved.detail.lines().count(), 3, "{}", moved.detail);
     }
 }

@@ -9,7 +9,9 @@ search across the account for the agents.
 
 A change is prepared first: names become ids, the way through the workflow is read and required fields are checked. The user then sees
 the card, the steps and every value, and only after that something is sent. Going through a status that means done needs a parameter of
-its own. There is no tool to delete, and nothing the agents do is hidden: it appears in the tool in the name of the user.
+its own. Extra fields are only those of the type of the card, and the connector refuses the ones that say where it is, such as the
+area or the state. A value never breaks the line in what the user reads. There is no tool to delete, and nothing the agents do is
+hidden: it appears in the tool in the name of the user.
 
 The logic is in `crates/boards/src/agent.rs`, and `src-tauri/src/mcp` only checks the permission and asks for approval.
 
