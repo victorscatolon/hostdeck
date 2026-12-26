@@ -2875,6 +2875,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "hostdeck-client"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "bytes",
+ "hostdeck-core",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "hostdeck-containers"
 version = "0.4.0"
 dependencies = [
@@ -3084,17 +3105,13 @@ version = "0.4.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
- "bytes",
  "futures",
  "hmac 0.13.0",
+ "hostdeck-client",
  "hostdeck-core",
  "hostdeck-db",
- "http-body-util",
- "hyper",
- "hyper-util",
  "reqwest",
  "rustls",
- "rustls-platform-verifier",
  "serde",
  "serde_json",
  "sha2 0.11.3",

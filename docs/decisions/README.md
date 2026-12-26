@@ -140,6 +140,12 @@ and limits are those of the moment of the decision.
 | [0123](0123-vnc.md) | Our own VNC client |
 | [0124](0124-rdp.md) | RDP with IronRDP |
 
+## Accounts of other tools
+
+| ADR | Decision |
+|---|---|
+| [0125](0125-one-http-client-for-accounts.md) | One HTTP client for the accounts of other tools |
+
 ## Adding one
 
 Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A

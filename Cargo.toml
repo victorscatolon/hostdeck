@@ -32,6 +32,7 @@ hostdeck-desktop = { path = "crates/desktop" }
 hostdeck-sync = { path = "crates/sync" }
 hostdeck-import = { path = "crates/import" }
 hostdeck-observe = { path = "crates/observe" }
+hostdeck-client = { path = "crates/client" }
 hostdeck-containers = { path = "crates/containers" }
 hostdeck-notes = { path = "crates/notes" }
 hostdeck-http = { path = "crates/http" }

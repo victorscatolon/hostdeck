@@ -32,7 +32,8 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/formats` | Reads and writes Postman, OpenAPI, Swagger, Insomnia, OpenCollection, HAR, `.http` files and cURL; code for other languages. No I/O, except for Postman v3 folders | core |
 | `crates/api` | API client: index, variables, sending, runner, history, linked folders | core, store, http, script, formats |
 | `crates/containers` | Docker and Podman: finding them, containers, logs, images, volumes and networks | core |
-| `crates/observe` | Observability: connectors for other tools, host metrics over SSH, shared queries, dashboard files, tools for agents | core |
+| `crates/client` | HTTP with the token of an account, only to its origin: observability, Git and boards | core |
+| `crates/observe` | Observability: connectors for other tools, host metrics over SSH, shared queries, dashboard files, tools for agents | core, client |
 | `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
 | `src` | Vue interface | the IPC contract |
 | `dev` | IPC simulator and browser tests, outside the production bundle | `src` |
@@ -170,7 +171,7 @@ equivalent becomes a note of the import report. Add the damaged input test that 
 
 **An observability source.** Implement `TelemetrySource` in `crates/observe/src/connectors/`, add a variant to `SourceKind`, its
 line in `connect` and `capabilities` (`crates/observe/src/source.rs`), and its fields in the source dialog. Requests go through
-`http.rs`, which keeps the token in the origin of the source. Test it with recorded answers (`testing.rs`) and, when there is an
+`crates/client`, which keeps the token in the origin of the source. Test it with recorded answers (`testing.rs`) and, when there is an
 image, against a real server in `docker/compose.yml`.
 
 **A sync provider.** Implement `SyncProvider` (create, read, list, delete) in `crates/sync/src/provider/`, add a variant to

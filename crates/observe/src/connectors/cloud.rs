@@ -1,6 +1,6 @@
 //! What the three clouds share: the login of their CLIs, one HTTP client per address and small
 //! conversions.
-use crate::http::{Answer, Auth, Http, HttpOptions};
+use crate::http::{Answer, Auth, Http};
 use crate::{SourceConfig, cli};
 use async_trait::async_trait;
 use hostdeck_core::observe::*;
@@ -139,7 +139,7 @@ impl Hosts {
         if let Some(http) = made.get(base) {
             return Ok(http.clone());
         }
-        let http = Http::new(HttpOptions::from_config(&self.config, base, Auth::None))?;
+        let http = Http::new(self.config.http_options(base, Auth::None))?;
         made.insert(base.to_owned(), http.clone());
         Ok(http)
     }

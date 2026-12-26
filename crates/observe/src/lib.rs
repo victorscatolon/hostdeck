@@ -5,12 +5,12 @@ pub mod connectors;
 pub mod database;
 pub mod engine;
 pub mod host;
-pub mod http;
 pub mod remote;
 pub mod source;
 pub mod transfer;
 
 pub use engine::Engine;
+pub use hostdeck_client as http;
 pub use source::{SourceConfig, TelemetrySource, capabilities, connect};
 
 #[cfg(test)]
