@@ -178,7 +178,7 @@ export default {
   tabs: { label: "Abas", new: "Nova aba", close: "Fechar aba", closeNamed: "Fechar {name}", closeOthers: "Fechar as outras abas", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo", resize: "Redimensionar painéis", done: "Um comando terminou", failed: "Um comando falhou" },
   palette: {
     placeholder: "Buscar hosts, bancos, APIs, chaves, aplicações e ações", nothing: "Nada para “{text}”.",
-    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota", desktop: "área de trabalho remota", connection: "terminal", collection: "API", request: "requisição", dashboard: "painel", application: "aplicação", container: "container", unit: "serviço", resource: "recurso" },
+    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota", desktop: "área de trabalho remota", connection: "terminal", collection: "API", request: "requisição", dashboard: "painel", application: "aplicação", container: "container", unit: "serviço", resource: "recurso", board: "quadro", card: "card" },
   },
   workspaces: {
     title: "Workspaces", body: "Guarde o conjunto de abas e painéis abertos para voltar a ele depois.", saveCurrent: "Salvar abas atuais", namePlaceholder: "Nome do workspace", nothingOpen: "Abra um terminal, arquivos ou banco para ter o que salvar.",

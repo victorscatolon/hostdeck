@@ -624,3 +624,96 @@ async fn files_children_and_history() {
     );
     assert_eq!(history.events[1].changes[0].kind, CardEventKind::Created);
 }
+
+const FOUND_FIELDS: Route = (
+    "GET /_apis/wit/fields?",
+    200,
+    r#"{"value":[{"referenceName":"Microsoft.VSTS.Common.Priority","type":"integer"}]}"#,
+);
+const FOUND_STATES: Route = (
+    "GET /My%20Shop/_apis/wit/workitemtypes/User%20Story/states?",
+    200,
+    r#"{"value":[{"name":"Active","category":"InProgress"},{"name":"Shipped","category":"Completed"}]}"#,
+);
+
+#[tokio::test]
+async fn finds_cards_of_any_project() {
+    let project = r#""fields":{"System.TeamProject":"My Shop","#;
+    let item = ITEM.replacen(r#""fields":{"#, project, 1);
+    let shipped = item
+        .replace("\"id\":12", "\"id\":13")
+        .replace("\"Active\"", "\"Shipped\"");
+    let server = Server::start([
+        FOUND_FIELDS,
+        FOUND_STATES,
+        ("GET /_apis/connectionData", 200, r#"{"authenticatedUser":{"id":"G1","providerDisplayName":"Ana O'Neil","properties":{"Account":{"$value":"ana@shop.test"}}}}"#),
+        ("POST /_apis/wit/wiql", 200, r#"{"workItems":[{"id":12},{"id":13}]}"#),
+        ("POST /_apis/wit/workitemsbatch", 200, &format!(r#"{{"value":[{item},{shipped}]}}"#)),
+    ])
+    .await;
+    let azure = azure(&server);
+    let mine = azure.mine().await.unwrap();
+    let states: Vec<_> = mine.cards.iter().map(|c| c.card.status.category).collect();
+    assert_eq!(states, [StatusCategory::Doing, StatusCategory::Done]);
+    let first = &mine.cards[0];
+    assert_eq!(first.place, "My Shop");
+    assert!(
+        first
+            .card
+            .url
+            .as_deref()
+            .unwrap()
+            .ends_with("/My%20Shop/_workitems/edit/12")
+    );
+    azure.find("#12").await.unwrap();
+    azure.find("it's").await.unwrap();
+    azure.mentions().await.unwrap();
+    let queries = bodies(&server, "POST", "/_apis/wit/wiql");
+    let asked =
+        |i: usize, part: &str| assert!(queries[i]["query"].as_str().unwrap().contains(part));
+    asked(0, "[System.AssignedTo] = @Me");
+    asked(1, "[System.Id] = 12");
+    asked(2, "[System.Title] CONTAINS 'it''s'");
+    asked(3, "CONTAINS WORDS 'Ana O''Neil'");
+    // The field of the date does not exist in this organization.
+    let batch = &bodies(&server, "POST", "/_apis/wit/workitemsbatch")[0]["fields"];
+    assert!(!batch.to_string().contains("DueDate"));
+}
+
+#[tokio::test]
+async fn a_card_found_opens_in_a_board_of_its_team() {
+    let project = r#""fields":{"System.TeamProject":"Shop","System.AreaPath":"Shop\\O'Neil\\Web","#;
+    let item = ITEM.replacen(r#""fields":{"#, project, 1);
+    let task = item
+        .replace("User Story", "Task")
+        .replace("O'Neil", "Other");
+    let server = server!(
+        ("GET /_apis/wit/workitems/12?", 200, &item),
+        ("GET /_apis/wit/workitems/13?", 200, &task),
+        (
+            "GET /_apis/projects/Shop?",
+            200,
+            r#"{"id":"p1","defaultTeam":{"id":"t1"}}"#
+        ),
+        (
+            "GET /p1/t1/_apis/work/boards?",
+            200,
+            r#"{"value":[{"id":"b1"}]}"#
+        ),
+    );
+    let azure = azure(&server);
+    assert_eq!(
+        azure
+            .locate("12", &["p9/t9/b9".into(), ID.into()])
+            .await
+            .unwrap(),
+        ID
+    );
+    assert!(
+        !server
+            .requests()
+            .iter()
+            .any(|r| r.target.starts_with("/_apis/projects/Shop?"))
+    );
+    assert_eq!(azure.locate("13", &[ID.into()]).await.unwrap(), ID);
+}

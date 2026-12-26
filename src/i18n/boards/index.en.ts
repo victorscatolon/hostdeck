@@ -65,6 +65,25 @@ export default {
   history: {
     unknown: "Someone", created: "Created", status: "Status", title: "Title", description: "Description", assignee: "Assignee", labels: "Labels", priority: "Priority", due: "Due date", sprint: "Sprint", parent: "Part of", attachment: "Attachment", checklist: "Checklist",
   },
+  view: { boards: "Boards", mine: "My cards", news: "News" },
+  mine: {
+    group: "Group by", by: { account: "By account", due: "By due date", status: "By status" }, due: { late: "Late", today: "Today", week: "Next 7 days", later: "Later", none: "No due date" }, status: { toDo: "To do", doing: "In progress" },
+    none: "No cards assigned to you", noneBody: "Open cards from all your accounts appear here.", noMatch: "No card with this text.", truncated: "There are more cards than the ones shown: {names}.",
+  },
+  news: {
+    navCount: "Boards: {n} news", unread: "Unread", readAll: "Mark all as read", none: "No news", noneBody: "What other people do in your cards while Hostdeck is open appears here.", summary: "{n} news in Boards",
+    title: { assigned: "Card assigned to you", mentioned: "You were mentioned", commented: "New comment in your card", moved: "Your card changed column", due: "Due soon" },
+    kind: { assigned: "{name} assigned this card to you", mentioned: "{name} mentioned you", commented: "{name} commented", moved: "{name} moved it to {status}", due: "Due on {date}" },
+  },
+  settings: {
+    title: "Board settings", notices: "Notices", noticesBody: "Only what other people do, while Hostdeck is open and unlocked.", kind: { assigned: "Card assigned to me", mentioned: "Mentions", commented: "Comments in my cards", moved: "Column changes in my cards", due: "Due today or tomorrow" },
+    accounts: "Accounts that send notices", branch: "Name of the branch of a card", branchHint: "Accepts {'{key}'}, {'{title}'} and {'{type}'}. Example: {example}", exampleTitle: "Pay with a gift card",
+  },
+  branch: {
+    open: "Start a branch", title: "Branch of {card}", name: "Branch name", copy: "Copy name", folder: "Repository folder", folderHint: "Remembered for this project, only on this computer.", noFolder: "No folder chosen", choose: "Choose folder", start: "Create branch and open terminal",
+    created: "Branch created", switched: "Moved to the existing branch", current: "The repository was already on this branch", dirty: "Nothing was done: the repository has {n} file with changes. Commit or stash it first. | Nothing was done: the repository has {n} files with changes. Commit or stash them first.",
+  },
+  search: { section: "In the boards", searching: "Searching the boards…" },
   move: {
     walked: "{card} reached the column", title: "{card} stopped on the way", path: "Steps taken: {path}", now: "It is now in {status}.",
     choose: "The workflow has no known way to {column}. Choose the next step:", chooseNone: "The workflow does not let this card leave its status. A permission or a condition of the project may be missing.",

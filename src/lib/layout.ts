@@ -40,6 +40,8 @@ export type PaneSpec =
   | { kind: "dashboard"; dashboardId: string }
   /** `linkId` is `BoardLink.id`. */
   | { kind: "board"; linkId: string }
+  /** One card by itself. `title` is the last one known, for the tab. */
+  | { kind: "card"; accountId: string; boardId: string; cardId: string; title: string }
   | { kind: "explore"; source: SourceRef | null; query?: ObserveQuery; minutes?: number }
   /** Page of an application; `service` is `Resource.id`. */
   | { kind: "service"; source: SourceRef; service: string; name: string; environment: string };

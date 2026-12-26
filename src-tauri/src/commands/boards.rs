@@ -265,6 +265,63 @@ pub async fn board_attachment_save(
     Ok(tokio::fs::write(path, bytes).await?)
 }
 
+/// Cards of the owner of the account and what others did in them since `mark`.
+#[tauri::command]
+pub async fn board_inbox(
+    app: App<'_>,
+    account_id: String,
+    mark: Option<InboxMark>,
+    op_id: String,
+) -> Result<BoardInbox> {
+    read(&app, &op_id, async {
+        let account = app.boards.account(&account_id).await?;
+        hostdeck_boards::news::inbox(&*account, mark).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn board_find(
+    app: App<'_>,
+    account_id: String,
+    text: String,
+    op_id: String,
+) -> Result<Vec<FoundCard>> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(Vec::new());
+    }
+    read(&app, &op_id, async {
+        app.boards.account(&account_id).await?.find(text).await
+    })
+    .await
+}
+
+/// A board where a card found by itself can be opened.
+#[tauri::command]
+pub async fn board_locate(
+    app: App<'_>,
+    account_id: String,
+    card_id: String,
+    preferred: Vec<String>,
+    op_id: String,
+) -> Result<String> {
+    read(&app, &op_id, async {
+        app.boards
+            .account(&account_id)
+            .await?
+            .locate(&card_id, &preferred)
+            .await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn board_branch(app: App<'_>, folder: String, name: String) -> Result<BranchStart> {
+    app.require_unlocked()?;
+    hostdeck_boards::branch::start(Path::new(&folder), &name).await
+}
+
 #[tauri::command]
 pub async fn board_card_types(
     app: App<'_>,

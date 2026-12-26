@@ -4,9 +4,14 @@ import type { BoardAccount } from "@/ipc/bindings/BoardAccount";
 import type { BoardCapabilities } from "@/ipc/bindings/BoardCapabilities";
 import type { BoardLink } from "@/ipc/bindings/BoardLink";
 import type { BoardTool } from "@/ipc/bindings/BoardTool";
+import type { BoardInbox } from "@/ipc/bindings/BoardInbox";
 import type { BoardUser } from "@/ipc/bindings/BoardUser";
 import type { CardAttachment } from "@/ipc/bindings/CardAttachment";
 import type { CardChange } from "@/ipc/bindings/CardChange";
+import type { BranchStart } from "@/ipc/bindings/BranchStart";
+import type { CardNews } from "@/ipc/bindings/CardNews";
+import type { FoundCard } from "@/ipc/bindings/FoundCard";
+import type { InboxMark } from "@/ipc/bindings/InboxMark";
 import type { CardChild } from "@/ipc/bindings/CardChild";
 import type { CardComment } from "@/ipc/bindings/CardComment";
 import type { CardHistory } from "@/ipc/bindings/CardHistory";
@@ -31,9 +36,9 @@ const DAY = 86_400_000;
 
 export const boardEntities = (): { boardAccount: BoardAccount[]; boardLink: BoardLink[] } => ({
   boardAccount: [
-    { id: "ba-jira", name: "Shop", tool: "jira", url: "https://shop.example.com", username: "alex@example.com", secretId: "s-ba-jira", apiKey: "", expiresAt: new Date(Date.now() + 9 * DAY).toISOString().slice(0, 10), color: null, sort: 1 },
-    { id: "ba-azure", name: "Warehouse", tool: "azureDevops", url: "https://dev.azure.example.com/warehouse", username: "", secretId: "s-ba-azure", apiKey: "", expiresAt: null, color: null, sort: 3 },
-    { id: "ba-trello", name: "Personal", tool: "trello", url: "", username: "", secretId: "s-ba-trello", apiKey: "", expiresAt: null, color: null, sort: 2 },
+    { id: "ba-jira", name: "Shop", tool: "jira", url: "https://shop.example.com", username: "alex@example.com", secretId: "s-ba-jira", apiKey: "", expiresAt: new Date(Date.now() + 9 * DAY).toISOString().slice(0, 10), color: null, quiet: false, sort: 1 },
+    { id: "ba-azure", name: "Warehouse", tool: "azureDevops", url: "https://dev.azure.example.com/warehouse", username: "", secretId: "s-ba-azure", apiKey: "", expiresAt: null, color: null, quiet: false, sort: 3 },
+    { id: "ba-trello", name: "Personal", tool: "trello", url: "", username: "", secretId: "s-ba-trello", apiKey: "", expiresAt: null, color: null, quiet: false, sort: 2 },
   ],
   boardLink: [
     { id: "bl-shop", accountId: "ba-jira", boardId: "7", name: "Shop team", color: null, favorite: true, sort: 1, lastSprintId: null, lastProjectId: null, lastTypeId: null },
@@ -179,6 +184,9 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
   const changed = <T extends { id: string }>(now: T[], { add, remove }: { add: string[]; remove: string[] }, all: T[]): T[] => [...now.filter((x) => !remove.includes(x.id)), ...add.flatMap((id) => all.find((x) => x.id === id) ?? [])];
   const byText = <T extends { name: string }>(items: T[], text: string) => items.filter((i) => i.name.toLowerCase().includes(text.toLowerCase()));
 
+  const boardOf = (accountId: string) => ({ "ba-jira": "7", "ba-azure": "az", "ba-trello": "t1" })[accountId] ?? "7";
+  const foundAt = (boardId: string, c: CardSummary): FoundCard => ({ card: c, boardId: boardId === "t1" ? boardId : null, place: BOARDS[boardId].info.place });
+
   return {
     board_capabilities: () => CAPABILITIES,
     board_test: async () => (await wait(300), ALEX),
@@ -266,6 +274,22 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
       return Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0)).buffer;
     },
     board_attachment_save: () => wait(200),
+    board_inbox: async ({ accountId, mark }: { accountId: string; mark: InboxMark | null }): Promise<BoardInbox> => {
+      await wait(250);
+      const boardId = boardOf(accountId);
+      const mine = cards[boardId].filter((c) => c.assignees.some((a) => a.id === ALEX.id)).map((c) => foundAt(boardId, c));
+      // The second reading of Jira has something to tell, once.
+      const news: CardNews[] = accountId === "ba-jira" && mark && mine[0] ? [{ id: "SHOP:n1", kind: "mentioned", card: mine[0], author: PEOPLE[1], atMs: Date.now(), status: "" }] : [];
+      return { cards: mine, truncated: false, news, mark: { cards: {}, atMs: Date.now() } };
+    },
+    board_find: async ({ accountId, text }: { accountId: string; text: string }) => {
+      await wait(250);
+      const boardId = boardOf(accountId);
+      const wanted = text.toLowerCase();
+      return cards[boardId].filter((c) => `${c.key} ${c.title}`.toLowerCase().includes(wanted)).map((c) => foundAt(boardId, c));
+    },
+    board_locate: async ({ accountId }: { accountId: string }) => (await wait(150), boardOf(accountId)),
+    board_branch: async (): Promise<BranchStart> => (await wait(300), { type: "created" }),
     board_card_types: async ({ boardId }: { boardId: string }) => {
       await wait(200);
       const project = { id: boardId, name: BOARDS[boardId].info.place };

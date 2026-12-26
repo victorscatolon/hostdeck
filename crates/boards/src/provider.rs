@@ -24,6 +24,20 @@ pub struct NewFile<'a> {
     pub bytes: &'a [u8],
 }
 
+/// What happened in a card, newest first in both lists or not: whoever reads it goes by the dates.
+#[derive(Debug, Default)]
+pub struct Activity {
+    pub events: Vec<CardEvent>,
+    pub comments: Vec<CardComment>,
+}
+
+/// Cards found, with the newest change first.
+#[derive(Debug, Default)]
+pub struct Found {
+    pub cards: Vec<FoundCard>,
+    pub truncated: bool,
+}
+
 fn unsupported() -> Error {
     Error::new(ErrorCode::Unsupported, "this tool does not have it")
 }
@@ -42,6 +56,9 @@ pub fn connect(config: AccountConfig) -> Result<Arc<dyn BoardProvider>> {
 pub trait BoardProvider: Send + Sync {
     /// Checks the address and the token.
     async fn me(&self) -> Result<BoardUser>;
+
+    /// The same as `me`, without asking again.
+    async fn owner(&self) -> Result<BoardUser>;
 
     async fn boards(&self) -> Result<Vec<BoardInfo>>;
 
@@ -88,6 +105,20 @@ pub trait BoardProvider: Send + Sync {
         card_id: &str,
         attachment_id: &str,
     ) -> Result<Vec<u8>>;
+
+    /// Assigned to the owner of the token: the open ones and the ones finished in the last days.
+    async fn mine(&self) -> Result<Found>;
+
+    /// By the key, if `text` is one, or by the words of the title.
+    async fn find(&self, text: &str) -> Result<Vec<FoundCard>>;
+
+    /// Changed since yesterday, where the owner of the token may have been mentioned.
+    async fn mentions(&self) -> Result<Vec<FoundCard>>;
+
+    async fn activity(&self, card: &FoundCard) -> Result<Activity>;
+
+    /// A board where the card can be read, one of `preferred` if possible.
+    async fn locate(&self, card_id: &str, preferred: &[String]) -> Result<String>;
 
     async fn card_types(&self, board_id: &str) -> Result<Vec<CardTypeInfo>>;
 

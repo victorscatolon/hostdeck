@@ -38,6 +38,8 @@ pub struct BoardAccount {
     /// Last valid day of the token, as `YYYY-MM-DD`.
     pub expires_at: Option<String>,
     pub color: Option<String>,
+    /// Does not announce what happens in it.
+    pub quiet: bool,
     pub sort: f64,
 }
 
@@ -421,6 +423,86 @@ pub struct Card {
     pub checklists: Vec<Checklist>,
     pub children: Vec<CardChild>,
     pub attachments: Vec<CardAttachment>,
+}
+
+/// Card read without its board, such as one of a search.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct FoundCard {
+    pub card: CardSummary,
+    /// Only in tools where a card is always on one board.
+    pub board_id: Option<String>,
+    /// Project or board, by name.
+    pub place: String,
+}
+
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS,
+)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CardNewsKind {
+    #[default]
+    Assigned,
+    Mentioned,
+    Commented,
+    Moved,
+    /// Told by the app itself, from the date of the card.
+    Due,
+}
+
+/// Something another person did that matters to the owner of the token.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct CardNews {
+    /// The same every time the same thing is read.
+    pub id: String,
+    pub kind: CardNewsKind,
+    pub card: FoundCard,
+    pub author: BoardUser,
+    pub at_ms: Option<u64>,
+    /// Where the card went, in `Moved`.
+    pub status: String,
+}
+
+/// What happened to the repository when the work on a card started.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", tag = "type")]
+#[ts(export)]
+pub enum BranchStart {
+    Created,
+    /// It already existed, here or in a remote.
+    Switched,
+    /// The repository was already there.
+    Current,
+    /// There are changes that were not committed, so nothing was done.
+    Dirty {
+        files: u32,
+    },
+}
+
+/// How far the news were read. Given back as it came.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct InboxMark {
+    /// Last change seen in each card.
+    pub cards: BTreeMap<String, u64>,
+    pub at_ms: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct BoardInbox {
+    /// Assigned to the owner of the token: the open ones and the ones finished in the last days.
+    pub cards: Vec<FoundCard>,
+    pub truncated: bool,
+    /// Empty the first time.
+    pub news: Vec<CardNews>,
+    pub mark: InboxMark,
 }
 
 /// One edit at a time, so that two people editing different fields do not get in each other's way.

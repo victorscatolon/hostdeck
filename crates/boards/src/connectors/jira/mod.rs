@@ -3,7 +3,7 @@ mod parse;
 #[cfg(test)]
 mod tests;
 
-use crate::provider::{AccountConfig, BoardProvider, MAX_FILE, NewFile};
+use crate::provider::{AccountConfig, Activity, BoardProvider, Found, MAX_FILE, NewFile};
 use crate::workflow::{Walker, Workflow, walk};
 use crate::{adf, workflow};
 use async_trait::async_trait;
@@ -20,6 +20,8 @@ const PAGE: usize = 100;
 const MAX_CARDS: usize = 1000;
 const MAX_ITEMS: usize = 1000;
 const COMMENTS: &str = "50";
+const MAX_MINE: usize = 200;
+const MAX_FOUND: usize = 20;
 /// Requests at the same time while the workflow is being read.
 const PARALLEL: usize = 4;
 const MAX_STATUSES: usize = 40;
@@ -48,6 +50,29 @@ pub struct Jira {
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// `ABC-123`.
+fn is_key(text: &str) -> bool {
+    text.split_once('-').is_some_and(|(project, number)| {
+        project.starts_with(|c: char| c.is_ascii_alphabetic())
+            && project
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && !number.is_empty()
+            && number.chars().all(|c| c.is_ascii_digit())
+    })
+}
+
+/// What was typed as words for the text search, the last one possibly unfinished. Everything else in it
+/// would be an operator of the search.
+fn words(typed: &str) -> String {
+    let clean = typed.replace(|c: char| !c.is_alphanumeric(), " ");
+    let words: Vec<_> = clean.split_whitespace().collect();
+    if words.is_empty() {
+        return String::new();
+    }
+    format!("{}*", words.join(" "))
 }
 
 fn issue(id: &str) -> String {
@@ -96,10 +121,49 @@ impl Jira {
     }
 
     async fn my_id(&self) -> Result<String> {
-        if let Some(me) = lock(&self.me).as_ref() {
-            return Ok(me.id.clone());
+        Ok(self.owner().await?.id)
+    }
+
+    /// Cards of any board, up to `most`.
+    async fn search(&self, jql: &str, most: usize) -> Result<Found> {
+        let ids = self.field_ids().await?;
+        let (fields, size) = (ids.summary(), most.min(PAGE).to_string());
+        let mut found = Found::default();
+        let mut token = String::new();
+        loop {
+            let mut query = vec![("jql", jql), ("fields", &fields), ("maxResults", &size)];
+            if !token.is_empty() {
+                query.push(("nextPageToken", &token));
+            }
+            let page = self.http.get("rest/api/3/search/jql", &query).await?;
+            let cards = list(&page["issues"]).map(|issue| FoundCard {
+                card: parse::card(issue, &ids, self.site.as_deref()),
+                board_id: None,
+                place: text(&issue["fields"]["project"]["name"]),
+            });
+            found.cards.extend(cards);
+            let next = text(&page["nextPageToken"]);
+            if page["isLast"] == true || next.is_empty() || next == token {
+                return Ok(found);
+            }
+            if found.cards.len() >= most {
+                found.truncated = true;
+                return Ok(found);
+            }
+            token = next;
         }
-        Ok(self.me().await?.id)
+    }
+
+    async fn comments(&self, card_id: &str, me: &str) -> Result<(Vec<CardComment>, bool)> {
+        let path = format!("{}/comment", issue(card_id));
+        let newest = [("orderBy", "-created"), ("maxResults", COMMENTS)];
+        let found = self.http.get(&path, &newest).await?;
+        let mut comments: Vec<_> = list(&found["comments"])
+            .map(|c| parse::comment(c, me))
+            .collect();
+        comments.reverse();
+        let more = found["total"].as_u64() > u64::try_from(comments.len()).ok();
+        Ok((comments, more))
     }
 
     /// Pages by position, with the items in `key`.
@@ -455,6 +519,14 @@ impl BoardProvider for Jira {
         Ok(me)
     }
 
+    async fn owner(&self) -> Result<BoardUser> {
+        let known = lock(&self.me).clone();
+        match known {
+            Some(me) => Ok(me),
+            None => self.me().await,
+        }
+    }
+
     async fn boards(&self) -> Result<Vec<BoardInfo>> {
         let found = self
             .paged("rest/agile/1.0/board", &[("orderBy", "name")], "values")
@@ -542,28 +614,22 @@ impl BoardProvider for Jira {
     async fn card(&self, board_id: &str, card_id: &str) -> Result<Card> {
         let (ids, layout, me) =
             futures::try_join!(self.field_ids(), self.layout(board_id), self.my_id())?;
-        let path = format!("{}/comment", issue(card_id));
-        let newest = [("orderBy", "-created"), ("maxResults", COMMENTS)];
-        let (issue, comments) = futures::try_join!(
+        let (issue, (comments, more_comments)) = futures::try_join!(
             self.issue(
                 card_id,
                 &ids,
                 ",description,reporter,created,subtasks,attachment"
             ),
-            self.http.get(&path, &newest)
+            self.comments(card_id, &me)
         )?;
         let fields = &issue["fields"];
-        let mut found: Vec<_> = list(&comments["comments"])
-            .map(|c| parse::comment(c, &me))
-            .collect();
-        found.reverse();
         Ok(Card {
             summary: self.on_board(&issue, &ids, &layout),
             description: adf::read(&fields["description"]),
             reporter: parse::user(&fields["reporter"]),
             created_ms: parse::moment(&fields["created"]),
-            more_comments: comments["total"].as_u64() > u64::try_from(found.len()).ok(),
-            comments: found,
+            more_comments,
+            comments,
             checklists: Vec::new(),
             children: list(&fields["subtasks"])
                 .map(|s| parse::child(s, self.site.as_deref()))
@@ -710,6 +776,72 @@ impl BoardProvider for Jira {
             .await?
             .body
             .to_vec())
+    }
+
+    async fn mine(&self) -> Result<Found> {
+        let jql = "assignee = currentUser() AND (statusCategory != Done OR updated >= -7d) ORDER BY updated DESC";
+        self.search(jql, MAX_MINE).await
+    }
+
+    async fn find(&self, search: &str) -> Result<Vec<FoundCard>> {
+        let jql = if is_key(search) {
+            format!("key = \"{search}\"")
+        } else {
+            let words = words(search);
+            if words.is_empty() {
+                return Ok(Vec::new());
+            }
+            format!("summary ~ \"{words}\" ORDER BY updated DESC")
+        };
+        match self.search(&jql, MAX_FOUND).await {
+            Ok(found) => Ok(found.cards),
+            // A key that does not exist is refused, instead of finding nothing.
+            Err(e) if e.code == ErrorCode::InvalidInput && is_key(search) => Ok(Vec::new()),
+            Err(e) => Err(e),
+        }
+    }
+
+    async fn mentions(&self) -> Result<Vec<FoundCard>> {
+        let jql = "comment ~ currentUser() AND updated >= -1d ORDER BY updated DESC";
+        Ok(self.search(jql, MAX_FOUND).await?.cards)
+    }
+
+    async fn activity(&self, card: &FoundCard) -> Result<Activity> {
+        let id = &card.card.id;
+        let me = self.my_id().await?;
+        let path = issue(id);
+        let query = [("fields", "creator,created")];
+        let (history, (comments, _), born) = futures::try_join!(
+            self.history("", id),
+            self.comments(id, &me),
+            self.http.get(&path, &query)
+        )?;
+        let mut events = history.events;
+        // The history only starts at the first change.
+        events.push(CardEvent {
+            id: "created".into(),
+            author: parse::user(&born["fields"]["creator"]).unwrap_or_default(),
+            at_ms: parse::moment(&born["fields"]["created"]),
+            changes: vec![CardFieldChange {
+                kind: CardEventKind::Created,
+                ..CardFieldChange::default()
+            }],
+        });
+        Ok(Activity { events, comments })
+    }
+
+    async fn locate(&self, card_id: &str, preferred: &[String]) -> Result<String> {
+        let query = [("fields", "project")];
+        let found = self.http.get(&issue(card_id), &query).await?;
+        let project = text(&found["fields"]["project"]["key"]);
+        let query = [("projectKeyOrId", project.as_str())];
+        let boards = self.paged("rest/agile/1.0/board", &query, "values").await?;
+        let boards: Vec<_> = boards.iter().map(|b| text(&b["id"])).collect();
+        let chosen = preferred.iter().find(|id| boards.contains(id));
+        chosen
+            .or(boards.first())
+            .cloned()
+            .ok_or_else(|| Error::not_found("board"))
     }
 
     async fn card_types(&self, board_id: &str) -> Result<Vec<CardTypeInfo>> {

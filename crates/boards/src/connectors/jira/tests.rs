@@ -559,3 +559,113 @@ async fn files_subtasks_and_history() {
     );
     assert_eq!(history.events[0].changes[0].to, "Doing");
 }
+
+#[tokio::test]
+async fn finds_cards_of_any_board() {
+    let card = CARD.replace(
+        r#""project":{"id":"100"}"#,
+        r#""project":{"id":"100","name":"App"}"#,
+    );
+    let found = format!(r#"{{"isLast":true,"issues":[{card}]}}"#);
+    let server = Server::start([
+        FIELD,
+        (
+            "GET /rest/api/3/search/jql?jql=assignee+%3D+currentUser%28%29",
+            200,
+            &found,
+        ),
+        (
+            "GET /rest/api/3/search/jql?jql=key+%3D+%22zz-9%22",
+            400,
+            r#"{"errorMessages":["does not exist"]}"#,
+        ),
+        (
+            "GET /rest/api/3/search/jql?jql=summary+%7E+%22a+b+OR+c*%22",
+            200,
+            &found,
+        ),
+        (
+            "GET /rest/api/3/search/jql?jql=comment+%7E+currentUser%28%29",
+            200,
+            &found,
+        ),
+    ])
+    .await;
+    let jira = jira(&server);
+    let mine = jira.mine().await.unwrap();
+    assert!(!mine.truncated);
+    let card = &mine.cards[0];
+    assert_eq!(
+        (card.card.key.as_str(), card.place.as_str()),
+        ("AB-1", "App")
+    );
+    assert_eq!(card.board_id, None);
+    assert!(jira.find("zz-9").await.unwrap().is_empty());
+    // Nothing typed can become an operator.
+    assert_eq!(jira.find("a\" b\\ OR c~").await.unwrap().len(), 1);
+    assert!(jira.find("\"*").await.unwrap().is_empty());
+    assert_eq!(jira.mentions().await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_card_found_opens_in_a_known_board() {
+    let boards = r#"{"isLast":true,"values":[{"id":3},{"id":7}]}"#;
+    let server = Server::start([
+        (
+            "GET /rest/api/3/issue/10?fields=project",
+            200,
+            r#"{"fields":{"project":{"key":"AB"}}}"#,
+        ),
+        ("GET /rest/agile/1.0/board?projectKeyOrId=AB", 200, boards),
+    ])
+    .await;
+    let jira = jira(&server);
+    assert_eq!(jira.locate("10", &["7".into()]).await.unwrap(), "7");
+    assert_eq!(jira.locate("10", &["9".into()]).await.unwrap(), "3");
+}
+
+#[tokio::test]
+async fn tells_the_news_since_the_mark() {
+    let found = format!(r#"{{"isLast":true,"issues":[{CARD}]}}"#);
+    let changes = r#"{"total":1,"values":[{"id":"70","author":{"accountId":"u2","displayName":"Bea"},"created":"2026-01-01T00:00:00.000+0000",
+      "items":[{"field":"status","fieldId":"status","fromString":"To Do","toString":"Doing"}]}]}"#;
+    let server = Server::start([
+        MYSELF,
+        FIELD,
+        ("GET /rest/api/3/search/jql?jql=assignee", 200, &found),
+        ("GET /rest/api/3/search/jql?jql=comment", 403, "{}"),
+        ("GET /rest/api/3/issue/10/changelog", 200, changes),
+        ("GET /rest/api/3/issue/10/comment", 200, r#"{"total":0,"comments":[]}"#),
+        ("GET /rest/api/3/issue/10?fields=creator", 200, r#"{"fields":{"creator":{"accountId":"u2","displayName":"Bea"},"created":"2025-01-01T00:00:00.000+0000"}}"#),
+    ])
+    .await;
+    let jira = jira(&server);
+    let first = crate::news::inbox(&jira, None).await.unwrap();
+    assert_eq!((first.cards.len(), first.news.len()), (1, 0));
+    // Nothing changed: the card is not read again.
+    let same = crate::news::inbox(&jira, Some(first.mark.clone()))
+        .await
+        .unwrap();
+    assert!(same.news.is_empty());
+    assert!(
+        !server
+            .requests()
+            .iter()
+            .any(|r| r.target.contains("changelog"))
+    );
+    let mut mark = first.mark;
+    mark.cards.insert("10".into(), 1);
+    let next = crate::news::inbox(&jira, Some(mark)).await.unwrap();
+    let news: Vec<_> = next
+        .news
+        .iter()
+        .map(|n| (n.kind, n.author.name.as_str(), n.status.as_str()))
+        .collect();
+    assert_eq!(
+        news,
+        [
+            (CardNewsKind::Moved, "Bea", "Doing"),
+            (CardNewsKind::Assigned, "Bea", "")
+        ]
+    );
+}
