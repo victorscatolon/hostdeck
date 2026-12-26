@@ -5,7 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Android:** an APK with the same vault, hosts, terminal, files, databases, Git, boards, dashboards, API client, notes and remote
+  screens, and the same sync. It has a bar with the keys a phone lacks, opens the vault with a fingerprint or a face, and keeps
+  connections and transfers going with the app away. Local and serial terminals, X11, the MCP server and external editors are
+  only on the computer.
+
+## [0.5.0] - 2026-12-26
+
 Hostdeck is now **Portopus**, from *port* and *octopus*, with a new logo and a site: [portopus.dev](https://portopus.dev).
+
+This version also brings the work around the servers: pull requests, boards and AI agents. The connections to GitLab, GitHub, Jira,
+Azure DevOps and Trello were only tested with sample answers so far: try them first in a test project. For now, Trello asks for an
+API key of your own, and the app shows how to get it.
 
 ### Added
 
@@ -17,10 +30,6 @@ Hostdeck is now **Portopus**, from *port* and *octopus*, with a new logo and a s
   requires, asking for the fields on the way and before going through a status that means done. Create and edit cards, comment with
   mentions, handle attachments, subtasks and checklists, and see the history. "My cards" joins what is yours in every account,
   Ctrl+K finds cards, and a card can start its branch in a local repository.
-- **Android:** an APK with the same vault, hosts, terminal, files, databases, Git, boards, dashboards, API client, notes and remote
-  screens, and the same sync. It has a bar with the keys a phone lacks, opens the vault with a fingerprint or a face, and keeps
-  connections and transfers going with the app away. Local and serial terminals, X11, the MCP server and external editors are
-  only on the computer.
 - **Notices:** the app tells about review requests, mentions, comments, pipelines, cards and due dates while it is open. Each kind and
   each account can be turned off.
 - **Tokens:** each service has its steps to create the token and a test of the connection, and the app warns before a token
@@ -183,7 +192,8 @@ The first published version.
 - Destructive database commands ask for a typed confirmation, and connections can be read-only.
 - Copied secrets are cleared from the clipboard.
 
-[Unreleased]: https://github.com/victorscatolon/portopus/compare/v0.4.0...develop
+[Unreleased]: https://github.com/victorscatolon/portopus/compare/v0.5.0...develop
+[0.5.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.5.0
 [0.4.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.4.0
 [0.3.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.3.0
 [0.2.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.2.0
