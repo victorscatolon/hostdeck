@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { formatBytes } from "@/lib/format";
 import { paneInfo } from "@/lib/pane-info";
+import { compact } from "@/lib/platform";
 import { vTip } from "@/lib/tooltip";
 import { useConnections } from "@/stores/connections";
 import { useEntities } from "@/stores/entities";
@@ -42,7 +43,7 @@ const transferText = computed(() => {
 const phase = computed(() => sync.status?.phase.state ?? "off");
 </script>
 <template>
-  <footer class="flex h-[26px] items-center gap-0.5 border-t border-line bg-panel px-1 text-xs text-muted" :aria-label="$t('status.label')">
+  <footer class="flex min-h-[26px] items-center gap-0.5 border-t border-line bg-panel px-1 text-xs text-muted" :class="compact && 'flex-wrap py-1'" :aria-label="$t('status.label')">
     <span v-if="info?.env === 'production'" class="mr-1 h-full bg-prod-mark px-2.5 font-semibold leading-[25px] text-[#1f1300]">{{ $t("env.production") }}</span>
     <span v-if="connection" class="flex min-w-0 items-center gap-1.5 px-2" role="status">
       <StateDot :state="connection.state" hide-label />
@@ -51,7 +52,7 @@ const phase = computed(() => sync.status?.phase.state ?? "off");
     </span>
     <span v-else class="px-2">{{ $t("status.online", { n: online }, online) }}</span>
     <span class="flex-1" />
-    <button v-if="updates.pending" type="button" class="status-btn text-accent" @click="ui.open('update', {})"><CircleArrowUp :size="13" aria-hidden="true" />{{ $t("status.update", { version: updates.version }) }}</button>
+    <button v-if="updates.pending" type="button" class="status-btn text-accent" @click="updates.show"><CircleArrowUp :size="13" aria-hidden="true" />{{ $t("status.update", { version: updates.version }) }}</button>
     <button type="button" class="status-btn" @click="tabs.openSingleton('tunnels')">
       <Network :size="13" aria-hidden="true" />{{ $t("status.tunnels", { n: forwards.active.length }, forwards.active.length) }}
       <TriangleAlert v-if="forwards.active.some((f) => f.error)" :size="13" class="text-danger" :aria-label="$t('status.tunnelError')" />
@@ -76,6 +77,9 @@ const phase = computed(() => sync.status?.phase.state ?? "off");
   padding: 0 8px;
   border-radius: 3px;
   white-space: nowrap;
+}
+:global([data-touch] .status-btn) {
+  height: 36px;
 }
 .status-btn:hover {
   background: var(--hover);

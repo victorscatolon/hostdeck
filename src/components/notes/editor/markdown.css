@@ -704,3 +704,8 @@ pre.md-code {
 :is(.md-props-name, .md-props-input):hover {
   background: var(--hover);
 }
+
+/* What is wide inside a note, such as an embedded table, scrolls by itself instead of widening the whole note. */
+.cm-content.cm-lineWrapping {
+  min-width: 0;
+}

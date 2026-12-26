@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Braces, Copy, FileDown, KeyRound, ListFilter, Search, WrapText } from "@lucide/vue";
-import { save } from "@tauri-apps/plugin-dialog";
+import { save, shownPath } from "@/lib/dialog";
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
@@ -165,7 +165,7 @@ async function toFile() {
     const path = await save({ defaultPath: fileName(props.response, props.title) });
     if (!path) return;
     await apiResponseSave(props.response.id, path);
-    ui.ok(t("api.pane.response.saved"), path);
+    ui.ok(t("api.pane.response.saved"), shownPath(path));
   } catch (e) {
     failApi(e);
   }

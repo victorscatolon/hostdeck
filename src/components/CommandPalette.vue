@@ -20,6 +20,7 @@ import { hostAddress } from "@/lib/host";
 import { score } from "@/lib/fuzzy";
 import { IMPORT_SOURCES } from "@/lib/import-sources";
 import { NAV_PAGES, pageAvailable } from "@/lib/nav";
+import { isAndroid } from "@/lib/platform";
 import { dbAddress } from "@/lib/pane-info";
 import { remoteAddress, remoteIcon, remoteItems } from "@/lib/remote";
 import { createNamed, insertTemplate, newBase, newCanvas, newFolder, newNote, newNotebook, openDaily, openGraph, openNote, activeNote, randomNote, searchNotes, uniqueNote } from "@/lib/notes/actions";
@@ -185,7 +186,7 @@ const apiActions = computed<Entry[]>(() => {
   return [
     action("newRequest", t("actions.newRequest"), () => newRequest(), "newRequest", Plus),
     action("newCollection", t("api.shell.collection.new"), () => newCollection(), undefined, Plus),
-    action("openApiFolder", t("api.shell.link.open"), () => openLinkedFolder()),
+    ...(isAndroid ? [] : [action("openApiFolder", t("api.shell.link.open"), () => openLinkedFolder())]),
     action("environments", t("api.shell.environment.manage"), () => ui.open("apiEnvironments", { collectionId })),
     ...(collectionId ? [action("runCollection", t("api.shell.menu.run"), () => openRunner(collectionId))] : []),
     action("openApis", t("actions.openApis"), () => tabs.openSingleton("apis"), "openApis"),
@@ -316,7 +317,7 @@ const entries = computed<Entry[]>(() => onlyNotes.value ? noteEntries.value : [
       run: () => tabs.open({ kind: "service", source, service: l.service, name: l.name, environment: l.environment }),
     };
   }),
-  action("localTerminal", t("actions.localTerminal"), () => openLocalTerminal(), "localTerminal"),
+  ...(isAndroid ? [] : [action("localTerminal", t("actions.localTerminal"), () => openLocalTerminal(), "localTerminal")]),
   ...profileMenu().filter((m) => m.run).map((m) => action(`profile:${m.label}`, t("profile.openNamed", { name: m.label }), m.run!, undefined, SquareTerminal)),
   action("newProfile", t("profile.new"), () => ui.open("profile", { value: newProfile() }), undefined, Plus),
   action("reopenTab", t("actions.reopenTab"), tabs.reopen, "reopenTab"),

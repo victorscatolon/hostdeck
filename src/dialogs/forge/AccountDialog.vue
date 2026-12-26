@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/dialog";
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import TokenTestResult from "@/components/accounts/TokenTestResult.vue";
@@ -94,7 +94,7 @@ const save = () => {
   });
 };
 async function pickCa() {
-  const path = await open({ multiple: false });
+  const path = await open({ multiple: false, keep: true });
   if (path) form.caCertPath = path;
 }
 const failure = computed(() => saving.error.value ?? testing.error.value);

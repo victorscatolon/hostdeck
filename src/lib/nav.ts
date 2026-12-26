@@ -1,5 +1,6 @@
 import { useContainers } from "@/stores/containers";
 import type { SingletonKind } from "./layout";
+import { isAndroid } from "./platform";
 
 /**
  * Order of the pages in the rail and in the palette: first what connects and is watched, then what is
@@ -13,4 +14,4 @@ export const NAV_GROUPS: (SingletonKind | "notes")[][] = [
 export const NAV_SYSTEM: SingletonKind[] = ["agents", "sync", "settings"];
 export const NAV_PAGES: SingletonKind[] = [...NAV_GROUPS.flat(), ...NAV_SYSTEM].filter((k) => k !== "notes");
 /** Pages that only make sense with something found on the computer or on a host. */
-export const pageAvailable = (kind: SingletonKind | "notes") => kind !== "containers" || useContainers().available;
+export const pageAvailable = (kind: SingletonKind | "notes") => (kind !== "containers" || useContainers().available) && (kind !== "agents" || !isAndroid);

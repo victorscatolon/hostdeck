@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watchEffect } from "vue";
 import { geometry, leaves, type Divider } from "@/lib/layout";
+import { compact } from "@/lib/platform";
 import { useTabs } from "@/stores/tabs";
 import PaneFrame from "./PaneFrame.vue";
 
@@ -41,16 +42,17 @@ function nudge(e: KeyboardEvent, tabId: string, d: Divider) {
       <div v-if="visited.has(v.tab.id)" v-show="v.tab.id === tabs.activeId" class="absolute inset-0">
         <PaneFrame
           v-for="l in v.leaves"
+          v-show="!compact || v.tab.activeLeaf === l.id"
           :key="l.id"
           :leaf="l"
-          :visible="v.tab.id === tabs.activeId"
+          :visible="v.tab.id === tabs.activeId && (!compact || v.tab.activeLeaf === l.id)"
           :active="v.tab.activeLeaf === l.id"
           :alone="v.leaves.length === 1"
           class="absolute"
-          :style="{ left: pct(v.rects.get(l.id)!.x), top: pct(v.rects.get(l.id)!.y), width: pct(v.rects.get(l.id)!.w), height: pct(v.rects.get(l.id)!.h) }"
+          :style="compact ? { inset: 0 } : { left: pct(v.rects.get(l.id)!.x), top: pct(v.rects.get(l.id)!.y), width: pct(v.rects.get(l.id)!.w), height: pct(v.rects.get(l.id)!.h) }"
         />
         <div
-          v-for="d in v.dividers"
+          v-for="d in compact ? [] : v.dividers"
           :key="`${d.splitId}:${d.index}`"
           role="separator"
           tabindex="0"

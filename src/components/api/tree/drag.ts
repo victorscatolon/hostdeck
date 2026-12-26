@@ -2,6 +2,7 @@
 import { reactive } from "vue";
 import type { ApiItemRef } from "@/ipc/bindings/ApiItemRef";
 import type { DropPlace } from "@/lib/api/tree";
+import { isTouch } from "@/lib/platform";
 
 export const requestDrag = reactive({ active: false, label: "", x: 0, y: 0, place: null as DropPlace | null });
 const EDGE = 26;
@@ -17,7 +18,7 @@ export interface TreeDragOptions {
   drop: (place: DropPlace) => void;
 }
 export function startRequestDrag(e: PointerEvent, o: TreeDragOptions) {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || isTouch(e)) return;
   const { clientX: x0, clientY: y0 } = e;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let frame = 0;

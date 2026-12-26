@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/dialog";
 import { Plus, Trash2 } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import SecretField from "@/components/api/fields/SecretField.vue";
@@ -17,7 +17,7 @@ const kindOf = (c: ApiClientCert) => (c.pfxPath === null ? "pem" : "pfx");
 const setKind = (i: number, kind: string) => update(i, kind === "pfx" ? { pfxPath: "", certPath: null, keyPath: null } : { pfxPath: null });
 const pathsOf = (c: ApiClientCert): PathKey[] => (kindOf(c) === "pfx" ? ["pfxPath"] : ["certPath", "keyPath"]);
 async function pick(i: number, key: PathKey) {
-  const path = await open({ multiple: false, title: t(`api.shell.collection.${key}`) });
+  const path = await open({ multiple: false, keep: true, title: t(`api.shell.collection.${key}`) });
   if (path) update(i, { [key]: path });
 }
 </script>

@@ -35,7 +35,7 @@ export function saveAuth<T>(d: AuthDraft, save: (auth: AuthConfig) => Promise<T>
 </script>
 <script setup lang="ts">
 import { ArrowDown, ArrowUp } from "@lucide/vue";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/dialog";
 import { computed } from "vue";
 import type { AuthMethodKind } from "@/ipc/bindings/AuthMethodKind";
 import { fileReadText } from "@/ipc/commands";
@@ -65,7 +65,7 @@ function move(m: AuthMethodKind, step: number) {
 }
 const sources = computed(() => (["none", "file", "vault"] as const).map((v) => ({ value: v, label: t(`auth.keySource.${v}`) })));
 async function pickKey() {
-  const path = await open({ multiple: false, title: t("auth.pickKey") });
+  const path = await open({ multiple: false, title: t("auth.pickKey"), keep: draft.value.keySource === "file" });
   if (!path) return;
   if (draft.value.keySource === "file") draft.value.auth.keyPath = path;
   else {

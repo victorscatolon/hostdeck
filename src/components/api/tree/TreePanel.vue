@@ -2,6 +2,7 @@
 import { ChevronRight, FileWarning, Folder, FolderOpen, Plus } from "@lucide/vue";
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { rowHeight } from "@/lib/platform";
 import { useVirtualRows } from "@/components/notes/sidebar/virtual";
 import IconButton from "@/components/ui/IconButton.vue";
 import type { MenuItem } from "@/components/ui/types";
@@ -33,7 +34,7 @@ const emit = defineEmits<{ open: [requestId: string]; create: [kind: ApiRequestK
 const { t } = useI18n();
 const api = useApi();
 const ui = useUi();
-const ROW = 25;
+const ROW = rowHeight(25);
 
 const collection = computed(() => api.collectionById.get(props.collectionId));
 const tree = computed(() => api.treeOf(props.collectionId));

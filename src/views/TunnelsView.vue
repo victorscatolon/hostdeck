@@ -38,16 +38,16 @@ async function remove(f: Forward) {
       <UiEmpty fill :icon="Network" :title="t('tunnel.empty')" :body="t('tunnel.emptyBody')"><button type="button" class="btn btn-primary" @click="ui.open('forward', { value: newForward() })"><Plus :size="14" aria-hidden="true" />{{ t("tunnel.new") }}</button></UiEmpty>
     </template>
     <ul class="-mt-2">
-      <li v-for="r in rows" :key="r.id" class="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_140px_164px] items-center gap-4 border-b border-line py-2.5">
+      <li v-for="r in rows" :key="r.id" class="grid items-center gap-4 max-md:gap-1.5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_140px_164px] border-b border-line py-2.5">
         <div class="min-w-0">
           <p class="flex items-center gap-2"><span class="size-2 shrink-0 rounded-full" :class="r.live ? (r.live.error ? 'bg-danger' : 'bg-accent') : 'border-[1.5px] border-edge'" /><span class="truncate font-semibold">{{ r.name }}</span><EnvBadge :env="entities.hostEnv(r.hostId)" /></p>
           <p class="truncate pl-4 text-xs text-muted">{{ t(`tunnel.kind.${r.kind}`) }} · {{ entities.hostById.get(r.hostId)?.name ?? t("host.missing") }}<template v-if="!r.saved"> · {{ t("tunnel.automatic") }}</template></p>
         </div>
-        <div class="min-w-0 font-mono text-xs">
+        <div class="min-w-0 font-mono text-xs max-md:pl-4">
           <p class="flex items-center gap-1"><span class="truncate">{{ bindOf(r) }}</span><IconButton v-if="r.live" class="size-5!" :icon="Copy" :size="12" :label="t('tunnel.copyAddress')" @click="copyText(bindOf(r))" /></p>
           <p class="truncate text-muted">{{ r.target ? `→ ${r.target}` : "SOCKS5" }}</p>
         </div>
-        <div class="text-xs tabular-nums text-muted" role="status">
+        <div class="text-xs tabular-nums text-muted max-md:pl-4" role="status">
           <template v-if="r.live && !r.live.error"><p>{{ t("tunnel.connections", { n: formatNumber(r.live.connections) }, r.live.connections) }}</p><p>↓ {{ formatBytes(r.live.bytesIn) }} ↑ {{ formatBytes(r.live.bytesOut) }}</p></template>
           <p v-else-if="r.live?.error" class="max-w-60 text-danger">{{ r.live.error }}</p>
           <p v-else>{{ t("tunnel.stopped") }}</p>

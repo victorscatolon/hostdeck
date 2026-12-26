@@ -2,6 +2,7 @@
 import { Braces, ChevronRight, Columns3, Database, Eye, Folder, Key, ListTree, RefreshCw, Table } from "@lucide/vue";
 import { computed, nextTick, onMounted, reactive, ref, type Component } from "vue";
 import { useI18n } from "vue-i18n";
+import { isAndroid } from "@/lib/platform";
 import IconButton from "@/components/ui/IconButton.vue";
 import type { MenuItem } from "@/components/ui/types";
 import UiContextMenu from "@/components/ui/UiContextMenu.vue";
@@ -166,14 +167,14 @@ function onKey(e: KeyboardEvent, i: Item) {
             :aria-level="l.item.depth + 1"
             :aria-expanded="l.item.node.hasChildren ? open.has(l.item.key) : undefined"
             :tabindex="l.item.key === tabStop ? 0 : -1"
-            class="flex h-[23px] items-center gap-1 rounded-sm pr-1.5 hover:bg-hover focus-visible:-outline-offset-2"
+            class="flex h-[23px] touch:h-10 items-center gap-1 rounded-sm pr-1.5 hover:bg-hover focus-visible:-outline-offset-2"
             :style="{ paddingLeft: `${2 + l.item.depth * 12}px` }"
             @focus="focused = l.item.key"
-            @click="!isTable(l.item) && toggle(l.item)"
-            @dblclick="isTable(l.item) && openTable(l.item)"
+            @click="isTable(l.item) ? isAndroid && openTable(l.item) : toggle(l.item)"
+            @dblclick="!isAndroid && isTable(l.item) && openTable(l.item)"
             @keydown="onKey($event, l.item)"
           >
-            <span class="grid w-4 shrink-0 place-items-center" @click.stop="toggle(l.item)" @dblclick.stop>
+            <span class="grid w-4 touch:h-10 touch:w-7 shrink-0 place-items-center" @click.stop="toggle(l.item)" @dblclick.stop>
               <UiSpinner v-if="branches.get(l.item.key)?.loading" :size="11" />
               <ChevronRight v-else-if="l.item.node.hasChildren" :size="12" class="text-faint transition-transform" :class="open.has(l.item.key) && 'rotate-90'" aria-hidden="true" />
             </span>
@@ -183,7 +184,7 @@ function onKey(e: KeyboardEvent, i: Item) {
           </div>
         </UiContextMenu>
         <div v-else-if="l.type === 'error'" role="alert" class="py-1 pr-2 text-xs" :style="{ paddingLeft: `${20 + l.depth * 12}px` }"><span class="text-danger">{{ l.error.message || t(`errors.${l.error.code}.title`) }}</span> <button type="button" class="text-accent hover:underline" @click="load(l.parent)">{{ t("common.retry") }}</button></div>
-        <div v-else class="flex h-[23px] items-center gap-1.5 text-xs text-faint" :style="{ paddingLeft: `${20 + l.depth * 12}px` }"><template v-if="l.type === 'loading'"><UiSpinner :size="11" />{{ t("common.loading") }}</template><template v-else>{{ t("tree.empty") }}</template></div>
+        <div v-else class="flex h-[23px] touch:h-10 items-center gap-1.5 text-xs text-faint" :style="{ paddingLeft: `${20 + l.depth * 12}px` }"><template v-if="l.type === 'loading'"><UiSpinner :size="11" />{{ t("common.loading") }}</template><template v-else>{{ t("tree.empty") }}</template></div>
       </template>
       <p v-if="filter && !items.length" class="px-3 py-3 text-muted">{{ t("sidebar.nothing") }}</p>
     </div>

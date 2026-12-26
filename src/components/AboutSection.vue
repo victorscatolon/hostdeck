@@ -27,7 +27,7 @@ onMounted(async () => {
       <p class="text-xs text-muted" role="status">{{ updates.enabled ? t(`update.state.${updates.state}`, { version: updates.version }) : t("update.disabled") }}</p>
     </div>
     <template v-if="updates.enabled">
-      <button v-if="updates.pending" type="button" class="btn btn-primary" @click="ui.open('update', {})">{{ t("update.view") }}</button>
+      <button v-if="updates.pending" type="button" class="btn btn-primary" @click="updates.show">{{ t("update.view") }}</button>
       <button v-else type="button" class="btn" :disabled="updates.busy" @click="updates.look"><UiSpinner v-if="updates.busy" :size="12" />{{ t("update.check") }}</button>
     </template>
   </div>

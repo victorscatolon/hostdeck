@@ -1,4 +1,4 @@
-import { save } from "@tauri-apps/plugin-dialog";
+import { save, shownPath } from "@/lib/dialog";
 import { t } from "@/i18n";
 import type { NoteFile } from "@/ipc/bindings/NoteFile";
 import { noteFileExport } from "@/ipc/commands";
@@ -12,7 +12,7 @@ export async function saveCopy(file: NoteFile) {
     const path = await save({ defaultPath: file.name });
     if (!path) return;
     await noteFileExport(file.id, path);
-    ui.ok(t("notes.canvas.file.saved"), path);
+    ui.ok(t("notes.canvas.file.saved"), shownPath(path));
   } catch (e) {
     ui.fail(e);
   }

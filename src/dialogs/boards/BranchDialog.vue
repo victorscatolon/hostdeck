@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Copy, FolderOpen } from "@lucide/vue";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/dialog";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";

@@ -2,6 +2,7 @@
 import { Braces, ChevronDown, Ellipsis, FileInput, FolderGit2, ListChecks, Plus, Star, TriangleAlert } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { isAndroid } from "@/lib/platform";
 import EnvironmentsEditor from "@/components/api/environments/EnvironmentsEditor.vue";
 import SegmentedTabs from "@/components/api/fields/SegmentedTabs.vue";
 import EnvBadge from "@/components/EnvBadge.vue";
@@ -69,7 +70,7 @@ onBeforeUnmount(() => offs.forEach((off) => off()));
       <UiSearch v-if="part === 'collections' && api.collections.length" ref="input" v-model="search" :label="t('api.shell.page.search')" />
     </template>
     <template v-if="part === 'collections' && api.collections.length" #actions>
-      <button type="button" class="btn btn-quiet" @click="openLinkedFolder()"><FolderGit2 :size="14" aria-hidden="true" />{{ t("api.shell.link.open") }}</button>
+      <button v-if="!isAndroid" type="button" class="btn btn-quiet" @click="openLinkedFolder()"><FolderGit2 :size="14" aria-hidden="true" />{{ t("api.shell.link.open") }}</button>
       <button type="button" class="btn" @click="importApis()"><FileInput :size="14" aria-hidden="true" />{{ t("import.action") }}</button>
       <button type="button" class="btn btn-primary" @click="newCollection()"><Plus :size="14" aria-hidden="true" />{{ t("api.shell.collection.new") }}</button>
     </template>
@@ -78,7 +79,7 @@ onBeforeUnmount(() => offs.forEach((off) => off()));
       <UiEmpty v-if="api.loaded && !api.collections.length" fill :icon="Braces" :title="t('api.shell.page.empty')" :body="`${t('api.shell.page.emptyBody')} ${t('api.shell.page.dropHint')}`">
         <button type="button" class="btn btn-primary" @click="newCollection()"><Plus :size="14" aria-hidden="true" />{{ t("api.shell.collection.new") }}</button>
         <button type="button" class="btn" @click="importApis()"><FileInput :size="14" aria-hidden="true" />{{ t("import.action") }}</button>
-        <button type="button" class="btn" @click="openLinkedFolder()"><FolderGit2 :size="14" aria-hidden="true" />{{ t("api.shell.link.open") }}</button>
+        <button v-if="!isAndroid" type="button" class="btn" @click="openLinkedFolder()"><FolderGit2 :size="14" aria-hidden="true" />{{ t("api.shell.link.open") }}</button>
       </UiEmpty>
       <UiEmpty v-else-if="api.loaded && !found.length" small :title="t('api.shell.page.noMatch')" />
       <section v-for="s in sections" v-else :key="s.id" class="px-4 pb-2 pt-3">

@@ -41,6 +41,7 @@ import { ENGINES } from "./engines";
 import { isSsh } from "./host";
 import { leaves, type PaneSpec, type SplitDir } from "./layout";
 import { paneInfo } from "./pane-info";
+import { isAndroid } from "./platform";
 import { connectionIcon, remoteIcon, type RemoteItem } from "./remote";
 import { fillSnippet, snippetCredentials, snippetVars } from "./snippet";
 
@@ -54,6 +55,7 @@ export const openLocalTerminal = (profile: string | null = null, cwd: string | n
   useTabs().open({ kind: "terminal", source: { type: "local", cwd, profile } }, split);
 /** Every way of opening a local terminal: saved profiles first, then the shells of this computer. */
 export function profileMenu(): MenuItem[] {
+  if (isAndroid) return [];
   const { profiles, shells } = useTerminals();
   const item = ({ id, name }: { id: string; name: string }): MenuItem => ({ label: name, icon: SquareTerminal, run: () => openLocalTerminal(id) });
   return [...profiles.map(item), ...(profiles.length && shells?.length ? [{ separator: true }] : []), ...(shells ?? []).map(item)];

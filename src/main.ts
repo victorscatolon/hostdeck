@@ -2,10 +2,12 @@ import { createPinia } from "pinia";
 import { createApp, nextTick } from "vue";
 import App from "./App.vue";
 import { i18n } from "./i18n";
+import { markPlatform } from "./lib/platform";
 import { revealWindow } from "./lib/window";
 import { useUi } from "./stores/ui";
 import "./styles/main.css";
 
+markPlatform();
 const app = createApp(App);
 app.use(createPinia());
 app.use(i18n);

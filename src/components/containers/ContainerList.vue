@@ -82,7 +82,7 @@ defineExpose({
         <span />
       </div>
       <section v-for="g in groups" :key="g.project ?? ''" :aria-label="g.project ? t('containers.project', { name: g.project }) : t('containers.loose')">
-        <header v-if="titled" class="flex h-7 items-center gap-1 border-b border-line bg-panel pl-2 pr-2">
+        <header v-if="titled" class="flex h-7 touch:h-11 items-center gap-1 border-b border-line bg-panel pl-2 pr-2">
           <button type="button" data-row class="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:-outline-offset-2" :aria-expanded="isOpen(g)" @click="toggle(g)">
             <ChevronRight :size="13" class="shrink-0 text-faint transition-transform" :class="isOpen(g) && 'rotate-90'" aria-hidden="true" />
             <span class="truncate font-semibold">{{ g.project ?? t("containers.loose") }}</span>

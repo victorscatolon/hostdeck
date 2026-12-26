@@ -1,6 +1,7 @@
 /** Actions on collections, shared by the side bar, the page, the palette and the panes. They show their own errors. */
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/dialog";
 import { Braces, Columns2, Copy, Download, FileInput, FolderGit2, FolderOpen, Globe, ListChecks, Pencil, RefreshCw, Server, Star, Trash2, Unlink } from "@lucide/vue";
+import { isAndroid } from "@/lib/platform";
 import type { MenuItem } from "@/components/ui/types";
 import { t } from "@/i18n";
 import type { ApiCollection } from "@/ipc/bindings/ApiCollection";
@@ -170,7 +171,7 @@ export function collectionMenu(collection: ApiCollection): MenuItem[] {
           { label: t("api.shell.link.locate"), icon: FolderOpen, run: () => void locateFolder(collection) },
           { label: t("api.shell.link.detach"), icon: Unlink, disabled: gone, run: () => void detachFolder(collection) },
         ]
-      : [{ label: t("api.shell.link.create"), icon: FolderGit2, run: () => ui.open("apiLink", { collectionId: id }) }]),
+      : isAndroid ? [] : [{ label: t("api.shell.link.create"), icon: FolderGit2, run: () => ui.open("apiLink", { collectionId: id }) }]),
     { separator: true },
     { label: t("common.duplicate"), icon: Copy, disabled: gone, run: () => void duplicateCollection(id) },
     { label: t(collection.favorite ? "common.unfavorite" : "common.favorite"), icon: Star, disabled: gone, run: () => void saveCollection({ ...collection, favorite: !collection.favorite }) },
