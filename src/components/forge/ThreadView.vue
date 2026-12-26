@@ -12,7 +12,7 @@ import ActionError from "./ActionError.vue";
 import CommentBox from "./CommentBox.vue";
 
 /** A conversation. The text is written by others: it is drawn as Markdown, never as HTML. */
-const props = defineProps<{ thread: PullThread; canResolve: boolean; act: (action: PullAction) => Promise<void> }>();
+const props = defineProps<{ thread: PullThread; canResolve: boolean; act: (action: Extract<PullAction, { type: "reply" | "resolve" }>) => Promise<void> }>();
 /** Reply being written. It belongs to the pane, which outlives this view. */
 const draft = defineModel<string>("draft", { default: "" });
 const { t } = useI18n();

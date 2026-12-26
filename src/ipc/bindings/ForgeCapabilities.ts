@@ -8,4 +8,8 @@ cancelJobs: boolean,
 /**
  * The token can be replaced through the API.
  */
-rotateToken: boolean, };
+rotateToken: boolean, 
+/**
+ * A new pull already tells whether its branch goes away after the merge.
+ */
+removeBranchOnCreate: boolean, };

@@ -18,6 +18,7 @@ import UiSpinner from "@/components/ui/UiSpinner.vue";
 import type { ForgeCapabilities } from "@/ipc/bindings/ForgeCapabilities";
 import type { PullAction } from "@/ipc/bindings/PullAction";
 import { forgeAct, forgeCapabilities, forgePull, forgeThreads } from "@/ipc/commands";
+import { useDrafts } from "@/lib/forge/drafts";
 import { useLoad } from "@/lib/forge/load";
 import { isMoving, numberOf } from "@/lib/forge/pulls";
 import { newId, type PaneSpec } from "@/lib/layout";
@@ -27,7 +28,6 @@ import { useDocumentVisible, useRefreshClock } from "@/lib/observe/refresh";
 import { useEntities } from "@/stores/entities";
 import { useForge } from "@/stores/forge";
 import { useTabs } from "@/stores/tabs";
-import { useUi } from "@/stores/ui";
 
 const props = defineProps<{ leafId: string; pane: Extract<PaneSpec, { kind: "pull" }>; visible: boolean; active: boolean }>();
 const { t } = useI18n();
@@ -53,11 +53,7 @@ async function act(action: PullAction, password?: string) {
 }
 const able = ref<ForgeCapabilities | null>(null);
 if (account.value) forgeCapabilities(account.value.kind).then((c) => (able.value = c), () => undefined);
-/** Texts being written: by thread, and the new comment in "". */
-const drafts = ref<Record<string, string>>({});
-const comment = computed({ get: () => drafts.value[""] ?? "", set: (v: string) => (drafts.value[""] = v) });
-const ui = useUi();
-const mayLeave = async () => !Object.values(drafts.value).some((d) => d.trim()) || (await ui.confirm({ title: t("forge.detail.discard"), confirmLabel: t("forge.detail.discardConfirm"), danger: true }));
+const { drafts, comment, mayLeave } = useDrafts();
 
 const windowVisible = useDocumentVisible();
 const shown = computed(() => props.visible && windowVisible.value);

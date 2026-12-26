@@ -14,6 +14,7 @@ import { healthOf, newAccount, sendsInClear, tidyAccount, tokenPage, tutorial } 
 import { patchRows, placeThreads, saveViewed, viewKey } from "@/lib/forge/diff";
 import { useLoad } from "@/lib/forge/load";
 import { groupInboxes, initials, mergeKind, numberOf } from "@/lib/forge/pulls";
+import { changeOf, titleFrom } from "@/lib/forge/projects";
 import { useEntities } from "@/stores/entities";
 import { useForge } from "@/stores/forge";
 import { useVault } from "@/stores/vault";
@@ -174,5 +175,15 @@ describe("inbox of every account", () => {
     await settle();
     expect(asked).toHaveLength(before + 1);
     expect(forge.errorOf("a")).toBeNull();
+  });
+});
+
+describe("projects", () => {
+  it("reads a title from the name of the branch", () => {
+    expect(["feature/88-gift-cards", "fix_slow_search", "2024-report", "main", ""].map(titleFrom)).toEqual(["Gift cards", "Fix slow search", "Report", "Main", ""]);
+  });
+  it("tells what was added and removed", () => {
+    const items = (...ids: string[]) => ids.map((id) => ({ id, name: id }));
+    expect(changeOf(items("a", "b"), items("b", "c"))).toEqual({ add: ["c"], remove: ["a"] });
   });
 });

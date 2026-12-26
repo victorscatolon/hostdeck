@@ -7,6 +7,7 @@ import UiSpinner from "@/components/ui/UiSpinner.vue";
 import ViewSection from "@/components/ViewSection.vue";
 import type { ForgeAccount } from "@/ipc/bindings/ForgeAccount";
 import type { ForgeMention } from "@/ipc/bindings/ForgeMention";
+import { openIssue } from "@/lib/forge/projects";
 import { groupInboxes, numberOf, openPull } from "@/lib/forge/pulls";
 import { openWeb } from "@/lib/observe/explore-query";
 import { timeAgo } from "@/lib/observe/explore-rows";
@@ -25,7 +26,11 @@ const troubled = computed(() => props.accounts.flatMap((account) => { const erro
 /** Only the mentions failed: the rest of the inbox is complete. */
 const partial = computed(() => props.accounts.filter((a) => inboxes.value.get(a.id)?.mentionsError));
 const waiting = computed(() => props.accounts.some((a) => !inboxes.value.has(a.id) && !forge.errorOf(a.id)));
-const openMention = (account: ForgeAccount, m: ForgeMention) => (m.target === "pull" && m.number !== null ? openPull(account.id, { project: m.project, number: m.number }, m.title) : openWeb(m.url));
+function openMention(account: ForgeAccount, m: ForgeMention) {
+  if (m.number === null || m.target === "other") return openWeb(m.url);
+  const open = m.target === "pull" ? openPull : openIssue;
+  open(account.id, { project: m.project, number: m.number }, m.title);
+}
 </script>
 <template>
   <AccountState v-for="x in troubled" :key="x.account.id" :account="x.account" :error="x.error" :at="forge.loadedAt(x.account.id)" :busy="forge.busy" @retry="forge.ask(x.account.id, false)" />

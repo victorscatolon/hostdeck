@@ -177,6 +177,19 @@ import type { TotpCode } from "./bindings/TotpCode";
 import type { TransferInfo } from "./bindings/TransferInfo";
 import type { TransferRequest } from "./bindings/TransferRequest";
 import type { X11Status } from "./bindings/X11Status";
+import type { CreatedPull } from "./bindings/CreatedPull";
+import type { ForgeBranch } from "./bindings/ForgeBranch";
+import type { ForgePerson } from "./bindings/ForgePerson";
+import type { ForgeProject } from "./bindings/ForgeProject";
+import type { IssueAction } from "./bindings/IssueAction";
+import type { IssueDetail } from "./bindings/IssueDetail";
+import type { IssueFilter } from "./bindings/IssueFilter";
+import type { IssuePage } from "./bindings/IssuePage";
+import type { IssueRef } from "./bindings/IssueRef";
+import type { NewIssue } from "./bindings/NewIssue";
+import type { NewPull } from "./bindings/NewPull";
+import type { PipelineSummary } from "./bindings/PipelineSummary";
+import type { ProjectDetail } from "./bindings/ProjectDetail";
 import type { ForgeAccount } from "./bindings/ForgeAccount";
 import type { ForgeCapabilities } from "./bindings/ForgeCapabilities";
 import type { ForgeInbox } from "./bindings/ForgeInbox";
@@ -737,6 +750,28 @@ export const forgeAct = (accountId: string, pull: PullRef, action: PullAction, p
   invoke<null>("forge_act", { accountId, pull, action, password, opId });
 export const forgeRunJob = (accountId: string, project: string, job: string, action: JobAction, opId: string) =>
   invoke<null>("forge_run_job", { accountId, project, job, action, opId });
+export const forgeProjects = (accountId: string, text: string, connect: boolean, opId: string) =>
+  invoke<ForgeProject[]>("forge_projects", { accountId, text, connect, opId });
+export const forgeProject = (accountId: string, project: string, connect: boolean, opId: string) =>
+  invoke<ProjectDetail>("forge_project", { accountId, project, connect, opId });
+export const forgeBranches = (accountId: string, project: string, text: string, connect: boolean, opId: string) =>
+  invoke<ForgeBranch[]>("forge_branches", { accountId, project, text, connect, opId });
+/** Who can review or be responsible for something in the project. */
+export const forgePeople = (accountId: string, project: string, text: string, connect: boolean, opId: string) =>
+  invoke<ForgePerson[]>("forge_people", { accountId, project, text, connect, opId });
+export const forgePipelines = (accountId: string, project: string, connect: boolean, opId: string) =>
+  invoke<PipelineSummary[]>("forge_pipelines", { accountId, project, connect, opId });
+/** As in `forgeAct`, after `timeout` or `network` it may have been created. */
+export const forgeCreatePull = (accountId: string, pull: NewPull, opId: string) => invoke<CreatedPull>("forge_create_pull", { accountId, pull, opId });
+export const forgeIssues = (accountId: string, filter: IssueFilter, connect: boolean, opId: string) =>
+  invoke<IssuePage>("forge_issues", { accountId, filter, connect, opId });
+export const forgeIssue = (accountId: string, issue: IssueRef, connect: boolean, opId: string) =>
+  invoke<IssueDetail>("forge_issue", { accountId, issue, connect, opId });
+export const forgeIssueThreads = (accountId: string, issue: IssueRef, connect: boolean, opId: string) =>
+  invoke<PullThread[]>("forge_issue_threads", { accountId, issue, connect, opId });
+export const forgeActOnIssue = (accountId: string, issue: IssueRef, action: IssueAction, opId: string) =>
+  invoke<null>("forge_act_on_issue", { accountId, issue, action, opId });
+export const forgeCreateIssue = (accountId: string, issue: NewIssue, opId: string) => invoke<IssueRef>("forge_create_issue", { accountId, issue, opId });
 
 // Observability. Those with `opId` are cancelled with `opCancel`.
 export const observeCapabilities = () => invoke<AllCapabilities>("observe_capabilities");

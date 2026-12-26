@@ -1742,6 +1742,34 @@ const flows = {
     await p.locator('[data-line="+41"]').getByText("What if the clock changes?").waitFor();
     assert.equal(await p.getByRole("textbox", { name: "Comment on line 41" }).count(), 0);
   },
+  async "git: in a project, a branch becomes a pull request and an issue is closed"(p) {
+    const button = (name) => p.getByRole("button", { name, exact: true });
+    await rail(p, /^Git/);
+    await p.getByRole("tab", { name: "Projects", exact: true }).click();
+    await p.getByRole("button", { name: /platform\/storefront/ }).click();
+    await p.getByRole("tab", { name: "Branches", exact: true }).click();
+    await shot(p, "git-project");
+    await button("New pull request from feature/88-gift-cards").click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Into the branch: main" }).waitFor();
+    await dialog.getByRole("button", { name: /^Reviewers:/ }).click();
+    await p.getByRole("option", { name: "Carlos Menezes" }).click();
+    await p.keyboard.press("Escape");
+    await shot(p, "git-new-pull");
+    await dialog.getByRole("button", { name: "Create pull request" }).click();
+    const [{ pull }] = await until(p, "forge_create_pull");
+    assert.deepEqual([pull.sourceBranch, pull.targetBranch, pull.title, pull.reviewers], ["feature/88-gift-cards", "main", "Gift cards", ["2"]]);
+    await p.getByRole("heading", { name: /^Gift cards/ }).waitFor();
+    await rail(p, /^Git/);
+    await p.getByRole("tab", { name: /^Inbox/ }).click();
+    await p.getByRole("button", { name: /Search is slow on mobile/ }).click();
+    await p.getByText("four seconds").waitFor();
+    await shot(p, "git-issue");
+    await button("Close issue").click();
+    await button("Reopen issue").waitFor();
+    const [{ action }] = await until(p, "forge_act_on_issue");
+    assert.deepEqual(action, { type: "setOpen", open: false });
+  },
   async "boards: a card moves through the workflow, one stops for a field and a new one is created"(p) {
     await rail(p, /^Boards/);
     await p.getByRole("button", { name: /^Shop team/ }).click();

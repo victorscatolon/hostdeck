@@ -1,7 +1,7 @@
 export default {
   none: "No Git account", noneBody: "Follow your reviews, pull requests and pipelines without signing in to the site again. All it takes is an access token, and the form shows how to get one.",
   navCount: "Git: {n} waiting for you", refresh: "Refresh", openInBrowser: "Open in the browser",
-  view: { inbox: "Inbox", pulls: "Pull requests", accounts: "Accounts" },
+  view: { inbox: "Inbox", pulls: "Pull requests", issues: "Issues", projects: "Projects", accounts: "Accounts" },
   account: {
     add: "Add account", edit: "Edit {name}", all: "All accounts", label: "Account", service: "Service", url: "Address", urlHint: "The one you open in the browser.",
     token: "Access token", network: "Network and certificate", routeHint: "For a server that only answers inside a network.", newToken: "New token",
@@ -71,9 +71,23 @@ export default {
   failed: {
     changed: { title: "It changed meanwhile", action: "Nothing was done. What is on the screen is already the new version: look at it before trying again." },
     unsure: { title: "The server did not confirm", action: "It may have been done. The page was read again: check it before repeating." },
+    unsureNew: { title: "The server did not confirm", action: "It may have been created. Look for it in the list before trying again." },
     denied: { title: "You are not allowed to do this", action: "The project does not let you, or the token falls short. If a password was asked for, check it." },
     rejected: { title: "The service did not accept it", action: "Nothing was done. The reason is below." },
   },
+  issueRole: { assignee: "Assigned to me", author: "Written by me", any: "All" },
+  issueState: { open: "Open", closed: "Closed" },
+  issue: { open: "Open", closed: "Closed", close: "Close issue", reopen: "Reopen issue", assignees: "Assignees", nobody: "Nobody", labels: "Labels", noLabels: "None" },
+  project: {
+    search: "Search projects", none: "No project with this name among the ones you follow or take part in.", starred: "Starred", back: "Back to the projects", parts: "Parts of the project", pulls: "Pull requests", issues: "Issues", pipelines: "Pipelines", branches: "Branches",
+    allPipelines: "All pipelines", noPipelines: "This project has not run a pipeline yet.",
+  },
+  branch: { search: "Search branches", mine: "Only mine", hasPull: "Has a pull request", newPullOf: "New pull request from {name}" },
+  newPull: {
+    open: "New pull request", title: "New pull request", project: "Project", source: "From the branch", target: "Into the branch", same: "Choose another branch.", name: "Title", body: "Description", markdown: "Markdown works.", reviewers: "Reviewers",
+    draft: "Create as draft", removeBranch: "Delete the branch after the merge", create: "Create pull request", reviewersMissing: "The pull request was created, but not all the reviewers could be added.",
+  },
+  newIssue: { open: "New issue", title: "New issue", create: "Create issue" },
   diff: {
     files: "Changed files", progress: "{done} of {total} viewed", viewed: "Viewed", none: "No changes.", empty: "Only the name changed.", noPatch: "It is not text, or it is too big for the service to send. Open it in the browser.",
     added: "New", removed: "Deleted", renamed: "Renamed", commentNew: "Comment on line {line}", commentOld: "Comment on removed line {line}", lost: "You were writing about lines that changed. These comments were not sent.", copied: "Comment copied.", newCommits: "There are new commits.", loose: "About lines that are no longer in the changes:",

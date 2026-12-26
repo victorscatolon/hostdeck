@@ -1,7 +1,7 @@
 export default {
   none: "Nenhuma conta de Git", noneBody: "Acompanhe revisões, pull requests e pipelines sem entrar de novo no site. Basta um token de acesso, e o formulário mostra como conseguir.",
   navCount: "Git: {n} esperando você", refresh: "Atualizar", openInBrowser: "Abrir no navegador",
-  view: { inbox: "Início", pulls: "Pull requests", accounts: "Contas" },
+  view: { inbox: "Início", pulls: "Pull requests", issues: "Issues", projects: "Projetos", accounts: "Contas" },
   account: {
     add: "Adicionar conta", edit: "Editar {name}", all: "Todas as contas", label: "Conta", service: "Serviço", url: "Endereço", urlHint: "O mesmo que você abre no navegador.",
     token: "Token de acesso", network: "Rede e certificado", routeHint: "Para um servidor que só responde dentro de uma rede.", newToken: "Novo token",
@@ -71,9 +71,23 @@ export default {
   failed: {
     changed: { title: "Mudou enquanto isso", action: "Nada foi feito. A tela já mostra a versão nova: olhe antes de tentar de novo." },
     unsure: { title: "O servidor não confirmou", action: "Pode ter sido feito. A página foi lida de novo: confira antes de repetir." },
+    unsureNew: { title: "O servidor não confirmou", action: "Pode ter sido criado. Procure na lista antes de tentar de novo." },
     denied: { title: "Você não pode fazer isso", action: "O projeto não permite ou falta permissão ao token. Se uma senha foi pedida, confira." },
     rejected: { title: "O serviço não aceitou", action: "Nada foi feito. O motivo está abaixo." },
   },
+  issueRole: { assignee: "Atribuídas a mim", author: "Criadas por mim", any: "Todas" },
+  issueState: { open: "Abertas", closed: "Fechadas" },
+  issue: { open: "Aberta", closed: "Fechada", close: "Fechar issue", reopen: "Reabrir issue", assignees: "Responsáveis", nobody: "Ninguém", labels: "Etiquetas", noLabels: "Nenhuma" },
+  project: {
+    search: "Buscar projetos", none: "Nenhum projeto com esse nome entre os que você segue ou participa.", starred: "Com estrela", back: "Voltar aos projetos", parts: "Partes do projeto", pulls: "Pull requests", issues: "Issues", pipelines: "Pipelines", branches: "Branches",
+    allPipelines: "Todas as pipelines", noPipelines: "Este projeto ainda não rodou nenhuma pipeline.",
+  },
+  branch: { search: "Buscar branches", mine: "Só as minhas", hasPull: "Tem pull request", newPullOf: "Novo pull request de {name}" },
+  newPull: {
+    open: "Novo pull request", title: "Novo pull request", project: "Projeto", source: "Da branch", target: "Para a branch", same: "Escolha outra branch.", name: "Título", body: "Descrição", markdown: "Aceita Markdown.", reviewers: "Revisores",
+    draft: "Criar como rascunho", removeBranch: "Apagar a branch depois do merge", create: "Criar pull request", reviewersMissing: "O pull request foi criado, mas nem todos os revisores puderam ser incluídos.",
+  },
+  newIssue: { open: "Nova issue", title: "Nova issue", create: "Criar issue" },
   diff: {
     files: "Arquivos alterados", progress: "{done} de {total} vistos", viewed: "Visto", none: "Nenhuma alteração.", empty: "Só o nome mudou.", noPatch: "Não é texto ou é grande demais para o serviço enviar. Abra no navegador.",
     added: "Novo", removed: "Excluído", renamed: "Renomeado", commentNew: "Comentar na linha {line}", commentOld: "Comentar na linha removida {line}", lost: "Você escrevia sobre linhas que mudaram. Estes comentários não foram enviados.", copied: "Comentário copiado.", newCommits: "Há commits novos.", loose: "Sobre linhas que não estão mais nas alterações:",

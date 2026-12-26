@@ -1,4 +1,4 @@
-import { Activity, ArrowLeftRight, Bot, Braces, ChartLine, Container, Database, FileText, Folder, GitMerge, GitPullRequest, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Monitor, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareKanban, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
+import { Activity, ArrowLeftRight, Bot, Braces, ChartLine, CircleDot, Container, Database, FileText, Folder, GitMerge, GitPullRequest, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Monitor, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareKanban, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { t } from "@/i18n";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
@@ -93,8 +93,9 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
       const file = useNotes().fileById.get(pane.fileId);
       return { ...base, icon: Paperclip, title: file?.name ?? t("notes.shell.missing") };
     }
+    case "issue":
     case "pull":
-      return { ...base, icon: GitPullRequest, title: pane.title || `${pane.project} ${pane.number}`, subtitle: pane.project, hostId: null };
+      return { ...base, icon: pane.kind === "issue" ? CircleDot : GitPullRequest, title: pane.title || `${pane.project} ${pane.number}`, subtitle: pane.project, hostId: null };
     case "dashboard":
       return { ...base, icon: LayoutDashboard, title: entities.dashboardById.get(pane.dashboardId)?.name ?? t("observe.dashboard.missing") };
     case "board": {

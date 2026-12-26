@@ -5,4 +5,4 @@ pub mod services;
 mod text;
 mod value;
 
-pub use service::{AccountConfig, Forge, capabilities, connect, health};
+pub use service::{AccountConfig, Forge, ForgeWork, capabilities, connect, health};

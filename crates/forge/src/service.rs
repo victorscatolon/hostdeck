@@ -17,9 +17,40 @@ pub struct AccountConfig {
     pub channels: Option<Arc<dyn SshChannels>>,
 }
 
+/// Projects and issues. As in `Forge`, after a `Timeout` or `Network` it is not known whether a change
+/// was done.
+#[async_trait]
+pub trait ForgeWork: Send + Sync {
+    /// The ones the user starred and the ones they take part in, most recent first.
+    async fn projects(&self, text: &str) -> Result<Vec<ForgeProject>>;
+
+    async fn project(&self, project: &str) -> Result<ProjectDetail>;
+
+    /// Most recent first. In a big project not all of them come: `text` looks for the others.
+    async fn branches(&self, project: &str, text: &str) -> Result<Vec<ForgeBranch>>;
+
+    /// Who can review, or be responsible for something, in the project.
+    async fn people(&self, project: &str, text: &str) -> Result<Vec<ForgePerson>>;
+
+    /// The last ones.
+    async fn pipelines(&self, project: &str) -> Result<Vec<PipelineSummary>>;
+
+    async fn create_pull(&self, pull: &NewPull) -> Result<CreatedPull>;
+
+    async fn issues(&self, filter: &IssueFilter) -> Result<IssuePage>;
+
+    async fn issue(&self, issue: &IssueRef) -> Result<IssueDetail>;
+
+    async fn issue_threads(&self, issue: &IssueRef) -> Result<Vec<PullThread>>;
+
+    async fn act_on_issue(&self, issue: &IssueRef, action: &IssueAction) -> Result<()>;
+
+    async fn create_issue(&self, issue: &NewIssue) -> Result<IssueRef>;
+}
+
 /// What a service does. Dropping a future cancels the request.
 #[async_trait]
-pub trait Forge: Send + Sync {
+pub trait Forge: ForgeWork {
     /// Checks the address and the token.
     async fn test(&self) -> Result<ForgeTest>;
 
@@ -105,6 +136,7 @@ pub fn capabilities(kind: ForgeKind) -> ForgeCapabilities {
             manual_jobs: true,
             cancel_jobs: true,
             rotate_token: true,
+            remove_branch_on_create: true,
         },
         ForgeKind::Github => ForgeCapabilities {
             request_changes: true,
