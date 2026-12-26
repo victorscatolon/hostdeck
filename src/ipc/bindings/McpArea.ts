@@ -3,4 +3,4 @@
 /**
  * What the user chooses item by item. The ids are those of the records.
  */
-export type McpArea = "hosts" | "databases" | "credentials" | "notes" | "apis" | "dashboards" | "sources";
+export type McpArea = "hosts" | "databases" | "credentials" | "notes" | "apis" | "dashboards" | "boards" | "sources";

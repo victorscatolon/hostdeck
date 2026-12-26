@@ -3,7 +3,7 @@ mod parse;
 #[cfg(test)]
 mod tests;
 
-use crate::provider::{AccountConfig, Activity, BoardProvider, Found, MAX_FILE, NewFile};
+use crate::provider::{AccountConfig, Activity, BoardProvider, Found, MAX_FILE, NewFile, there};
 use crate::workflow::{Walker, Workflow, walk};
 use crate::{adf, workflow};
 use async_trait::async_trait;
@@ -828,6 +828,21 @@ impl BoardProvider for Jira {
             }],
         });
         Ok(Activity { events, comments })
+    }
+
+    async fn holds(&self, board_id: &str, card_id: &str) -> Result<bool> {
+        if !is_key(card_id) && !card_id.chars().all(|c| c.is_ascii_digit()) {
+            return Ok(false);
+        }
+        let path = format!("rest/software/1.0/board/{}/issue", segment(board_id));
+        let jql = format!("issue = \"{card_id}\"");
+        let query = [
+            ("jql", jql.as_str()),
+            ("maxResults", "1"),
+            ("fields", "status"),
+        ];
+        let found = self.http.get(&path, &query).await;
+        there(found.map(|f| list(&f["issues"]).next().is_some()))
     }
 
     async fn locate(&self, card_id: &str, preferred: &[String]) -> Result<String> {

@@ -1,8 +1,10 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { BoardAccount } from "@/ipc/bindings/BoardAccount";
+import type { BoardLink } from "@/ipc/bindings/BoardLink";
 import type { McpActivity } from "@/ipc/bindings/McpActivity";
 import type { McpConfig } from "@/ipc/bindings/McpConfig";
-import { itemsOf, withAccess } from "@/lib/agents/areas";
+import { itemsOf, withAccess, writable } from "@/lib/agents/areas";
 import { clientsFor, systemOf } from "@/lib/agents/clients";
 import { newDb, newHost } from "@/lib/defaults";
 import { useEntities } from "@/stores/entities";
@@ -53,6 +55,13 @@ describe("access", () => {
     lists.host = [{ ...newHost(), id: "h", environment: "production" }];
     lists.dbConnection = [{ ...newDb(), id: "d", name: "shop", hostId: "h", readOnly: true }];
     expect(itemsOf("databases")).toMatchObject([{ id: "d", env: "production", readOnly: true }]);
+  });
+  it("boards are allowed one by one, with the account they are from", () => {
+    const { lists } = useEntities();
+    lists.boardAccount = [{ id: "a", name: "Work" }] as BoardAccount[];
+    lists.boardLink = [{ id: "b", accountId: "a", name: "Shop" }] as BoardLink[];
+    expect(itemsOf("boards")).toEqual([{ id: "b", name: "Shop", detail: "Work", env: "none" }]);
+    expect([writable("boards"), writable("sources")]).toEqual([true, false]);
   });
 });
 

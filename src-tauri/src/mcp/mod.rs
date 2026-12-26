@@ -2,6 +2,7 @@
 //! approval of the user, the log and the tools.
 mod access;
 mod apis;
+mod boards;
 mod call;
 mod dashboards;
 mod databases;
@@ -12,6 +13,7 @@ mod sources;
 mod tests;
 mod vault;
 
+use crate::boards::Boards;
 use crate::events::Emit;
 use crate::observe::Observe;
 use crate::state::{Connector, lock};
@@ -47,6 +49,7 @@ pub struct Parts {
     pub api: Api,
     pub connector: Arc<Connector>,
     pub observe: Arc<Observe>,
+    pub boards: Arc<Boards>,
     pub files: Files,
     pub transfers: TransferManager,
     pub dir: PathBuf,
@@ -299,6 +302,10 @@ impl Inner {
             "save_dashboard" => self.save_dashboard(call, &config, parse(a)?).await,
             "delete_widget" => self.delete_widget(call, &config, parse(a)?).await,
             "delete_dashboard" => self.delete_dashboard(call, &config, parse(a)?).await,
+            "read_board" | "read_card" => self.read_board_tool(call, &config, tool, a).await,
+            "create_card" | "move_card" | "edit_card" | "comment_card" => {
+                self.change_board_tool(call, &config, tool, a).await
+            }
             _ => self.query_sources(call, tool, a).await,
         }
     }

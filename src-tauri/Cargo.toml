@@ -58,4 +58,5 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 notify-rust = "4.19"
 
 [dev-dependencies]
+hostdeck-client = { workspace = true, features = ["testing"] }
 tempfile = "3"

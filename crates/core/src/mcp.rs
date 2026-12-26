@@ -19,18 +19,21 @@ pub enum McpArea {
     /// Collections of requests.
     Apis,
     Dashboards,
+    /// Saved boards.
+    Boards,
     /// Observability sources, which are never written to.
     Sources,
 }
 
 impl McpArea {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Hosts,
         Self::Databases,
         Self::Credentials,
         Self::Notes,
         Self::Apis,
         Self::Dashboards,
+        Self::Boards,
         Self::Sources,
     ];
 

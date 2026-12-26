@@ -3,6 +3,7 @@ use super::call::Call;
 use super::{Inner, text};
 use crate::resolve::is_production;
 use hostdeck_core::api::ApiCollection;
+use hostdeck_core::boards::{BoardAccount, BoardLink};
 use hostdeck_core::mcp::*;
 use hostdeck_core::model::{Credential, DbConnection, Entity, Environment, Host};
 use hostdeck_core::notes::Notebook;
@@ -22,7 +23,8 @@ named!(
     Credential,
     Notebook,
     ApiCollection,
-    Dashboard
+    Dashboard,
+    BoardLink
 );
 
 /// By id, or by a name only one of them has. `None` in the error of what is not there, so that the
@@ -158,6 +160,17 @@ impl Inner {
         self.choose(call, config, McpArea::Dashboards, all, wanted, need)
     }
 
+    pub async fn board_link(
+        &self,
+        call: &Call<'_>,
+        config: &McpConfig,
+        wanted: &str,
+        need: McpAccess,
+    ) -> Result<BoardLink> {
+        let all = self.parts.store.list().await?;
+        self.choose(call, config, McpArea::Boards, all, wanted, need)
+    }
+
     pub async fn list_access(&self, config: &McpConfig) -> Result<String> {
         let store = &self.parts.store;
         let access = |area, id: &str| config.access(area, id);
@@ -222,6 +235,19 @@ impl Inner {
             .iter()
             .filter_map(|d| simple(McpArea::Dashboards, &d.id, &d.name))
             .collect();
+        let accounts = store.list::<BoardAccount>().await?;
+        let boards: Vec<Value> = store
+            .list::<BoardLink>()
+            .await?
+            .iter()
+            .filter_map(|b| {
+                let mut item = simple(McpArea::Boards, &b.id, &b.name)?;
+                let account = accounts.iter().find(|a| a.id == b.account_id)?;
+                item["tool"] = json!(account.tool);
+                item["account"] = json!(account.name);
+                Some(item)
+            })
+            .collect();
         let sources: Vec<Value> = self
             .observe_tools
             .allowed()
@@ -243,6 +269,7 @@ impl Inner {
             ("notebooks", notebooks),
             ("apiCollections", apis),
             ("dashboards", dashboards),
+            ("boards", boards),
             ("sources", sources),
         ] {
             out[area] = items.into();

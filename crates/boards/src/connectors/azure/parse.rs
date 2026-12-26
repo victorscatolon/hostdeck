@@ -314,6 +314,28 @@ impl Layout {
         })
     }
 
+    /// Fields that say where the card is, which only the app writes: in the values of a form they would take
+    /// the card to another team or state.
+    pub fn controls(&self, name: &str) -> bool {
+        let own = [
+            &self.column_field,
+            &self.done_field,
+            &self.lane_field,
+            &self.team_field,
+        ];
+        let lower = name.to_lowercase();
+        lower.starts_with("wef_")
+            || lower.starts_with("system.")
+                // A rule of the state can ask for these, and they do not move the card.
+                && ![ASSIGNED, DESCRIPTION]
+                    .iter()
+                    .any(|free| lower == free.to_lowercase())
+            || own
+                .into_iter()
+                .chain(&self.order_field)
+                .any(|field| lower == field.to_lowercase())
+    }
+
     pub fn status(&self, card_type: &str, state: &str) -> CardStatus {
         let key = (card_type.to_owned(), state.to_owned());
         CardStatus {

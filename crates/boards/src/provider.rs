@@ -38,6 +38,14 @@ pub struct Found {
     pub truncated: bool,
 }
 
+/// What a tool answers about a card that is not there, or whose id is not one.
+pub(crate) fn there(result: Result<bool>) -> Result<bool> {
+    match result {
+        Err(e) if matches!(e.code, ErrorCode::NotFound | ErrorCode::InvalidInput) => Ok(false),
+        other => other,
+    }
+}
+
 fn unsupported() -> Error {
     Error::new(ErrorCode::Unsupported, "this tool does not have it")
 }
@@ -117,6 +125,9 @@ pub trait BoardProvider: Send + Sync {
 
     async fn activity(&self, card: &FoundCard) -> Result<Activity>;
 
+    /// Whether the card is on the board. What cannot be found is not.
+    async fn holds(&self, board_id: &str, card_id: &str) -> Result<bool>;
+
     /// A board where the card can be read, one of `preferred` if possible.
     async fn locate(&self, card_id: &str, preferred: &[String]) -> Result<String>;
 
@@ -124,6 +135,16 @@ pub trait BoardProvider: Send + Sync {
 
     /// Fields beyond the ones of `NewCard`.
     async fn new_card_fields(&self, project_id: &str, type_id: &str) -> Result<Vec<CardField>>;
+
+    /// Refuses, before anything is sent, values that creating or moving a card of this type would refuse.
+    async fn accepts(
+        &self,
+        _board_id: &str,
+        _card_type: &str,
+        _values: &CardFieldValues,
+    ) -> Result<()> {
+        Ok(())
+    }
 
     /// An error means that the card was not created, except for `Timeout` and `Network`: the answer may
     /// have been lost after it was, so the user has to look before trying again.

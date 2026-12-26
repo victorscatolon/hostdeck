@@ -3,7 +3,7 @@
 mod tests;
 
 use super::day;
-use crate::provider::{AccountConfig, Activity, BoardProvider, Found, MAX_FILE, NewFile};
+use crate::provider::{AccountConfig, Activity, BoardProvider, Found, MAX_FILE, NewFile, there};
 use async_trait::async_trait;
 use hostdeck_client::{Auth, Http, HttpOptions, Upload, segment};
 use hostdeck_core::boards::*;
@@ -810,6 +810,10 @@ impl BoardProvider for Trello {
             events: history.events,
             comments,
         })
+    }
+
+    async fn holds(&self, board_id: &str, card_id: &str) -> Result<bool> {
+        there(self.locate(card_id, &[]).await.map(|id| id == board_id))
     }
 
     async fn locate(&self, card_id: &str, _preferred: &[String]) -> Result<String> {
