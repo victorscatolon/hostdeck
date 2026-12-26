@@ -175,6 +175,8 @@ export const defaultPreferences = (): Preferences => ({
   checkUpdates: true,
   systemNotifications: true,
   notificationTitles: false,
+  boardNoticesOff: [],
+  boardBranch: "feature/{key}-{title}",
 });
 
 export const TAG_COLORS = ["slate", "blue", "cyan", "green", "olive", "pink", "indigo"] as const;

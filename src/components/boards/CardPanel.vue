@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ExternalLink, Flag, Pencil, X } from "@lucide/vue";
+import { ExternalLink, Flag, GitBranch, Pencil, X } from "@lucide/vue";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -181,6 +181,7 @@ defineExpose({ dirty: () => draft.value !== null && draft.value.text !== draft.v
       <UiSpinner v-if="loading || busy" :size="13" class="ml-1" />
       <span class="flex-1" />
       <IconButton :icon="Flag" :size="14" :aria-pressed="summary.flagged" :disabled="busy" :class="summary.flagged && 'text-danger!'" :label="t(can.flag === 'native' ? (summary.flagged ? 'boards.card.unflag' : 'boards.card.flag') : summary.flagged ? 'boards.card.unflagLabel' : 'boards.card.flagLabel')" @click="save({ type: 'flag', on: !summary.flagged })" />
+      <IconButton :icon="GitBranch" :size="14" :label="t('boards.branch.open')" @click="ui.open('boardBranch', { accountId, boardId, card: summary })" />
       <IconButton v-if="summary.url" :icon="ExternalLink" :size="14" :label="t('boards.board.open')" @click="open" />
       <IconButton :icon="X" :size="15" :label="t('boards.card.close')" @click="emit('close')" />
     </header>

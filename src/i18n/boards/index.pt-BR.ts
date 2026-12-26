@@ -65,6 +65,25 @@ export default {
   history: {
     unknown: "Alguém", created: "Criado", status: "Status", title: "Título", description: "Descrição", assignee: "Responsável", labels: "Etiquetas", priority: "Prioridade", due: "Prazo", sprint: "Sprint", parent: "Parte de", attachment: "Anexo", checklist: "Checklist",
   },
+  view: { boards: "Quadros", mine: "Meus cards", news: "Novidades" },
+  mine: {
+    group: "Agrupar", by: { account: "Por conta", due: "Por prazo", status: "Por situação" }, due: { late: "Atrasados", today: "Hoje", week: "Próximos 7 dias", later: "Depois", none: "Sem prazo" }, status: { toDo: "A fazer", doing: "Em andamento" },
+    none: "Nenhum card atribuído a você", noneBody: "Os cards abertos de todas as suas contas aparecem aqui.", noMatch: "Nenhum card com este texto.", truncated: "Há mais cards do que os mostrados: {names}.",
+  },
+  news: {
+    navCount: "Quadros: {n} novidades", unread: "Não lida", readAll: "Marcar todas como lidas", none: "Nenhuma novidade", noneBody: "O que outras pessoas fizerem nos seus cards com o Hostdeck aberto aparece aqui.", summary: "{n} novidades em Quadros",
+    title: { assigned: "Card atribuído a você", mentioned: "Mencionaram você", commented: "Novo comentário no seu card", moved: "Seu card mudou de coluna", due: "Prazo chegando" },
+    kind: { assigned: "{name} atribuiu este card a você", mentioned: "{name} mencionou você", commented: "{name} comentou", moved: "{name} moveu para {status}", due: "Vence em {date}" },
+  },
+  settings: {
+    title: "Configurações dos quadros", notices: "Avisos", noticesBody: "Só o que outras pessoas fazem, com o Hostdeck aberto e desbloqueado.", kind: { assigned: "Card atribuído a mim", mentioned: "Menções", commented: "Comentários nos meus cards", moved: "Mudança de coluna nos meus cards", due: "Prazo hoje ou amanhã" },
+    accounts: "Contas que avisam", branch: "Nome da branch de um card", branchHint: "Aceita {'{key}'}, {'{title}'} e {'{type}'}. Exemplo: {example}", exampleTitle: "Pagar com vale-presente",
+  },
+  branch: {
+    open: "Começar uma branch", title: "Branch de {card}", name: "Nome da branch", copy: "Copiar nome", folder: "Pasta do repositório", folderHint: "Lembrada para este projeto, só neste computador.", noFolder: "Nenhuma pasta escolhida", choose: "Escolher pasta", start: "Criar branch e abrir terminal",
+    created: "Branch criada", switched: "Mudou para a branch que já existia", current: "O repositório já estava nesta branch", dirty: "Nada foi feito: o repositório tem {n} arquivo com alterações. Faça commit ou stash antes. | Nada foi feito: o repositório tem {n} arquivos com alterações. Faça commit ou stash antes.",
+  },
+  search: { section: "Nos quadros", searching: "Procurando nos quadros…" },
   move: {
     walked: "{card} chegou à coluna", title: "{card} parou no caminho", path: "Caminho feito: {path}", now: "Agora está em {status}.",
     choose: "O fluxo não tem um caminho conhecido até {column}. Escolha a próxima etapa:", chooseNone: "O fluxo não deixa este card sair do status atual. Pode faltar permissão ou uma condição do projeto.",

@@ -95,6 +95,7 @@ pub struct Iteration {
 }
 
 /// What does not change while a board is open.
+#[derive(Default)]
 pub struct Layout {
     pub info: BoardInfo,
     pub project: String,
@@ -129,7 +130,7 @@ pub struct Parts<'a> {
     pub team: &'a Value,
 }
 
-fn category(name: &str) -> StatusCategory {
+pub fn category(name: &str) -> StatusCategory {
     match name {
         "Completed" | "Removed" => StatusCategory::Done,
         "InProgress" | "Resolved" => StatusCategory::Doing,
@@ -289,6 +290,28 @@ impl Layout {
                 .collect(),
             team_default: text(&parts.areas["defaultValue"]),
         }
+    }
+
+    /// For a card read without its board: only its type and its project are known.
+    pub fn outside(project: &str, categories: HashMap<(String, String), StatusCategory>) -> Self {
+        Self {
+            project: hostdeck_client::segment(project),
+            project_name: project.to_owned(),
+            categories,
+            ..Self::default()
+        }
+    }
+
+    pub fn has_type(&self, card_type: &str) -> bool {
+        self.types.iter().any(|name| name == card_type)
+    }
+
+    /// Whether a card of this area is of the team.
+    pub fn is_of_team(&self, fields: &Value) -> bool {
+        let area = text(&fields[&self.team_field]);
+        self.team_values.iter().any(|(value, below)| {
+            area == *value || (*below && area.starts_with(&format!("{value}\\")))
+        })
     }
 
     pub fn status(&self, card_type: &str, state: &str) -> CardStatus {

@@ -3,7 +3,7 @@
 mod tests;
 
 use super::day;
-use crate::provider::{AccountConfig, BoardProvider, MAX_FILE, NewFile};
+use crate::provider::{AccountConfig, Activity, BoardProvider, Found, MAX_FILE, NewFile};
 use async_trait::async_trait;
 use hostdeck_client::{Auth, Http, HttpOptions, Upload, segment};
 use hostdeck_core::boards::*;
@@ -319,14 +319,16 @@ impl Trello {
     }
 
     async fn my_id(&self) -> Result<String> {
-        let known = {
-            let me = self.me.lock().unwrap_or_else(PoisonError::into_inner);
-            me.as_ref().map(|me| me.id.clone())
-        };
-        match known {
-            Some(id) => Ok(id),
-            None => Ok(self.me().await?.id),
-        }
+        Ok(self.owner().await?.id)
+    }
+
+    /// The newest ones, from the oldest.
+    async fn comments(&self, card_id: &str, me: &str) -> Result<Vec<CardComment>> {
+        let path = format!("1/cards/{}/actions", segment(card_id));
+        let found = self.get(&path, &[("filter", "commentCard")]).await?;
+        let mut comments: Vec<_> = list(&found).map(|c| comment(c, me)).collect();
+        comments.reverse();
+        Ok(comments)
     }
 
     async fn lists(&self, board_id: &str) -> Result<Vec<BoardColumn>> {
@@ -470,6 +472,17 @@ impl BoardProvider for Trello {
         Ok(me)
     }
 
+    async fn owner(&self) -> Result<BoardUser> {
+        let known = {
+            let me = self.me.lock().unwrap_or_else(PoisonError::into_inner);
+            me.clone()
+        };
+        match known {
+            Some(me) => Ok(me),
+            None => self.me().await,
+        }
+    }
+
     async fn boards(&self) -> Result<Vec<BoardInfo>> {
         let query = [
             ("filter", "open"),
@@ -519,8 +532,6 @@ impl BoardProvider for Trello {
     }
 
     async fn card(&self, board_id: &str, card_id: &str) -> Result<Card> {
-        let path = format!("1/cards/{}/actions", segment(card_id));
-        let query = [("filter", "commentCard")];
         let inside = [
             ("fields", "id"),
             ("checklists", "all"),
@@ -528,15 +539,13 @@ impl BoardProvider for Trello {
             ("attachment_fields", "name,mimeType,bytes,date,isUpload,url"),
         ];
         let whole = format!("1/cards/{}", segment(card_id));
-        let (found, inside, comments, lists, me) = futures::try_join!(
+        let me = self.my_id().await?;
+        let (found, inside, comments, lists) = futures::try_join!(
             self.read(card_id, ",desc"),
             self.get(&whole, &inside),
-            self.get(&path, &query),
-            self.statuses(board_id),
-            self.my_id()
+            self.comments(card_id, &me),
+            self.statuses(board_id)
         )?;
-        let mut comments: Vec<_> = list(&comments).map(|c| comment(c, &me)).collect();
-        comments.reverse();
         let summary = card(&found, &lists);
         Ok(Card {
             created_ms: created(&summary.id),
@@ -696,6 +705,117 @@ impl BoardProvider for Trello {
         let mut sent = comment(&sent, "");
         sent.mine = true;
         Ok(sent)
+    }
+
+    async fn mine(&self) -> Result<Found> {
+        let fields = format!("{CARD},idBoard");
+        let cards = [
+            ("filter", "visible"),
+            ("fields", fields.as_str()),
+            ("members", "true"),
+            ("member_fields", "fullName,username"),
+        ];
+        let boards = [
+            ("filter", "open"),
+            ("fields", "name"),
+            ("lists", "open"),
+            ("list_fields", "name"),
+        ];
+        let (cards, boards) = futures::try_join!(
+            self.get("1/members/me/cards", &cards),
+            self.get("1/members/me/boards", &boards)
+        )?;
+        let mut found: Vec<_> = list(&cards)
+            .filter_map(|c| {
+                // Without it, the card is of a board that was closed.
+                let board = list(&boards).find(|b| b["id"] == c["idBoard"])?;
+                let lists: Vec<_> = list(&board["lists"])
+                    .map(|l| status(text(&l["id"]), text(&l["name"]), false))
+                    .collect();
+                Some(FoundCard {
+                    card: card(c, &lists),
+                    board_id: Some(text(&c["idBoard"])),
+                    place: text(&board["name"]),
+                })
+            })
+            .collect();
+        found.sort_by_key(|c| std::cmp::Reverse(c.card.updated_ms));
+        Ok(Found {
+            truncated: found.len() >= MAX_CARDS,
+            cards: found,
+        })
+    }
+
+    async fn find(&self, search: &str) -> Result<Vec<FoundCard>> {
+        let fields = format!("{CARD},idBoard");
+        let query = [
+            ("query", search),
+            ("modelTypes", "cards"),
+            ("card_fields", fields.as_str()),
+            ("cards_limit", "20"),
+            ("card_board", "true"),
+            ("card_list", "true"),
+            ("card_members", "true"),
+            ("partial", "true"),
+        ];
+        let found = self.get("1/search", &query).await?;
+        Ok(list(&found["cards"])
+            .map(|c| {
+                let in_list = &c["list"];
+                let lists = [status(text(&in_list["id"]), text(&in_list["name"]), false)];
+                FoundCard {
+                    card: card(c, &lists),
+                    board_id: Some(text(&c["idBoard"])),
+                    place: text(&c["board"]["name"]),
+                }
+            })
+            .collect())
+    }
+
+    async fn mentions(&self) -> Result<Vec<FoundCard>> {
+        let query = [("filter", "mentionedOnCard"), ("limit", "20")];
+        let found = self.get("1/members/me/notifications", &query).await?;
+        let mut cards: Vec<FoundCard> = Vec::new();
+        for notice in list(&found) {
+            let data = &notice["data"];
+            let id = text(&data["card"]["id"]);
+            let known = cards.iter().any(|c| c.card.id == id);
+            let at = notice["date"].as_str().and_then(day::millis);
+            if id.is_empty() || known {
+                continue;
+            }
+            cards.push(FoundCard {
+                card: CardSummary {
+                    id,
+                    key: data["card"]["idShort"]
+                        .as_u64()
+                        .map(|n| format!("#{n}"))
+                        .unwrap_or_default(),
+                    title: text(&data["card"]["name"]),
+                    updated_ms: at,
+                    ..CardSummary::default()
+                },
+                board_id: Some(text(&data["board"]["id"])).filter(|id| !id.is_empty()),
+                place: text(&data["board"]["name"]),
+            });
+        }
+        Ok(cards)
+    }
+
+    async fn activity(&self, card: &FoundCard) -> Result<Activity> {
+        let id = &card.card.id;
+        let me = self.my_id().await?;
+        let (history, comments) = futures::try_join!(self.history("", id), self.comments(id, &me))?;
+        Ok(Activity {
+            events: history.events,
+            comments,
+        })
+    }
+
+    async fn locate(&self, card_id: &str, _preferred: &[String]) -> Result<String> {
+        let path = format!("1/cards/{}", segment(card_id));
+        let found = self.get(&path, &[("fields", "idBoard")]).await?;
+        Ok(text(&found["idBoard"]))
     }
 
     async fn card_types(&self, board_id: &str) -> Result<Vec<CardTypeInfo>> {

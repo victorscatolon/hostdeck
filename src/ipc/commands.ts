@@ -3,6 +3,10 @@
  * name in snake_case and the same arguments. Errors arrive as `AppError`.
  */
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { BoardInbox } from "@/ipc/bindings/BoardInbox";
+import type { BranchStart } from "@/ipc/bindings/BranchStart";
+import type { FoundCard } from "@/ipc/bindings/FoundCard";
+import type { InboxMark } from "@/ipc/bindings/InboxMark";
 import type { JsonValue } from "@/ipc/bindings/serde_json/JsonValue";
 import type { OpenedTerminal } from "@/ipc/bindings/OpenedTerminal";
 import type { LocalShell } from "@/ipc/bindings/LocalShell";
@@ -864,6 +868,12 @@ export const boardAttachmentRead = (accountId: string, boardId: string, cardId: 
   invoke<ArrayBuffer>("board_attachment_read", { accountId, boardId, cardId, attachmentId, opId });
 export const boardAttachmentSave = (accountId: string, boardId: string, cardId: string, attachmentId: string, path: string) =>
   invoke<void>("board_attachment_save", { accountId, boardId, cardId, attachmentId, path });
+/** `mark` is the one of the last answer. Without it there are no news. */
+export const boardInbox = (accountId: string, mark: InboxMark | null, opId: string) => invoke<BoardInbox>("board_inbox", { accountId, mark, opId });
+export const boardFind = (accountId: string, text: string, opId: string) => invoke<FoundCard[]>("board_find", { accountId, text, opId });
+/** A board where a card found by itself can be opened, one of `preferred` if possible. */
+export const boardLocate = (accountId: string, cardId: string, preferred: string[], opId: string) => invoke<string>("board_locate", { accountId, cardId, preferred, opId });
+export const boardBranch = (folder: string, name: string) => invoke<BranchStart>("board_branch", { folder, name });
 export const boardCardTypes = (accountId: string, boardId: string, opId: string) => invoke<CardTypeInfo[]>("board_card_types", { accountId, boardId, opId });
 /** Required fields beyond the title. */
 export const boardNewCardFields = (accountId: string, projectId: string, typeId: string, opId: string) =>

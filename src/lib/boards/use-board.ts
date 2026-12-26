@@ -11,7 +11,7 @@ import type { CardTarget } from "@/ipc/bindings/CardTarget";
 import type { CardTransition } from "@/ipc/bindings/CardTransition";
 import type { MoveRequest } from "@/ipc/bindings/MoveRequest";
 import type { MoveStop } from "@/ipc/bindings/MoveStop";
-import { boardCardEdit, boardCards, boardMove, boardOpen, opCancel } from "@/ipc/commands";
+import { boardCard, boardCardEdit, boardCards, boardMove, boardOpen, opCancel } from "@/ipc/commands";
 import { toAppError } from "@/lib/errors";
 import { newId } from "@/lib/layout";
 import { useDocumentVisible, useRefreshClock } from "@/lib/observe/refresh";
@@ -27,7 +27,8 @@ export const targetOf = (columnId: string, patch: Partial<CardTarget> = {}): Car
 /** What the tool asks to wait, in seconds, when there were too many requests. */
 const waitOf = (e: AppError | null) => (e?.code === "rateLimited" ? Math.max(EVERY, Number.parseInt(e.detail ?? "", 10) || EVERY) : EVERY);
 
-export function useBoard(link: Ref<BoardLink | undefined>, visible: Ref<boolean>) {
+/** With `only`, just that card is read, and never the others of the board. */
+export function useBoard(link: Ref<BoardLink | undefined>, visible: Ref<boolean>, only?: string) {
   const entities = useEntities();
   const ui = useUi();
   const board = shallowRef<Board | null>(null);
@@ -71,7 +72,7 @@ export function useBoard(link: Ref<BoardLink | undefined>, visible: Ref<boolean>
       if (current !== mine) return;
       const chosen = scope.value;
       if (chosen.type === "sprint" && !found.sprints.some((s) => s.id === chosen.sprintId)) scope.value = { type: "board" };
-      const page = await boardCards(accountId, boardId, scope.value, mine.opId);
+      const page = only !== undefined ? { cards: [(await boardCard(accountId, boardId, only, mine.opId)).summary], truncated: false } : await boardCards(accountId, boardId, scope.value, mine.opId);
       if (current !== mine) return;
       board.value = found;
       truncated.value = page.truncated;

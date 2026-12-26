@@ -95,6 +95,8 @@ function parsePane(v: unknown): PaneSpec | null {
       return str(v.dashboardId) ? { kind: "dashboard", dashboardId: v.dashboardId } : null;
     case "board":
       return str(v.linkId) ? { kind: "board", linkId: v.linkId } : null;
+    case "card":
+      return str(v.accountId) && str(v.boardId) && str(v.cardId) ? { kind: "card", accountId: v.accountId, boardId: v.boardId, cardId: v.cardId, title: str(v.title) ? v.title : "" } : null;
     case "explore":
       return { kind: "explore", source: parseSourceRef(v.source), query: parseObserveQuery(v.query), minutes: typeof v.minutes === "number" ? v.minutes : undefined };
     case "service": {

@@ -103,6 +103,8 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
       const account = link && entities.lists.boardAccount.find((a) => a.id === link.accountId);
       return { ...base, icon: SquareKanban, title: link?.name ?? (entities.loaded ? t("boards.board.missing") : ""), subtitle: account?.name ?? "" };
     }
+    case "card":
+      return { ...base, icon: SquareKanban, title: pane.title || t("palette.type.card"), subtitle: entities.lists.boardAccount.find((a) => a.id === pane.accountId)?.name ?? "" };
     case "explore":
       return { ...base, icon: ChartLine, title: t("observe.explore.title"), subtitle: pane.source ? sourceTitle(pane.source) : "", env: sourceEnv(pane.source), hostId: sourceHost(pane.source) };
     case "service":

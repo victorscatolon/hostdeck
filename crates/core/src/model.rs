@@ -816,6 +816,10 @@ pub struct Preferences {
     pub system_notifications: bool,
     /// Shows the title of the item in them, which may appear on a locked screen.
     pub notification_titles: bool,
+    /// What the boards do not announce.
+    pub board_notices_off: Vec<crate::boards::CardNewsKind>,
+    /// Name of the branch of a card, with `{key}`, `{title}` and `{type}`.
+    pub board_branch: String,
 }
 
 impl Default for Preferences {
@@ -850,6 +854,8 @@ impl Default for Preferences {
             check_updates: true,
             system_notifications: true,
             notification_titles: false,
+            board_notices_off: Vec::new(),
+            board_branch: "feature/{key}-{title}".into(),
         }
     }
 }

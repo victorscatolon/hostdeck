@@ -355,3 +355,48 @@ async fn checklists_files_and_history() {
     );
     assert_eq!(history.events[0].author.mention, "@ana");
 }
+
+#[tokio::test]
+async fn finds_cards_of_any_board() {
+    let card = CARD_1.replacen('{', r#"{"idBoard":"b1","#, 1);
+    let lost = CARD_1.replacen('{', r#"{"idBoard":"closed","#, 1);
+    let inside = card.replacen(
+        '{',
+        r#"{"board":{"name":"Move"},"list":{"id":"l1","name":"To do"},"#,
+        1,
+    );
+    let server = Server::start([
+        ("GET /1/members/me/cards?", 200, &format!("[{card},{lost}]")),
+        (
+            "GET /1/members/me/boards?",
+            200,
+            r#"[{"id":"b1","name":"Move","lists":[{"id":"l1","name":"To do"}]}]"#,
+        ),
+        ("GET /1/search?query=truck", 200, &format!(r#"{{"cards":[{inside}]}}"#)),
+        (
+            "GET /1/members/me/notifications?filter=mentionedOnCard",
+            200,
+            r#"[{"date":"2026-01-02T00:00:00.000Z","data":{"card":{"id":"c9","idShort":4,"name":"Other"},"board":{"id":"b2","name":"Shop"}}},
+              {"date":"2026-01-01T00:00:00.000Z","data":{"card":{"id":"c9"}}}]"#,
+        ),
+        ("GET /1/cards/c9?fields=idBoard", 200, r#"{"idBoard":"b2"}"#),
+    ])
+    .await;
+    let trello = trello(&server);
+    for cards in [
+        trello.mine().await.unwrap().cards,
+        trello.find("truck").await.unwrap(),
+    ] {
+        assert_eq!(cards.len(), 1);
+        assert_eq!(cards[0].board_id.as_deref(), Some("b1"));
+        assert_eq!(cards[0].place, "Move");
+        assert_eq!(cards[0].card.status.name, "To do");
+    }
+    let mentions = trello.mentions().await.unwrap();
+    assert_eq!(mentions.len(), 1);
+    assert_eq!(
+        (mentions[0].card.key.as_str(), mentions[0].place.as_str()),
+        ("#4", "Shop")
+    );
+    assert_eq!(trello.locate("c9", &[]).await.unwrap(), "b2");
+}

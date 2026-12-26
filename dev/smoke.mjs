@@ -1834,6 +1834,16 @@ const flows = {
     assert.deepEqual([request.target.columnId, request.target.laneId], ["Work", "ln1"]);
     await lane("ln1").locator('[data-card="202"]').waitFor();
   },
+  async "boards: a card opens in its own tab, from my cards and from the search"(p) {
+    await rail(p, /^Boards/);
+    await p.getByText("My cards", { exact: true }).click();
+    await p.getByText("Move the order history to the new API").first().click();
+    await p.getByRole("button", { name: "Flag as impediment" }).waitFor();
+    await p.keyboard.press("Control+K");
+    await p.keyboard.type("SHOP-41");
+    await p.getByRole("option", { name: /SHOP-41/ }).click();
+    await p.getByRole("button", { name: "Start a branch" }).waitFor();
+  },
   async "observe: from the name of an application to its error, trace and logs"(p) {
     await p.keyboard.press("Control+K");
     await p.keyboard.type("middleware-core");

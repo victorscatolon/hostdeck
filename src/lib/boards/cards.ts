@@ -156,5 +156,5 @@ export function labelColor(color: string | null): string | null {
   return `var(--tag-${at.find(([to]) => hue < to)?.[1] ?? "pink"})`;
 }
 
-const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const isLate = (card: Pick<CardSummary, "due" | "status">, now = new Date()) => !!card.due && card.status.category !== "done" && card.due < dayOf(now);

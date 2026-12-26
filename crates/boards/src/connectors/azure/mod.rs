@@ -6,7 +6,7 @@ mod tests;
 
 use super::day;
 use crate::adf::html;
-use crate::provider::{AccountConfig, BoardProvider, MAX_FILE, NewFile};
+use crate::provider::{AccountConfig, Activity, BoardProvider, Found, MAX_FILE, NewFile};
 use async_trait::async_trait;
 use futures::StreamExt;
 use hostdeck_client::{Answer, Auth, Http, HttpOptions, segment};
@@ -16,8 +16,8 @@ use http::header::CONTENT_TYPE;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use jiff::tz::TimeZone;
 use parse::{
-    AREA, ASSIGNED, DESCRIPTION, DUE, ITERATION, Layout, PRIORITY, STATE, STEPS, Set, TAGS, TITLE,
-    TYPE, list, text,
+    AREA, ASSIGNED, CHANGED, DESCRIPTION, DUE, ITERATION, Layout, PRIORITY, STATE, STEPS, Set,
+    TAGS, TITLE, TYPE, list, text,
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -34,11 +34,14 @@ const MAX_CARDS: usize = 1000;
 /// The most the tool reads at once.
 const BATCH: usize = 200;
 const COMMENTS: &str = "50";
+const MAX_MINE: usize = 200;
+const MAX_FOUND: usize = 20;
 const PARALLEL: usize = 6;
 /// The last column keeps everything ever finished, and the site also hides what is old.
 const DONE_DAYS: u32 = 30;
 /// Distance to the last card when there is no other to stay between.
 const RANK_STEP: f64 = 1000.0;
+const PROJECT: &str = "System.TeamProject";
 /// What the app fills in by itself, or the tool does.
 const OWN: [&str; 11] = [
     TITLE,
@@ -65,7 +68,11 @@ pub struct Azure {
     /// Fields of each project, by reference name.
     fields: Mutex<HashMap<String, Arc<HashMap<String, Value>>>>,
     type_fields: Mutex<TypeFields>,
+    /// Meaning of the states of each type of card, by project and type.
+    states: Mutex<HashMap<(String, String), States>>,
 }
+
+type States = Arc<HashMap<String, StatusCategory>>;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -126,6 +133,15 @@ fn work_item(project: &str, card_id: &str) -> String {
     )
 }
 
+/// Without a project, in the whole organization.
+fn within(project: &str, path: &str) -> String {
+    if project.is_empty() {
+        path.to_owned()
+    } else {
+        format!("{}/{path}", segment(project))
+    }
+}
+
 fn refused() -> Error {
     Error::new(
         ErrorCode::AuthFailed,
@@ -161,6 +177,7 @@ impl Azure {
             layouts: Mutex::default(),
             fields: Mutex::default(),
             type_fields: Mutex::default(),
+            states: Mutex::default(),
         })
     }
 
@@ -207,17 +224,124 @@ impl Azure {
     }
 
     async fn my_id(&self) -> Result<String> {
-        if let Some(me) = lock(&self.me).as_ref() {
-            return Ok(me.id.clone());
+        Ok(self.owner().await?.id)
+    }
+
+    async fn states(&self, project: &str, card_type: &str) -> Result<States> {
+        let key = (project.to_owned(), card_type.to_owned());
+        if let Some(states) = lock(&self.states).get(&key) {
+            return Ok(states.clone());
         }
-        Ok(self.me().await?.id)
+        let path = format!(
+            "{}/_apis/wit/workitemtypes/{}/states",
+            segment(project),
+            segment(card_type)
+        );
+        let found = self.get(&path).await?;
+        let states = list(&found["value"]).map(|state| {
+            let meaning = state["category"].as_str().unwrap_or_default();
+            (text(&state["name"]), parse::category(meaning))
+        });
+        let states = Arc::new(states.collect());
+        lock(&self.states).insert(key, States::clone(&states));
+        Ok(states)
+    }
+
+    /// Cards of any project of the organization, in the order of the query.
+    async fn search(&self, conditions: &str, most: usize) -> Result<Found> {
+        let query = format!(
+            "SELECT [System.Id] FROM WorkItems WHERE {conditions} ORDER BY [{CHANGED}] DESC"
+        );
+        let top = (most + 1).to_string();
+        let top = [("$top", top.as_str()), VERSION];
+        let body = json!({ "query": query });
+        let (known, found) = futures::try_join!(
+            self.fields(""),
+            self.call(Method::POST, "_apis/wit/wiql", &top, Some((&body, JSON)),)
+        )?;
+        let mut ids: Vec<_> = list(&found["workItems"])
+            .filter_map(|item| item["id"].as_u64())
+            .collect();
+        let truncated = ids.len() > most;
+        ids.truncate(most);
+        let plain = Layout::default();
+        let mut fields = plain.fields();
+        fields.push(PROJECT);
+        let more = [PRIORITY].into_iter().chain(DUE);
+        fields.extend(more.filter(|name| known.contains_key(*name)));
+        let items = self.items("", &ids, &fields).await?;
+        let mut layouts: HashMap<(String, String), Layout> = HashMap::new();
+        let mut cards = Vec::new();
+        for item in &items {
+            let of = |name: &str| text(&item["fields"][name]);
+            let (project, card_type) = (of(PROJECT), of(TYPE));
+            let key = (project.clone(), card_type.clone());
+            if !layouts.contains_key(&key) {
+                let states = self.states(&project, &card_type).await?;
+                let states = states
+                    .iter()
+                    .map(|(state, meaning)| ((card_type.clone(), state.clone()), *meaning));
+                let layout = Layout::outside(&project, states.collect());
+                layouts.insert(key.clone(), layout);
+            }
+            if let Some(layout) = layouts.get(&key) {
+                cards.push(FoundCard {
+                    card: layout.card(item, &self.base),
+                    board_id: None,
+                    place: project,
+                });
+            }
+        }
+        Ok(Found { cards, truncated })
+    }
+
+    /// The newest ones, from the oldest, and whether there are others.
+    async fn comments(
+        &self,
+        project: &str,
+        card_id: &str,
+        me: &str,
+    ) -> Result<(Vec<CardComment>, bool)> {
+        let path = format!(
+            "{}/_apis/wit/workItems/{}/comments",
+            segment(project),
+            segment(card_id)
+        );
+        let query = [("$top", COMMENTS), ("order", "desc"), COMMENTS_VERSION];
+        let found = self.call(Method::GET, &path, &query, None).await?;
+        let mut comments: Vec<_> = list(&found["comments"])
+            .filter(|c| c["isDeleted"] != true)
+            .map(|c| parse::comment(c, me))
+            .collect();
+        comments.sort_by_key(|c| c.created_ms);
+        Ok((comments, found["continuationToken"].is_string()))
+    }
+
+    async fn updates(&self, project: &str, card_id: &str) -> Result<CardHistory> {
+        let item = self.item(project, card_id).await?;
+        // From the oldest to the newest. There is at least one update for each revision.
+        let skip = item["rev"].as_u64().unwrap_or_default().saturating_sub(100);
+        let path = format!(
+            "{}/_apis/wit/workItems/{}/updates",
+            segment(project),
+            segment(card_id)
+        );
+        let start = skip.to_string();
+        let query = [("$top", "200"), ("$skip", start.as_str()), VERSION];
+        let found = self.call(Method::GET, &path, &query, None).await?;
+        let mut events: Vec<_> = list(&found["value"]).filter_map(parse::event).collect();
+        events.reverse();
+        Ok(CardHistory {
+            events,
+            more: skip > 0,
+        })
     }
 
     async fn fields(&self, project: &str) -> Result<Arc<HashMap<String, Value>>> {
         if let Some(fields) = lock(&self.fields).get(project) {
             return Ok(fields.clone());
         }
-        let path = format!("{}/_apis/wit/fields", segment(project));
+        let path = within(project, "_apis/wit/fields");
         let found = self.get(&path).await?;
         let fields: HashMap<_, _> = list(&found["value"])
             .map(|f| (text(&f["referenceName"]), f.clone()))
@@ -393,7 +517,7 @@ impl Azure {
 
     /// In the order of `ids`. What cannot be read is left out.
     async fn items(&self, project: &str, ids: &[u64], fields: &[&str]) -> Result<Vec<Value>> {
-        let path = format!("{}/_apis/wit/workitemsbatch", segment(project));
+        let path = within(project, "_apis/wit/workitemsbatch");
         let bodies: Vec<_> = ids
             .chunks(BATCH)
             .map(|ids| json!({ "ids": ids, "fields": fields, "errorPolicy": "omit" }))
@@ -771,10 +895,22 @@ impl BoardProvider for Azure {
         let me = BoardUser {
             id: id.to_lowercase(),
             name: text(&user["providerDisplayName"]),
-            ..BoardUser::default()
+            mention: user["id"]
+                .as_str()
+                .map(|id| crate::adf::mention(id, &text(&user["providerDisplayName"])))
+                .unwrap_or_default(),
+            avatar_url: None,
         };
         *lock(&self.me) = Some(me.clone());
         Ok(me)
+    }
+
+    async fn owner(&self) -> Result<BoardUser> {
+        let known = lock(&self.me).clone();
+        match known {
+            Some(me) => Ok(me),
+            None => self.me().await,
+        }
     }
 
     async fn boards(&self) -> Result<Vec<BoardInfo>> {
@@ -877,22 +1013,16 @@ impl BoardProvider for Azure {
 
     async fn card(&self, board_id: &str, card_id: &str) -> Result<Card> {
         let layout = self.layout(board_id).await?;
-        let path = format!(
-            "{}/_apis/wit/workItems/{}/comments",
-            segment(&layout.project),
-            segment(card_id)
-        );
         let whole = work_item(&layout.project, card_id);
-        let query = [("$top", COMMENTS), ("order", "desc"), COMMENTS_VERSION];
-        let (item, comments, me) = futures::try_join!(
+        let me = self.my_id().await?;
+        let (item, (comments, more_comments)) = futures::try_join!(
             self.call(
                 Method::GET,
                 &whole,
                 &[("$expand", "relations"), VERSION],
                 None
             ),
-            self.call(Method::GET, &path, &query, None),
-            self.my_id()
+            self.comments(&layout.project, card_id, &me)
         )?;
         let fields = &item["fields"];
         let ids = parse::children(&item);
@@ -901,19 +1031,13 @@ impl BoardProvider for Azure {
             self.text_field(&layout.project, fields[TYPE].as_str().unwrap_or("")),
             self.items(&layout.project, &ids, &["System.Id", TITLE, TYPE, STATE])
         );
-        let more = comments["continuationToken"].is_string();
-        let mut comments: Vec<_> = list(&comments["comments"])
-            .filter(|c| c["isDeleted"] != true)
-            .map(|c| parse::comment(c, &me))
-            .collect();
-        comments.sort_by_key(|c| c.created_ms);
         Ok(Card {
             summary,
             description: parse::body(&item, field?),
             reporter: parse::user(&fields["System.CreatedBy"]),
             created_ms: fields["System.CreatedDate"].as_str().and_then(day::millis),
             comments,
-            more_comments: more,
+            more_comments,
             checklists: Vec::new(),
             children: children?.iter().map(|c| self.child(&layout, c)).collect(),
             attachments: parse::attachments(&item),
@@ -954,24 +1078,7 @@ impl BoardProvider for Azure {
     }
 
     async fn history(&self, board_id: &str, card_id: &str) -> Result<CardHistory> {
-        let (project, _, _) = parts(board_id)?;
-        let item = self.item(project, card_id).await?;
-        // From the oldest to the newest. There is at least one update for each revision.
-        let skip = item["rev"].as_u64().unwrap_or_default().saturating_sub(100);
-        let path = format!(
-            "{}/_apis/wit/workItems/{}/updates",
-            segment(project),
-            segment(card_id)
-        );
-        let start = skip.to_string();
-        let query = [("$top", "200"), ("$skip", start.as_str()), VERSION];
-        let found = self.call(Method::GET, &path, &query, None).await?;
-        let mut events: Vec<_> = list(&found["value"]).filter_map(parse::event).collect();
-        events.reverse();
-        Ok(CardHistory {
-            events,
-            more: skip > 0,
-        })
+        self.updates(parts(board_id)?.0, card_id).await
     }
 
     async fn attach(
@@ -1114,6 +1221,95 @@ impl BoardProvider for Azure {
         let mut sent = parse::comment(&sent, "");
         sent.mine = true;
         Ok(sent)
+    }
+
+    async fn mine(&self) -> Result<Found> {
+        // The meaning of a state is not part of the query language. These are the usual names of the last
+        // one, and the cards with another name are told apart after being read.
+        let conditions = format!(
+            "[{ASSIGNED}] = @Me AND ([{STATE}] NOT IN ('Closed', 'Done', 'Completed', 'Removed') \
+             OR [{CHANGED}] >= @today - 7)"
+        );
+        self.search(&conditions, MAX_MINE).await
+    }
+
+    async fn find(&self, search: &str) -> Result<Vec<FoundCard>> {
+        let search = search.trim();
+        let number = search.strip_prefix('#').unwrap_or(search);
+        let conditions = match number.parse::<u32>() {
+            Ok(id) => format!("[System.Id] = {id}"),
+            Err(_) => format!("[{TITLE}] CONTAINS {}", quoted(search)),
+        };
+        Ok(self.search(&conditions, MAX_FOUND).await?.cards)
+    }
+
+    async fn mentions(&self) -> Result<Vec<FoundCard>> {
+        // The macro for this only exists in the site. Here the name is enough to find the candidates.
+        let me = self.owner().await?;
+        if me.name.is_empty() {
+            return Ok(Vec::new());
+        }
+        let conditions = format!(
+            "[System.History] CONTAINS WORDS {} AND [{CHANGED}] >= @today - 1",
+            quoted(&me.name)
+        );
+        Ok(self.search(&conditions, MAX_FOUND).await?.cards)
+    }
+
+    async fn activity(&self, card: &FoundCard) -> Result<Activity> {
+        let (project, id) = (&card.place, &card.card.id);
+        let me = self.my_id().await?;
+        let (history, (comments, _)) =
+            futures::try_join!(self.updates(project, id), self.comments(project, id, &me))?;
+        Ok(Activity {
+            events: history.events,
+            comments,
+        })
+    }
+
+    async fn locate(&self, card_id: &str, preferred: &[String]) -> Result<String> {
+        let path = format!("_apis/wit/workitems/{}", segment(card_id));
+        let item = self.get(&path).await?;
+        let fields = &item["fields"];
+        let (name, card_type) = (text(&fields[PROJECT]), text(&fields[TYPE]));
+        let mut near = None;
+        for id in preferred {
+            // A board that no longer opens does not get in the way of the others.
+            let Ok(layout) = self.layout(id).await else {
+                continue;
+            };
+            if layout.project_name != name || !layout.is_of_team(fields) {
+                continue;
+            }
+            if layout.has_type(&card_type) {
+                return Ok(id.clone());
+            }
+            near.get_or_insert_with(|| id.clone());
+        }
+        if let Some(near) = near {
+            return Ok(near);
+        }
+        let path = format!("_apis/projects/{}", segment(&name));
+        let project = self.get(&path).await?;
+        let (project_id, team) = (text(&project["id"]), text(&project["defaultTeam"]["id"]));
+        let path = format!(
+            "{}/{}/_apis/work/boards",
+            segment(&project_id),
+            segment(&team)
+        );
+        let boards = self.get(&path).await?;
+        let ids: Vec<_> = list(&boards["value"])
+            .map(|b| format!("{project_id}/{team}/{}", text(&b["id"])))
+            .collect();
+        for id in &ids {
+            if self.layout(id).await?.has_type(&card_type) {
+                return Ok(id.clone());
+            }
+        }
+        // A task is on no board, but any of the project can read it.
+        ids.into_iter()
+            .next()
+            .ok_or_else(|| Error::not_found("board"))
     }
 
     async fn card_types(&self, board_id: &str) -> Result<Vec<CardTypeInfo>> {

@@ -130,6 +130,8 @@ export interface DialogMap {
   /** Which boards of the account stay at hand. */
   boardPick: { accountId: string };
   /** A move that stopped on the way. `onMoved` gets `null` when the card has to be read again. */
+  boardSettings: Record<string, never>;
+  boardBranch: { accountId: string; boardId: string; card: CardSummary };
   boardMove: { link: BoardLink; card: CardSummary; request: MoveRequest; stop: MoveStop; columns: BoardColumn[]; onMoved: (card: CardSummary | null) => void };
   /** `sprintId` is the one on the screen, if any. */
   boardCardNew: { link: BoardLink; board: Board; columnId?: string; sprintId: string | null; onCreated: (result: CreateResult, request: MoveRequest) => void };

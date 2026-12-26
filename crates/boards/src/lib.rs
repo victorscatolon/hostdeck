@@ -1,6 +1,8 @@
 //! Boards of other tools: reads, creates and moves cards. One contract, one connector per tool.
 pub mod adf;
+pub mod branch;
 pub mod connectors;
+pub mod news;
 pub mod provider;
 pub mod workflow;
 
@@ -19,4 +21,6 @@ pub fn mime(name: &str) -> &'static str {
     }
 }
 
-pub use provider::{AccountConfig, BoardProvider, MAX_FILE, NewFile, capabilities, connect};
+pub use provider::{
+    AccountConfig, Activity, BoardProvider, Found, MAX_FILE, NewFile, capabilities, connect,
+};

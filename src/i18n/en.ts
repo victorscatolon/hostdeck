@@ -179,7 +179,7 @@ export default {
   tabs: { label: "Tabs", new: "New tab", close: "Close tab", closeNamed: "Close {name}", closeOthers: "Close other tabs", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down", resize: "Resize panes", done: "A command finished", failed: "A command failed" },
   palette: {
     placeholder: "Search hosts, databases, APIs, keys, applications and actions", nothing: "Nothing for “{text}”.",
-    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note", desktop: "remote desktop", connection: "terminal", collection: "API", request: "request", dashboard: "dashboard", application: "application", container: "container", unit: "service", resource: "resource" },
+    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note", desktop: "remote desktop", connection: "terminal", collection: "API", request: "request", dashboard: "dashboard", application: "application", container: "container", unit: "service", resource: "resource", board: "board", card: "card" },
   },
   workspaces: {
     title: "Workspaces", body: "Keep the current set of tabs and panes to come back to later.", saveCurrent: "Save current tabs", namePlaceholder: "Workspace name", nothingOpen: "Open a terminal, files or a database to have something to save.",

@@ -10,7 +10,7 @@ export const TOOLS: BoardTool[] = ["jira", "azureDevops", "trello"];
 /** Names of products, the same in every language. */
 export const TOOL_NAMES: Record<BoardTool, string> = { jira: "Jira", azureDevops: "Azure DevOps", trello: "Trello" };
 
-export const newAccount = (tool: BoardTool = "jira"): BoardAccount => ({ id: "", name: "", tool, url: "", username: "", secretId: null, apiKey: "", expiresAt: null, color: null, sort: 0 });
+export const newAccount = (tool: BoardTool = "jira"): BoardAccount => ({ id: "", name: "", tool, url: "", username: "", secretId: null, apiKey: "", expiresAt: null, color: null, quiet: false, sort: 0 });
 export const newLink = (accountId: string, boardId: string, name: string): BoardLink => ({ id: "", accountId, boardId, name, color: null, favorite: false, sort: 0, lastSprintId: null, lastProjectId: null, lastTypeId: null });
 
 /** Address without the path of the page it was copied from. `null` when it is not an address of the tool. */

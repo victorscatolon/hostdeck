@@ -20,4 +20,8 @@ apiKey: string,
 /**
  * Last valid day of the token, as `YYYY-MM-DD`.
  */
-expiresAt: string | null, color: string | null, sort: number, };
+expiresAt: string | null, color: string | null, 
+/**
+ * Does not announce what happens in it.
+ */
+quiet: boolean, sort: number, };
