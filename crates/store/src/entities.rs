@@ -1,3 +1,4 @@
+use hostdeck_core::boards::{BoardAccount, BoardLink};
 use hostdeck_core::model::{
     Credential, DbConnection, Entity, EntityKind, Forward, Group, Host, Identity, Keymap,
     Preferences, RemoteDesktop, SavedQuery, Snippet, TerminalConnection, Workspace,
@@ -105,6 +106,14 @@ macro_rules! editable {
             }
             EntityKind::TerminalConnection => {
                 type $t = TerminalConnection;
+                $body
+            }
+            EntityKind::BoardAccount => {
+                type $t = BoardAccount;
+                $body
+            }
+            EntityKind::BoardLink => {
+                type $t = BoardLink;
                 $body
             }
             EntityKind::Setting
@@ -223,6 +232,7 @@ impl Store {
         match kind {
             EntityKind::Credential => return self.delete_credential(id).await,
             EntityKind::ObserveSource => return self.delete_source(id).await,
+            EntityKind::BoardAccount => return self.delete_board_account(id).await,
             EntityKind::Dashboard => return self.delete_dashboard(id).await,
             _ => {}
         }

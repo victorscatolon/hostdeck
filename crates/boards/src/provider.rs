@@ -1,0 +1,83 @@
+use async_trait::async_trait;
+use hostdeck_core::Result;
+use hostdeck_core::boards::*;
+
+/// What a connector does. Dropping a future cancels the request, but not what the server already
+/// received: a write without an answer is checked by reading, never repeated.
+#[async_trait]
+pub trait BoardProvider: Send + Sync {
+    /// Checks the address and the token.
+    async fn me(&self) -> Result<BoardUser>;
+
+    async fn boards(&self) -> Result<Vec<BoardInfo>>;
+
+    async fn board(&self, board_id: &str) -> Result<Board>;
+
+    async fn cards(&self, board_id: &str, scope: &CardScope) -> Result<CardPage>;
+
+    async fn card(&self, board_id: &str, card_id: &str) -> Result<Card>;
+
+    /// How the card would get to the column, without moving it.
+    async fn plan(&self, board_id: &str, request: &MoveRequest) -> Result<MovePlan>;
+
+    /// An error means that nothing changed. What happens after the first step is in the result.
+    async fn move_card(&self, board_id: &str, request: &MoveRequest) -> Result<MoveResult>;
+
+    /// `revision` is the one of the card on the screen; a newer one in the tool is `RemoteChanged`
+    /// where the tool can tell.
+    async fn edit(
+        &self,
+        board_id: &str,
+        card_id: &str,
+        revision: Option<&str>,
+        change: &CardChange,
+    ) -> Result<CardSummary>;
+
+    async fn comment(&self, card_id: &str, markdown: &str) -> Result<CardComment>;
+
+    async fn card_types(&self, board_id: &str) -> Result<Vec<CardTypeInfo>>;
+
+    /// Fields beyond the ones of `NewCard`.
+    async fn new_card_fields(&self, project_id: &str, type_id: &str) -> Result<Vec<CardField>>;
+
+    /// An error means that the card was not created.
+    async fn create(&self, board_id: &str, card: &NewCard) -> Result<CreateResult>;
+
+    /// People who can receive a card of the board.
+    async fn people(&self, board_id: &str, text: &str) -> Result<Vec<BoardUser>>;
+
+    async fn labels(&self, board_id: &str, text: &str) -> Result<Vec<CardLabel>>;
+
+    async fn priorities(&self, board_id: &str) -> Result<Vec<NamedItem>>;
+}
+
+pub fn capabilities(tool: BoardTool) -> BoardCapabilities {
+    let label = BoardCapabilities {
+        flag: FlagKind::Label,
+        ..BoardCapabilities::default()
+    };
+    match tool {
+        BoardTool::Jira => BoardCapabilities {
+            flag: FlagKind::Native,
+            sprints: true,
+            lanes: false,
+            card_types: true,
+            priorities: true,
+            subtasks: true,
+            ..label
+        },
+        BoardTool::AzureDevops => BoardCapabilities {
+            sprints: true,
+            lanes: true,
+            card_types: true,
+            priorities: true,
+            subtasks: true,
+            ..label
+        },
+        BoardTool::Trello => BoardCapabilities {
+            many_assignees: true,
+            checklists: true,
+            ..label
+        },
+    }
+}

@@ -2875,6 +2875,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "hostdeck-boards"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "hostdeck-client",
+ "hostdeck-core",
+ "pulldown-cmark",
+ "serde_json",
+ "time",
+ "tokio",
+]
+
+[[package]]
 name = "hostdeck-client"
 version = "0.4.0"
 dependencies = [
