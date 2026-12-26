@@ -162,9 +162,10 @@ async function openCard(id: string | null) {
   if (id === openId.value || !(await mayLeave())) return;
   const last = openId.value;
   openId.value = id;
-  if (id !== null || last === null) return;
   await nextTick();
-  focusCard(last);
+  if (id === null) return void focusCard(last ?? undefined);
+  // The panel takes part of the width: the card and its column stay in sight.
+  strip.value?.querySelector(`[data-card="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 const open = (url: string | null | undefined) => url && void openUrl(url).catch(ui.fail);
 const copy = (text: string) => void copyText(text).then(() => ui.ok(t("boards.card.copied")), ui.fail);

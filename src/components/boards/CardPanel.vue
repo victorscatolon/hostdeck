@@ -67,9 +67,9 @@ onBeforeUnmount(() => current && void opCancel(current).catch(() => undefined));
 
 const busy = computed(() => props.ctx.busy.has(cardId));
 /** Says whether it was saved; the failure is a notice, and the field goes back to what it was. */
-async function save(change: CardChange, revision?: string | null): Promise<boolean> {
+async function save(change: CardChange): Promise<boolean> {
   try {
-    await props.ctx.edit(props.summary, change, revision);
+    await props.ctx.edit(props.summary, change);
     return true;
   } catch (e) {
     ui.fail(e);
@@ -111,18 +111,19 @@ const loadLabels = (text: string, op: string) => boardLabels(accountId, boardId,
 const ids = (items: NamedItem[]) => items.map((i) => i.id);
 
 // Description
-const draft = ref<{ text: string; revision: string | null } | null>(null);
+const draft = ref<{ text: string; before: string } | null>(null);
 const describing = useSubmit();
 const area = useTemplateRef<HTMLTextAreaElement>("area");
 async function editDescription() {
-  draft.value = { text: card.value!.description.markdown, revision: card.value!.summary.revision };
+  const { markdown } = card.value!.description;
+  draft.value = { text: markdown, before: markdown };
   await nextTick();
   area.value?.focus();
 }
 const saveDescription = () =>
   void describing.submit(async () => {
-    const { text, revision } = draft.value!;
-    await props.ctx.edit(props.summary, { type: "description", markdown: text }, revision);
+    const { text, before } = draft.value!;
+    await props.ctx.edit(props.summary, { type: "description", markdown: text, before });
     if (card.value) card.value = { ...card.value, description: { ...card.value.description, markdown: text } };
     draft.value = null;
     void load();
@@ -144,7 +145,7 @@ const send = () => {
 const open = () => props.summary.url && void openUrl(props.summary.url).catch(ui.fail);
 
 /** Something typed was not saved yet. */
-defineExpose({ dirty: () => draft.value !== null && draft.value.text !== card.value?.description.markdown });
+defineExpose({ dirty: () => draft.value !== null && draft.value.text !== draft.value.before });
 </script>
 <template>
   <section class="flex h-full min-h-0 flex-col" :aria-label="summary.key || summary.title">

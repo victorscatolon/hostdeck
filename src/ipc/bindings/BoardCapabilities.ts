@@ -4,4 +4,8 @@ import type { FlagKind } from "./FlagKind";
 /**
  * What a tool offers; the UI hides the rest.
  */
-export type BoardCapabilities = { flag: FlagKind, sprints: boolean, lanes: boolean, cardTypes: boolean, priorities: boolean, manyAssignees: boolean, checklists: boolean, subtasks: boolean, };
+export type BoardCapabilities = { flag: FlagKind, sprints: boolean, lanes: boolean, cardTypes: boolean, priorities: boolean, manyAssignees: boolean, checklists: boolean, subtasks: boolean, 
+/**
+ * Key of the app in tools that identify it. Without one, the user needs a key of their own.
+ */
+appKey: string | null, };

@@ -33,6 +33,7 @@ fn jira(server: &Server) -> Jira {
     Jira::new(&AccountConfig {
         account,
         token: Secret::new("test-token"),
+        blocked_label: String::new(),
     })
     .unwrap()
 }
@@ -291,23 +292,18 @@ async fn edits_one_field_at_a_time() {
     ])
     .await;
     let jira = jira(&server);
-    let edit = async |change: CardChange, revision| {
-        jira.edit("7", "10", revision, &change).await.map(|_| ())
-    };
-    edit(CardChange::Flag { on: true }, None).await.unwrap();
-    edit(CardChange::Flag { on: false }, None).await.unwrap();
-    edit(CardChange::Assignees { ids: vec![] }, None)
-        .await
-        .unwrap();
-    edit(CardChange::Sprint { id: None }, None).await.unwrap();
-    let text = CardChange::Description {
+    let edit = async |change: CardChange| jira.edit("7", "10", &change).await.map(|_| ());
+    edit(CardChange::Flag { on: true }).await.unwrap();
+    edit(CardChange::Flag { on: false }).await.unwrap();
+    edit(CardChange::Assignees { ids: vec![] }).await.unwrap();
+    edit(CardChange::Sprint { id: None }).await.unwrap();
+    let text = |before: &str| CardChange::Description {
         markdown: "hi".into(),
+        before: before.into(),
     };
-    let old = edit(text.clone(), Some("2020-01-01T00:00:00.000+0000")).await;
+    let old = edit(text("someone else had written this")).await;
     assert_eq!(old.unwrap_err().code, ErrorCode::RemoteChanged);
-    edit(text, Some("2026-01-01T03:00:00.000+0300"))
-        .await
-        .unwrap();
+    edit(text("")).await.unwrap();
     let sent = sent(&server, "PUT", "/rest/api/3/issue/10");
     assert_eq!(sent.len(), 4);
     assert_eq!(

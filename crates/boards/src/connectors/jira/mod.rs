@@ -352,18 +352,18 @@ impl Jira {
             .map(drop)
     }
 
-    async fn describe(&self, card_id: &str, revision: Option<&str>, markdown: &str) -> Result<()> {
-        let query = [("fields", "description,updated")];
+    async fn describe(&self, card_id: &str, markdown: &str, before: &str) -> Result<()> {
+        let query = [("fields", "description")];
         let now = self.http.get(&issue(card_id), &query).await?;
-        let fields = &now["fields"];
+        let now = adf::read(&now["fields"]["description"]);
         // Jira does not refuse an old version, so this is the closest there is.
-        if revision.is_some_and(|r| fields["updated"] != r) {
+        if now.markdown != before {
             return Err(Error::new(
                 ErrorCode::RemoteChanged,
                 "the card was changed in Jira",
             ));
         }
-        if !adf::read(&fields["description"]).editable {
+        if !now.editable {
             return Err(Error::new(
                 ErrorCode::Unsupported,
                 "the description has formatting that would be lost",
@@ -572,13 +572,12 @@ impl BoardProvider for Jira {
         &self,
         board_id: &str,
         card_id: &str,
-        revision: Option<&str>,
         change: &CardChange,
     ) -> Result<CardSummary> {
         match change {
             CardChange::Title { value } => self.set(card_id, "summary", json!(value)).await,
-            CardChange::Description { markdown } => {
-                self.describe(card_id, revision, markdown).await
+            CardChange::Description { markdown, before } => {
+                self.describe(card_id, markdown, before).await
             }
             CardChange::Assignees { ids } => {
                 let user = ids.first().map(|id| json!({ "accountId": id }));

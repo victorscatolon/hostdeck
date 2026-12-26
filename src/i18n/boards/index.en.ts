@@ -13,7 +13,7 @@ export default {
     about: { jira: "Jira Cloud, with sprints and the workflow of each project", azureDevops: "Azure Boards, at dev.azure.com", trello: "The boards of the user who authorizes it" },
     url: { jira: "Site address", azureDevops: "Organization address" }, urlHint: { jira: "Such as yourcompany.atlassian.net.", azureDevops: "Such as dev.azure.com/yourcompany." },
     urlError: { jira: "Type the address of the Jira site, with https", azureDevops: "Type dev.azure.com/ and the name of the organization" },
-    email: "E-mail of the Atlassian account", token: "Token", expires: "Expires on", expiresHint: "To warn you before the token expires.",
+    email: "E-mail of the Atlassian account", token: "Token", apiKey: "Your Trello API key", apiKeyHint: "Create a Power-Up of your own, open the API key tab and copy the key. It identifies the app and is not a secret.", openKeys: "Open the page of the key", ownKey: "Use my own Trello API key", expires: "Expires on", expiresHint: "To warn you before the token expires.",
     tutorial: {
       jira: {
         label: "API token",

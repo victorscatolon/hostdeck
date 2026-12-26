@@ -1725,6 +1725,43 @@ const flows = {
     assert.deepEqual(sent[3], { type: "merge", headSha, squash: false, removeBranch: true, whenReady: false });
     await p.getByText(/^Merged ·/).waitFor();
   },
+  async "boards: a card moves through the workflow, one stops for a field and a new one is created"(p) {
+    await rail(p, "Boards");
+    await p.getByRole("button", { name: /^Shop team/ }).click();
+    const tile = (key) => p.locator(`[data-card="${key}"]`);
+    const column = (name) => p.getByRole("region", { name, exact: true });
+    await tile("SHOP-38").focus();
+    await p.keyboard.press("Alt+ArrowRight");
+    await until(p, "board_move");
+    await column("Test").locator('[data-card="SHOP-38"]').waitFor();
+    await p.getByText("In progress → Review → Test").waitFor();
+    // The last column is still within reach with the card open.
+    await tile("SHOP-35").click();
+    const panel = p.getByRole("region", { name: "SHOP-35" });
+    await panel.waitFor();
+    const last = column("Done");
+    await last.scrollIntoViewIfNeeded();
+    const [from, to, side] = [await tile("SHOP-35").boundingBox(), await last.boundingBox(), await panel.boundingBox()];
+    assert.ok(to.x + to.width <= side.x + 1, "the panel covers the last column");
+    await p.mouse.move(from.x + 20, from.y + 10);
+    await p.mouse.down();
+    await p.mouse.move(to.x + 60, to.y + 120, { steps: 6 });
+    await p.mouse.up();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByText("To go through Done, the tool asks for:").waitFor();
+    await shot(p, "board-stop");
+    await dialog.getByRole("combobox").click();
+    await p.getByRole("option", { name: "Fixed" }).click();
+    await dialog.getByRole("button", { name: "Continue" }).click();
+    await last.locator('[data-card="SHOP-35"]').waitFor();
+    await p.getByRole("button", { name: "Close card" }).click();
+    await p.getByRole("button", { name: "New card in Test" }).click();
+    await dialog.getByLabel("Title").fill("Try the gift message");
+    await dialog.getByRole("button", { name: "Create card" }).click();
+    const [{ card }] = await until(p, "board_card_create");
+    assert.equal(card.sprintId, "s10");
+    await column("Test").getByText("Try the gift message").waitFor();
+  },
   async "observe: from the name of an application to its error, trace and logs"(p) {
     await p.keyboard.press("Control+K");
     await p.keyboard.type("middleware-core");

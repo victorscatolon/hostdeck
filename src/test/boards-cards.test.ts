@@ -10,7 +10,7 @@ import { parseLayout } from "@/lib/workspace";
 
 const status = (id: string) => ({ id, name: id, category: "doing" as const });
 const card = (id: string, columnId: string | null = "a", patch: Partial<CardSummary> = {}): CardSummary => ({
-  id, key: id, title: id, url: null, cardType: null, columnId, laneId: null, status: status("s1"), assignees: [], labels: [], priority: null, due: null, flagged: false, sprintId: null, parent: null, updatedMs: 1, revision: null, ...patch,
+  id, key: id, title: id, url: null, cardType: null, columnId, laneId: null, status: status("s1"), assignees: [], labels: [], priority: null, due: null, flagged: false, sprintId: null, parent: null, updatedMs: 1, ...patch,
 });
 const column = (id: string, ...statuses: string[]): BoardColumn => ({ id, name: id, statuses: statuses.map(status), min: null, max: null });
 const COLUMNS = [column("a", "s1"), column("b", "s2", "s3")];

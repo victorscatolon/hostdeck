@@ -130,13 +130,10 @@ pub async fn board_card_edit(
     account_id: String,
     board_id: String,
     card_id: String,
-    revision: Option<String>,
     change: CardChange,
 ) -> Result<CardSummary> {
     let account = app.boards.account(&account_id).await?;
-    account
-        .edit(&board_id, &card_id, revision.as_deref(), &change)
-        .await
+    account.edit(&board_id, &card_id, &change).await
 }
 
 #[tauri::command]

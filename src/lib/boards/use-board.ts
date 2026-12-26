@@ -175,13 +175,13 @@ export function useBoard(link: Ref<BoardLink | undefined>, visible: Ref<boolean>
   const showSteps = (card: CardSummary, steps: CardTransition[]) => ui.ok(t("boards.move.walked", { card: said(card) }), pathOf(card.status.name, steps));
 
   /** Rejects when nothing was saved, for the field that was being edited to say so. */
-  async function edit(card: CardSummary, change: CardChange, revision = card.revision) {
+  async function edit(card: CardSummary, change: CardChange) {
     const at = link.value;
     if (!at) return;
     writes++;
     busy.add(card.id);
     try {
-      const now = await boardCardEdit(at.accountId, at.boardId, card.id, revision, change);
+      const now = await boardCardEdit(at.accountId, at.boardId, card.id, change);
       busy.delete(card.id);
       put(now);
       if (change.type === "sprint" && !inScope(change.id)) drop(card.id);

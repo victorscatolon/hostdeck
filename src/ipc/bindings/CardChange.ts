@@ -3,4 +3,4 @@
 /**
  * One edit at a time, so that two people editing different fields do not get in each other's way.
  */
-export type CardChange = { "type": "title", value: string, } | { "type": "description", markdown: string, } | { "type": "assignees", ids: Array<string>, } | { "type": "labels", ids: Array<string>, } | { "type": "priority", id: string, } | { "type": "due", date: string | null, } | { "type": "flag", on: boolean, } | { "type": "sprint", id: string | null, };
+export type CardChange = { "type": "title", value: string, } | { "type": "description", markdown: string, before: string, } | { "type": "assignees", ids: Array<string>, } | { "type": "labels", ids: Array<string>, } | { "type": "priority", id: string, } | { "type": "due", date: string | null, } | { "type": "flag", on: boolean, } | { "type": "sprint", id: string | null, };
