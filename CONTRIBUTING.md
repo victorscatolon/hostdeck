@@ -45,7 +45,7 @@ docs: explain the test services
 
 | Scope | Part |
 |---|---|
-| `core`, `vault`, `store`, `ssh`, `transfer`, `db`, `sync`, `import`, `observe`, `containers` | the crate of the same name in `crates/` |
+| `core`, `vault`, `store`, `ssh`, `transfer`, `db`, `sync`, `import`, `observe`, `containers`, `mcp` | the crate of the same name in `crates/` |
 | `app` | `src-tauri` |
 | `ui` | `src` |
 | `dev` | `dev` and `docker`: simulator, browser tests, test services |

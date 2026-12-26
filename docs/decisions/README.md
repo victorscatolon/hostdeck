@@ -162,6 +162,13 @@ and limits are those of the moment of the decision.
 | [0141](0141-the-way-through-a-workflow.md) | Finding the way through a Jira workflow |
 | [0142](0142-rich-text-of-jira.md) | Rich text of Jira as Markdown, only when nothing is lost |
 
+## AI agents
+
+| ADR | Decision |
+|---|---|
+| [0150](0150-mcp-server-in-the-app.md) | An MCP server inside the app |
+| [0151](0151-permissions-of-the-agents.md) | Permissions of the AI agents |
+
 ## Adding one
 
 Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A

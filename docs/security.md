@@ -143,8 +143,21 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
 - Google Cloud, Azure and AWS use the login of their CLI. Those credentials stay in memory and are not saved.
 - Logs, errors and labels may have been written by anyone: they are shown as text, never as HTML. They stay in memory only.
 - An imported dashboard has no source, and its queries are shown and only run after the user agrees.
-- The tools for AI agents exist in the code, but nothing calls them yet
-  ([ADR 0104](decisions/0104-tools-for-agents.md)).
+
+## AI agents
+
+- The MCP server is off until the user starts it, and only listens on 127.0.0.1. Every request needs a token, and those with the
+  `Host` or `Origin` of a web page are refused.
+- Agents only reach what was chosen on the page, and nothing is chosen at first. A change waits for the user in the window, by
+  default always ([ADR 0151](decisions/0151-permissions-of-the-agents.md)).
+- **What an agent reads leaves this computer**, for the provider of its model: files, rows, notes and the values of the keys that
+  were allowed. Shapes of secrets are masked in what comes from the observability sources and in the log, as best effort; files,
+  notes and query results are not masked.
+- A text the agent reads may try to give it orders. Read each request before allowing it, above all "Always allow".
+- With writing on a host, a command can do whatever the account of that host can.
+- `mcp.json`, in the data folder, has a token that changes at each start and is removed when the server stops. A process
+  running as the user can read it and act as an agent, within the same permissions.
+- When the vault locks, what agents were doing stops and their sessions close.
 
 ## The app itself
 

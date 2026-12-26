@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, type Component } from "vue";
+import type { McpAnswer } from "@/ipc/bindings/McpAnswer";
 import { useConnections } from "@/stores/connections";
+import { useMcp } from "@/stores/mcp";
 import { useUi, type DialogName } from "@/stores/ui";
+import AgentRequestDialog from "@/dialogs/AgentRequestDialog.vue";
 import AuthPromptDialog from "@/dialogs/AuthPromptDialog.vue";
 import ConfirmDialog from "@/dialogs/ConfirmDialog.vue";
 import DangerDialog from "@/dialogs/DangerDialog.vue";
@@ -10,6 +13,8 @@ import PromptDialog from "@/dialogs/PromptDialog.vue";
 
 const ui = useUi();
 const connections = useConnections();
+const mcp = useMcp();
+const answer = (value: McpAnswer) => mcp.question && void mcp.answer(mcp.question.id, value).catch(ui.fail);
 const question = computed(() => connections.questions[0]);
 
 const DIALOGS: Record<DialogName, Component> = {
@@ -64,4 +69,6 @@ const DIALOGS: Record<DialogName, Component> = {
     <HostKeyDialog v-if="question.type === 'hostKey'" :key="question.requestId" :info="question.info" @answer="connections.answerKey(question.requestId, $event)" />
     <AuthPromptDialog v-else :key="question.requestId" :prompt="question.prompt" @answer="connections.answerPrompt(question.requestId, $event)" />
   </template>
+  <!-- After the ones above: allowing something may be what makes a host ask for its key. -->
+  <AgentRequestDialog v-else-if="mcp.question" :key="mcp.question.id" :request="mcp.question" :more="(mcp.status?.pending.length ?? 1) - 1" @answer="answer" />
 </template>

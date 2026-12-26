@@ -9,6 +9,7 @@ mod entities;
 mod files;
 mod forge;
 mod import;
+mod mcp;
 mod notes;
 mod observe;
 mod ssh;
@@ -369,6 +370,15 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         forge::forge_threads,
         forge::forge_pipeline,
         forge::forge_job_log,
+        mcp::mcp_status,
+        mcp::mcp_config_get,
+        mcp::mcp_config_set,
+        mcp::mcp_start,
+        mcp::mcp_stop,
+        mcp::mcp_token,
+        mcp::mcp_activity,
+        mcp::mcp_activity_clear,
+        mcp::mcp_answer,
         sync::sync_status,
         sync::sync_configure,
         sync::sync_join,

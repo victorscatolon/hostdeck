@@ -1,4 +1,5 @@
 import accounts from "./accounts/index.en";
+import agents from "./agents/index.en";
 import api from "./api/index.en";
 import remote from "./desktop/forms.en";
 import desktopPane from "./desktop/pane.en";
@@ -17,11 +18,12 @@ export default {
     name: "Name", optional: "optional", removeItem: "Remove {name}", retry: "Try again", save: "Save",
     selectAll: "Select all", tags: "Tags", unfavorite: "Remove from favorites",
   },
-  nav: { git: "Git", label: "Navigation", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Tunnels", containers: "Containers", snippets: "Snippets", dashboards: "Dashboards", boards: "Boards", credentials: "Keys", identities: "Identities", sync: "Sync", settings: "Preferences" },
+  nav: { git: "Git", label: "Navigation", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Tunnels", containers: "Containers", snippets: "Snippets", dashboards: "Dashboards", boards: "Boards", credentials: "Keys", identities: "Identities", agents: "AI agents", sync: "Sync", settings: "Preferences" },
   accounts,
   notices: { open: "Open", system: "System notifications", systemHint: "News from Git and boards, while Hostdeck is open, unlocked and out of sight.", titles: "Show titles in notifications", titlesHint: "They may appear on a locked screen. Turned off, only the project or the key is shown." },
   notes,
   api,
+  agents,
   boards,
   observe,
   forge,

@@ -10,6 +10,7 @@ mod external;
 mod forge;
 mod global_shortcut;
 mod local;
+mod mcp;
 mod notify;
 mod observe;
 mod pasted;
@@ -24,7 +25,7 @@ use tauri::{Manager, RunEvent, WindowEvent};
 pub fn run() {
     init_log();
     hostdeck_db::install_crypto();
-    let context = tauri::generate_context!();
+    let context = context();
     let updates = context.config().plugins.0.contains_key("updater");
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -60,7 +61,11 @@ pub fn run() {
         .setup(move |app| {
             let dir = data_dir(app)?;
             let handle = app.handle().clone();
-            let state = tauri::async_runtime::block_on(AppState::start(&handle, dir, updates))?;
+            let state = tauri::async_runtime::block_on(AppState::start(
+                events::emitter(&handle),
+                dir,
+                updates,
+            ))?;
             app.manage(state);
             events::forward(&handle);
             Ok(())
@@ -82,14 +87,31 @@ pub fn run() {
     }
 }
 
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
+/// The process an AI agent starts, with `--mcp`. The data folder comes next when it is not the usual.
+pub fn mcp_bridge(dir: Option<PathBuf>) -> std::process::ExitCode {
+    let dir = dir
+        .or_else(|| std::env::var_os(DATA_DIR).map(Into::into))
+        .or_else(|| Some(dirs::data_dir()?.join(&context().config().identifier)));
+    match dir {
+        Some(dir) => hostdeck_mcp::bridge_main(&dir),
+        None => std::process::ExitCode::FAILURE,
+    }
+}
+
 /// Visibility belongs to the UI, which only shows the window once the theme is applied.
 fn window_flags() -> tauri_plugin_window_state::StateFlags {
     tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE
 }
 
+const DATA_DIR: &str = "HOSTDECK_DATA_DIR";
+
 /// `HOSTDECK_DATA_DIR` isolates the data in tests and portable installations.
 fn data_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
-    match std::env::var_os("HOSTDECK_DATA_DIR") {
+    match std::env::var_os(DATA_DIR) {
         Some(dir) => Ok(dir.into()),
         None => app.path().app_data_dir(),
     }
