@@ -234,7 +234,10 @@ mod tests {
     #[tokio::test]
     async fn what_takes_too_long_gives_what_it_had() {
         let shell = Shell::open(&Here).await.unwrap();
+        // Starting the shell can take longer than the limit below on a busy computer.
+        let (_, shell) = next(shell, "true").await;
         let (out, shell) = shell
+            .unwrap()
             .run("echo first; sleep 5", Duration::from_millis(1500))
             .await
             .unwrap();
