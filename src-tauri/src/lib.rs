@@ -6,6 +6,7 @@ mod containers;
 mod delegate;
 mod events;
 mod external;
+mod forge;
 mod global_shortcut;
 mod local;
 mod notify;

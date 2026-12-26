@@ -6,6 +6,7 @@ mod db;
 mod desktop;
 mod entities;
 mod files;
+mod forge;
 mod import;
 mod notes;
 mod observe;
@@ -343,6 +344,14 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         observe::observe_host_summary,
         observe::dashboard_export,
         observe::dashboard_import,
+        forge::forge_capabilities,
+        forge::forge_test,
+        forge::forge_inbox,
+        forge::forge_pulls,
+        forge::forge_pull,
+        forge::forge_threads,
+        forge::forge_pipeline,
+        forge::forge_job_log,
         sync::sync_status,
         sync::sync_configure,
         sync::sync_join,

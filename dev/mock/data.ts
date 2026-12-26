@@ -2,6 +2,7 @@ import type { CellKind } from "@/ipc/bindings/CellKind";
 import type { FileEntry } from "@/ipc/bindings/FileEntry";
 import type { EntityMap, EditableKind } from "@/ipc/commands";
 import { localDay } from "@/lib/credentials";
+import { forgeAccounts } from "./forge";
 import { observeEntities } from "./observe/dashboards";
 import { newAuth, newCredential, newDb, newDesktop, newForward, newHost, newTerminalConnection } from "@/lib/defaults";
 
@@ -22,7 +23,7 @@ const inDays = (n: number) => {
 export const ABSENT_SECRETS = ["s-k-backup"];
 
 export function entities(empty: boolean): Db {
-  const none: Db = { group: [], host: [], identity: [], dbConnection: [], snippet: [], savedQuery: [], forward: [], workspace: [], credential: [], remoteDesktop: [], terminalConnection: [], boardAccount: [], boardLink: [], ...observeEntities(true) };
+  const none: Db = { group: [], host: [], identity: [], dbConnection: [], snippet: [], savedQuery: [], forward: [], workspace: [], credential: [], remoteDesktop: [], terminalConnection: [], boardAccount: [], boardLink: [], forgeAccount: [], ...observeEntities(true) };
   if (empty) return none;
   return {
     group: [
@@ -92,6 +93,7 @@ export function entities(empty: boolean): Db {
     ],
     workspace: [],
     ...observeEntities(false),
+    forgeAccount: forgeAccounts(),
     credential: [
       credential("k-git", "GitHub deploy token", { username: "shop-bot", url: "https://github.com/settings/tokens", groupId: "g-p-shop", tags: ["ci", "git"], favorite: true, expiresAt: inDays(6), notes: "Read-only access to the shop repositories." }),
       credential("k-pay", "Payment gateway", { kind: "apiKey", username: "acct_example", url: "dashboard.example.com/keys", groupId: "g-p-pay", tags: ["production"], fields: [{ id: "f-hook", label: "Webhook secret", secretId: "s-k-hook" }, { id: "f-codes", label: "Recovery codes", secretId: "s-k-codes" }], totpSecretId: "s-k-pay-totp" }),

@@ -42,8 +42,16 @@ pub trait Forge: Send + Sync {
         let (review, mine, mentions) = futures::try_join!(
             self.my_pulls(PullRole::Reviewer),
             self.my_pulls(PullRole::Author),
-            self.mentions(),
+            async { Ok(self.mentions().await) },
         )?;
+        let (mentions, mentions_error) = match mentions {
+            Ok(mentions) => (mentions, None),
+            // These are about the whole account, not about the mentions.
+            Err(e) if matches!(health(&e), ForgeHealth::Offline | ForgeHealth::Refused) => {
+                return Err(e);
+            }
+            Err(e) => (Vec::new(), Some(e)),
+        };
         let mut seen = HashSet::new();
         let mut items = Vec::new();
         for (role, pulls) in [(PullRole::Reviewer, review), (PullRole::Author, mine)] {
@@ -55,7 +63,11 @@ pub trait Forge: Send + Sync {
                 }
             }
         }
-        Ok(ForgeInbox { items, mentions })
+        Ok(ForgeInbox {
+            items,
+            mentions,
+            mentions_error,
+        })
     }
 }
 

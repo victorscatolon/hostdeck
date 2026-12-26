@@ -2821,6 +2821,7 @@ dependencies = [
  "hostdeck-core",
  "hostdeck-db",
  "hostdeck-desktop",
+ "hostdeck-forge",
  "hostdeck-http",
  "hostdeck-import",
  "hostdeck-notes",
