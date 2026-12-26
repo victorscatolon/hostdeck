@@ -5,9 +5,9 @@ use crate::engine::Engine;
 use crate::process::{Output, Process, explain};
 use async_trait::async_trait;
 use futures::future::join_all;
-use hostdeck_core::containers::{ContainerEngine, ContainerEngineState};
-use hostdeck_core::ssh::{BoxStream, SshChannels};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::containers::{ContainerEngine, ContainerEngineState};
+use portopus_core::ssh::{BoxStream, SshChannels};
+use portopus_core::{Error, ErrorCode, Result};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -23,7 +23,7 @@ const ROOT_PODMAN: &str = "/run/podman/podman.sock";
 /// Tells the versions, because `docker` may be a script that calls Podman, or one that only says
 /// that Docker Desktop is not integrated with the distribution. No single quotes: see
 /// `remote_command`.
-const PROGRAMS: &str = r#"for p in docker podman; do v=$($p --version 2>/dev/null </dev/null) && echo "hostdeck:$p:$v"; done; echo hostdeck:end"#;
+const PROGRAMS: &str = r#"for p in docker podman; do v=$($p --version 2>/dev/null </dev/null) && echo "portopus:$p:$v"; done; echo portopus:end"#;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
@@ -414,11 +414,11 @@ fn parse_distros(output: &[u8]) -> Vec<String> {
 /// the output is not complete.
 fn parse_programs(output: &Output) -> Result<Vec<ContainerEngine>> {
     let text = String::from_utf8_lossy(&output.stdout);
-    if !text.lines().any(|l| l.trim_end() == "hostdeck:end") {
+    if !text.lines().any(|l| l.trim_end() == "portopus:end") {
         return Err(explain(&output.stderr, &output.stdout, output.code));
     }
     let has = |engine| {
-        let start = format!("hostdeck:{}:", program(engine));
+        let start = format!("portopus:{}:", program(engine));
         text.lines()
             .find_map(|l| l.strip_prefix(&start))
             .is_some_and(|version| {
@@ -597,10 +597,10 @@ mod tests {
                 code: Some(0),
             })
         };
-        let docker = "hostdeck:docker:Docker version 29.1.3, build 1";
-        let podman = "hostdeck:podman:podman version 5.8.0";
-        let shim = "hostdeck:docker:podman version 5.8.0";
-        let end = "hostdeck:end\n";
+        let docker = "portopus:docker:Docker version 29.1.3, build 1";
+        let podman = "portopus:podman:podman version 5.8.0";
+        let shim = "portopus:docker:podman version 5.8.0";
+        let end = "portopus:end\n";
         assert_eq!(of(end).unwrap(), []);
         assert_eq!(of(&format!("motd\n{docker}\n{end}")).unwrap(), [Docker]);
         assert_eq!(of(&format!("{shim}\n{podman}\n{end}")).unwrap(), [Podman]);
@@ -638,7 +638,7 @@ mod tests {
 
     #[test]
     fn reads_the_context_of_docker_without_going_to_the_network() {
-        let own = std::env::temp_dir().join(format!("hostdeck-context-{}", std::process::id()));
+        let own = std::env::temp_dir().join(format!("portopus-context-{}", std::process::id()));
         let meta = own.join("contexts/meta/abc");
         std::fs::create_dir_all(&meta).unwrap();
         std::fs::write(own.join("config.json"), r#"{"currentContext":"mine"}"#).unwrap();

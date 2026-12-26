@@ -4,9 +4,9 @@
 #![cfg(feature = "local-terminal")]
 mod common;
 use common::*;
-use hostdeck_core::ErrorCode;
-use hostdeck_core::ssh::*;
-use hostdeck_ssh::*;
+use portopus_core::ErrorCode;
+use portopus_core::ssh::*;
+use portopus_ssh::*;
 use std::time::{Duration, Instant};
 
 fn shell() -> LocalTerminalOptions {
@@ -81,12 +81,12 @@ async fn default_shell_starts() {
 #[tokio::test]
 async fn missing_program_and_directory_are_errors() {
     let missing = LocalTerminalOptions {
-        program: Some("hostdeck-no-such".into()),
+        program: Some("portopus-no-such".into()),
         ..shell()
     };
     assert!(open_local_terminal(missing).await.is_err());
     let nowhere = LocalTerminalOptions {
-        cwd: Some("hostdeck/no/such".into()),
+        cwd: Some("portopus/no/such".into()),
         ..shell()
     };
     let e = open_local_terminal(nowhere).await.err().unwrap();

@@ -1,8 +1,8 @@
 use crate::error::from_russh;
 use crate::manager::SshOptions;
 use crate::session::{ClientHandler, Waiting, lock};
-use hostdeck_core::ssh::{AuthPrompt, AuthPromptField, SshAuth, SshDelegate, SshTarget};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::ssh::{AuthPrompt, AuthPromptField, SshAuth, SshDelegate, SshTarget};
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use russh::client::{AuthResult, Handle, KeyboardInteractiveAuthResponse as Kbd, Prompt};
 use russh::keys::agent::AgentIdentity;
 use russh::keys::agent::client::{AgentClient, AgentStream};

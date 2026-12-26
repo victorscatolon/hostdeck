@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::api::*;
-use hostdeck_script::*;
+use portopus_core::api::*;
+use portopus_script::*;
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
@@ -247,7 +247,7 @@ async fn there_is_no_way_out() {
         const names = new Set(["process", "fetch", "XMLHttpRequest", "WebSocket", "std", "os", "bjs", "Deno", "Bun", "native", "print", "scriptArgs"]);
         const found = [...names].filter((n) => n in globalThis);
         pm.test("globals", () => pm.expect(found).to.eql([]));
-        for (const name of ["fs", "child_process", "net", "http", "os", "std", "../boot", "hostdeck:native", "hostdeck:host", "pm", "boot"]) {
+        for (const name of ["fs", "child_process", "net", "http", "os", "std", "../boot", "portopus:native", "portopus:host", "pm", "boot"]) {
             pm.test(name, () => pm.expect(() => require(name)).to.throw(/Cannot find module/));
         }
         let imported;
@@ -331,7 +331,7 @@ async fn large_responses_reach_the_script() {
 fn the_process_ends_with_the_app_even_in_a_loop() {
     use std::io::Write;
     use std::process::{Command, Stdio};
-    let mut child = Command::new(env!("CARGO_BIN_EXE_hostdeck-script-host"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_portopus-script-host"))
         .arg(ARGUMENT)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())

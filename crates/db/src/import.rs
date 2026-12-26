@@ -6,15 +6,15 @@ use crate::edit::{Tx, at};
 use crate::error::{DbResult, Fail};
 use crate::export::Progress;
 use crate::session::{Inner, Main};
-use hostdeck_core::db::{CsvImport, JobProgress};
-use hostdeck_core::model::DbDriver;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::db::{CsvImport, JobProgress};
+use portopus_core::model::DbDriver;
+use portopus_core::{Error, ErrorCode, Result};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 const BATCH_ROWS: usize = 1000;
 const BATCH_BYTES: usize = 1024 * 1024;
-const POINT: &str = "hostdeck_batch";
+const POINT: &str = "portopus_batch";
 
 struct Batch {
     records: Vec<Record>,

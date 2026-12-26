@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::api::*;
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::{ErrorCode, Secret};
-use hostdeck_store::{ApiRecord, ApiWrite, Change, Store, api_revision, local_secret_id};
-use hostdeck_vault::KdfParams;
+use portopus_core::api::*;
+use portopus_core::model::EntityKind;
+use portopus_core::{ErrorCode, Secret};
+use portopus_store::{ApiRecord, ApiWrite, Change, Store, api_revision, local_secret_id};
+use portopus_vault::KdfParams;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tempfile::TempDir;

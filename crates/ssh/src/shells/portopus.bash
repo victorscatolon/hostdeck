@@ -1,5 +1,5 @@
-# Loaded by Hostdeck instead of the start-up files, which it then reads itself. Nothing is written to them.
-if [ -n "$HOSTDECK_LOGIN" ]; then
+# Loaded by Portopus instead of the start-up files, which it then reads itself. Nothing is written to them.
+if [ -n "$PORTOPUS_LOGIN" ]; then
   [ -r /etc/profile ] && . /etc/profile
   for __hd_file in ~/.bash_profile ~/.bash_login ~/.profile; do
     [ -r "$__hd_file" ] && { . "$__hd_file"; break; }
@@ -8,8 +8,8 @@ else
   [ -r /etc/bash.bashrc ] && . /etc/bash.bashrc
   [ -r ~/.bashrc ] && . ~/.bashrc
 fi
-__hd_mark=$HOSTDECK_MARK
-unset HOSTDECK_LOGIN HOSTDECK_MARK __hd_file
+__hd_mark=$PORTOPUS_MARK
+unset PORTOPUS_LOGIN PORTOPUS_MARK __hd_file
 
 if [ -n "$__hd_mark" ]; then
   __hd_osc() { builtin printf '\e]633;%s;%s\a' "$__hd_mark" "$1"; }

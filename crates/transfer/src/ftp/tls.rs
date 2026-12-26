@@ -1,7 +1,7 @@
 //! TLS for FTPS. The certificate is checked after the handshake and before the credentials, so that
 //! a self-signed one can be approved by the user, like an SSH server key.
 use super::conn::Stream;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use sha2::{Digest, Sha256};
 use std::sync::{Arc, Mutex};
 use tokio_rustls::TlsConnector;

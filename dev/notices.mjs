@@ -67,7 +67,7 @@ function crates() {
     const meta = JSON.parse(run(`cargo metadata --format-version 1 --locked --filter-platform ${target}`));
     const packages = new Map(meta.packages.map((p) => [p.id, p]));
     const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n]));
-    const pending = meta.packages.filter((p) => p.name === "hostdeck").map((p) => p.id);
+    const pending = meta.packages.filter((p) => p.name === "portopus").map((p) => p.id);
     const seen = new Set();
     while (pending.length) {
       const id = pending.pop();
@@ -123,7 +123,7 @@ for (const { text, ...item } of JSON.parse(read(join(ROOT, "crates/script/js/lic
 add({ name: "Rust standard library", version: "", licence: "MIT OR Apache-2.0", url: "https://github.com/rust-lang/rust" }, read(join(ROOT, "dev/notices/rust.txt")));
 
 const line = "=".repeat(80);
-const intro = `Hostdeck includes the third-party software and fonts below. Each text applies to the
+const intro = `Portopus includes the third-party software and fonts below. Each text applies to the
 components listed above it. Their source code is at the addresses shown.
 
 The Linux AppImage also carries system libraries, such as GTK and WebKitGTK (LGPL).

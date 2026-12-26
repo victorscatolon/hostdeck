@@ -64,7 +64,7 @@ pub struct SourceOptions {
     pub json_path: String,
 }
 
-/// A tool outside Hostdeck that is queried, never written to.
+/// A tool outside Portopus that is queried, never written to.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -85,7 +85,7 @@ pub struct ObserveSource {
     pub options: SourceOptions,
 }
 
-/// Where a query goes: a saved source, or a host or database that is already in Hostdeck.
+/// Where a query goes: a saved source, or a host or database that is already in Portopus.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(
     rename_all = "camelCase",
@@ -392,7 +392,7 @@ pub enum CatalogKind {
     Metrics,
     /// Data sources of Grafana.
     DataSources,
-    /// Ready-made queries. The names of those of Hostdeck are translated by the UI from the id.
+    /// Ready-made queries. The names of those of Portopus are translated by the UI from the id.
     Presets,
     Services,
     Environments,

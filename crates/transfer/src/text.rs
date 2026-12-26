@@ -1,8 +1,8 @@
 //! Reading and writing text for the app's editor.
 use crate::copy::{CopyJob, Counters, Partials, Progress, budget, read_all, sha256};
 use crate::endpoint::{Endpoint, Reader};
-use hostdeck_core::files::{FileVersion, TextFile};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::files::{FileVersion, TextFile};
+use portopus_core::{Error, ErrorCode, Result};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use tokio_util::sync::CancellationToken;
@@ -52,7 +52,7 @@ pub(crate) async fn write(
     let job = CopyJob {
         reader: Reader::Memory(Arc::new(data)),
         // Each write uses its own temporary.
-        source_key: &hostdeck_core::new_id(),
+        source_key: &portopus_core::new_id(),
         target: endpoint,
         path,
         replace: true,

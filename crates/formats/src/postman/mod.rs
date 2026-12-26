@@ -1,8 +1,8 @@
 //! Postman: collections v2.0, v2.1 and v3, environments and globals.
 use crate::detect::Source;
 use crate::{Document, OutFile, WriteOptions};
-use hostdeck_core::api::{ApiConversionNote, ApiFormat};
-use hostdeck_core::{Error, Result};
+use portopus_core::api::{ApiConversionNote, ApiFormat};
+use portopus_core::{Error, Result};
 
 pub mod names;
 mod patch;

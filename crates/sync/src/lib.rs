@@ -20,9 +20,9 @@ pub mod detail {
     pub const DEVICE_REMOVED: &str = "syncDeviceRemoved";
     /// The data was migrated to another provider.
     pub const MOVED: &str = "syncMoved";
-    /// There is already Hostdeck data at the destination: use "join" instead of "set up".
+    /// There is already Portopus data at the destination: use "join" instead of "set up".
     pub const REPOSITORY_EXISTS: &str = "syncRepositoryExists";
-    /// The destination has no Hostdeck data.
+    /// The destination has no Portopus data.
     pub const REPOSITORY_MISSING: &str = "syncRepositoryMissing";
     /// The cloud service refused the saved token: authorize again.
     pub const OAUTH_EXPIRED: &str = "oauthExpired";

@@ -1,10 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::ErrorCode;
-use hostdeck_core::db::*;
-use hostdeck_core::model::DbDriver;
-use hostdeck_db::{open, test_connection};
+use portopus_core::ErrorCode;
+use portopus_core::db::*;
+use portopus_core::model::DbDriver;
+use portopus_db::{open, test_connection};
 use std::time::{Duration, Instant};
 
 const MONGO: DbDriver = DbDriver::Mongodb;
@@ -164,7 +164,7 @@ async fn pages_and_cancel() {
 #[ignore = "requires docker/compose.yml"]
 async fn connection_failures_are_clear() {
     let mut t = target(MONGO);
-    t.password = Some(hostdeck_core::Secret::new("wrong"));
+    t.password = Some(portopus_core::Secret::new("wrong"));
     assert_eq!(code(test_connection(t).await), ErrorCode::AuthFailed);
     let mut t = target(MONGO);
     t.address = "mongodb://127.0.0.1:47017/?directConnection=true".into();

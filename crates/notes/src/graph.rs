@@ -3,8 +3,8 @@ use crate::frontmatter::Value;
 use crate::index::Index;
 use crate::links::ItemId;
 use crate::search::Query;
-use hostdeck_core::notes::*;
-use hostdeck_core::{Error, Result};
+use portopus_core::notes::*;
+use portopus_core::{Error, Result};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Property values offered as suggestions.

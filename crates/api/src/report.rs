@@ -1,6 +1,6 @@
 //! Reports of a run.
-use hostdeck_core::Result;
-use hostdeck_core::api::*;
+use portopus_core::Result;
+use portopus_core::api::*;
 use serde_json::{Value, json};
 
 pub struct Report {
@@ -175,7 +175,7 @@ mod tests {
             result: ApiResult {
                 tests,
                 failure: failure.map(|m| ApiFailure {
-                    error: Some(hostdeck_core::Error::invalid(m)),
+                    error: Some(portopus_core::Error::invalid(m)),
                     ..ApiFailure::default()
                 }),
                 ..ApiResult::default()

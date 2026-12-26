@@ -1,5 +1,5 @@
 use crate::wire;
-use hostdeck_core::{Error, Result};
+use portopus_core::{Error, Result};
 
 /// Beyond this, a change becomes the rectangle around everything that changed.
 const MAX_RECTS: usize = 32;

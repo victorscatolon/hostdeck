@@ -1,5 +1,5 @@
 [package]
-name = "hostdeck-api"
+name = "portopus-api"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,17 +10,17 @@ workspace = true
 
 [[bin]]
 # For the tests of this crate; it is not shipped.
-name = "hostdeck-api-script-host"
+name = "portopus-api-script-host"
 path = "src/bin/api-script-host.rs"
 test = false
 doc = false
 
 [dependencies]
-hostdeck-core.workspace = true
-hostdeck-store.workspace = true
-hostdeck-http.workspace = true
-hostdeck-script.workspace = true
-hostdeck-formats.workspace = true
+portopus-core.workspace = true
+portopus-store.workspace = true
+portopus-http.workspace = true
+portopus-script.workspace = true
+portopus-formats.workspace = true
 async-trait.workspace = true
 futures.workspace = true
 serde.workspace = true
@@ -32,7 +32,7 @@ base64 = "0.23"
 sha2 = { version = "0.11", default-features = false }
 
 [dev-dependencies]
-hostdeck-ssh.workspace = true
-hostdeck-vault.workspace = true
+portopus-ssh.workspace = true
+portopus-vault.workspace = true
 tempfile = "3"
 sha1 = "0.11"

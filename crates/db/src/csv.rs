@@ -1,7 +1,7 @@
 //! Streaming CSV. Our own reader because the import needs to know whether an empty field was quoted
 //! (empty string) or not (NULL).
-use hostdeck_core::db::CsvPreview;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::db::CsvPreview;
+use portopus_core::{Error, ErrorCode, Result};
 use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
 

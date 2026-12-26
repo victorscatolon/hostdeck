@@ -1,7 +1,7 @@
 //! Window for the HTML of a response or of `pm.visualizer`. The page is hostile: it has no command,
 //! no network and nowhere to go.
-use hostdeck_api::ApiPreview;
-use hostdeck_core::{Error, Result};
+use portopus_api::ApiPreview;
+use portopus_core::{Error, Result};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -13,7 +13,7 @@ use tauri::{
 
 use crate::state::{AppState, lock};
 
-pub const SCHEME: &str = "hostdeck-preview";
+pub const SCHEME: &str = "portopus-preview";
 /// No capability has a window with this name.
 const PREFIX: &str = "api-preview-";
 const MAX_OPEN: usize = 8;
@@ -98,7 +98,7 @@ pub fn open(app: &AppHandle, preview: ApiPreview) -> Result<()> {
         open.insert(label.clone(), Arc::new(preview));
     }
     let mut window = WebviewWindowBuilder::new(app, &label, WebviewUrl::CustomProtocol(url))
-        .title("Hostdeck")
+        .title("Portopus")
         .inner_size(960.0, 720.0)
         .on_navigation(is_own)
         .on_new_window(|_, _| NewWindowResponse::Deny)
@@ -172,10 +172,10 @@ mod tests {
     #[test]
     fn only_goes_to_its_own_address() {
         for (url, own) in [
-            ("hostdeck-preview://localhost/", true),
-            ("http://hostdeck-preview.localhost/", true),
-            ("http://hostdeck-preview.localhost.evil.test/", false),
-            ("http://hostdeck-preview.localhost:8080/", false),
+            ("portopus-preview://localhost/", true),
+            ("http://portopus-preview.localhost/", true),
+            ("http://portopus-preview.localhost.evil.test/", false),
+            ("http://portopus-preview.localhost:8080/", false),
             ("http://tauri.localhost/", false),
             ("tauri://localhost/", false),
             ("https://evil.test/", false),

@@ -1,5 +1,5 @@
 [package]
-name = "hostdeck-observe"
+name = "portopus-observe"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ publish = false
 workspace = true
 
 [dependencies]
-hostdeck-core.workspace = true
+portopus-core.workspace = true
 async-trait.workspace = true
 futures.workspace = true
 serde.workspace = true
@@ -34,4 +34,4 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["ring",
 url = "2"
 
 [dev-dependencies]
-hostdeck-db.workspace = true
+portopus-db.workspace = true

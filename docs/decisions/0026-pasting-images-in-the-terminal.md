@@ -5,7 +5,7 @@ them read the clipboard on their own, with a different key on each system, and n
 
 **Decision.** A pasted image is saved as a PNG and its path is pasted, quoted only when a shell needs it. Claude Code turns the
 path into an attached image. Dropped files and files copied in the file manager follow the same way. On an SSH terminal the
-files first go over SFTP to `~/.cache/hostdeck/inbox`, up to 100 MB each, and the path is the one on the host.
+files first go over SFTP to `~/.cache/portopus/inbox`, up to 100 MB each, and the path is the one on the host.
 
 On Windows, Ctrl+V pastes, as in Windows Terminal; elsewhere it still belongs to the program. When the program turned on
 bracketed paste, several lines go without confirmation, because nothing runs until Enter, and Shift+Enter sends a line break

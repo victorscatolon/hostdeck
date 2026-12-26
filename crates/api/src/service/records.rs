@@ -3,10 +3,10 @@ use super::links::only_chosen;
 use super::{Api, Edit};
 use crate::index::{self, Node, Shelf};
 use crate::secrets::{self, Owner, Settler};
-use hostdeck_core::api::*;
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_store::{ApiRecord, api_revision};
+use portopus_core::api::*;
+use portopus_core::model::EntityKind;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_store::{ApiRecord, api_revision};
 use std::collections::{HashMap, HashSet};
 
 /// "Name 2", or the next number that is free.
@@ -61,10 +61,10 @@ impl Copies {
         for node in nodes {
             match node {
                 Node::Folder(f) => {
-                    self.folders.insert(f.id.clone(), hostdeck_core::new_id());
+                    self.folders.insert(f.id.clone(), portopus_core::new_id());
                 }
                 Node::Request(r) => {
-                    self.requests.insert(r.id.clone(), hostdeck_core::new_id());
+                    self.requests.insert(r.id.clone(), portopus_core::new_id());
                 }
             }
         }
@@ -113,14 +113,14 @@ impl Api {
         if value.id.is_empty() {
             self.ready().await?;
             let _guard = self.0.write.lock().await;
-            value.id = hostdeck_core::new_id();
+            value.id = portopus_core::new_id();
             let mut record = ApiRecord::Collection(value);
             let mut settler = Settler::new(&self.0.store);
             settler
                 .record(&mut record, None, HashSet::new(), Owner::Shared)
                 .await?;
             let id = record.id().to_owned();
-            self.write(hostdeck_store::ApiWrite {
+            self.write(portopus_store::ApiWrite {
                 save: vec![record],
                 secrets: settler.secrets,
                 ..Default::default()
@@ -220,7 +220,7 @@ impl Api {
         let original = shelf.collection()?.as_ref().clone();
         let original_link =
             (original.link.is_some()).then(|| local.link.clone().unwrap_or_default());
-        let new_id = hostdeck_core::new_id();
+        let new_id = portopus_core::new_id();
         let collection = ApiCollection {
             id: new_id.clone(),
             name: free_name(&original.name, names.iter().map(String::as_str)),
@@ -235,7 +235,7 @@ impl Api {
                 continue;
             };
             copies.save.push(ApiRecord::Example(ApiExample {
-                id: hostdeck_core::new_id(),
+                id: portopus_core::new_id(),
                 collection_id: new_id.clone(),
                 request_id,
                 ..example
@@ -243,7 +243,7 @@ impl Api {
         }
         let mut renamed: HashMap<String, String> = HashMap::new();
         for environment in environments {
-            let copy = hostdeck_core::new_id();
+            let copy = portopus_core::new_id();
             renamed.insert(environment.id.clone(), copy.clone());
             copies.save.push(ApiRecord::Environment(ApiEnvironment {
                 id: copy,
@@ -310,7 +310,7 @@ impl Api {
         }
         copies.save.push(ApiRecord::Local(own));
         let _guard = self.0.write.lock().await;
-        self.write(hostdeck_store::ApiWrite {
+        self.write(portopus_store::ApiWrite {
             save: copies.save,
             secrets: settler.secrets,
             ..Default::default()
@@ -339,7 +339,7 @@ impl Api {
             }
         }
         if value.id.is_empty() {
-            value.id = hostdeck_core::new_id();
+            value.id = portopus_core::new_id();
             if value.sort == 0.0 {
                 value.sort = shelf.last_sort(value.parent_id.as_deref());
             }
@@ -385,7 +385,7 @@ impl Api {
             value.folder_id = None;
         }
         if value.id.is_empty() {
-            value.id = hostdeck_core::new_id();
+            value.id = portopus_core::new_id();
             if value.sort == 0.0 {
                 value.sort = shelf.last_sort(value.folder_id.as_deref());
             }
@@ -635,7 +635,7 @@ impl Api {
             for id in shelf.examples_of(original) {
                 let example = self.example(collection_id, &shelf, &id).await?;
                 edit.write.save.push(ApiRecord::Example(ApiExample {
-                    id: hostdeck_core::new_id(),
+                    id: portopus_core::new_id(),
                     request_id: copy.clone(),
                     ..example
                 }));
@@ -697,7 +697,7 @@ impl Api {
 
     pub async fn example_save(&self, mut value: ApiExample) -> Result<ApiExample> {
         check_name(&value.name)?;
-        if value.body.len() > hostdeck_formats::MAX_EXAMPLE {
+        if value.body.len() > portopus_formats::MAX_EXAMPLE {
             return Err(Error::invalid("the example is too large").with_detail("tooLarge"));
         }
         let mut edit = self.edit(&value.collection_id).await?;
@@ -709,7 +709,7 @@ impl Api {
             }
         }
         if value.id.is_empty() {
-            value.id = hostdeck_core::new_id();
+            value.id = portopus_core::new_id();
             if value.sort == 0.0 {
                 let own = edit.shelf.examples.values();
                 let own = own.filter(|e| e.request_id == value.request_id);

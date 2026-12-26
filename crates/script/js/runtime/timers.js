@@ -1,5 +1,5 @@
-const native = require("hostdeck:native");
-const host = require("hostdeck:host");
+const native = require("portopus:native");
+const host = require("portopus:host");
 
 const active = new Map();
 let last = 0;

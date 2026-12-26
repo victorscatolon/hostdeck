@@ -1,5 +1,5 @@
 //! Splits a command into arguments as each shell does.
-use hostdeck_core::{Error, Result};
+use portopus_core::{Error, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shell {

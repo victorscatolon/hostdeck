@@ -3,9 +3,9 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::ssh::*;
-use hostdeck_core::{ErrorCode, Secret};
-use hostdeck_ssh::*;
+use portopus_core::ssh::*;
+use portopus_core::{ErrorCode, Secret};
+use portopus_ssh::*;
 use russh::keys::{Algorithm, PrivateKey, key::safe_rng};
 use russh::server::{self, Auth, ChannelOpenHandle, Msg, Response, Session};
 use russh::{Channel, ChannelId, MethodKind, MethodSet};
@@ -183,7 +183,7 @@ async fn silent_server_times_out_and_leaves_nothing_behind() {
     let mut rest = Vec::new();
     // If the russh task were orphaned, the socket would not close.
     let _ = within(5, "socket closed", socket.unwrap().0.read_to_end(&mut rest)).await;
-    assert!(rest.starts_with(b"SSH-2.0-Hostdeck"));
+    assert!(rest.starts_with(b"SSH-2.0-Portopus"));
     assert!(m.connections().is_empty());
 }
 

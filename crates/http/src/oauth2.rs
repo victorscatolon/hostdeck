@@ -16,8 +16,8 @@ use crate::payload::random;
 use crate::{Body, Engine, Options, Quiet, Request};
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use hostdeck_core::api::ApiAuthKind;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::api::ApiAuthKind;
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -610,15 +610,15 @@ async fn serve(mut stream: TcpStream, path: String, state: String) -> Option<Res
     let (status, text) = match &result {
         Some(Ok(_)) => (
             "200 OK",
-            "Done. You can close this page and go back to Hostdeck.",
+            "Done. You can close this page and go back to Portopus.",
         ),
         Some(Err(_)) => (
             "200 OK",
-            "The authorization was refused. Go back to Hostdeck.",
+            "The authorization was refused. Go back to Portopus.",
         ),
         None => ("404 Not Found", "Nothing here."),
     };
-    let page = format!("<!doctype html><meta charset=utf-8><title>Hostdeck</title><p>{text}");
+    let page = format!("<!doctype html><meta charset=utf-8><title>Portopus</title><p>{text}");
     let answer = format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nReferrer-Policy: no-referrer\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}",
         page.len()

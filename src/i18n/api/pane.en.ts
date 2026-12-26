@@ -38,7 +38,7 @@ export default {
   secret: { placeholder: "Value or {example}", pick: "Use a saved key", unlink: "Stop using the saved key", keyMissing: "The saved key no longer exists", noKeys: "No saved keys", noKeysBody: "Add one on the Keys page to use it here." },
   auth: {
     label: "Authentication", more: "More options", fromFolder: "{kind}, from the folder {name}", fromCollection: "{kind}, from the collection", noneHint: "The request is sent without authentication.",
-    unsupported: "This authentication came from a file and Hostdeck does not support it. The request is not sent until you choose another one.",
+    unsupported: "This authentication came from a file and Portopus does not support it. The request is not sent until you choose another one.",
     getToken: "Get token", gettingToken: "Waiting for the authorization server", gotToken: "Token received and stored in the vault",
     deviceHint: "Type this code in the page that opened in the browser.", copyCode: "Copy code", codeCopied: "Code copied", openPage: "Open the page again",
     kind: { inherit: "Inherit", none: "No authentication", basic: "Basic", bearer: "Bearer token", apiKey: "API key", digest: "Digest", oauth1: "OAuth 1.0", oauth2: "OAuth 2.0", awsV4: "AWS Signature", hawk: "Hawk", ntlm: "NTLM", jwt: "JWT", unsupported: "Not supported" },
@@ -69,7 +69,7 @@ export default {
     testHint: { request: "Runs after the response, after those of the collection and folders", collection: "Runs after each response of the collection, before the other tests", folder: "Runs after each response in the folder, after those of the collection" },
     preRequestPlaceholder: "Prepare variables, headers or signatures", testPlaceholder: "Check the response with pm.test", snippets: "Snippets", ofCollection: "Collection",
     blocked: "The scripts of this collection did not run, because they came from outside.", review: "Review and allow", allowed: "Scripts allowed", allowedBody: "They run the next time you send.",
-    allowTitle: "Allow the scripts of {name}?", allowBody: "They came from outside. A script can read the variables of the collection, secrets included, and send them to any address. Hostdeck asks again if they change from outside.",
+    allowTitle: "Allow the scripts of {name}?", allowBody: "They came from outside. A script can read the variables of the collection, secrets included, and send them to any address. Portopus asks again if they change from outside.",
     count: "{n} script | {n} scripts", allow: "Allow scripts", refuse: "Send without scripts",
   },
   snippet: {
@@ -99,7 +99,7 @@ export default {
     search: "Search in the body", resend: "Send again", wrap: "Wrap lines", saveFile: "Save to file", saved: "Response saved", more: "Show more", partial: "Showing the first {n} characters.", cut: "The body went over the limit and is incomplete. {size} were kept.",
     empty: "The body is empty", emptyExpected: "This status never has a body.", emptyBody: "The server answered with headers only.", cancelled: "The request was cancelled", cancelledBody: "The server may have received it already.", skipped: "The script asked not to send this request.",
     unresolved: "Variable without a value: {names} | Variables without a value: {names}", image: "Image of the response", imageFailed: "This image can't be shown here. Save it to a file.", pdf: "PDF document", pdfBody: "{size}. Save it to a file to open it.",
-    binary: "Binary content", binaryBody: "{type}, {size}. Save it to a file to open it.", html: "HTML page", visualizer: "Visualization made by the script", htmlBody: "Opens in a separate window, without access to Hostdeck or to the network.", openPreview: "Open preview",
+    binary: "Binary content", binaryBody: "{type}, {size}. Save it to a file to open it.", html: "HTML page", visualizer: "Visualization made by the script", htmlBody: "Opens in a separate window, without access to Portopus or to the network.", openPreview: "Open preview",
   },
   tests: {
     all: "All", passed: "Passed", failed: "Failed", skipped: "Skipped", filter: "Filter tests", failedCount: "{n} test failed | {n} tests failed", none: "No tests", noneBody: "Tests check the response each time you send.", write: "Write a test",

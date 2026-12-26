@@ -15,8 +15,8 @@ mod terminal;
 mod vault;
 
 use crate::state::AppState;
-use hostdeck_core::db::JobProgress;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::db::JobProgress;
+use portopus_core::{Error, ErrorCode, Result};
 use tauri::ipc::{Channel, Invoke};
 use tauri::{State, Wry};
 use tokio::sync::mpsc;

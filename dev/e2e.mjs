@@ -2,7 +2,7 @@
  * End to end on the real app (WebView2 + core), against the services of `docker/compose.yml`. Windows only.
  * The executable needs the debugging port, which the normal build does not open:
  *   pnpm tauri build --no-bundle --config dev/e2e.conf.json
- * Usage: node dev/e2e.mjs <path to hostdeck.exe> [filter]. The local terminals ("^local") need no service. Variables: HOSTDECK_TEST_SSH_PORT, KEEP=1 (does not close),
+ * Usage: node dev/e2e.mjs <path to portopus.exe> [filter]. The local terminals ("^local") need no service. Variables: PORTOPUS_TEST_SSH_PORT, KEEP=1 (does not close),
  * TRACE=file.json (scroll trace, for Perfetto).
  * Uses a disposable data folder; does not touch the data of the installed app.
  */
@@ -15,10 +15,10 @@ import { chromium } from "playwright-core";
 
 const exe = process.argv[2];
 assert(exe, "give the path to the executable");
-const SSH_PORT = Number(process.env.HOSTDECK_TEST_SSH_PORT ?? 42022);
+const SSH_PORT = Number(process.env.PORTOPUS_TEST_SSH_PORT ?? 42022);
 const CDP_PORT = 9377;
 const PASSWORD = "test master password";
-const dir = mkdtempSync(join(tmpdir(), "hostdeck-e2e-"));
+const dir = mkdtempSync(join(tmpdir(), "portopus-e2e-"));
 const tag = Date.now().toString(36);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -27,9 +27,9 @@ const launch = async () => {
   const child = spawn(exe, [], {
     env: {
       ...process.env,
-      HOSTDECK_DATA_DIR: join(dir, "data"),
+      PORTOPUS_DATA_DIR: join(dir, "data"),
       WEBVIEW2_USER_DATA_FOLDER: join(dir, "webview"),
-      HOSTDECK_LOG: "warn",
+      PORTOPUS_LOG: "warn",
     },
     stdio: ["ignore", "inherit", "inherit"],
   });
@@ -81,7 +81,7 @@ const save = (kind, value) => ipc("entity_save", { kind, value });
 const card = (name, button) => page.locator("article", { hasText: name }).first().getByRole("button", { name: button }).first().click();
 const auth = (methods, extra = {}) => ({ methods, passwordSecretId: null, keySecretId: null, keyPath: null, passphraseSecretId: null, ...extra });
 const host = (name, extra) => ({ id: "", name, protocol: "ssh", address: "127.0.0.1", port: SSH_PORT, groupId: null, tags: [], color: null, favorite: false, environment: "none", identityId: null, username: "deck", auth: auth([]), jumpHostIds: [], keepaliveSecs: 30, autoReconnect: true, startupCommand: null, notes: "", ...extra });
-const database = (name, extra) => ({ id: "", name, driver: "postgres", hostId: null, address: "127.0.0.1", port: 45432, username: "deck", passwordSecretId: null, database: "hostdeck", filePath: null, tls: "preferred", caCertPath: null, readOnly: false, environment: "none", color: null, favorite: false, tags: [], ...extra });
+const database = (name, extra) => ({ id: "", name, driver: "postgres", hostId: null, address: "127.0.0.1", port: 45432, username: "deck", passwordSecretId: null, database: "portopus", filePath: null, tls: "preferred", caCertPath: null, readOnly: false, environment: "none", color: null, favorite: false, tags: [], ...extra });
 const remote = (hostId, path) => ({ side: { type: "remote", hostId }, path });
 const local = (path) => ({ side: { type: "local" }, path });
 /** Types into the terminal. The result is checked through files on the server: drawing happens in a canvas. */
@@ -267,7 +267,7 @@ const steps = {
   async "files: uploads through the queue, checks and downloads back"() {
     const source = join(dir, "upload ção.bin");
     const back = join(dir, "back.bin");
-    const data = Buffer.alloc(5_000_000, "hostdeck ");
+    const data = Buffer.alloc(5_000_000, "portopus ");
     writeFileSync(source, data);
     const path = `/home/deck/uploaded-${tag}.bin`;
     const wait = (id) =>
@@ -499,7 +499,7 @@ for (const [name, step] of Object.entries(steps)) {
   } catch (e) {
     failed++;
     console.log(`FAILED ${name}\n       ${String(e.message).split("\n").slice(0, 6).join("\n       ")}`);
-    await page.screenshot({ path: join(tmpdir(), `hostdeck-e2e-failure-${failed}.png`) }).catch(() => undefined);
+    await page.screenshot({ path: join(tmpdir(), `portopus-e2e-failure-${failed}.png`) }).catch(() => undefined);
   }
 }
 console.log(`\nstartup: ${Math.round(first)} ms (first), ${Math.round(ctx.reopen ?? 0)} ms (median of the next 5); terminal: ${ctx.renderer}; 20 MB flood: ${ctx.flood} ms`);

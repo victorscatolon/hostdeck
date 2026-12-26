@@ -4,9 +4,9 @@ use super::send::{Context, Flight, body_files, script_response};
 use crate::build;
 use crate::vars::{Resolver, Variables};
 use async_trait::async_trait;
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, Result, Secret};
-use hostdeck_script::{Bridge, CookieOp, ScriptRequest, ScriptResponse, VariableChange};
+use portopus_core::api::*;
+use portopus_core::{Error, Result, Secret};
+use portopus_script::{Bridge, CookieOp, ScriptRequest, ScriptResponse, VariableChange};
 use serde_json::{Map, Value};
 
 pub(super) struct ScriptBridge<'a> {
@@ -78,7 +78,7 @@ impl Bridge for ScriptBridge<'_> {
         let outcome = api
             .0
             .engine
-            .send(ready, &hostdeck_http::Quiet, &self.flight.cancel)
+            .send(ready, &portopus_http::Quiet, &self.flight.cancel)
             .await;
         match (outcome.response, outcome.failure) {
             (_, Some(failure)) => Err(failure

@@ -1,5 +1,5 @@
 use crate::*;
-use hostdeck_core::model::*;
+use portopus_core::model::*;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn secrets_go_to_the_vault_and_orphans_go_away() {
@@ -298,8 +298,8 @@ async fn changes_are_told_and_the_index_follows_the_store() {
         name: "Synced".into(),
         ..request
     };
-    let write = hostdeck_store::ApiWrite {
-        save: vec![hostdeck_store::ApiRecord::Request(other)],
+    let write = portopus_store::ApiWrite {
+        save: vec![portopus_store::ApiRecord::Request(other)],
         ..Default::default()
     };
     d.store.api_write(&write).await.unwrap();

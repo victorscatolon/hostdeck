@@ -492,7 +492,7 @@ export const notesPropertyValues = (notebookId: string, name: string) => invoke<
 export const notesSearch = (notebookId: string | null, query: string, limit: number) =>
   invoke<NoteMatches[]>("notes_search", { notebookId, query, limit });
 export const notesGraph = (notebookId: string, options: NoteGraphOptions) => invoke<NoteGraph>("notes_graph", { notebookId, options });
-/** Notes with a `hostdeck://host/<id>` or `hostdeck://database/<id>` link. */
+/** Notes with a `portopus://host/<id>` or `portopus://database/<id>` link. */
 export const notesForEntity = (kind: "host" | "database", id: string) => invoke<NoteMeta[]>("notes_for_entity", { kind, id });
 /** `source` is the YAML of the base; `view` null is the first; `context` is the note that shows it. */
 export const notesBaseQuery = (notebookId: string, source: string, view: string | null, context: string | null) =>

@@ -1,5 +1,5 @@
 // Postman gives a function that is also an object with `v4`.
-const native = require("hostdeck:native");
+const native = require("portopus:native");
 
 const v4 = () => native.dynamic("$guid");
 module.exports = Object.assign(() => v4(), {

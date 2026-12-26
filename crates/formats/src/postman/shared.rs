@@ -1,7 +1,7 @@
 //! What the versions of the format have in common.
 use crate::WriteOptions;
 use crate::common::{Notes, looks_like_secret, secret_name, secret_out};
-use hostdeck_core::api::{
+use portopus_core::api::{
     ApiAuth, ApiAuthKind, ApiHttpVersion, ApiNoteCode, ApiSettings, ApiVariable, secret_auth_param,
 };
 use serde_json::{Map, Value, json};
@@ -188,7 +188,7 @@ pub fn split_url(raw: &str) -> (&str, Option<&str>) {
 }
 
 /// `a=1&b`, without decoding: the text is what the user sees and edits.
-pub fn parse_query(query: &str) -> Vec<hostdeck_core::api::ApiParam> {
+pub fn parse_query(query: &str) -> Vec<portopus_core::api::ApiParam> {
     let pairs = split_outside(query, '&');
     if pairs == [""] {
         return Vec::new();
@@ -200,7 +200,7 @@ pub fn parse_query(query: &str) -> Vec<hostdeck_core::api::ApiParam> {
                 Some(at) => (&pair[..at], &pair[at + 1..]),
                 None => (pair, ""),
             };
-            hostdeck_core::api::ApiParam {
+            portopus_core::api::ApiParam {
                 key: key.into(),
                 value: value.into(),
                 enabled: true,
@@ -210,7 +210,7 @@ pub fn parse_query(query: &str) -> Vec<hostdeck_core::api::ApiParam> {
         .collect()
 }
 
-pub fn join_query(url: &str, query: &[hostdeck_core::api::ApiParam]) -> String {
+pub fn join_query(url: &str, query: &[portopus_core::api::ApiParam]) -> String {
     let pairs: Vec<String> = query
         .iter()
         .filter(|p| p.enabled)

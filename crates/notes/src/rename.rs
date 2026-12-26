@@ -3,7 +3,7 @@
 use crate::index::Index;
 use crate::links::{Item, ItemId, Names, key, link_key};
 use crate::parse::{Link, LinkStyle};
-use hostdeck_core::notes::Note;
+use portopus_core::notes::Note;
 use std::collections::HashSet;
 use std::fmt::Write;
 

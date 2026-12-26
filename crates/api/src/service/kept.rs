@@ -2,10 +2,10 @@
 use super::send::lock;
 use super::{Api, blocking};
 use crate::responses::Kept;
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_formats::{openapi, schema_check::Checker};
-use hostdeck_http::CookieJar;
+use portopus_core::api::*;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_formats::{openapi, schema_check::Checker};
+use portopus_http::CookieJar;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -130,7 +130,7 @@ impl Api {
         let limit = limit.min(MAX_TEXT) as usize;
         blocking(move || {
             let kind = &kept.response.content_type;
-            hostdeck_http::body::render(&kept.body, kind, pretty, &filter, limit)
+            portopus_http::body::render(&kept.body, kind, pretty, &filter, limit)
         })
         .await
     }
@@ -218,7 +218,7 @@ impl Api {
             body.to_vec(),
         );
         let found = blocking(move || {
-            let text = hostdeck_http::body::decode_text(&body, &kind, false);
+            let text = portopus_http::body::decode_text(&body, &kind, false);
             // A binary body has no schema to follow; the status is still checked.
             checker.check(
                 &operation,

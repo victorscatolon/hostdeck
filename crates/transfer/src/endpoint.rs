@@ -4,8 +4,8 @@ use crate::names::{self, Style, is_plain_name};
 use crate::sftp::{Handle, SftpClient, lock, spawned};
 use futures::future::BoxFuture;
 use futures::stream::{FuturesUnordered, StreamExt};
-use hostdeck_core::files::{FileEntry, FileKind};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::files::{FileEntry, FileKind};
+use portopus_core::{Error, ErrorCode, Result};
 use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::protocol::{FileAttributes, OpenFlags, StatusCode};
 use std::collections::HashMap;
@@ -710,10 +710,10 @@ impl Endpoint {
             return self.rename_new(from, to).await;
         }
         let dir = self.style().parent(to).unwrap_or_default();
-        let id = hostdeck_core::new_id();
+        let id = portopus_core::new_id();
         let backup = self
             .style()
-            .join(&dir, &format!(".hostdeck-{}.bak", id.replace('-', "")));
+            .join(&dir, &format!(".portopus-{}.bak", id.replace('-', "")));
         self.rename_new(to, &backup).await?;
         if let Err(e) = self.rename_new(from, to).await {
             return match self.rename_new(&backup, to).await {

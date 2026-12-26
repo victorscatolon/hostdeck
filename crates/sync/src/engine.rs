@@ -4,11 +4,11 @@ use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures::stream::BoxStream;
 use futures::{StreamExt, TryStreamExt};
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::sync::{SyncDevice, SyncPhase, SyncProviderConfig, SyncStatus};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_store::{BlobState, Change, NoteContent, SavedSyncConfig, Store};
-use hostdeck_vault::{PasswordSlot, SymmetricKey};
+use portopus_core::model::EntityKind;
+use portopus_core::sync::{SyncDevice, SyncPhase, SyncProviderConfig, SyncStatus};
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_store::{BlobState, Change, NoteContent, SavedSyncConfig, Store};
+use portopus_vault::{PasswordSlot, SymmetricKey};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::future::Future;
@@ -441,7 +441,7 @@ impl SyncEngine {
                 if !meta.moved {
                     return Err(Error::new(
                         ErrorCode::AlreadyExists,
-                        "the destination already has Hostdeck data",
+                        "the destination already has Portopus data",
                     )
                     .with_detail(detail::REPOSITORY_EXISTS));
                 }
@@ -1795,7 +1795,7 @@ enum EpochCheck {
 }
 
 fn missing_repository() -> Error {
-    Error::new(ErrorCode::NotFound, "no Hostdeck data at this location")
+    Error::new(ErrorCode::NotFound, "no Portopus data at this location")
         .with_detail(detail::REPOSITORY_MISSING)
 }
 

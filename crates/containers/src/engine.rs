@@ -5,12 +5,12 @@ use crate::dial::Dial;
 use crate::wire::{Image, ImageInspect, Network, Summary, Used, Volumes};
 use crate::{logs, watch};
 use futures::future::join_all;
-use hostdeck_core::containers::{
+use hyper::Method;
+use portopus_core::containers::{
     ContainerAction, ContainerDetail, ContainerEvent, ContainerHealth, ContainerItem,
     ContainerLogLine, ContainerOutcome, ContainerResourceKind, ContainerResources, ContainerState,
 };
-use hostdeck_core::{Error, ErrorCode, Result};
-use hyper::Method;
+use portopus_core::{Error, ErrorCode, Result};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;

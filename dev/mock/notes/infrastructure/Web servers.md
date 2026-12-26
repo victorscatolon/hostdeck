@@ -9,7 +9,7 @@ related: ["[[Restart Nginx]]", "[[Rotate certificates]]"]
 ---
 # Web servers
 
-Two equal machines behind the load balancer: [web-01](hostdeck://host/h-web1) and [web-02](hostdeck://host/h-web2).
+Two equal machines behind the load balancer: [web-01](portopus://host/h-web1) and [web-02](portopus://host/h-web2).
 Nginx and PHP run directly on them, without containers.
 
 ![[web-traffic.svg|480]]

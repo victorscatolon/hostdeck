@@ -3,10 +3,10 @@
 mod common;
 use async_trait::async_trait;
 use common::*;
-use hostdeck_core::files::*;
-use hostdeck_core::ssh::*;
-use hostdeck_core::{ErrorCode, Result, Secret};
-use hostdeck_transfer::{FtpTarget, FtpTls, TransferOptions, folder_apply, folder_compare};
+use portopus_core::files::*;
+use portopus_core::ssh::*;
+use portopus_core::{ErrorCode, Result, Secret};
+use portopus_transfer::{FtpTarget, FtpTls, TransferOptions, folder_apply, folder_compare};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -29,8 +29,8 @@ use Server::*;
 impl Server {
     fn container(self) -> &'static str {
         match self {
-            Vs | VsTls | VsImplicit => "hostdeck-test-vsftpd-1",
-            Pro | ProTls => "hostdeck-test-proftpd-1",
+            Vs | VsTls | VsImplicit => "portopus-test-vsftpd-1",
+            Pro | ProTls => "portopus-test-proftpd-1",
         }
     }
     fn target(self) -> FtpTarget {
@@ -43,7 +43,7 @@ impl Server {
         };
         FtpTarget {
             // See docs/decisions/0034.
-            address: std::env::var("HOSTDECK_TEST_FTP").unwrap_or_else(|_| "127.0.0.1".into()),
+            address: std::env::var("PORTOPUS_TEST_FTP").unwrap_or_else(|_| "127.0.0.1".into()),
             port,
             username: "deck".into(),
             password: Secret::new("deck-test"),
@@ -392,7 +392,7 @@ async fn folders(server: Server) {
         assert!(env.get(&format!("q/{}/{i}", i % 7)) == random(3000 + i, i as u64));
     }
     assert!(env.path("q/just a folder").is_dir());
-    let left = format!("find '{}' -name '.hostdeck*' | wc -l", env.remote);
+    let left = format!("find '{}' -name '.portopus*' | wc -l", env.remote);
     assert_eq!(env.sh(&left).await, "0");
     let mut found = 0;
     env.files
@@ -630,7 +630,7 @@ async fn never_falls_back_to_plain_text() {
         container: "",
     };
     let provider = provider(ftp);
-    let files = hostdeck_transfer::Files::new(provider);
+    let files = portopus_transfer::Files::new(provider);
     let dir = FileRef {
         side: FileSide::Remote {
             host_id: "h".into(),
@@ -700,7 +700,7 @@ async fn iis() -> u16 {
 
 #[tokio::test]
 async fn minimal_server_with_dos_listing() {
-    let files = hostdeck_transfer::Files::new(provider(Ftp {
+    let files = portopus_transfer::Files::new(provider(Ftp {
         target: FtpTarget {
             address: "127.0.0.1".into(),
             port: iis().await,

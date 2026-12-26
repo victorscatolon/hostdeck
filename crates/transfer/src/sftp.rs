@@ -3,8 +3,8 @@ use crate::endpoint::Endpoint;
 use crate::ftp::{FtpClient, FtpTarget};
 use crate::names;
 use async_trait::async_trait;
-use hostdeck_core::ssh::{BoxStream, SshChannels, SshDelegate};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::ssh::{BoxStream, SshChannels, SshDelegate};
+use portopus_core::{Error, ErrorCode, Result};
 use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::client::rawsession::Limits;
 use russh_sftp::client::{Config, RawSftpSession};
@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
-/// Where connections come from. The app layer wires this to the `hostdeck-ssh` manager, which
+/// Where connections come from. The app layer wires this to the `portopus-ssh` manager, which
 /// reuses or reopens the host's connection.
 #[async_trait]
 pub trait RemoteProvider: Send + Sync {

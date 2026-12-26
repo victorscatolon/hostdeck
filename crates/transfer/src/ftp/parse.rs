@@ -1,7 +1,7 @@
 //! Server replies: listings (`MLSD` and `LIST`), dates and ports. Nothing here is trusted.
 use crate::endpoint::{Listed, Meta};
 use crate::names::{self, Style, is_plain_name};
-use hostdeck_core::files::{FileEntry, FileKind};
+use portopus_core::files::{FileEntry, FileKind};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const MINUTE: i64 = 60;

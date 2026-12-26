@@ -4,10 +4,10 @@ use crate::names::Style;
 use crate::sftp::{Lease, Pool, RemoteProvider, spawned};
 use crate::text;
 use futures::stream::{FuturesUnordered, StreamExt};
-use hostdeck_core::files::{
+use portopus_core::files::{
     DirListing, FileEntry, FileKind, FileRef, FileSide, FileVersion, TextFile,
 };
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use std::cmp::Ordering;
 use std::sync::Arc;
 use std::time::Duration;

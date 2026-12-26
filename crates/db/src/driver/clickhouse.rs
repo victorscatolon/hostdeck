@@ -7,9 +7,9 @@ use crate::error::{DbResult, Fail};
 use crate::lexer::{Flavor, Lexer};
 use async_trait::async_trait;
 use futures::StreamExt;
-use hostdeck_core::db::{CellKind, DbTarget, ResultColumn, Row};
-use hostdeck_core::model::{DbDriver, TlsMode};
-use hostdeck_core::{Error, ErrorCode, Secret, new_id};
+use portopus_core::db::{CellKind, DbTarget, ResultColumn, Row};
+use portopus_core::model::{DbDriver, TlsMode};
+use portopus_core::{Error, ErrorCode, Secret, new_id};
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
@@ -425,7 +425,7 @@ impl Driver for Clickhouse {
         super::tls::no_ca_mode(t)?;
         let name = super::tls_name(t)?;
         let mut http = reqwest::Client::builder()
-            .user_agent("Hostdeck")
+            .user_agent("Portopus")
             .connect_timeout(Duration::from_secs(15))
             // The tunnel and the local network do not go through the system's proxy.
             .no_proxy();

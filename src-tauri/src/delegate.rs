@@ -1,8 +1,8 @@
 use crate::state::lock;
 use async_trait::async_trait;
-use hostdeck_core::ssh::{AuthPrompt, ConnectionInfo, HostKeyDecision, HostKeyInfo, SshDelegate};
-use hostdeck_core::{Error, Result, Secret, new_id};
-use hostdeck_store::Store;
+use portopus_core::ssh::{AuthPrompt, ConnectionInfo, HostKeyDecision, HostKeyInfo, SshDelegate};
+use portopus_core::{Error, Result, Secret, new_id};
+use portopus_store::Store;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Mutex;

@@ -3,16 +3,16 @@
 use crate::resolve::{db_target, secret};
 use crate::state::{Connector, lock};
 use async_trait::async_trait;
-use hostdeck_core::db::QueryEvent;
-use hostdeck_core::model::{DbConnection, DbDriver, EntityKind, Host};
-use hostdeck_core::observe::*;
-use hostdeck_core::ssh::{BoxStream, ConnectionState, RemoteProcess, SshChannels};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_db::{DbSession, ExecuteRequest};
-use hostdeck_observe::engine::MIN_INTERVAL;
-use hostdeck_observe::host::HostSource;
-use hostdeck_observe::{Engine, SourceConfig, TelemetrySource, connect, database};
-use hostdeck_ssh::{LocalTunnel, SshConnection};
+use portopus_core::db::QueryEvent;
+use portopus_core::model::{DbConnection, DbDriver, EntityKind, Host};
+use portopus_core::observe::*;
+use portopus_core::ssh::{BoxStream, ConnectionState, RemoteProcess, SshChannels};
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_db::{DbSession, ExecuteRequest};
+use portopus_observe::engine::MIN_INTERVAL;
+use portopus_observe::host::HostSource;
+use portopus_observe::{Engine, SourceConfig, TelemetrySource, connect, database};
+use portopus_ssh::{LocalTunnel, SshConnection};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -292,7 +292,7 @@ impl Observe {
         }
         let (target, tunnel) = db_target(&self.connector, &connection, None, cancel).await?;
         Ok(Arc::new(Database {
-            session: hostdeck_db::open(target).await?,
+            session: portopus_db::open(target).await?,
             driver: connection.driver,
             turn: tokio::sync::Mutex::default(),
             used: Mutex::new(Instant::now()),

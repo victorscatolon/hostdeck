@@ -1,5 +1,5 @@
 //! Translation of `sqlx` errors into the core error. The other drivers translate their own.
-use hostdeck_core::{Error, ErrorCode};
+use portopus_core::{Error, ErrorCode};
 use sqlx::mysql::MySqlDatabaseError;
 use sqlx::postgres::{PgDatabaseError, PgErrorPosition};
 

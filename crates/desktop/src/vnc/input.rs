@@ -1,6 +1,6 @@
 //! Keyboard and pointer. VNC identifies a key by the symbol it produces (a keysym of X11), not by its
 //! position.
-use hostdeck_core::desktop::DesktopInput;
+use portopus_core::desktop::DesktopInput;
 
 const CONTROL_LEFT: u32 = 0xffe3;
 const ALT_GR: u32 = 0xfe03;

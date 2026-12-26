@@ -8,14 +8,14 @@ use crate::error::{DbResult, Fail};
 use crate::lexer::Flavor;
 use async_trait::async_trait;
 use futures::StreamExt;
-use hostdeck_core::db::{CellKind, DbTarget, ResultColumn, Row};
-use hostdeck_core::model::{DbDriver, TlsMode};
-use hostdeck_core::{Error, ErrorCode, Secret, new_id};
 use mongodb::Client;
 use mongodb::bson::spec::BinarySubtype;
 use mongodb::bson::{Bson, Document, doc};
 use mongodb::error::ErrorKind;
 use mongodb::options::{ClientOptions, ServerAddress, Tls, TlsOptions};
+use portopus_core::db::{CellKind, DbTarget, ResultColumn, Row};
+use portopus_core::model::{DbDriver, TlsMode};
+use portopus_core::{Error, ErrorCode, Secret, new_id};
 use serde::{Serialize, Serializer};
 use std::time::Duration;
 
@@ -945,7 +945,7 @@ impl Conn for MongoConn {
     fn stream<'a>(&'a mut self, sql: &str, _pure: bool) -> ItemStream<'a> {
         let token = self.slot.arm();
         let sql = sql.to_owned();
-        let id = format!("hostdeck {}", new_id());
+        let id = format!("portopus {}", new_id());
         feed(move |out| async move {
             let outcome = tokio::select! {
                 biased;
@@ -1047,7 +1047,7 @@ impl Mongodb {
                 options.tls = Some(Tls::Enabled(tls));
             }
         }
-        options.app_name = Some("Hostdeck".to_owned());
+        options.app_name = Some("Portopus".to_owned());
         options.connect_timeout = Some(Duration::from_secs(15));
         options.server_selection_timeout = Some(Duration::from_secs(15));
         options.max_pool_size = Some(3);

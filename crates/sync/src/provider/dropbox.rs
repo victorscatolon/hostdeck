@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use hostdeck_core::{ErrorCode, Result};
+use portopus_core::{ErrorCode, Result};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -46,7 +46,7 @@ impl Dropbox {
 
 /// Dropbox answers 409 to any route error. In the calls where only "not found" is possible in
 /// practice, translate it to that.
-fn missing(mut e: hostdeck_core::Error) -> hostdeck_core::Error {
+fn missing(mut e: portopus_core::Error) -> portopus_core::Error {
     if e.code == ErrorCode::AlreadyExists {
         e.code = ErrorCode::NotFound;
     }

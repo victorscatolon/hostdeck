@@ -1,7 +1,7 @@
 //! Identifiers, literals and type classes of each dialect.
 use crate::lexer::Flavor;
-use hostdeck_core::model::DbDriver;
-use hostdeck_core::{Error, Result};
+use portopus_core::model::DbDriver;
+use portopus_core::{Error, Result};
 
 /// What matters about a type to build a literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

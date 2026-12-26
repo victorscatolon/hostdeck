@@ -1,9 +1,9 @@
 //! Turns a request of the screen into the one the engine sends, and into the one the scripts see.
 use crate::vars::Resolver;
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_http::{Auth, Body, Part, PartContent};
-use hostdeck_script::{ScriptBody, ScriptRequest};
+use portopus_core::api::*;
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_http::{Auth, Body, Part, PartContent};
+use portopus_script::{ScriptBody, ScriptRequest};
 use serde_json::{Map, Value, json};
 use std::time::Duration;
 
@@ -48,9 +48,9 @@ pub fn effective_settings(
     out
 }
 
-pub fn options(settings: &ApiSettings) -> hostdeck_http::Options {
-    let default = hostdeck_http::Options::default();
-    hostdeck_http::Options {
+pub fn options(settings: &ApiSettings) -> portopus_http::Options {
+    let default = portopus_http::Options::default();
+    portopus_http::Options {
         follow_redirects: settings
             .follow_redirects
             .unwrap_or(default.follow_redirects),
@@ -328,7 +328,7 @@ pub async fn request(
     request: &ApiRequest,
     effective: &ApiAuth,
     encoded: bool,
-) -> Result<hostdeck_http::Request> {
+) -> Result<portopus_http::Request> {
     let auth = auth(vars, effective).await?;
     let url = url(vars, request, encoded).await?;
     let mut headers = headers(vars, &request.headers).await?;
@@ -343,13 +343,13 @@ pub async fn request(
     {
         headers.push(("Content-Type".into(), content_type.into()));
     }
-    Ok(hostdeck_http::Request {
+    Ok(portopus_http::Request {
         method: vars.text(crate::index::method(request)).await?,
         url,
         headers,
         body,
         auth,
-        options: hostdeck_http::Options::default(),
+        options: portopus_http::Options::default(),
         mask: Vec::new(),
     })
 }

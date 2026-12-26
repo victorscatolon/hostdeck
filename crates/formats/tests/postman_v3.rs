@@ -1,8 +1,8 @@
 //! Collections v3: folders of YAML, as a whole and file by file.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::api::*;
-use hostdeck_formats::postman::v3::{self, Existing, Names, Scan};
-use hostdeck_formats::{Document, Input, ReadOptions, WriteOptions, read, write, yaml};
+use portopus_core::api::*;
+use portopus_formats::postman::v3::{self, Existing, Names, Scan};
+use portopus_formats::{Document, Input, ReadOptions, WriteOptions, read, write, yaml};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -34,7 +34,7 @@ auth:
   type: basic
   credentials:
     username: ana
-    password: \"{{vault:hostdeck-shop-password-11}}\"
+    password: \"{{vault:portopus-shop-password-11}}\"
 scripts:
   - type: afterResponse
     language: text/javascript
@@ -56,7 +56,7 @@ fn put(root: &Path, path: &str, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
-fn save(root: &Path, files: &[hostdeck_formats::OutFile]) {
+fn save(root: &Path, files: &[portopus_formats::OutFile]) {
     for f in files {
         put(root, &f.path, std::str::from_utf8(&f.data).unwrap());
     }
@@ -314,7 +314,7 @@ fn a_literal_typed_in_the_file_is_taken_out() {
     assert_eq!(r.auth.params["password"].value, "hunter2");
     let text = v3::write_request(&r, PATH, existing(basic), false).unwrap();
     assert!(
-        !text.contains("hunter2") && text.contains("password: \"{{vault:hostdeck-"),
+        !text.contains("hunter2") && text.contains("password: \"{{vault:portopus-"),
         "{text}"
     );
 }
@@ -556,7 +556,7 @@ fn a_collection_goes_through_a_folder() {
         },
     )
     .unwrap();
-    let text = |files: &[hostdeck_formats::OutFile]| {
+    let text = |files: &[portopus_formats::OutFile]| {
         let mut out: Vec<_> = files
             .iter()
             .map(|f| (f.path.clone(), String::from_utf8(f.data.clone()).unwrap()))
@@ -594,9 +594,9 @@ fn yaml_files(root: &Path) -> Vec<PathBuf> {
 /// Real files, outside the repository: saving without changes keeps every byte, and one edit
 /// changes only what it should.
 #[test]
-#[ignore = "needs HOSTDECK_V3, a folder of collections"]
+#[ignore = "needs PORTOPUS_V3, a folder of collections"]
 fn real_files() {
-    check_files(&PathBuf::from(std::env::var("HOSTDECK_V3").unwrap()));
+    check_files(&PathBuf::from(std::env::var("PORTOPUS_V3").unwrap()));
 }
 
 #[test]
@@ -679,7 +679,7 @@ fn check_files(root: &Path) {
         };
         // Literal secrets are replaced; only the rest has to be equal.
         if edited.0 != text
-            && !edited.0.contains("{{vault:hostdeck-")
+            && !edited.0.contains("{{vault:portopus-")
             && !edited.0.contains("secret: true")
         {
             report(&path, "is not the same");
@@ -706,9 +706,9 @@ fn check_files(root: &Path) {
 
 /// Every real collection, whole: import, export and import again.
 #[test]
-#[ignore = "needs HOSTDECK_V3, a folder of collections"]
+#[ignore = "needs PORTOPUS_V3, a folder of collections"]
 fn real_folders() {
-    let root = PathBuf::from(std::env::var("HOSTDECK_V3").unwrap());
+    let root = PathBuf::from(std::env::var("PORTOPUS_V3").unwrap());
     let options = WriteOptions {
         secrets: true,
         examples: true,
@@ -746,10 +746,10 @@ fn real_folders() {
 
 /// Writes collections v2 as folders, to check them with `postman collection lint`.
 #[test]
-#[ignore = "needs HOSTDECK_COLLECTIONS, a folder of collections, and HOSTDECK_OUT"]
+#[ignore = "needs PORTOPUS_COLLECTIONS, a folder of collections, and PORTOPUS_OUT"]
 fn export_to_lint() {
-    let from = PathBuf::from(std::env::var("HOSTDECK_COLLECTIONS").unwrap());
-    let to = PathBuf::from(std::env::var("HOSTDECK_OUT").unwrap());
+    let from = PathBuf::from(std::env::var("PORTOPUS_COLLECTIONS").unwrap());
+    let to = PathBuf::from(std::env::var("PORTOPUS_OUT").unwrap());
     for entry in std::fs::read_dir(from).unwrap().flatten() {
         let path = entry.path();
         let docs = read(&Input::Path(path.clone()), &ReadOptions::default()).unwrap();

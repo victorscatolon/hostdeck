@@ -3,8 +3,8 @@ use crate::assemble::{Assembly, list, object, text};
 use crate::common::unsupported;
 use crate::detect::Source;
 use crate::{Document, yaml};
-use hostdeck_core::Result;
-use hostdeck_core::api::ApiFormat;
+use portopus_core::Result;
+use portopus_core::api::ApiFormat;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 

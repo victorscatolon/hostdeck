@@ -1,6 +1,6 @@
 // The part of the web platform that scripts expect and the engine does not have.
-const native = require("hostdeck:native");
-const host = require("hostdeck:host");
+const native = require("portopus:native");
+const host = require("portopus:host");
 
 const plus = (s) => s.replace(/\+/g, " ");
 const unescape = (s) => native.decode(s.replace(/%([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))), "utf-8");
@@ -184,7 +184,7 @@ class TextDecoder {
     return this.#options.ignoreBOM;
   }
   decode(data = new Uint8Array(0), options = {}) {
-    if (options.stream) throw new TypeError("TextDecoder.decode: `stream` is not supported by Hostdeck");
+    if (options.stream) throw new TypeError("TextDecoder.decode: `stream` is not supported by Portopus");
     return native.decode(host.bytes(data), this.#charset, this.fatal, this.ignoreBOM);
   }
 }
@@ -204,7 +204,7 @@ function atob(text) {
 }
 
 function structuredClone(value, { transfer } = {}) {
-  if (transfer?.length) throw new DOMException("Transferring is not supported by Hostdeck", "DataCloneError");
+  if (transfer?.length) throw new DOMException("Transferring is not supported by Portopus", "DataCloneError");
   const seen = new Map();
   const fail = (v) => new DOMException(`${typeof v === "symbol" ? String(v) : typeof v} could not be cloned.`, "DataCloneError");
   const copy = (v) => {

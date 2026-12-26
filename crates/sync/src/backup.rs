@@ -2,9 +2,9 @@
 //!
 //! Format 2 is a sequence of frames, so that the attachments never have to fit in memory. Format 1,
 //! a single encrypted JSON, is still read.
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_store::{BackupReader, BlobWriter, NoteContent, PlainRecord, Store};
-use hostdeck_vault::{KdfParams, PasswordSlot, SymmetricKey};
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_store::{BackupReader, BlobWriter, NoteContent, PlainRecord, Store};
+use portopus_vault::{KdfParams, PasswordSlot, SymmetricKey};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader, BufWriter};
@@ -47,7 +47,7 @@ mod frame {
 }
 
 fn not_a_backup() -> Error {
-    Error::new(ErrorCode::Corrupted, "file is not a valid Hostdeck backup")
+    Error::new(ErrorCode::Corrupted, "file is not a valid Portopus backup")
 }
 
 /// A file that ends early is damaged, not an I/O failure.

@@ -3,8 +3,8 @@ use crate::http::Http;
 use crate::source::unsupported;
 use crate::{SourceConfig, TelemetrySource};
 use async_trait::async_trait;
-use hostdeck_core::Result;
-use hostdeck_core::observe::*;
+use portopus_core::Result;
+use portopus_core::observe::*;
 use serde_json::Value;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -149,7 +149,7 @@ pub(crate) fn filter_alerts(
 mod tests {
     use super::*;
     use crate::testing::Server;
-    use hostdeck_core::ErrorCode;
+    use portopus_core::ErrorCode;
 
     const ALERTS: &str = r#"[
       {"labels":{"alertname":"Quiet","severity":"critical"},"annotations":{},

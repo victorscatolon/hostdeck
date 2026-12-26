@@ -1,10 +1,10 @@
 use super::{App, progress};
 use crate::resolve::{db_host, db_target, direct_db_target, is_production};
 use crate::state::{AppState, OpenDb, RunningQuery, lock, now_ms};
-use hostdeck_core::db::*;
-use hostdeck_core::model::{DbConnection, DbDriver};
-use hostdeck_core::{Error, ErrorCode, Result, Secret, new_id};
-use hostdeck_db::{ExecuteRequest, RemoteTools};
+use portopus_core::db::*;
+use portopus_core::model::{DbConnection, DbDriver};
+use portopus_core::{Error, ErrorCode, Result, Secret, new_id};
+use portopus_db::{ExecuteRequest, RemoteTools};
 use std::path::Path;
 use std::sync::Arc;
 use tauri::ipc::Channel;
@@ -26,7 +26,7 @@ pub async fn db_test(
         &CancellationToken::new(),
     )
     .await?;
-    hostdeck_db::test_connection(target).await
+    portopus_db::test_connection(target).await
 }
 
 #[tauri::command]
@@ -35,7 +35,7 @@ pub async fn db_open(app: App<'_>, connection_id: String) -> Result<String> {
     let production = is_production(&app.store, &connection).await?;
     let (target, tunnel) =
         db_target(&app.connector, &connection, None, &CancellationToken::new()).await?;
-    let session = match hostdeck_db::open(target).await {
+    let session = match portopus_db::open(target).await {
         Ok(session) => session,
         Err(e) => {
             // The database failure is usually a consequence of the tunnel's, which explains it
@@ -94,7 +94,7 @@ pub async fn db_statement_at(
     sql: String,
     offset: usize,
 ) -> Result<Option<(usize, usize)>> {
-    Ok(hostdeck_db::statement_at(driver, &sql, offset))
+    Ok(portopus_db::statement_at(driver, &sql, offset))
 }
 
 #[tauri::command]
@@ -178,7 +178,7 @@ async fn pump(
     }
 }
 
-fn query(app: &App<'_>, id: &str) -> Option<Arc<hostdeck_db::QueryHandle>> {
+fn query(app: &App<'_>, id: &str) -> Option<Arc<portopus_db::QueryHandle>> {
     lock(&app.queries).get(id).map(|q| q.handle.clone())
 }
 
@@ -268,7 +268,7 @@ pub async fn db_export(
 
 #[tauri::command]
 pub async fn db_csv_preview(path: String, delimiter: Option<String>) -> Result<CsvPreview> {
-    hostdeck_db::csv_preview(Path::new(&path), delimiter.as_deref()).await
+    portopus_db::csv_preview(Path::new(&path), delimiter.as_deref()).await
 }
 
 #[tauri::command]
@@ -333,7 +333,7 @@ pub async fn db_dump(
     let db: DbConnection = app.store.get(&connection_id).await?;
     let (target, remote) = tools(&app, &db, &op.cancel).await?;
     let path = Path::new(&path);
-    hostdeck_db::dump(
+    portopus_db::dump(
         &target,
         remote.as_ref(),
         path,
@@ -372,7 +372,7 @@ pub async fn db_restore(
     }
     let (target, remote) = tools(&app, &db, &op.cancel).await?;
     let path = Path::new(&path);
-    hostdeck_db::restore(
+    portopus_db::restore(
         &target,
         remote.as_ref(),
         path,

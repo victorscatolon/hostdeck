@@ -1,6 +1,6 @@
 # Code of conduct
 
-Hostdeck is a small project with a single maintainer. This applies to its issues, pull requests, reviews and any other
+Portopus is a small project with a single maintainer. This applies to its issues, pull requests, reviews and any other
 place where the project is discussed.
 
 ## What we expect

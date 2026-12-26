@@ -7,8 +7,8 @@ use crate::payload::Payload;
 use crate::{Auth, Body};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use hostdeck_core::{Error, ErrorCode, Result};
 use percent_encoding::percent_decode_str;
+use portopus_core::{Error, ErrorCode, Result};
 
 pub(super) async fn apply(auth: &Auth, to: &mut Subject<'_>, now: u64, nonce: &str) -> Result<()> {
     let method = given(auth, "signatureMethod")
@@ -152,7 +152,7 @@ fn split_pairs(query: &str) -> Vec<(String, String)> {
 mod tests {
     use super::super::testing::{Sample, auth};
     use super::*;
-    use hostdeck_core::api::ApiAuthKind;
+    use portopus_core::api::ApiAuthKind;
 
     // Twitter's "Creating a signature".
     const TWITTER: [(&str, &str); 4] = [

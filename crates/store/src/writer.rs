@@ -1,7 +1,7 @@
 //! Write transaction: everything that changes records goes through here.
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::{Error, ErrorCode, Hlc, Result};
-use hostdeck_vault::Vault;
+use portopus_core::model::EntityKind;
+use portopus_core::{Error, ErrorCode, Hlc, Result};
+use portopus_vault::Vault;
 use serde_json::{Map, Value};
 use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, Sqlite, Transaction};
@@ -296,7 +296,7 @@ impl Writer<'_> {
     }
 
     pub(crate) async fn enqueue(&mut self, change: &Change) -> Result<()> {
-        let uid = hostdeck_core::new_id();
+        let uid = portopus_core::new_id();
         let data = self.vault.seal("outbox", &uid, &encode(change)?)?;
         sqlx::query("INSERT INTO outbox (uid, kind, data) VALUES (?, ?, ?)")
             .bind(uid)

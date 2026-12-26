@@ -12,12 +12,12 @@ use crate::tls::Tls;
 use crate::{CookieJar, Observer, Outcome, Request, Route, sse, tls};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use hostdeck_core::api::{
-    ApiAuthKind, ApiCookie, ApiHop, ApiHttpVersion, ApiPhase, ApiResponse, ApiSent,
-};
-use hostdeck_core::{Error, ErrorCode, Result};
 use http_body_util::BodyExt;
 use hyper::body::Incoming;
+use portopus_core::api::{
+    ApiAuthKind, ApiCookie, ApiHop, ApiHttpVersion, ApiPhase, ApiResponse, ApiSent,
+};
+use portopus_core::{Error, ErrorCode, Result};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -34,7 +34,7 @@ const DRAIN_TIME: Duration = Duration::from_secs(2);
 const CHALLENGES: u32 = 3;
 /// Room for each piece of a stream of events.
 const PIECE: usize = 16 << 20;
-const AGENT: &str = concat!("Hostdeck/", env!("CARGO_PKG_VERSION"));
+const AGENT: &str = concat!("Portopus/", env!("CARGO_PKG_VERSION"));
 
 pub(crate) struct Inner {
     pub tls: Tls,

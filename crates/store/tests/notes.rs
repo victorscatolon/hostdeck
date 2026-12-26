@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::notes::{Note, NoteFile, NoteFolder, NoteRecord, Notebook};
-use hostdeck_core::{ErrorCode, Secret};
-use hostdeck_store::{BlobState, Change, NoteContent, Store, StoreEvent, note_revision};
-use hostdeck_vault::KdfParams;
+use portopus_core::model::EntityKind;
+use portopus_core::notes::{Note, NoteFile, NoteFolder, NoteRecord, Notebook};
+use portopus_core::{ErrorCode, Secret};
+use portopus_store::{BlobState, Change, NoteContent, Store, StoreEvent, note_revision};
+use portopus_vault::KdfParams;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
@@ -320,7 +320,7 @@ async fn contents_round_trip_at_the_chunk_borders() {
             .unwrap()
             .is_none()
     );
-    let too_large = vec![0; hostdeck_store::NOTE_FILE_LIMIT as usize + 1];
+    let too_large = vec![0; portopus_store::NOTE_FILE_LIMIT as usize + 1];
     let err = d.store.note_file_add(file("x"), &too_large).await;
     assert_eq!(err.unwrap_err().code, ErrorCode::InvalidInput);
 }

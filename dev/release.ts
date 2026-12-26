@@ -12,17 +12,17 @@ import { basename, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const DOWNLOADS = "https://github.com/victorscatolon/hostdeck/releases/download";
+const DOWNLOADS = "https://github.com/victorscatolon/portopus/releases/download";
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8").replaceAll("\r\n", "\n");
 
 /** What each installer is called, the fixed name for links and the updater targets it serves. */
 const KINDS: { match: RegExp; name?: string; targets: string[] }[] = [
-  { match: /_x64-setup\.exe$/, name: "Hostdeck-windows-x64-setup.exe", targets: ["windows-x86_64", "windows-x86_64-nsis"] },
-  { match: /_universal\.dmg$/, name: "Hostdeck-macos-universal.dmg", targets: [] },
+  { match: /_x64-setup\.exe$/, name: "Portopus-windows-x64-setup.exe", targets: ["windows-x86_64", "windows-x86_64-nsis"] },
+  { match: /_universal\.dmg$/, name: "Portopus-macos-universal.dmg", targets: [] },
   { match: /\.app\.tar\.gz$/, targets: ["darwin-aarch64", "darwin-x86_64", "darwin-aarch64-app", "darwin-x86_64-app"] },
-  { match: /_amd64\.AppImage$/, name: "Hostdeck-linux-x64.AppImage", targets: ["linux-x86_64", "linux-x86_64-appimage"] },
-  { match: /_amd64\.deb$/, name: "Hostdeck-linux-x64.deb", targets: ["linux-x86_64-deb"] },
-  { match: /\.x86_64\.rpm$/, name: "Hostdeck-linux-x64.rpm", targets: ["linux-x86_64-rpm"] },
+  { match: /_amd64\.AppImage$/, name: "Portopus-linux-x64.AppImage", targets: ["linux-x86_64", "linux-x86_64-appimage"] },
+  { match: /_amd64\.deb$/, name: "Portopus-linux-x64.deb", targets: ["linux-x86_64-deb"] },
+  { match: /\.x86_64\.rpm$/, name: "Portopus-linux-x64.rpm", targets: ["linux-x86_64-rpm"] },
 ];
 
 /** The changelog section of a version, without its title. */
@@ -64,7 +64,7 @@ function check() {
   if (!/^\d+\.\d+\.\d+$/.test(v)) problems.push(`package.json: "${v}" is not X.Y.Z`);
   const cargo = /^\[workspace\.package\]\nversion = "([^"]+)"/m.exec(read("Cargo.toml"))?.[1];
   if (cargo !== v) problems.push(`Cargo.toml has ${cargo ?? "no version"}, package.json has ${v}`);
-  if (!read("Cargo.lock").includes(`name = "hostdeck"\nversion = "${v}"`)) problems.push("Cargo.lock is out of date: run cargo update --workspace");
+  if (!read("Cargo.lock").includes(`name = "portopus"\nversion = "${v}"`)) problems.push("Cargo.lock is out of date: run cargo update --workspace");
   if (!notesOf(read("CHANGELOG.md"), v)) problems.push(`CHANGELOG.md has no notes under "## [${v}]"`);
   if (pubkey().includes("FILL_IN_")) problems.push("tauri.release.conf.json has no public key: see docs/release.md");
   if (problems.length) throw new Error(`Version ${v} cannot be published:\n- ${problems.join("\n- ")}`);

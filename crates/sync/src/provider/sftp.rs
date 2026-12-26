@@ -1,6 +1,6 @@
 use async_trait::async_trait;
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Error, ErrorCode, Result};
 use russh_sftp::client::{SftpSession, error::Error as SftpError};
 use russh_sftp::protocol::{OpenFlags, StatusCode};
 use std::sync::Arc;

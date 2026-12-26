@@ -1,13 +1,13 @@
 //! `$ref`: other files are brought into the document first, so everything later is a pointer in it.
 use crate::assemble::{Assembly, text};
-use hostdeck_core::api::{ApiNoteCode, ApiNoteLevel};
+use portopus_core::api::{ApiNoteCode, ApiNoteLevel};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
 use std::path::Path;
 
 /// Where the documents of other files are kept inside the main one.
-pub(super) const FILES: &str = "x-hostdeck-files";
+pub(super) const FILES: &str = "x-portopus-files";
 const MAX_FILES: usize = 500;
 const MAX_CHAIN: usize = 32;
 /// Deeper than any document that can be read from a file.
@@ -229,7 +229,7 @@ pub(super) fn bundle(root: &mut Value, origin: &Origin, out: &mut Assembly) -> b
     changed
 }
 
-/// `#/x-hostdeck-files/<file>#<anchor>`, which only exists while bundling.
+/// `#/x-portopus-files/<file>#<anchor>`, which only exists while bundling.
 fn split_anchor(reference: &str) -> Option<(String, String)> {
     let rest = reference.strip_prefix("#/")?.strip_prefix(FILES)?;
     let (file, anchor) = rest.strip_prefix('/')?.split_once('#')?;

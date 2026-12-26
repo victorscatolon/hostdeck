@@ -1,5 +1,5 @@
-use hostdeck_core::model::PasswordOptions;
-use hostdeck_core::{Error, Result, Secret};
+use portopus_core::model::PasswordOptions;
+use portopus_core::{Error, Result, Secret};
 use zeroize::Zeroizing;
 
 const AMBIGUOUS: &str = "Il1|O0o";

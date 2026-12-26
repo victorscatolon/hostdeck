@@ -1,7 +1,7 @@
 //! Finds out which system the server runs, only to show its icon.
 use crate::exec::{ExecOptions, exec_collect};
-use hostdeck_core::Result;
-use hostdeck_core::ssh::SshChannels;
+use portopus_core::Result;
+use portopus_core::ssh::SshChannels;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 

@@ -1,8 +1,8 @@
 //! HTTP server with recorded answers and SSH channels without SSH.
 use async_trait::async_trait;
-use hostdeck_core::observe::{ObserveSource, SourceKind, SourceOptions};
-use hostdeck_core::ssh::{BoxStream, RemoteProcess, SshChannels};
-use hostdeck_core::{Error, Result, Secret};
+use portopus_core::observe::{ObserveSource, SourceKind, SourceOptions};
+use portopus_core::ssh::{BoxStream, RemoteProcess, SshChannels};
+use portopus_core::{Error, Result, Secret};
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};

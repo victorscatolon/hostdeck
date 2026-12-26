@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::api::*;
-use hostdeck_formats::curl::{parse, parse_with_notes};
-use hostdeck_formats::{Input, ReadOptions, read};
+use portopus_core::api::*;
+use portopus_formats::curl::{parse, parse_with_notes};
+use portopus_formats::{Input, ReadOptions, read};
 
 fn curl(text: &str) -> ApiRequest {
     parse(text)

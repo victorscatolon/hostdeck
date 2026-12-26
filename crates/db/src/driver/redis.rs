@@ -8,9 +8,9 @@ use crate::lexer::Flavor;
 use async_trait::async_trait;
 use futures::FutureExt;
 use futures::future::BoxFuture;
-use hostdeck_core::db::{CellKind, DbTarget, ResultColumn, Row};
-use hostdeck_core::model::DbDriver;
-use hostdeck_core::{Error, ErrorCode, Secret};
+use portopus_core::db::{CellKind, DbTarget, ResultColumn, Row};
+use portopus_core::model::DbDriver;
+use portopus_core::{Error, ErrorCode, Secret};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufStream};
 use tokio::net::TcpStream;
 

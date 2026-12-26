@@ -8,7 +8,7 @@ since: 2025-01-20
 ---
 # Monitoring
 
-Grafana and Prometheus run on [monitoring](hostdeck://host/h-mon). The tunnel is called *Grafana* in Hostdeck.
+Grafana and Prometheus run on [monitoring](portopus://host/h-mon). The tunnel is called *Grafana* in Portopus.
 
 ## Dashboards
 

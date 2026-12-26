@@ -8,7 +8,7 @@ Tudo sai em uma única versão, para o público do projeto, em Windows, Linux e 
 
 | Entra | Resumo |
 |---|---|
-| X11 | Encaminhamento no estilo `ssh -X`: cada programa abre em janela própria, fora do Hostdeck |
+| X11 | Encaminhamento no estilo `ssh -X`: cada programa abre em janela própria, fora do Portopus |
 | Shell em contêiner | Docker e Podman, pelo SSH do host |
 | VNC e RDP | Tela remota em um painel do app, direto ou por túnel SSH |
 | Telnet e serial | No terminal que já existe |
@@ -60,7 +60,7 @@ comprimidos à interface.
   WebView e a CSP não muda.
 - Controle de fluxo como no terminal (ADR 0023), juntando as áreas pendentes em vez de enfileirar quadros antigos.
 - VNC: `vnc-rs` 0.6.1. Sem senha, senha VNC ou login da Apple; sem TLS.
-- RDP: `ironrdp` 0.19, com TLS e NLA (NTLM). Compila junto com o `hostdeck-ssh`; ainda não foi testado com um servidor real.
+- RDP: `ironrdp` 0.19, com TLS e NLA (NTLM). Compila junto com o `portopus-ssh`; ainda não foi testado com um servidor real.
 - Certificado RDP aprovado por impressão digital, com bloqueio se mudar, como no FTPS. Por túnel, o registro inclui o host
   SSH, para não confundir dois `127.0.0.1`.
 

@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::notes::NoteFormat;
-use hostdeck_notes::parse::{Link, LinkStyle, parse};
+use portopus_core::notes::NoteFormat;
+use portopus_notes::parse::{Link, LinkStyle, parse};
 use serde_json::{Value, json};
 use std::path::Path;
 

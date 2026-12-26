@@ -1,7 +1,7 @@
 //! Reads and writes the files of other API clients. No network and no vault: secrets come and go in
 //! `ApiValue::value`, and the caller decides what to do with them.
-use hostdeck_core::Result;
-use hostdeck_core::api::{
+use portopus_core::Result;
+use portopus_core::api::{
     ApiCollection, ApiConversionNote, ApiEnvironment, ApiExample, ApiFolder, ApiFormat, ApiRequest,
     ApiSpec,
 };

@@ -1,6 +1,6 @@
 //! Clipboard of the terminals. Programs in a terminal only receive text, so a pasted image is saved
 //! to a file and its path is what gets pasted: coding agents turn it back into an image.
-use hostdeck_core::{Error, ErrorCode, Result, new_id};
+use portopus_core::{Error, ErrorCode, Result, new_id};
 use serde::Serialize;
 use std::fs::{File, OpenOptions};
 use std::io::BufWriter;
@@ -122,7 +122,7 @@ mod tests {
     use super::*;
 
     fn temp() -> PathBuf {
-        std::env::temp_dir().join(format!("hostdeck-pasted-{}", new_id()))
+        std::env::temp_dir().join(format!("portopus-pasted-{}", new_id()))
     }
 
     #[test]

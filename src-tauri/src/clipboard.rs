@@ -1,5 +1,5 @@
 use crate::state::lock;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

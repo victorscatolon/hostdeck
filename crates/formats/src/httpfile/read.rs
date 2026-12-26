@@ -7,8 +7,8 @@ use crate::assemble::{
 use crate::common::{Budget, Notes, guess_language, language_of, secret_name, shorten};
 use crate::detect::{Source, read_text};
 use crate::har::{decode_form, multipart};
-use hostdeck_core::Result;
-use hostdeck_core::api::{
+use portopus_core::Result;
+use portopus_core::api::{
     ApiAuth, ApiAuthKind, ApiBody, ApiBodyMode, ApiFormat, ApiGrpc, ApiLanguage, ApiNoteCode,
     ApiRequest, ApiRequestKind, ApiValue, ApiVariable,
 };
@@ -244,7 +244,7 @@ impl Block {
             url = u.trim_end();
             request.settings.http_version = match version.trim() {
                 "2" | "2.0" | "2 (Prior Knowledge)" => {
-                    Some(hostdeck_core::api::ApiHttpVersion::Http2)
+                    Some(portopus_core::api::ApiHttpVersion::Http2)
                 }
                 _ => None,
             };

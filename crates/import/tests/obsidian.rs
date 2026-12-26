@@ -1,11 +1,11 @@
 //! Synthetic vaults, from the folder to the notebook and back.
 #![allow(clippy::unwrap_used, clippy::panic)]
-use hostdeck_core::db::JobProgress;
-use hostdeck_core::notes::*;
-use hostdeck_core::{ErrorCode, Secret};
-use hostdeck_import::obsidian;
-use hostdeck_store::{NOTE_FILE_LIMIT, Store};
-use hostdeck_vault::KdfParams;
+use portopus_core::db::JobProgress;
+use portopus_core::notes::*;
+use portopus_core::{ErrorCode, Secret};
+use portopus_import::obsidian;
+use portopus_store::{NOTE_FILE_LIMIT, Store};
+use portopus_vault::KdfParams;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs::{self, File, FileTimes};

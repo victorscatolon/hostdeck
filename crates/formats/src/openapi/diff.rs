@@ -6,7 +6,7 @@
 use super::{operation_id, operation_key};
 use crate::Document;
 use crate::common::new_id;
-use hostdeck_core::api::{
+use portopus_core::api::{
     ApiAuth, ApiBody, ApiBodyMode, ApiCollection, ApiExample, ApiFolder, ApiFormField, ApiParam,
     ApiRequest, ApiSpec, ApiSpecChange, ApiSpecChangeKind, ApiSpecChoice,
 };

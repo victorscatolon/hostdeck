@@ -2,7 +2,7 @@
 //! scheme used in several places is filled once.
 use super::refs::Resolver;
 use crate::assemble::{Assembly, fields, object, row, text};
-use hostdeck_core::api::{
+use portopus_core::api::{
     ApiAuth, ApiAuthKind, ApiNoteCode, ApiNoteLevel, ApiParam, ApiValue, ApiVariable,
 };
 use serde_json::Value;

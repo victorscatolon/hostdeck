@@ -15,7 +15,7 @@ pub fn restart(app: &AppHandle) {
     app.request_restart();
 }
 
-/// `Hostdeck.app` for `Hostdeck.app/Contents/MacOS/hostdeck`. `None` for a bare executable.
+/// `Portopus.app` for `Portopus.app/Contents/MacOS/portopus`. `None` for a bare executable.
 #[cfg(any(target_os = "macos", test))]
 fn bundle(exe: &std::path::Path) -> Option<&std::path::Path> {
     let macos = exe.parent().filter(|p| p.ends_with("Contents/MacOS"))?;
@@ -60,11 +60,11 @@ mod tests {
     fn finds_the_bundle_of_the_executable() {
         let found = |p: &'static str| bundle(Path::new(p)).and_then(Path::to_str);
         assert_eq!(
-            found("/Applications/My Deck.app/Contents/MacOS/hostdeck"),
+            found("/Applications/My Deck.app/Contents/MacOS/portopus"),
             Some("/Applications/My Deck.app")
         );
-        assert_eq!(found("/src/target/release/hostdeck"), None);
-        assert_eq!(found("/opt/x/Contents/MacOS/hostdeck"), None);
+        assert_eq!(found("/src/target/release/portopus"), None);
+        assert_eq!(found("/opt/x/Contents/MacOS/portopus"), None);
     }
 
     #[cfg(unix)]

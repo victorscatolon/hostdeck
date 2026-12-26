@@ -8,8 +8,8 @@ use crate::common::{
     Budget, MAX_FOLDER_DEPTH, Notes, content_type_of, cut_example, guess_language, language_of,
     looks_like_secret, secret_name,
 };
-use hostdeck_core::Result;
-use hostdeck_core::api::{
+use portopus_core::Result;
+use portopus_core::api::{
     ApiAuth, ApiBody, ApiBodyMode, ApiExample, ApiFormField, ApiFormat, ApiGrpc, ApiLanguage,
     ApiNoteCode, ApiParam, ApiRequest, ApiRequestKind, ApiScripts, ApiSettings, ApiVariable,
 };

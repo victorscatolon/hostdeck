@@ -1,5 +1,5 @@
 //! Recovery kit: random key in Crockford Base32 (no ambiguous letters), with a checksum.
-use hostdeck_core::{Error, Result, Secret};
+use portopus_core::{Error, Result, Secret};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
@@ -99,7 +99,7 @@ fn checksum(key: &[u8]) -> [u8; LEN - 32] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hostdeck_core::ErrorCode;
+    use portopus_core::ErrorCode;
 
     #[test]
     fn round_trip_tolerates_formatting() {

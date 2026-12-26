@@ -18,8 +18,8 @@ use super::patch::{self, Differ};
 use crate::common::*;
 use crate::detect::{Source, extension};
 use crate::{Document, OutFile, WriteOptions};
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, Result};
+use portopus_core::api::*;
+use portopus_core::{Error, Result};
 use serde_json::{Map, Value, json};
 use std::path::Path;
 
@@ -123,14 +123,15 @@ pub fn revision(text: &str) -> String {
 pub fn secret_reference(name: &str) -> String {
     format!("{{{{vault:{PREFIX}{name}}}}}")
 }
-const PREFIX: &str = "hostdeck-";
+const PREFIX: &str = "portopus-";
+/// Prefix in the files written before the app was renamed.
+const OLD_PREFIX: &str = "hostdeck-";
 
 /// Name in a reference made by [`secret_reference`].
 pub fn referenced_secret(value: &str) -> Option<&str> {
-    value
-        .trim()
-        .strip_prefix("{{vault:")?
-        .strip_prefix(PREFIX)?
+    let name = value.trim().strip_prefix("{{vault:")?;
+    name.strip_prefix(PREFIX)
+        .or_else(|| name.strip_prefix(OLD_PREFIX))?
         .strip_suffix("}}")
         .filter(|name| !name.is_empty())
 }
@@ -345,5 +346,17 @@ fn restored(ours: Value, extra: &ApiExtra) -> Value {
     match extra.get(EXTRA).and_then(|e| e.get("patch")) {
         Some(patch) => patch::apply(ours, patch),
         None => ours,
+    }
+}
+
+#[cfg(test)]
+mod rename_tests {
+    use super::*;
+
+    #[test]
+    fn reads_what_was_written_before_the_rename() {
+        assert_eq!(referenced_secret(&secret_reference("a")), Some("a"));
+        assert_eq!(referenced_secret("{{vault:hostdeck-a}}"), Some("a"));
+        assert_eq!(referenced_secret("{{vault:other-a}}"), None);
     }
 }

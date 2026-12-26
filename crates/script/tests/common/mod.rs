@@ -1,9 +1,9 @@
 //! A bridge that answers from memory, and shortcuts to run a script in a real process.
 #![allow(dead_code)]
 use async_trait::async_trait;
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, Result, Secret};
-use hostdeck_script::*;
+use portopus_core::api::*;
+use portopus_core::{Error, Result, Secret};
+use portopus_script::*;
 use serde_json::{Map, Value};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -35,7 +35,7 @@ impl Bridge for FakeBridge {
         tokio::time::sleep(self.delay).await;
         if request.url.contains("fail") {
             return Err(Error::new(
-                hostdeck_core::ErrorCode::Network,
+                portopus_core::ErrorCode::Network,
                 "connection refused",
             ));
         }
@@ -164,7 +164,7 @@ pub fn post(source: &str) -> ScriptRun {
 }
 
 pub fn host() -> ScriptHost {
-    ScriptHost::new(env!("CARGO_BIN_EXE_hostdeck-script-host").into())
+    ScriptHost::new(env!("CARGO_BIN_EXE_portopus-script-host").into())
 }
 pub fn limits() -> Limits {
     Limits {

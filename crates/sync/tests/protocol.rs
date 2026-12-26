@@ -2,10 +2,10 @@
 mod common;
 
 use common::{Cloud, Device, NOW, PASSWORD, assert_converged, place, pw};
-use hostdeck_core::ErrorCode;
-use hostdeck_core::model::Host;
-use hostdeck_core::sync::SyncPhase;
-use hostdeck_sync::{detail, export_backup, import_backup};
+use portopus_core::ErrorCode;
+use portopus_core::model::Host;
+use portopus_core::sync::SyncPhase;
+use portopus_sync::{detail, export_backup, import_backup};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -154,7 +154,7 @@ async fn only_concurrent_edits_become_conflicts() {
 #[tokio::test]
 async fn device_offline_during_compactions_catches_up() {
     let cloud = Arc::new(Cloud::default());
-    let small = |o: &mut hostdeck_sync::SyncOptions| {
+    let small = |o: &mut portopus_sync::SyncOptions| {
         o.compact_after = 3;
         // Forces the snapshot to have several parts.
         o.batch_bytes = 800;
@@ -658,9 +658,9 @@ async fn operations_can_run_in_tauri_commands() {
     send(a.store.save(&Host::default()));
     send(
         a.store
-            .save_json(hostdeck_core::model::EntityKind::Host, "x".into()),
+            .save_json(portopus_core::model::EntityKind::Host, "x".into()),
     );
-    send(a.store.set_keymap(&hostdeck_core::model::Keymap::default()));
+    send(a.store.set_keymap(&portopus_core::model::Keymap::default()));
     send(a.store.change_password(pw("a"), pw("b")));
     send(a.store.restore_conflict("x"));
     send(export_backup(&a.store, a.dir.path(), pw("x")));

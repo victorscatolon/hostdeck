@@ -2,9 +2,9 @@
 //! replacing `${OTHER}` in the values.
 use crate::credential::CredentialDraft;
 use crate::{Draft, Item, read_text};
-use hostdeck_core::import::ImportPassword;
-use hostdeck_core::model::{Credential, CredentialKind};
-use hostdeck_core::{Error, Result, Secret};
+use portopus_core::import::ImportPassword;
+use portopus_core::model::{Credential, CredentialKind};
+use portopus_core::{Error, Result, Secret};
 use std::path::Path;
 use zeroize::Zeroizing;
 

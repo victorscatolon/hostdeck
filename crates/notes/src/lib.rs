@@ -2,7 +2,7 @@
 //!
 //! [`Notes`] keeps an index in memory while the vault is unlocked (ADR 0070). It is cheap to clone.
 //!
-//! [`Store`]: hostdeck_store::Store
+//! [`Store`]: portopus_store::Store
 pub mod bases;
 mod canvas;
 pub mod frontmatter;

@@ -1,6 +1,6 @@
-use hostdeck_core::ssh::HostKeyInfo;
-use hostdeck_core::{ErrorCode, Result};
-use hostdeck_vault::Vault;
+use portopus_core::ssh::HostKeyInfo;
+use portopus_core::{ErrorCode, Result};
+use portopus_vault::Vault;
 use serde_json::{Map, Value, json};
 
 use crate::Store;

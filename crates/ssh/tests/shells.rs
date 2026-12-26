@@ -3,8 +3,8 @@
 #![cfg(feature = "local-terminal")]
 mod common;
 use common::*;
-use hostdeck_core::ssh::*;
-use hostdeck_ssh::*;
+use portopus_core::ssh::*;
+use portopus_ssh::*;
 
 const MARK: &str = "test-mark";
 
@@ -96,8 +96,8 @@ async fn marks_commands(shell: LocalShell) {
 
     // What runs in the shell does not see the mark.
     let peek: &[u8] = match shell.kind {
-        ShellKind::PowerShell => b"\"[$env:HOSTDECK_MARK]\" + 'x'\r",
-        _ => b"echo \"[$HOSTDECK_MARK]\"x\r",
+        ShellKind::PowerShell => b"\"[$env:PORTOPUS_MARK]\" + 'x'\r",
+        _ => b"echo \"[$PORTOPUS_MARK]\"x\r",
     };
     s.write(peek).await.unwrap();
     let seen = read_until(&s, &mut rx, &end).await;

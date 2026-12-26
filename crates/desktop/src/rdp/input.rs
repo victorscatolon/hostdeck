@@ -1,9 +1,9 @@
 //! Keyboard and mouse of the browser as RDP input events.
-use hostdeck_core::desktop::DesktopInput;
 use ironrdp::pdu::input::fast_path::{FastPathInputEvent, KeyboardFlags, SynchronizeFlags};
 use ironrdp::pdu::input::mouse::PointerFlags;
 use ironrdp::pdu::input::mouse_x::PointerXFlags;
 use ironrdp::pdu::input::{MousePdu, MouseXPdu};
+use portopus_core::desktop::DesktopInput;
 
 /// Position of a key, as a PC keyboard reports it (set 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

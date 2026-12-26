@@ -1,5 +1,5 @@
 {
-  "name": "hostdeck-script-libs",
+  "name": "portopus-script-libs",
   "private": true,
   "description": "Libraries that the scripts of the API client can use; bundled by build.mjs.",
   "type": "module",

@@ -3,14 +3,14 @@ use super::content;
 use super::settings::{self, Mark, Settings};
 use super::walk::{Item, Kind, Vault, read_file, walk};
 use super::{Issues, Progress, blocking, check, find_notebook, join, key, place, split_extension};
-use hostdeck_core::db::JobProgress;
-use hostdeck_core::notes::{
+use portopus_core::db::JobProgress;
+use portopus_core::notes::{
     Note, NoteBookmark, NoteFile, NoteFolder, NoteFormat, NoteRecord, Notebook, ObsidianConflict,
     ObsidianImport, ObsidianIssueKind, ObsidianPreview, ObsidianReport,
 };
-use hostdeck_core::{Error, Result, new_id};
-use hostdeck_notes::VaultPaths;
-use hostdeck_store::{NOTE_FILE_LIMIT, Store, note_revision};
+use portopus_core::{Error, Result, new_id};
+use portopus_notes::VaultPaths;
+use portopus_store::{NOTE_FILE_LIMIT, Store, note_revision};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
@@ -402,7 +402,7 @@ impl Job<'_> {
             Existing::Note { id, .. } => id.clone(),
             Existing::File(f) => f.id.clone(),
         };
-        // An attachment may have been called `x.md` in Hostdeck; it does not give way to a note.
+        // An attachment may have been called `x.md` in Portopus; it does not give way to a note.
         let existing = existing.filter(|e| matches!(e, Existing::Note { .. }) == item.is_note());
         let Some(existing) = existing else {
             return Action::Create(item.name.clone());
@@ -560,7 +560,7 @@ impl Job<'_> {
             Action::Create(name) => NoteFile {
                 notebook_id: self.report.notebook_id.clone(),
                 folder_id: self.folder(item.folder),
-                mime: hostdeck_notes::mime(&name).into(),
+                mime: portopus_notes::mime(&name).into(),
                 name,
                 ..NoteFile::default()
             },

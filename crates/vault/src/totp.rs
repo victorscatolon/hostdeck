@@ -1,7 +1,7 @@
 //! One-time codes (RFC 6238).
 use hmac::{Hmac, KeyInit, Mac};
-use hostdeck_core::model::TotpCode;
-use hostdeck_core::{Error, Result, Secret};
+use portopus_core::model::TotpCode;
+use portopus_core::{Error, Result, Secret};
 use sha1::Sha1;
 use sha2::{Sha256, Sha512};
 use zeroize::Zeroizing;

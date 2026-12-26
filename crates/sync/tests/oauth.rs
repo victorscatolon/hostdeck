@@ -3,13 +3,13 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::sync::{OAuthService, SyncProviderConfig};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_store::Store;
-use hostdeck_sync::oauth::{Endpoints, OAuthClient, OAuthClients, authorize};
-use hostdeck_sync::{ProviderFactory, Providers, SshConnector, SyncProvider, detail};
-use hostdeck_vault::KdfParams;
+use portopus_core::ssh::SshChannels;
+use portopus_core::sync::{OAuthService, SyncProviderConfig};
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_store::Store;
+use portopus_sync::oauth::{Endpoints, OAuthClient, OAuthClients, authorize};
+use portopus_sync::{ProviderFactory, Providers, SshConnector, SyncProvider, detail};
+use portopus_vault::KdfParams;
 use reqwest::Url;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -409,7 +409,7 @@ fn browser(url: &str) -> Result<()> {
             assert_eq!(http.get(bad).send().await.unwrap().status(), 404);
         }
         let page = http.get(url).send().await.unwrap();
-        assert!(page.text().await.unwrap().contains("Hostdeck"));
+        assert!(page.text().await.unwrap().contains("Portopus"));
     });
     Ok(())
 }

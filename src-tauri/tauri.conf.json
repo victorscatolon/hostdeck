@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Hostdeck",
+  "productName": "Portopus",
   "version": "../package.json",
   "identifier": "app.hostdeck.desktop",
   "build": {
@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "Hostdeck", "width": 1320, "height": 840, "minWidth": 760, "minHeight": 480, "visible": false }
+      { "label": "main", "title": "Portopus", "width": 1320, "height": 840, "minWidth": 760, "minHeight": 480, "visible": false }
     ],
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'",
@@ -24,6 +24,15 @@
     "targets": ["nsis", "dmg", "app", "deb", "rpm", "appimage"],
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "category": "DeveloperTool",
-    "windows": { "webviewInstallMode": { "type": "downloadBootstrapper" } }
+    "homepage": "https://portopus.dev",
+    "publisher": "Portopus",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": { "installerHooks": "windows/hooks.nsh" }
+    },
+    "linux": {
+      "deb": { "provides": ["hostdeck"], "conflicts": ["hostdeck"], "replaces": ["hostdeck"] },
+      "rpm": { "provides": ["hostdeck"], "conflicts": ["hostdeck"], "obsoletes": ["hostdeck"] }
+    }
   }
 }

@@ -5,6 +5,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+Hostdeck is now **Portopus**, from *port* and *octopus*, with a new logo and a site: [portopus.dev](https://portopus.dev).
+
+### Changed
+
+- **Name and icon:** the app, the installers and the repository have the new name. The vault, the sync, the preferences and the
+  updates keep working, and so do notes, dashboards, backups and collections written by Hostdeck.
+- **Windows:** the installer removes Hostdeck after installing Portopus, without touching the data. An icon pinned to the taskbar
+  has to be pinned again.
+- **Linux:** the `portopus` package replaces `hostdeck`. After the update, open the app from the menu: it may not reopen by itself.
+- **macOS:** an updated copy stays in the `Hostdeck.app` file, which can be renamed with the app closed.
+- **Sync:** the suggested folder is now `portopus`. To connect another computer to data already there, type the old one,
+  `hostdeck`.
+- **Files for older versions:** Hostdeck 0.4.0 and earlier do not recognize the note links to hosts, the dashboards and the
+  collection secrets written by Portopus. Update all your computers.
+- **Environment variables** now start with `PORTOPUS_`. `HOSTDECK_DATA_DIR` still works.
+
 ## [0.4.0] - 2026-12-25
 
 The sidebar in the order you want, and environments and connection strings from other programs.
@@ -143,8 +159,8 @@ The first published version.
 - Destructive database commands ask for a typed confirmation, and connections can be read-only.
 - Copied secrets are cleared from the clipboard.
 
-[Unreleased]: https://github.com/victorscatolon/hostdeck/compare/v0.4.0...develop
-[0.4.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.4.0
-[0.3.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.3.0
-[0.2.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.2.0
-[0.1.0]: https://github.com/victorscatolon/hostdeck/releases/tag/v0.1.0
+[Unreleased]: https://github.com/victorscatolon/portopus/compare/v0.4.0...develop
+[0.4.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.4.0
+[0.3.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.3.0
+[0.2.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.2.0
+[0.1.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.1.0
