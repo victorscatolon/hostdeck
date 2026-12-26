@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-26
+
+Portopus now runs on **Android** 8 or newer, on 64-bit ARM. This is its first version there and it was only tried on an emulator, not on
+a real phone: keep a synced copy or a backup of the vault. The app tells about new versions, which are downloaded and installed by hand.
+
 ### Added
 
 - **Android:** an APK with the same vault, hosts, terminal, files, databases, Git, boards, dashboards, API client, notes and remote
@@ -192,7 +197,8 @@ The first published version.
 - Destructive database commands ask for a typed confirmation, and connections can be read-only.
 - Copied secrets are cleared from the clipboard.
 
-[Unreleased]: https://github.com/victorscatolon/portopus/compare/v0.5.0...develop
+[Unreleased]: https://github.com/victorscatolon/portopus/compare/v0.6.0...develop
+[0.6.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.6.0
 [0.5.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.5.0
 [0.4.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.4.0
 [0.3.0]: https://github.com/victorscatolon/portopus/releases/tag/v0.3.0
