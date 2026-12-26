@@ -5,6 +5,7 @@ import { displayCombo } from "@/lib/combo";
 import { leaves } from "@/lib/layout";
 import { NAV_GROUPS, NAV_SYSTEM, pageAvailable } from "@/lib/nav";
 import { ICONS } from "@/lib/pane-info";
+import { useForge } from "@/stores/forge";
 import { useKeymap } from "@/stores/keymap";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
@@ -12,6 +13,7 @@ import IconButton from "./ui/IconButton.vue";
 const tabs = useTabs();
 const ui = useUi();
 const keymap = useKeymap();
+const forge = useForge();
 const current = computed(() => leaves(tabs.active.root).map((l) => l.pane.kind));
 const notesOpen = computed(() => ui.sidebarMode === "notes" && ui.sidebarOpen);
 </script>
@@ -23,7 +25,10 @@ const notesOpen = computed(() => ui.sidebarMode === "notes" && ui.sidebarOpen);
       <div class="my-1 h-px w-5 shrink-0 bg-line" />
       <template v-for="kind in group.filter(pageAvailable)" :key="kind">
         <IconButton v-if="kind === 'notes'" class="size-8!" side="right" :icon="NotebookText" :size="17" :label="$t('notes.shell.title')" :on="notesOpen" :aria-pressed="notesOpen" @click="ui.showSidebar(notesOpen ? 'hosts' : 'notes')" />
-        <IconButton v-else class="size-8!" side="right" :icon="ICONS[kind]" :size="17" :label="$t(`nav.${kind}`)" :on="current.includes(kind)" :aria-current="current.includes(kind) ? 'page' : undefined" @click="tabs.openSingleton(kind)" />
+        <span v-else class="relative">
+          <IconButton class="size-8!" side="right" :icon="ICONS[kind]" :size="17" :label="kind === 'git' && forge.count ? $t('forge.navCount', { n: forge.count }) : $t(`nav.${kind}`)" :on="current.includes(kind)" :aria-current="current.includes(kind) ? 'page' : undefined" @click="tabs.openSingleton(kind)" />
+          <span v-if="kind === 'git' && forge.count" class="pointer-events-none absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-2xs font-semibold tabular-nums text-on-accent" aria-hidden="true">{{ forge.count > 99 ? "99+" : forge.count }}</span>
+        </span>
       </template>
     </template>
     <div class="flex-1" />

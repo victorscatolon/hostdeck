@@ -21,7 +21,7 @@ export interface OpenRequest {
 }
 /** Live preview, plain Markdown or reading. */
 export type NoteMode = "live" | "source" | "read";
-export type SingletonKind = "deck" | "terminals" | "apis" | "tunnels" | "containers" | "snippets" | "dashboards" | "boards" | "credentials" | "identities" | "sync" | "settings";
+export type SingletonKind = "git" | "deck" | "terminals" | "apis" | "tunnels" | "containers" | "snippets" | "dashboards" | "boards" | "credentials" | "identities" | "sync" | "settings";
 export type PaneSpec =
   | { kind: SingletonKind }
   | { kind: "terminal"; source: TerminalSource }
@@ -34,6 +34,8 @@ export type PaneSpec =
   | { kind: "database"; connectionId: string; queries: QueryDraft[]; autoRun?: boolean }
   | { kind: "api"; collectionId: string; open: OpenRequest[]; active: number }
   | { kind: "apiRun"; collectionId: string; /** Empty is the whole collection. */ items: ApiRunItem[] }
+  /** `title` is the last one known, for the tab. */
+  | { kind: "pull"; accountId: string; project: string; number: number; title: string }
   | { kind: "dashboard"; dashboardId: string }
   /** `linkId` is `BoardLink.id`. */
   | { kind: "board"; linkId: string }
