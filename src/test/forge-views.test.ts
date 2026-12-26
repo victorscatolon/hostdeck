@@ -402,6 +402,15 @@ describe("a token about to end", () => {
     await until(() => expect(dialog.emitted("close")).toBeTruthy());
     expect(sent("forge_renew_token")).toEqual([{ accountId: "forge-1", expiresOn: dayFromNow(364) }]);
   });
+  it("says that the token was replaced and lost", async () => {
+    handlers.forge_renew_token = () => {
+      throw { code: "internal", message: "", detail: "tokenNotSaved" };
+    };
+    show(RenewDialog, { account: near });
+    await until(() => expect(document.querySelector("form")).not.toBeNull());
+    submit();
+    await until(() => expect(text()).toContain("Create another one on the site"));
+  });
   it("asks the sync only once for a newer one when refused", async () => {
     handlers.forge_inbox = () => {
       throw { code: "authFailed", message: "", detail: null };

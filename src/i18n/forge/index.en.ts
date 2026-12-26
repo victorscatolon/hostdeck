@@ -13,7 +13,7 @@ export default {
   renew: {
     open: "Renew", of: "Token of {name}", title: "Renew the token of {name}", until: "Valid until", hint: "Many servers accept at most one year.", go: "Renew token", body: "The server creates a new token and revokes the current one. Hostdeck saves the new one, and the page of the site is not needed.",
     alone: "The other computers will need the new token", aloneBody: "The sync of passwords is off. After renewing, the account stops working on them until you type a new token there.", done: "Token renewed.", notSynced: "Token renewed, but only on this computer", notSyncedBody: "The other ones get it when the sync works again.",
-    unsure: "It may have been renewed. If the account shows a refused token, create a new one on the site.",
+    unsure: "It may have been renewed. If the account shows a refused token, create a new one on the site.", lostTitle: "The new token could not be saved", lost: "The token was replaced, but the new one could not be saved. Create another one on the site and type it in the account.",
   },
   health: {
     ok: "Connected", waiting: "Connecting", offline: "No connection", refused: "Token refused", failed: "Failed",

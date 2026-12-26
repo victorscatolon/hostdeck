@@ -13,16 +13,40 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
 
+/// What is ready, and how many times it was forgotten: preparing an account waits for the vault, which
+/// can change meanwhile.
+#[derive(Default)]
+struct Ready {
+    accounts: HashMap<String, Arc<dyn Forge>>,
+    generation: u64,
+}
+
+impl Ready {
+    fn forget(&mut self) {
+        self.accounts.clear();
+        self.generation += 1;
+    }
+
+    /// `false` when it was prepared from what is no longer valid.
+    fn keep(&mut self, generation: u64, id: &str, account: &Arc<dyn Forge>) -> bool {
+        let valid = self.generation == generation;
+        if valid {
+            self.accounts.insert(id.to_owned(), account.clone());
+        }
+        valid
+    }
+}
+
 pub struct Forges {
     connector: Arc<Connector>,
-    accounts: Mutex<HashMap<String, Arc<dyn Forge>>>,
+    ready: Mutex<Ready>,
 }
 
 impl Forges {
     pub fn new(connector: Arc<Connector>) -> Self {
         Self {
             connector,
-            accounts: Mutex::default(),
+            ready: Mutex::default(),
         }
     }
 
@@ -37,7 +61,7 @@ impl Forges {
     }
 
     pub fn forget_all(&self) {
-        lock(&self.accounts).clear();
+        lock(&self.ready).forget();
     }
 
     /// Account being edited, or saved. `typed` replaces the saved token.
@@ -81,16 +105,22 @@ impl Forges {
         open: bool,
         cancel: &CancellationToken,
     ) -> Result<Arc<dyn Forge>> {
-        let saved: ForgeAccount = self.connector.store.get(id).await?;
         if open {
+            let saved = self.connector.store.get(id).await?;
             self.open_host(&saved, cancel).await?;
         }
-        if let Some(ready) = lock(&self.accounts).get(id) {
-            return Ok(ready.clone());
+        loop {
+            let generation = lock(&self.ready).generation;
+            // Also refuses with the vault locked.
+            let saved: ForgeAccount = self.connector.store.get(id).await?;
+            if let Some(ready) = lock(&self.ready).accounts.get(id) {
+                return Ok(ready.clone());
+            }
+            let ready = self.build(saved, None).await?;
+            if lock(&self.ready).keep(generation, id, &ready) {
+                return Ok(ready);
+            }
         }
-        let ready = self.build(saved, None).await?;
-        lock(&self.accounts).insert(id.to_owned(), ready.clone());
-        Ok(ready)
     }
 }
 
@@ -130,7 +160,7 @@ impl TokenHome for SavedToken<'_> {
             .await
     }
 
-    async fn keep(&self, new: NewToken) -> Result<()> {
+    async fn keep(&self, new: &NewToken) -> Result<()> {
         let mut account: ForgeAccount = self.store.get(&self.account_id).await?;
         let id = self
             .store
@@ -138,7 +168,74 @@ impl TokenHome for SavedToken<'_> {
             .await?;
         self.forges.forget_all();
         account.secret_id = Some(id);
-        account.token_expires_on = new.expires_on;
+        account.token_expires_on = new.expires_on.clone();
         self.store.save(&account).await.map(drop)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hostdeck_core::sync::SyncProviderConfig;
+    use hostdeck_sync::{ProviderFactory, SyncOptions, SyncProvider};
+
+    struct NoProvider;
+
+    #[async_trait::async_trait]
+    impl ProviderFactory for NoProvider {
+        async fn open(&self, _: &SyncProviderConfig) -> Result<Arc<dyn SyncProvider>> {
+            Err(Error::new(ErrorCode::Unsupported, "no provider"))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_new_token_takes_the_place_of_the_old_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("test.db")).await.unwrap();
+        let password = Secret::new("a long password");
+        store.create_vault(password).await.unwrap();
+        let secret_id = store.secret_set(None, &Secret::new("old")).await.unwrap();
+        let account = ForgeAccount {
+            name: "Work".into(),
+            url: "https://git.example.com".into(),
+            secret_id: Some(secret_id.clone()),
+            token_expires_on: Some("2027-01-01".into()),
+            ..ForgeAccount::default()
+        };
+        let account = store.save(&account).await.unwrap();
+        let connector = Connector::new(Arc::new(|_, _| Ok(())), store.clone());
+        let forges = Forges::new(Arc::new(connector));
+        let options = SyncOptions::new("test", "test");
+        let sync = SyncEngine::new(store.clone(), Arc::new(NoProvider), options);
+        let home = SavedToken {
+            forges: &forges,
+            sync: &sync,
+            store: &store,
+            account_id: account.id.clone(),
+        };
+
+        let cancel = CancellationToken::new();
+        let before = forges.account(&account.id, false, &cancel).await.unwrap();
+        let again = forges.account(&account.id, false, &cancel).await.unwrap();
+        assert!(Arc::ptr_eq(&before, &again));
+        let generation = lock(&forges.ready).generation;
+
+        let new = NewToken {
+            token: Secret::new("new"),
+            expires_on: Some("2027-12-01".into()),
+        };
+        home.keep(&new).await.unwrap();
+        assert_eq!(home.token().await.unwrap().expose(), "new");
+        let saved: ForgeAccount = store.get(&account.id).await.unwrap();
+        let expected = ForgeAccount {
+            token_expires_on: new.expires_on,
+            ..account.clone()
+        };
+        assert_eq!(saved, expected);
+
+        // Whoever was still preparing the account with the old token cannot leave it here.
+        assert!(!lock(&forges.ready).keep(generation, &account.id, &before));
+        let after = forges.account(&account.id, false, &cancel).await.unwrap();
+        assert!(!Arc::ptr_eq(&before, &after));
     }
 }

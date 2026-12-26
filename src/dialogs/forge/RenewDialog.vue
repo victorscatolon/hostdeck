@@ -22,7 +22,11 @@ const { busy, error, submit } = useSubmit();
 const until = ref(dayFromNow(364));
 const tomorrow = dayFromNow(1);
 const syncs = computed(() => !!sync.status?.provider && sync.status.includeSecrets);
-const unsure = computed(() => error.value?.code === "timeout" || error.value?.code === "network");
+const lost = computed(() => error.value?.detail === "tokenNotSaved");
+const advice = computed(() => {
+  if (lost.value) return t("forge.renew.lost");
+  return error.value?.code === "timeout" || error.value?.code === "network" ? t("forge.renew.unsure") : undefined;
+});
 const renew = () => {
   if (!until.value) return;
   void submit(async () => {
@@ -38,7 +42,7 @@ const renew = () => {
     <form id="forge-renew" class="flex flex-col gap-4" @submit.prevent="renew">
       <UiField v-slot="{ id, describedby }" :label="t('forge.renew.until')" :hint="t('forge.renew.hint')"><input :id="id" v-model="until" type="date" class="field w-44!" required :min="tomorrow" :aria-describedby="describedby" /></UiField>
       <UiWarning v-if="!syncs" :title="t('forge.renew.alone')" :body="t('forge.renew.aloneBody')" />
-      <UiError v-if="error" :error="error" :action="unsure ? t('forge.renew.unsure') : undefined" inline />
+      <UiError v-if="error" :error="error" :title="lost ? t('forge.renew.lostTitle') : undefined" :action="advice" inline />
     </form>
     <template #footer>
       <button type="button" class="btn" :disabled="busy" @click="emit('close')">{{ t("common.cancel") }}</button>
