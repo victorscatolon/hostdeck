@@ -37,7 +37,8 @@ const secret = ref(secretDraft(initial.secretId));
 const touched = ref(false);
 const tested = ref<ForgeTest | null>(null);
 
-const kinds = KINDS.map((value) => ({ value, label: KIND_NAMES[value] }));
+const kinds = KINDS.map((value) => ({ value, label: value === "gitea" ? "Gitea / Forgejo" : KIND_NAMES[value] }));
+const MISSING: Record<string, "missingOrg" | "missingMentions"> = { "read:org": "missingOrg", "read:notification": "missingMentions" };
 function choose(kind: string) {
   const next = newAccount(kind as ForgeKind);
   if (form.name === KIND_NAMES[form.kind]) form.name = next.name;
@@ -126,7 +127,7 @@ const failure = computed(() => saving.error.value ?? testing.error.value);
           <p class="text-xs text-muted">{{ t("forge.notify.hint") }}</p>
         </div>
       </details>
-      <TokenTestResult v-if="tested" :user="tested.user.name || tested.user.username" :expires="tested.tokenExpiresOn" :missing="tested.missingScopes.map((s) => t(s === 'read:org' ? 'forge.account.missingOrg' : 'forge.account.missingScope', { scope: s }))" />
+      <TokenTestResult v-if="tested" :user="tested.user.name || tested.user.username" :expires="tested.tokenExpiresOn" :missing="tested.missingScopes.map((s) => t(`forge.account.${MISSING[s] ?? 'missingScope'}`, { scope: s }))" />
       <UiError v-if="failure" :error="failure" inline />
     </form>
     <template #footer>

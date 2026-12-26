@@ -1753,6 +1753,19 @@ const flows = {
     assert.deepEqual([sent.accountId, sent.expiresOn], ["forge-1", "2099-01-31"]);
     await p.getByText("Token renewed").first().waitFor();
   },
+  async "git: a new account explains how to get the token of each service"(p) {
+    await rail(p, /^Git/);
+    await p.getByRole("button", { name: "Add account", exact: true }).first().click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("combobox", { name: "Service" }).click();
+    await p.getByRole("option", { name: "Gitea / Forgejo" }).click();
+    const page = dialog.getByRole("button", { name: "Open token page" });
+    assert.ok(await page.isDisabled());
+    await dialog.getByLabel("Address").fill("https://git.example.com");
+    assert.ok(await page.isEnabled());
+    await dialog.getByText(/Read and write in repository and issue/).waitFor();
+    await shot(p, "git-account-gitea");
+  },
   async "git: in a project, a branch becomes a pull request and an issue is closed"(p) {
     const button = (name) => p.getByRole("button", { name, exact: true });
     await rail(p, /^Git/);

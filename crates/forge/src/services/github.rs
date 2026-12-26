@@ -584,7 +584,7 @@ fn status_state(state: &str) -> RunState {
 }
 
 /// GraphQL answers in capitals and REST in lower case.
-fn check_state(v: &Value) -> RunState {
+pub(super) fn check_state(v: &Value) -> RunState {
     let lower = |key: &str| v[key].as_str().unwrap_or_default().to_ascii_lowercase();
     match (lower("status").as_str(), lower("conclusion").as_str()) {
         ("completed", "success" | "neutral") => RunState::Success,
@@ -597,13 +597,13 @@ fn check_state(v: &Value) -> RunState {
     }
 }
 
-fn seconds(v: &Value, from: &str, to: &str) -> Option<f64> {
+pub(super) fn seconds(v: &Value, from: &str, to: &str) -> Option<f64> {
     let millis = time(v, to)? - time(v, from)?;
     #[allow(clippy::cast_precision_loss)]
     (millis >= 0).then(|| millis as f64 / 1000.0)
 }
 
-fn stage(name: String, jobs: Vec<PipelineJob>) -> PipelineStage {
+pub(super) fn stage(name: String, jobs: Vec<PipelineJob>) -> PipelineStage {
     PipelineStage {
         name,
         state: crate::service::stage_state(&jobs),

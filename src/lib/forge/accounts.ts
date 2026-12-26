@@ -10,8 +10,7 @@ import { urlProblem } from "../observe/source-kinds";
 
 export const KIND_NAMES: Record<ForgeKind, string> = { gitlab: "GitLab", github: "GitHub", gitea: "Gitea" };
 export const KIND_ICONS = { gitlab: GitMerge, github: GitPullRequest, gitea: GitPullRequest };
-/** The ones the core already speaks to. */
-export const KINDS: ForgeKind[] = ["gitlab", "github"];
+export const KINDS: ForgeKind[] = ["gitlab", "github", "gitea"];
 const DEFAULT_URL: Record<ForgeKind, string> = { gitlab: "https://gitlab.com", github: "https://github.com", gitea: "" };
 
 export const newAccount = (kind: ForgeKind = "gitlab"): ForgeAccount => ({
@@ -45,16 +44,17 @@ const granularPage = (address: string) => `${address.trim().replace(/\/+$/, "")}
 export function tutorial(kind: ForgeKind, address: string): { ways: { id: string; label: string; steps: string[]; url: string | null }[]; problems: { when: string; then: string }[] } {
   const button = { button: t("observe.source.test") };
   const url = tokenPage(kind, address);
-  const steps = (way: "gitlab" | "classic" | "granular", names: readonly string[]) => names.map((s) => t(`forge.tutorial.${way}.${s}`, button));
+  const steps = (way: "gitlab" | "classic" | "granular" | "gitea", names: readonly string[]) => names.map((s) => t(`forge.tutorial.${way}.${s}`, button));
   const github = kind === "github";
+  const own = kind === "gitea" ? steps("gitea", ["open", "name", "scope", "access", "copy", "test"]) : steps("gitlab", ["open", "name", "expiry", "scope", "copy", "test"]);
   return {
     ways: github
       ? [
           { id: "classic", label: t("forge.tutorial.classic.label"), steps: steps("classic", ["open", "expiry", "scope", "copy", "sso", "test"]), url },
           { id: "granular", label: t("forge.tutorial.granular.label"), steps: steps("granular", ["open", "owner", "repos", "permissions", "copy", "approval", "test"]), url: url && granularPage(address) },
         ]
-      : [{ id: kind, label: KIND_NAMES[kind], steps: steps("gitlab", ["open", "name", "expiry", "scope", "copy", "test"]), url }],
-    problems: (["refused", "scope", ...(github ? (["sso"] as const) : []), "disabled", "silent"] as const).map((p) => ({ when: t(`forge.tutorial.problem.${p}.when`), then: t(`forge.tutorial.problem.${p}.then`, { scope: github ? "repo" : "api" }) })),
+      : [{ id: kind, label: KIND_NAMES[kind], steps: own, url }],
+    problems: (["refused", "scope", ...(github ? (["sso"] as const) : []), "disabled", "silent"] as const).map((p) => ({ when: t(`forge.tutorial.problem.${p}.when`), then: t(`forge.tutorial.problem.${p}.then`, { scope: { gitlab: "api", github: "repo", gitea: "write:repository" }[kind] }) })),
   };
 }
 

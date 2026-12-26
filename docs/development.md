@@ -47,7 +47,7 @@ They run against real servers in containers:
 
 ```
 docker compose -f docker/compose.yml up -d --build
-cargo test -p hostdeck-ssh -p hostdeck-desktop -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-api -p hostdeck-observe -p hostdeck-containers -p hostdeck -- --ignored
+cargo test -p hostdeck-ssh -p hostdeck-desktop -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-api -p hostdeck-observe -p hostdeck-containers -p hostdeck-forge -p hostdeck -- --ignored
 docker compose -f docker/compose.yml down
 ```
 
@@ -78,6 +78,8 @@ All ports are on 127.0.0.1:
 | Alertmanager | 49093 | none |
 | Loki | 43100 | none; the tests send the logs |
 | Grafana | 43000 | `admin` / `hostdeck-test`; the test creates a Viewer token |
+| Gitea 1.26 | 43080 | `deck` / `deck-test`, administrator; the tests create the people, the tokens and the projects |
+| Forgejo 11 | 43081 | the same |
 | WebDAV | 48080 | `deck` / `deck-test` |
 | Podman 5.8 | none | `docker exec` into the service, which runs containers of its own; the tests also use the Docker that runs Compose, on Windows the one in WSL |
 
@@ -93,6 +95,8 @@ These credentials and the key only serve the local test containers.
 | `HOSTDECK_TEST_SSH` | SSH `address:port`, in `hostdeck-transfer` and `hostdeck-api` |
 | `HOSTDECK_TEST_FTP` | FTP address, in `hostdeck-transfer`, with the same ports |
 | `HOSTDECK_TEST_WSL` | Distribution with Docker, in `hostdeck-containers` on Windows (default: `Ubuntu-24.04`) |
+| `HOSTDECK_GITEA_IMAGE` | Image of the `gitea` service in Compose, such as `gitea/gitea:1.21.11-rootless`, the oldest that works |
+| `HOSTDECK_TEST_GITEA` | Address of the only server that `hostdeck-forge` tries, instead of those two |
 | `HOSTDECK_SEEDS` | Number of simulations in the sync convergence test (default: 40), which needs no Docker |
 
 - The dump test also uses `mysqldump`, `mysql`, `pg_dump` and `psql` from the computer, if installed. `pg_dump` cannot be older

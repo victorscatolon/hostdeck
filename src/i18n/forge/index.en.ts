@@ -6,7 +6,7 @@ export default {
     add: "Add account", edit: "Edit {name}", all: "All accounts", label: "Account", service: "Service", url: "Address", urlHint: "The one you open in the browser.",
     token: "Access token", network: "Network and certificate", routeHint: "For a server that only answers inside a network.", newToken: "New token",
     deleteOf: "Delete {name}", deleteTitle: "Delete {name}?", deleteBody: "The token leaves Hostdeck, but keeps working until you revoke it on the site.",
-    missing: "Account not found", missingBody: "It was deleted, or has not been synced to this computer yet.", missingScope: "Commenting, approving and merging: the token needs the {scope} scope.", missingOrg: "Seeing teams and organizations: the token needs the {scope} scope.",
+    missing: "Account not found", missingBody: "It was deleted, or has not been synced to this computer yet.", missingScope: "Commenting, approving and merging: the token needs the {scope} scope.", missingOrg: "Seeing teams and organizations: the token needs the {scope} scope.", missingMentions: "Seeing mentions: the token needs the {scope} scope.",
   },
   notice: { review: "Your review was requested", pipelineFailed: "The pipeline failed", pipelinePassed: "The pipeline passed", comment: "New comment", mention: "You were mentioned", issue: "An issue for you", many: "{n} news in Git" },
   notify: { title: "Notifications", reviews: "My review is requested", pipelines: "The pipeline of my pull request ends", comments: "Comments on my pull requests and mentions", hint: "Only while Hostdeck is open and unlocked. They may take up to 3 minutes." },
@@ -33,6 +33,11 @@ export default {
       label: "Fine-grained token", open: "For organizations that block the classic one. Open the token page and sign in as usual.", owner: "In Resource owner, choose the organization. The token only works for one.",
       repos: "Choose the repositories.", permissions: "Check the permissions: read and write in Contents, Pull requests, Issues and Actions, and read in Commit statuses.", copy: "Generate it, copy it right away and paste it above.",
       approval: "If the organization has to approve it, nothing of it shows up until an administrator does.", test: "Select \"{button}\".",
+    },
+    gitea: {
+      open: "Open the page of applications and sign in as usual, with the second factor. In Forgejo it is the same.", name: "Under the tokens, type Hostdeck as the name of a new one.",
+      scope: "Open the permissions. Choose Read and write in repository and issue, and Read in user, notification and organization.", access: "If it asks which repositories, choose all, and not only the public ones.",
+      copy: "Generate it, copy it right away, since the site does not show it again, and paste it above. It does not expire.", test: "Select \"{button}\".",
     },
     problem: {
       sso: { when: "An organization is missing or denies access", then: "Authorize the token in the single sign-on of the organization, or ask an administrator to approve it." },

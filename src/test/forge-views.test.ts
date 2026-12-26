@@ -341,12 +341,13 @@ describe("account form", () => {
     expect(sent("entity_save")).toHaveLength(0);
   });
   it("tests the account, keeps the date of the token and saves", async () => {
-    handlers.forge_test = () => ({ user: { username: "ana", name: "Ana Lima", avatarUrl: null }, version: "18", tokenExpiresOn: "2027-06-01", scopes: ["read_api"], missingScopes: ["api"] });
+    handlers.forge_test = () => ({ user: { username: "ana", name: "Ana Lima", avatarUrl: null }, version: "18", tokenExpiresOn: "2027-06-01", scopes: ["read_api"], missingScopes: ["api", "read:notification"] });
     show(AccountDialog, { value: forgeAccounts()[0] });
     await until(() => button("Test"));
     button("Test").click();
     await until(() => expect(text()).toContain("Ana Lima"));
-    expect(text()).toContain("the token needs the api scope");
+    expect(text()).toContain("merging: the token needs the api scope");
+    expect(text()).toContain("mentions: the token needs the read:notification scope");
     button("Save").click();
     await until(() => expect(sent("entity_save")).toHaveLength(1));
     expect(sent("entity_save")[0].value).toMatchObject({ id: "forge-1", tokenExpiresOn: "2027-06-01", secretId: "forge-token" });

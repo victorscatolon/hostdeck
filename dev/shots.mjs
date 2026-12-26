@@ -372,6 +372,20 @@ const scenes = [
     await p.getByRole("button", { name: /^Run \d+ requests$/ }).click();
     await p.getByRole("button", { name: "Export report" }).waitFor({ timeout: 20_000 });
   }],
+  ["git-pt", "light", 1280, 800, "locale=pt-BR", (p) => rail(p, /^Git/)],
+  ["git-pull-pt", "dark", 1280, 800, "locale=pt-BR", async (p) => {
+    await rail(p, /^Git/);
+    await p.getByRole("button", { name: /Cache the product search/ }).click();
+  }],
+  ["git-project-pt", "light", 1280, 800, "locale=pt-BR", async (p) => {
+    await rail(p, /^Git/);
+    await p.getByRole("tab", { name: "Projetos", exact: true }).click();
+    await p.getByRole("button", { name: /platform\/storefront/ }).click();
+  }],
+  ["git-account-pt", "dark", 1280, 800, "locale=pt-BR", async (p) => {
+    await rail(p, /^Git/);
+    await p.getByRole("button", { name: "Adicionar conta", exact: true }).first().click();
+  }],
 ];
 
 const browser = await chromium.launch({ channel: process.env.BROWSER ?? "chrome", headless: true, args: ["--enable-unsafe-swiftshader"] });

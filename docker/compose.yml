@@ -133,6 +133,29 @@ services:
       start_period: 30s
       start_interval: 1s
     mem_limit: 512m
+  # The address they were configured with is not the one the tests use, as through an SSH host.
+  gitea: &gitea
+    image: "${HOSTDECK_GITEA_IMAGE:-gitea/gitea:1.26.4-rootless}"
+    environment:
+      GITEA__database__DB_TYPE: sqlite3
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__server__ROOT_URL: "http://gitea.example/"
+      GITEA__server__DISABLE_SSH: "true"
+      GITEA__actions__ENABLED: "true"
+      GITEA__log__LEVEL: Warn
+    command:
+      - sh
+      - -c
+      - |
+        gitea -c "$$GITEA_APP_INI" migrate &&
+        { gitea -c "$$GITEA_APP_INI" admin user create --admin --username deck --password deck-test --email deck@example.com --must-change-password=false || true; } &&
+        exec gitea -c "$$GITEA_APP_INI" web
+    ports: ["127.0.0.1:43080:3000"]
+    mem_limit: 256m
+  forgejo:
+    <<: *gitea
+    image: codeberg.org/forgejo/forgejo:11.0.16-rootless
+    ports: ["127.0.0.1:43081:3000"]
   # The two below are heavy: start them by name, when working on their drivers.
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest

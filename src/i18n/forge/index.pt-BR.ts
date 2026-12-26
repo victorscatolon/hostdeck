@@ -6,7 +6,7 @@ export default {
     add: "Adicionar conta", edit: "Editar {name}", all: "Todas as contas", label: "Conta", service: "Serviço", url: "Endereço", urlHint: "O mesmo que você abre no navegador.",
     token: "Token de acesso", network: "Rede e certificado", routeHint: "Para um servidor que só responde dentro de uma rede.", newToken: "Novo token",
     deleteOf: "Excluir {name}", deleteTitle: "Excluir {name}?", deleteBody: "O token sai do Hostdeck, mas continua valendo até você revogá-lo no site.",
-    missing: "Conta não encontrada", missingBody: "Ela foi excluída ou ainda não foi sincronizada com este computador.", missingScope: "Comentar, aprovar e fazer merge: o token precisa do escopo {scope}.", missingOrg: "Ver equipes e organizações: o token precisa do escopo {scope}.",
+    missing: "Conta não encontrada", missingBody: "Ela foi excluída ou ainda não foi sincronizada com este computador.", missingScope: "Comentar, aprovar e fazer merge: o token precisa do escopo {scope}.", missingOrg: "Ver equipes e organizações: o token precisa do escopo {scope}.", missingMentions: "Ver menções: o token precisa do escopo {scope}.",
   },
   notice: { review: "Pediram sua revisão", pipelineFailed: "A pipeline falhou", pipelinePassed: "A pipeline passou", comment: "Novo comentário", mention: "Mencionaram você", issue: "Uma issue para você", many: "{n} novidades no Git" },
   notify: { title: "Avisos", reviews: "Pedem minha revisão", pipelines: "Termina a pipeline de um pull request meu", comments: "Comentários nos meus pull requests e menções", hint: "Só com o Hostdeck aberto e desbloqueado. Podem levar até 3 minutos." },
@@ -33,6 +33,11 @@ export default {
       label: "Token granular", open: "Para organizações que bloqueiam o clássico. Abra a página do token e entre como sempre.", owner: "Em Resource owner, escolha a organização. O token só serve para uma.",
       repos: "Escolha os repositórios.", permissions: "Confira as permissões: leitura e escrita em Contents, Pull requests, Issues e Actions, e leitura em Commit statuses.", copy: "Gere, copie na hora e cole acima.",
       approval: "Se a organização precisa aprovar, nada dela aparece até um administrador aprovar.", test: "Clique em \"{button}\".",
+    },
+    gitea: {
+      open: "Abra a página de aplicativos e entre como sempre, com o segundo fator. No Forgejo é igual.", name: "Na parte dos tokens, digite Hostdeck como nome de um novo.",
+      scope: "Abra as permissões. Escolha leitura e escrita em repository e issue, e leitura em user, notification e organization.", access: "Se ele perguntar quais repositórios, escolha todos, e não só os públicos.",
+      copy: "Gere, copie na hora, porque o site não mostra de novo, e cole acima. Ele não vence.", test: "Clique em \"{button}\".",
     },
     problem: {
       sso: { when: "Uma organização não aparece ou nega acesso", then: "Autorize o token no SSO da organização ou peça a aprovação a um administrador." },
