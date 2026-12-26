@@ -1,8 +1,9 @@
 use super::App;
 use super::observe::cancellable;
+use crate::forge::SavedToken;
 use hostdeck_core::forge::*;
 use hostdeck_core::{Result, Secret};
-use hostdeck_forge::capabilities;
+use hostdeck_forge::{capabilities, renew};
 
 #[tauri::command]
 pub fn forge_capabilities(kind: ForgeKind) -> ForgeCapabilities {
@@ -328,4 +329,21 @@ pub async fn forge_create_issue(
         account.create_issue(&issue).await
     })
     .await
+}
+
+/// Replaces the token of the account, and tells whether the sync has the new one. It cannot be
+/// cancelled: the old token is revoked before the new one arrives.
+#[tauri::command]
+pub async fn forge_renew_token(
+    app: App<'_>,
+    account_id: String,
+    expires_on: String,
+) -> Result<bool> {
+    let home = SavedToken {
+        forges: &app.forges,
+        sync: &app.sync,
+        store: &app.store,
+        account_id,
+    };
+    renew(&home, &expires_on).await
 }

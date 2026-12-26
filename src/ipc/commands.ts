@@ -778,6 +778,9 @@ export const forgeActOnIssue = (accountId: string, issue: IssueRef, action: Issu
   invoke<null>("forge_act_on_issue", { accountId, issue, action, opId });
 export const forgeCreateIssue = (accountId: string, issue: NewIssue, opId: string) => invoke<IssueRef>("forge_create_issue", { accountId, issue, opId });
 
+/** Never cancelled: the old token is revoked before the new one arrives. False when the other devices will not get it by the sync. */
+export const forgeRenewToken = (accountId: string, expiresOn: string) => invoke<boolean>("forge_renew_token", { accountId, expiresOn });
+
 // Observability. Those with `opId` are cancelled with `opCancel`.
 export const observeCapabilities = () => invoke<AllCapabilities>("observe_capabilities");
 /** `source` may not have been saved yet; `secret` replaces the saved one. */

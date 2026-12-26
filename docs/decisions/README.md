@@ -155,6 +155,7 @@ and limits are those of the moment of the decision.
 | [0131](0131-tokens-of-the-git-accounts.md) | Personal tokens, replaced only on request |
 | [0132](0132-acting-on-a-pull.md) | An action is sent once, with the commit on the screen |
 | [0133](0133-projects-issues-and-creating.md) | Projects, issues and creating pull requests |
+| [0134](0134-news-of-the-git-accounts.md) | What the git accounts announce is worked out from the inbox |
 
 ## Boards
 

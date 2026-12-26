@@ -48,11 +48,29 @@ pub trait ForgeWork: Send + Sync {
     async fn create_issue(&self, issue: &NewIssue) -> Result<IssueRef>;
 }
 
+/// A token that replaced another one, already revoked by then.
+pub struct NewToken {
+    pub token: Secret,
+    /// `YYYY-MM-DD`.
+    pub expires_on: Option<String>,
+}
+
 /// What a service does. Dropping a future cancels the request.
 #[async_trait]
 pub trait Forge: ForgeWork {
     /// Checks the address and the token.
     async fn test(&self) -> Result<ForgeTest>;
+
+    async fn username(&self) -> Result<String>;
+
+    /// Replaces the token by one valid until `expires_on` (`YYYY-MM-DD`). The old one stops working at
+    /// once: never drop this future, and never call it with a token that was refused.
+    async fn renew_token(&self, _expires_on: &str) -> Result<NewToken> {
+        Err(Error::new(
+            ErrorCode::Unsupported,
+            "this service cannot replace a token",
+        ))
+    }
 
     async fn pulls(&self, filter: &PullFilter) -> Result<PullPage>;
 
@@ -84,7 +102,8 @@ pub trait Forge: ForgeWork {
     async fn run_job(&self, project: &str, job: &str, action: JobAction) -> Result<()>;
 
     async fn inbox(&self) -> Result<ForgeInbox> {
-        let (review, mine, mentions) = futures::try_join!(
+        let (me, review, mine, mentions) = futures::try_join!(
+            self.username(),
             self.my_pulls(PullRole::Reviewer),
             self.my_pulls(PullRole::Author),
             async { Ok(self.mentions().await) },
@@ -99,17 +118,22 @@ pub trait Forge: ForgeWork {
         };
         let mut seen = HashSet::new();
         let mut items = Vec::new();
-        for (role, pulls) in [(PullRole::Reviewer, review), (PullRole::Author, mine)] {
+        for (role, pulls) in [(PullRole::Reviewer, &review), (PullRole::Author, &mine)] {
             for pull in pulls {
-                if let Some(group) = group(role, &pull)
+                if let Some(group) = group(role, pull)
                     && seen.insert(pull.reference.clone())
                 {
-                    items.push(AttentionItem { group, pull });
+                    items.push(AttentionItem {
+                        group,
+                        pull: pull.clone(),
+                    });
                 }
             }
         }
         Ok(ForgeInbox {
+            me,
             items,
+            mine,
             mentions,
             mentions_error,
         })

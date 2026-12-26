@@ -9,10 +9,14 @@ import AccountDialog from "@/dialogs/forge/AccountDialog.vue";
 import MergeDialog from "@/dialogs/forge/MergeDialog.vue";
 import NewIssueDialog from "@/dialogs/forge/NewIssueDialog.vue";
 import NewPullDialog from "@/dialogs/forge/NewPullDialog.vue";
+import RenewDialog from "@/dialogs/forge/RenewDialog.vue";
+import { dayFromNow } from "@/lib/accounts/expiry";
 import { i18n } from "@/i18n";
 import type { PullDiff } from "@/ipc/bindings/PullDiff";
 import type { PullDetail } from "@/ipc/bindings/PullDetail";
 import { useEntities } from "@/stores/entities";
+import { useForge } from "@/stores/forge";
+import { useSync } from "@/stores/sync";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 import { useVault } from "@/stores/vault";
@@ -381,6 +385,35 @@ const field = (label: string) => {
   const at = [...document.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label))!;
   return document.getElementById(at.htmlFor) as HTMLInputElement | HTMLTextAreaElement;
 };
+
+describe("a token about to end", () => {
+  const near = { ...forgeAccounts()[0], tokenExpiresOn: dayFromNow(5) };
+  it("is renewed from the first page, saying when the other computers will not get it", async () => {
+    useEntities().lists.forgeAccount = [near];
+    show(GitView, { ...leaf, pane: { kind: "git" } });
+    await until(() => expect(text()).toContain("Expires in 5 days."));
+    const opened = vi.spyOn(useUi(), "open");
+    await until(() => button("Renew"));
+    button("Renew").click();
+    expect(opened.mock.calls[0][0]).toBe("forgeRenew");
+    const dialog = show(RenewDialog, { account: near });
+    await until(() => expect(text()).toContain("The other computers will need the new token"));
+    submit();
+    await until(() => expect(dialog.emitted("close")).toBeTruthy());
+    expect(sent("forge_renew_token")).toEqual([{ accountId: "forge-1", expiresOn: dayFromNow(364) }]);
+  });
+  it("asks the sync only once for a newer one when refused", async () => {
+    handlers.forge_inbox = () => {
+      throw { code: "authFailed", message: "", detail: null };
+    };
+    useSync().status = { phase: { state: "idle" }, provider: "x", lastSync: null, pendingOps: 0, includeSecrets: true };
+    show(GitView, { ...leaf, pane: { kind: "git" } });
+    await until(() => expect(sent("forge_inbox")).toHaveLength(2));
+    await until(() => expect(text()).toContain("Token refused"));
+    await useForge().ask("forge-1", false);
+    expect(sent("sync_now")).toHaveLength(1);
+  });
+});
 
 describe("projects", () => {
   it("opens one, with its parts, and goes back", async () => {

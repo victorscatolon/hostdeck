@@ -825,6 +825,10 @@ impl Forge for Github {
         })
     }
 
+    async fn username(&self) -> Result<String> {
+        self.me().await.map(ToOwned::to_owned)
+    }
+
     async fn pulls(&self, filter: &PullFilter) -> Result<PullPage> {
         let project = filter
             .project

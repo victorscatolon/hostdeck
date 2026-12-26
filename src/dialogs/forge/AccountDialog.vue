@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import TokenTestResult from "@/components/accounts/TokenTestResult.vue";
 import TokenTutorial from "@/components/accounts/TokenTutorial.vue";
 import SecretInput from "@/components/SecretInput.vue";
+import UiCheck from "@/components/ui/UiCheck.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
 import UiError from "@/components/ui/UiError.vue";
 import UiField from "@/components/ui/UiField.vue";
@@ -114,6 +115,15 @@ const failure = computed(() => saving.error.value ?? testing.error.value);
           <UiField v-slot="{ id }" :label="t('observe.source.ca')" optional :hint="t('observe.source.caHint')">
             <div class="flex gap-2"><input :id="id" :value="form.caCertPath ?? ''" type="text" class="field font-mono text-xs" spellcheck="false" @input="form.caCertPath = ($event.target as HTMLInputElement).value" /><button type="button" class="btn" @click="pickCa">{{ t("common.browse") }}</button></div>
           </UiField>
+        </div>
+      </details>
+      <details>
+        <summary class="cursor-pointer text-muted">{{ t("forge.notify.title") }}</summary>
+        <div class="mt-3 flex flex-col items-start gap-2">
+          <UiCheck v-model="form.notifyReviews" :label="t('forge.notify.reviews')" />
+          <UiCheck v-model="form.notifyPipelines" :label="t('forge.notify.pipelines')" />
+          <UiCheck v-model="form.notifyComments" :label="t('forge.notify.comments')" />
+          <p class="text-xs text-muted">{{ t("forge.notify.hint") }}</p>
         </div>
       </details>
       <TokenTestResult v-if="tested" :user="tested.user.name || tested.user.username" :expires="tested.tokenExpiresOn" :missing="tested.missingScopes.map((s) => t(s === 'read:org' ? 'forge.account.missingOrg' : 'forge.account.missingScope', { scope: s }))" />

@@ -5,8 +5,10 @@ use crate::state::{Connector, lock};
 use hostdeck_core::forge::ForgeAccount;
 use hostdeck_core::model::EntityKind;
 use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Result, Secret};
-use hostdeck_forge::{AccountConfig, Forge, connect};
+use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use hostdeck_forge::{AccountConfig, Forge, NewToken, TokenHome, connect};
+use hostdeck_store::Store;
+use hostdeck_sync::SyncEngine;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
@@ -89,5 +91,54 @@ impl Forges {
         let ready = self.build(saved, None).await?;
         lock(&self.accounts).insert(id.to_owned(), ready.clone());
         Ok(ready)
+    }
+}
+
+/// The token of a saved account.
+pub struct SavedToken<'a> {
+    pub forges: &'a Forges,
+    pub sync: &'a SyncEngine,
+    pub store: &'a Store,
+    pub account_id: String,
+}
+
+#[async_trait::async_trait]
+impl TokenHome for SavedToken<'_> {
+    async fn syncs(&self) -> Result<bool> {
+        Ok(self.sync.is_configured().await? && self.store.include_secrets().await?)
+    }
+
+    async fn sync(&self) -> Result<()> {
+        self.sync
+            .sync_once(&CancellationToken::new())
+            .await
+            .map(drop)
+    }
+
+    async fn token(&self) -> Result<Secret> {
+        let account: ForgeAccount = self.store.get(&self.account_id).await?;
+        secret(self.store, account.secret_id.as_deref())
+            .await?
+            .ok_or_else(|| Error::new(ErrorCode::AuthFailed, "the account has no token"))
+    }
+
+    async fn open(&self) -> Result<Arc<dyn Forge>> {
+        // What is in memory may have the token from before the sync.
+        self.forges.forget_all();
+        self.forges
+            .account(&self.account_id, true, &CancellationToken::new())
+            .await
+    }
+
+    async fn keep(&self, new: NewToken) -> Result<()> {
+        let mut account: ForgeAccount = self.store.get(&self.account_id).await?;
+        let id = self
+            .store
+            .secret_set(account.secret_id.as_deref(), &new.token)
+            .await?;
+        self.forges.forget_all();
+        account.secret_id = Some(id);
+        account.token_expires_on = new.expires_on;
+        self.store.save(&account).await.map(drop)
     }
 }

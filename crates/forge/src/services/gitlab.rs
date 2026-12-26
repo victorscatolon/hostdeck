@@ -1,6 +1,6 @@
 //! GitLab, through GraphQL for the lists, which would need one request per pull in REST, and REST
 //! for the rest.
-use crate::service::{AccountConfig, Forge, stage_state};
+use crate::service::{AccountConfig, Forge, NewToken, stage_state};
 use crate::text::{changed_lines, job_log};
 use crate::value::{count, flag, id, list, some_text, text, time};
 use async_trait::async_trait;
@@ -772,6 +772,22 @@ impl Forge for Gitlab {
             token_expires_on: some_text(&token, "expires_at"),
             missing_scopes: short.then(|| "api".to_owned()).into_iter().collect(),
             scopes,
+        })
+    }
+
+    async fn username(&self) -> Result<String> {
+        self.me().await.map(ToOwned::to_owned)
+    }
+
+    async fn renew_token(&self, expires_on: &str) -> Result<NewToken> {
+        // Without the date the new one would last a week.
+        let body = json!({ "expires_at": expires_on });
+        let path = "api/v4/personal_access_tokens/self/rotate";
+        let made = self.http.post(path, &body).await?;
+        let token = made["token"].as_str().ok_or_else(unexpected)?;
+        Ok(NewToken {
+            token: Secret::new(token),
+            expires_on: some_text(&made, "expires_at"),
         })
     }
 

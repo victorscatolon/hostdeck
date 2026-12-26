@@ -15,12 +15,13 @@ import { patchRows, placeThreads, saveViewed, viewKey } from "@/lib/forge/diff";
 import { useLoad } from "@/lib/forge/load";
 import { groupInboxes, initials, mergeKind, numberOf } from "@/lib/forge/pulls";
 import { changeOf, titleFrom } from "@/lib/forge/projects";
+import { newsOf } from "@/lib/forge/notices";
 import { useEntities } from "@/stores/entities";
 import { useForge } from "@/stores/forge";
 import { useVault } from "@/stores/vault";
 
 const pull = (number: number, updatedAt: number) => ({ reference: { project: "g/p", number }, updatedAt }) as PullSummary;
-const inbox = (...items: [AttentionGroup, number, number][]): ForgeInbox => ({ items: items.map(([group, n, at]) => ({ group, pull: pull(n, at) })), mentions: [], mentionsError: null });
+const inbox = (...items: [AttentionGroup, number, number][]): ForgeInbox => ({ me: "ana", mine: [], items: items.map(([group, n, at]) => ({ group, pull: pull(n, at) })), mentions: [], mentionsError: null });
 const fail = (code: string) => ({ code, message: "x", detail: null });
 
 describe("git accounts", () => {
@@ -185,5 +186,45 @@ describe("projects", () => {
   it("tells what was added and removed", () => {
     const items = (...ids: string[]) => ids.map((id) => ({ id, name: id }));
     expect(changeOf(items("a", "b"), items("b", "c"))).toEqual({ add: ["c"], remove: ["a"] });
+  });
+});
+
+describe("news", () => {
+  const every = { notifyReviews: true, notifyPipelines: true, notifyComments: true };
+  const mine = (change: object) => ({ ...inbox(), mine: [{ ...pull(7, 100), headSha: "a", pipeline: "running", ...change }] }) as ForgeInbox;
+  const said = (username: string, createdAt: number, system = false) => [{ comments: [{ author: { username }, createdAt, system }] }] as PullThread[];
+  const kinds = async (before: ForgeInbox, after: ForgeInbox, threads: PullThread[] = [], wanted = every) => (await newsOf(before, after, wanted, () => Promise.resolve(threads))).map((n) => n.kind);
+
+  it("tell of a review asked for, once", async () => {
+    const asked = inbox(["review", 1, 1]);
+    asked.items[0].pull.myReview = "pending";
+    expect(await kinds(inbox(), asked)).toEqual(["review"]);
+    expect(await kinds(asked, asked)).toEqual([]);
+    expect(await kinds(inbox(), asked, [], { ...every, notifyReviews: false })).toEqual([]);
+    // Only new commits: nobody asked again.
+    const outdated = structuredClone(asked);
+    outdated.items[0].pull.myReview = "approved";
+    expect(await kinds(inbox(), outdated)).toEqual([]);
+  });
+  it("tell of a pipeline that ended, also one that was never seen running", async () => {
+    expect(await kinds(mine({}), mine({ pipeline: "failed" }))).toEqual(["pipelineFailed"]);
+    expect(await kinds(mine({ pipeline: "success" }), mine({ pipeline: "success", headSha: "b" }))).toEqual(["pipelinePassed"]);
+    expect(await kinds(mine({ pipeline: "success" }), mine({ pipeline: "success" }))).toEqual([]);
+    expect(await kinds(mine({ pipeline: "failed" }), mine({ pipeline: "running" }))).toEqual([]);
+  });
+  it("tell of the comments of other people, not of mine nor of the service", async () => {
+    const after = mine({ updatedAt: 200 });
+    expect(await kinds(mine({}), after, said("bia", 150))).toEqual(["comment"]);
+    expect(await kinds(mine({}), after, said("ana", 150))).toEqual([]);
+    expect(await kinds(mine({}), after, said("bia", 150, true))).toEqual([]);
+    expect(await kinds(mine({}), after, said("bia", 90))).toEqual([]);
+  });
+  it("say only once that a comment mentions me", async () => {
+    const after = mine({ updatedAt: 200 });
+    const { project, number } = after.mine[0].reference;
+    after.mentions = [{ id: "m", target: "pull", project, number, title: "", url: "", author: { username: "bia", name: "", avatarUrl: null }, createdAt: 150 }];
+    expect(await kinds(mine({}), after, said("bia", 150))).toEqual(["mention"]);
+    // The mentions had failed before: all of them would look new.
+    expect(await kinds({ ...mine({}), mentionsError: fail("denied") as never }, { ...after, mine: [] })).toEqual([]);
   });
 });

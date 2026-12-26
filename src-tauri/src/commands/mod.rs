@@ -399,6 +399,7 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         forge::forge_issue_threads,
         forge::forge_act_on_issue,
         forge::forge_create_issue,
+        forge::forge_renew_token,
         sync::sync_status,
         sync::sync_configure,
         sync::sync_join,

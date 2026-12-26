@@ -562,7 +562,11 @@ pub struct ForgeMention {
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct ForgeInbox {
+    /// Username of the account.
+    pub me: String,
     pub items: Vec<AttentionItem>,
+    /// Every open pull of the user, also those that need nothing now.
+    pub mine: Vec<PullSummary>,
     pub mentions: Vec<ForgeMention>,
     /// Why the mentions are missing, when only they failed.
     pub mentions_error: Option<Error>,

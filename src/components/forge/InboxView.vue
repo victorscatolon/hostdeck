@@ -7,6 +7,7 @@ import UiSpinner from "@/components/ui/UiSpinner.vue";
 import ViewSection from "@/components/ViewSection.vue";
 import type { ForgeAccount } from "@/ipc/bindings/ForgeAccount";
 import type { ForgeMention } from "@/ipc/bindings/ForgeMention";
+import { expiryState } from "@/lib/accounts/expiry";
 import { openIssue } from "@/lib/forge/projects";
 import { groupInboxes, numberOf, openPull } from "@/lib/forge/pulls";
 import { openWeb } from "@/lib/observe/explore-query";
@@ -14,6 +15,7 @@ import { timeAgo } from "@/lib/observe/explore-rows";
 import { useForge } from "@/stores/forge";
 import AccountState from "./AccountState.vue";
 import PullRow from "./PullRow.vue";
+import TokenRenew from "./TokenRenew.vue";
 
 const props = defineProps<{ accounts: ForgeAccount[] }>();
 const { t } = useI18n();
@@ -25,6 +27,7 @@ const mentions = computed(() => [...inboxes.value].flatMap(([id, inbox]) => inbo
 const troubled = computed(() => props.accounts.flatMap((account) => { const error = forge.errorOf(account.id); return error ? [{ account, error }] : []; }));
 /** Only the mentions failed: the rest of the inbox is complete. */
 const partial = computed(() => props.accounts.filter((a) => inboxes.value.get(a.id)?.mentionsError));
+const expiring = computed(() => props.accounts.filter((a) => expiryState(a.tokenExpiresOn) === "soon"));
 const waiting = computed(() => props.accounts.some((a) => !inboxes.value.has(a.id) && !forge.errorOf(a.id)));
 function openMention(account: ForgeAccount, m: ForgeMention) {
   if (m.number === null || m.target === "other") return openWeb(m.url);
@@ -35,6 +38,7 @@ function openMention(account: ForgeAccount, m: ForgeMention) {
 <template>
   <AccountState v-for="x in troubled" :key="x.account.id" :account="x.account" :error="x.error" :at="forge.loadedAt(x.account.id)" :busy="forge.busy" @retry="forge.ask(x.account.id, false)" />
   <p v-for="a in partial" :key="a.id" role="status" class="mb-3 rounded-md bg-panel px-3 py-2 text-muted">{{ t("forge.inbox.noMentions", { name: a.name }) }}</p>
+  <p v-for="a in expiring" :key="a.id" role="status" class="mb-3 flex flex-wrap items-center gap-x-2 rounded-md bg-panel px-3 py-2"><span class="font-semibold">{{ t("forge.renew.of", { name: a.name }) }}</span><TokenRenew :account="a" /></p>
   <ViewSection v-for="g in groups" :key="g.group" :title="t(`forge.group.${g.group}`)" :body="t(`forge.group.${g.group}Body`)">
     <ul class="border-t border-line"><PullRow v-for="i in g.items" :key="`${i.accountId} ${i.pull.reference.project} ${i.pull.reference.number}`" :pull="i.pull" :account="byId.get(i.accountId)!" :named="accounts.length > 1" /></ul>
   </ViewSection>

@@ -8,6 +8,13 @@ export default {
     deleteOf: "Excluir {name}", deleteTitle: "Excluir {name}?", deleteBody: "O token sai do Hostdeck, mas continua valendo até você revogá-lo no site.",
     missing: "Conta não encontrada", missingBody: "Ela foi excluída ou ainda não foi sincronizada com este computador.", missingScope: "Comentar, aprovar e fazer merge: o token precisa do escopo {scope}.", missingOrg: "Ver equipes e organizações: o token precisa do escopo {scope}.",
   },
+  notice: { review: "Pediram sua revisão", pipelineFailed: "A pipeline falhou", pipelinePassed: "A pipeline passou", comment: "Novo comentário", mention: "Mencionaram você", issue: "Uma issue para você", many: "{n} novidades no Git" },
+  notify: { title: "Avisos", reviews: "Pedem minha revisão", pipelines: "Termina a pipeline de um pull request meu", comments: "Comentários nos meus pull requests e menções", hint: "Só com o Hostdeck aberto e desbloqueado. Podem levar até 3 minutos." },
+  renew: {
+    open: "Renovar", of: "Token de {name}", title: "Renovar o token de {name}", until: "Válido até", hint: "Muitos servidores aceitam no máximo um ano.", go: "Renovar token", body: "O servidor cria um token novo e revoga o atual. O Hostdeck guarda o novo, sem precisar abrir o site.",
+    alone: "Os outros computadores vão precisar do token novo", aloneBody: "A sincronização das senhas está desligada. Depois de renovar, a conta para de funcionar neles até você digitar um token novo lá.", done: "Token renovado.", notSynced: "Token renovado, mas só neste computador", notSyncedBody: "Os outros recebem quando a sincronização voltar a funcionar.",
+    unsure: "Pode ter sido renovado. Se a conta mostrar token recusado, crie outro no site.",
+  },
   health: {
     ok: "Conectada", waiting: "Conectando", offline: "Sem conexão", refused: "Token recusado", failed: "Falhou",
     offlineHint: "O servidor não responde. Se ele precisa de VPN, ligue-a: a conta volta sozinha.", refusedHint: "Ele venceu, foi revogado ou não foi copiado inteiro.", asOf: "Mostrando o que foi carregado {when}.",
