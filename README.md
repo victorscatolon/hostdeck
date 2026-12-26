@@ -1,10 +1,19 @@
-# Hostdeck
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/portopus-logo-dark.svg">
+    <img alt="Portopus" src="docs/brand/portopus-logo-light.svg" width="420">
+  </picture>
+</h1>
+
+**All your servers, within arm's reach.** · [portopus.dev](https://portopus.dev)
 
 SSH terminal, files, databases, APIs, dashboards and notes in a single desktop app, organised by **host**: save the server once
 and open everything from it. A database only reachable from the server opens through an SSH tunnel.
 
-**[Download the latest version](https://github.com/victorscatolon/hostdeck/releases/latest)** ·
-[All releases](https://github.com/victorscatolon/hostdeck/releases) · [Changelog](CHANGELOG.md)
+The name joins *port* and *octopus*: one app with an arm for each thing you do on a server.
+
+**[Download the latest version](https://github.com/victorscatolon/portopus/releases/latest)** ·
+[All releases](https://github.com/victorscatolon/portopus/releases) · [Changelog](CHANGELOG.md)
 
 ![A tour of the modules: hosts, terminal, files, databases, containers, APIs, dashboards, remote access, keys and notes](docs/screenshots/tour.gif)
 
@@ -12,11 +21,11 @@ and open everything from it. A database only reachable from the server opens thr
 
 | System | Requirements | Download |
 |---|---|---|
-| **Windows** | Windows 10 or later, x64 | [Installer (.exe)](https://github.com/victorscatolon/hostdeck/releases/latest/download/Hostdeck-windows-x64-setup.exe) |
-| **macOS** | Apple Silicon or Intel | [Disk image (.dmg)](https://github.com/victorscatolon/hostdeck/releases/latest/download/Hostdeck-macos-universal.dmg) |
-| **Linux**, any distribution | x64 | [AppImage](https://github.com/victorscatolon/hostdeck/releases/latest/download/Hostdeck-linux-x64.AppImage) |
-| **Debian, Ubuntu** | x64 | [Package (.deb)](https://github.com/victorscatolon/hostdeck/releases/latest/download/Hostdeck-linux-x64.deb) |
-| **Fedora and derivatives** | x64 | [Package (.rpm)](https://github.com/victorscatolon/hostdeck/releases/latest/download/Hostdeck-linux-x64.rpm) |
+| **Windows** | Windows 10 or later, x64 | [Installer (.exe)](https://github.com/victorscatolon/portopus/releases/latest/download/Portopus-windows-x64-setup.exe) |
+| **macOS** | Apple Silicon or Intel | [Disk image (.dmg)](https://github.com/victorscatolon/portopus/releases/latest/download/Portopus-macos-universal.dmg) |
+| **Linux**, any distribution | x64 | [AppImage](https://github.com/victorscatolon/portopus/releases/latest/download/Portopus-linux-x64.AppImage) |
+| **Debian, Ubuntu** | x64 | [Package (.deb)](https://github.com/victorscatolon/portopus/releases/latest/download/Portopus-linux-x64.deb) |
+| **Fedora and derivatives** | x64 | [Package (.rpm)](https://github.com/victorscatolon/portopus/releases/latest/download/Portopus-linux-x64.rpm) |
 
 The links always point to the latest version, and the app tells you when there is a new one.
 
@@ -24,6 +33,8 @@ The installers do not have a Windows or Apple certificate yet, so the system war
 
 - **Windows:** in the SmartScreen notice, choose **More info** and then **Run anyway**.
 - **macOS:** try to open the app once, then choose **Open Anyway** in System Settings → Privacy & Security.
+
+> **Coming from Hostdeck?** It is the same app with a new name, and your vault opens as before.
 
 > **Status:** early versions. Google Drive, Dropbox and OneDrive have only been tested against a local server, not with real
 > accounts.
@@ -79,7 +90,7 @@ pnpm dev:mock        # only the UI, with simulated data
 pnpm tauri build     # installer for the current system
 ```
 
-`HOSTDECK_DATA_DIR` changes the data folder and `HOSTDECK_LOG` (e.g. `info`) turns on logging to stderr.
+`PORTOPUS_DATA_DIR` changes the data folder and `PORTOPUS_LOG` (e.g. `info`) turns on logging to stderr.
 
 ### Tests
 
@@ -90,7 +101,7 @@ cargo test --workspace
 
 docker compose -f docker/compose.yml up -d --build
 cargo test --workspace -- --ignored
-node dev/e2e.mjs <path to hostdeck.exe>       # the real app, Windows only
+node dev/e2e.mjs <path to portopus.exe>       # the real app, Windows only
 ```
 
 On Windows with Docker inside WSL, the SSH port may hang under heavy traffic: see
