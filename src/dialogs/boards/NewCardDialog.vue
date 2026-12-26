@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import CardFields from "@/components/boards/CardFields.vue";
 import PickList from "@/components/boards/PickList.vue";
@@ -113,6 +113,16 @@ const loadLabels = (text: string, op: string) => boardLabels(accountId, boardId,
 const valid = computed(() => !!title.value.trim() && !!type.value && !!column.value && !!fields.value && isFilled(fields.value, values.value));
 /** The answer was lost: the card may exist. */
 const unsure = computed(() => saving.error.value?.code === "timeout" || saving.error.value?.code === "network");
+const another = ref(false);
+const titleField = useTemplateRef<HTMLInputElement>("titleField");
+/** The place, the type and the people stay: whoever creates several usually repeats them. */
+async function again() {
+  title.value = "";
+  description.value = "";
+  touched.value = false;
+  await nextTick();
+  titleField.value?.focus();
+}
 const save = () => {
   touched.value = true;
   if (!valid.value) return;
@@ -128,7 +138,9 @@ const save = () => {
     const now = entities.lists.boardLink.find((l) => l.id === props.link.id);
     if (now) void entities.save("boardLink", { ...now, lastProjectId: project.id, lastTypeId: cardType.id, lastSprintId: sprint.value || now.lastSprintId }).catch(ui.fail);
     props.onCreated(result, { cardId: result.card.id, target, fields: values.value, allowDone: false, nextId: null });
-    emit("close");
+    // A card that stopped on the way opens a question of its own.
+    if (another.value && !result.stop) await again();
+    else emit("close");
   });
 };
 </script>
@@ -138,7 +150,7 @@ const save = () => {
     <UiError v-else-if="reading.error.value" :error="reading.error.value" inline @retry="load" />
     <p v-else-if="!types?.length" class="py-4 text-muted">{{ t("boards.newCard.noTypes") }}</p>
     <form v-else id="board-card-form" class="flex flex-col gap-3" novalidate @submit.prevent="save">
-      <UiField v-slot="{ id, invalid }" :label="t('boards.card.title')" :error="touched && !title.trim() ? t('form.required') : null"><input :id="id" v-model="title" autofocus type="text" class="field" autocomplete="off" :aria-invalid="invalid" /></UiField>
+      <UiField v-slot="{ id, invalid }" :label="t('boards.card.title')" :error="touched && !title.trim() ? t('form.required') : null"><input :id="id" ref="titleField" v-model="title" autofocus type="text" class="field" autocomplete="off" :aria-invalid="invalid" /></UiField>
       <div class="grid grid-cols-2 gap-x-4 gap-y-3">
         <UiField v-if="can.cardTypes" v-slot="{ id }" :label="t('boards.newCard.type')"><UiSelect :id="id" v-model="typeKey" :options="typeOptions" /></UiField>
         <UiField v-if="can.sprints && board.sprints.length" v-slot="{ id }" :label="t('boards.card.sprint')" :hint="choice.lost ? t('boards.newCard.sprintLost') : undefined"><UiSelect :id="id" v-model="sprint" :options="sprintOptions" /></UiField>
@@ -156,6 +168,7 @@ const save = () => {
       <UiError v-if="saving.error.value" :error="saving.error.value" :action="unsure ? t('boards.newCard.unsure') : undefined" inline />
     </form>
     <template #footer>
+      <label v-if="types?.length" class="mr-auto flex items-center gap-2 text-muted"><input v-model="another" type="checkbox" />{{ t("boards.newCard.another") }}</label>
       <button type="button" class="btn" @click="emit('close')">{{ t("common.cancel") }}</button>
       <button type="submit" form="board-card-form" class="btn btn-primary" :disabled="saving.busy.value || !types?.length || !fields"><UiSpinner v-if="saving.busy.value" />{{ t("boards.newCard.create") }}</button>
     </template>

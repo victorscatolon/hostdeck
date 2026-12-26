@@ -8,6 +8,11 @@ use time::OffsetDateTime;
 
 /// Address of a mention in Markdown: `[@Ana](mention:account-id)`.
 const MENTION: &str = "mention:";
+/// A mention, to go in the text of a comment.
+pub fn mention(id: &str, name: &str) -> String {
+    format!("[@{}]({MENTION}{id})", escape(name, false))
+}
+
 /// Marks that Markdown cannot have next to a space.
 const TIGHT: [&str; 3] = ["strong", "em", "strike"];
 

@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import { boardEntities, boardsMock } from "../../dev/mock/boards";
+import UiSelect from "@/components/ui/UiSelect.vue";
 import MoveDialog from "@/dialogs/boards/MoveDialog.vue";
 import NewCardDialog from "@/dialogs/boards/NewCardDialog.vue";
 import { i18n } from "@/i18n";
@@ -192,6 +193,86 @@ describe("a board with lanes", () => {
   });
 });
 
+describe("the parts of a card", () => {
+  const panel = async (linkId: string, id: string) => {
+    const pane = await board(linkId);
+    await pane.get(`[data-card="${id}"]`).trigger("click");
+    await until(() => expect(pane.get("aside").text()).toContain("Attachments"));
+    return { pane, side: pane.get("aside") };
+  };
+  it("checks an item, and puts the box back when it is refused", async () => {
+    const { side } = await panel("bl-home", "t-1");
+    const box = () => side.findAll<HTMLInputElement>("li input[type=checkbox]")[1];
+    expect(side.text()).toContain("1/2");
+    await box().setValue(true);
+    await until(() => expect(side.text()).toContain("2/2"));
+    expect(sent("board_checklist")).toEqual([{ accountId: "ba-trello", cardId: "t-1", change: { type: "check", itemId: "i2", done: true } }]);
+    handlers.board_checklist = () => {
+      throw { code: "permissionDenied", message: "", detail: null };
+    };
+    await box().setValue(false);
+    await until(() => expect(useUi().toasts.at(-1)?.error?.code).toBe("permissionDenied"));
+    await until(() => expect(box().element.checked).toBe(true));
+    expect(side.text()).toContain("2/2");
+  });
+  it("creates a subtask and opens one of this board", async () => {
+    const { pane, side } = await panel("bl-shop", "SHOP-41");
+    await side.get('[aria-label="New subtask"]').setValue("Write the test");
+    await side.get('section[aria-label="Subtasks"] form').trigger("submit");
+    await until(() => expect(side.get('section[aria-label="Subtasks"]').text()).toContain("0/2"));
+    expect(sent("board_child_add")).toEqual([{ accountId: "ba-jira", boardId: "7", cardId: "SHOP-41", title: "Write the test" }]);
+    await side.get('section[aria-label="Subtasks"] li button').trigger("click");
+    await until(() => expect(pane.get("aside section").attributes("aria-label")).toBe("SHOP-39"));
+  });
+  it("attaches, saves and shows a picture", async () => {
+    Object.assign(handlers, { "plugin:dialog|open": () => "C:/here/log.txt", "plugin:dialog|save": () => "C:/there/steps.pdf" });
+    const { side } = await panel("bl-shop", "SHOP-41");
+    await side.get('[aria-label="Attach a file"]').trigger("click");
+    await until(() => expect(side.text()).toContain("log.txt"));
+    expect(sent("board_attach")).toEqual([{ accountId: "ba-jira", boardId: "7", cardId: "SHOP-41", path: "C:/here/log.txt" }]);
+    expect(side.find('[aria-label="Show steps.pdf"]').exists()).toBe(false);
+    await side.get('[aria-label="Save steps.pdf"]').trigger("click");
+    await until(() => expect(sent("board_attachment_save")).toEqual([{ accountId: "ba-jira", boardId: "7", cardId: "SHOP-41", attachmentId: "f2", path: "C:/there/steps.pdf" }]));
+    await side.get('[aria-label="Show receipt.png"]').trigger("click");
+    await until(() => expect(side.get("img[alt='receipt.png']").attributes("src")).toMatch(/^blob:/));
+    await side.get('[aria-label="Hide receipt.png"]').trigger("click");
+    expect(side.find("img[alt='receipt.png']").exists()).toBe(false);
+  });
+  it("reads the history only when it is opened", async () => {
+    const { side } = await panel("bl-shop", "SHOP-41");
+    expect(sent("board_history")).toEqual([]);
+    const history = side.get('section[aria-label="History"]');
+    await history.get("button").trigger("click");
+    await until(() => expect(history.text()).toContain("Status: To do → In progress"));
+    expect(history.text()).toContain("Assignee: – → Alex Moreau");
+    expect(history.text()).toContain("Story points: 2 → 3");
+  });
+  it("mentions someone with the keyboard", async () => {
+    const { side } = await panel("bl-shop", "SHOP-41");
+    const text = side.get<HTMLTextAreaElement>("[role=combobox][aria-label='New comment']");
+    await text.setValue("Look, @bea");
+    await until(() => expect(side.findAll("[role=listbox][aria-label='People to mention'] [role=option]").map((o) => o.text())).toEqual(["Bea Lindqvist"]));
+    await text.trigger("keydown", { key: "Enter" });
+    await until(() => expect(text.element.value).toBe("Look, [@Bea Lindqvist](mention:u2) "));
+    expect(sent("board_comment")).toEqual([]);
+  });
+  it("filters by type", async () => {
+    const pane = await board();
+    const types = pane.findAllComponents(UiSelect).find((s) => s.props("label") === "Type")!;
+    (types as VueWrapper).vm.$emit("update:modelValue", "1");
+    await nextTick();
+    expect(pane.findAll("[data-card]").map((c) => c.attributes("data-card"))).toContain("SHOP-30");
+    expect(pane.find('[data-card="SHOP-38"]').exists()).toBe(false);
+  });
+  it("N starts a card in the column of the focus, and never while typing", async () => {
+    const pane = await board();
+    await pane.get("[role=toolbar] input").trigger("keydown", { key: "n" });
+    expect(dialog("boardCardNew")).toBeUndefined();
+    await press(pane, "SHOP-35", "n");
+    expect(dialog("boardCardNew")).toMatchObject({ columnId: "2" });
+  });
+});
+
 const click = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")].find((b) => b.textContent.trim() === text)!.click();
 
 describe("a move that stopped", () => {
@@ -249,5 +330,25 @@ describe("a new card", () => {
     expect(sent("board_card_create")[0].card as NewCard).toMatchObject({ title: "Try the new form", sprintId: "s11", target: { columnId: "2" }, projectId: "7", typeId: "3" });
     expect(sent("entity_save")[0]).toMatchObject({ kind: "boardLink", value: { lastSprintId: "s11", lastProjectId: "7", lastTypeId: "3" } });
     expect(onCreated.mock.calls[0][0].card.status.name).toBe("Test");
+  });
+  it("stays open to create another", async () => {
+    const link = useEntities().lists.boardLink[0];
+    const core = boardsMock({ fail: () => undefined as never }) as Record<string, (a: Args) => Promise<unknown>>;
+    const onCreated = vi.fn();
+    const w = mount(NewCardDialog, { global, attachTo: document.body, props: { link, board: (await core.board_open({ boardId: "7" })) as DialogMap["boardCardNew"]["board"], columnId: "0", sprintId: "s10", onCreated } });
+    open.push(() => w.unmount());
+    await until(() => expect(document.querySelector<HTMLButtonElement>("[role=dialog] button[type=submit]")?.disabled).toBe(false));
+    [...document.querySelectorAll("[role=dialog] label")].find((l) => l.textContent.trim() === "Create another")!.querySelector("input")!.click();
+    const title = document.querySelector<HTMLInputElement>("[role=dialog] form input")!;
+    for (const name of ["First", "Second"]) {
+      title.value = name;
+      title.dispatchEvent(new Event("input"));
+      await nextTick();
+      document.querySelector<HTMLFormElement>("[role=dialog] form")!.requestSubmit();
+      await until(() => expect(title.value).toBe(""));
+    }
+    expect(sent("board_card_create").map((a) => (a.card as NewCard).title)).toEqual(["First", "Second"]);
+    expect(onCreated).toHaveBeenCalledTimes(2);
+    expect(w.emitted("close")).toBeUndefined();
   });
 });

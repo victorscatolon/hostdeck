@@ -47,7 +47,7 @@ export default {
     newCard: "Novo card", newCardIn: "Novo card em {name}", noColumns: "Este quadro não tem colunas", noColumnsBody: "Configure as colunas na ferramenta e atualize.",
     truncated: "O quadro tem cards demais: estes são os primeiros {n}. Escolha uma sprint para ver os outros.", stale: "Não foi possível atualizar. Dados de {time}.",
     count: "nenhum card | {n} card | {n} cards", limit: "limite {n}", over: "Acima do limite de {n}", under: "Abaixo do mínimo de {n}", emptyColumn: "Nenhum card", noStatus: "A ferramenta não liga nenhum status a esta coluna.",
-    defaultLane: "Raia padrão", outside: "Fora das colunas", hint: "Setas para andar entre os cards, Enter para abrir, Alt e setas para mover.",
+    anyType: "Todos os tipos", defaultLane: "Raia padrão", outside: "Fora das colunas", hint: "Setas para andar entre os cards, Enter para abrir, Alt e setas para mover, N para um novo card.",
     moved: "{card} em {column}, posição {n}", waiting: "{card} está sendo alterado",
   },
   card: {
@@ -55,8 +55,15 @@ export default {
     copyLink: "Copiar link", copyKey: "Copiar {key}", copied: "Copiado", moveTo: "Mover para {name}", late: "Atrasado: {date}", due: "Prazo: {date}", assigned: "Com {names}", close: "Fechar card",
     status: "Status", assignee: "Responsável", assignees: "Responsáveis", priority: "Prioridade", labels: "Etiquetas", dueDate: "Prazo", sprint: "Sprint", backlog: "Backlog", lane: "Raia", parent: "Parte de", reporter: "Criado por {name} em {date}", none: "Nenhum", noneF: "Nenhuma",
     title: "Título", description: "Descrição", noDescription: "Sem descrição.", locked: "Esta descrição tem formatação que seria perdida aqui. Edite na ferramenta.", editDescription: "Editar descrição",
-    comments: "Comentários", noComments: "Nenhum comentário.", moreComments: "Só os comentários mais recentes. Veja todos no navegador.", comment: "Comentar", commentLabel: "Novo comentário", commentHint: "Aceita Markdown. Ctrl+Enter envia.", edited: "editado", you: "você",
+    comments: "Comentários", noComments: "Nenhum comentário.", moreComments: "Só os comentários mais recentes. Veja todos no navegador.", comment: "Comentar", commentLabel: "Novo comentário", commentHint: "Aceita Markdown, e {'@'} menciona pessoas. Ctrl+Enter envia.", edited: "editado", you: "você",
+    toSprint: "Enviar para {name}", mention: "Pessoas para mencionar", checklist: "Checklist", checklistNew: "Nova checklist", checklistAdd: "Novo item em {name}", checklistItem: "Novo item",
+    children: "Subtarefas", childNew: "Nova subtarefa", attachments: "Anexos", noAttachments: "Nenhum anexo.", attach: "Anexar arquivo", attachmentSaved: "Anexo salvo",
+    attachmentOpen: "Abrir {name}", attachmentShow: "Mostrar {name}", attachmentHide: "Esconder {name}", attachmentSave: "Salvar {name}",
+    history: "Histórico", noHistory: "Nenhuma mudança.", moreHistory: "Só as mudanças mais recentes. Veja todas no navegador.",
     failed: "Não foi possível abrir o card", discard: "Descartar a descrição editada?", discardConfirm: "Descartar",
+  },
+  history: {
+    unknown: "Alguém", created: "Criado", status: "Status", title: "Título", description: "Descrição", assignee: "Responsável", labels: "Etiquetas", priority: "Prioridade", due: "Prazo", sprint: "Sprint", parent: "Parte de", attachment: "Anexo", checklist: "Checklist",
   },
   move: {
     walked: "{card} chegou à coluna", title: "{card} parou no caminho", path: "Caminho feito: {path}", now: "Agora está em {status}.",
@@ -67,7 +74,7 @@ export default {
   field: { unsupported: "{name}: preencha na ferramenta. Este tipo de campo não é aceito aqui.", choose: "Escolher" },
   pickList: { search: "Buscar", none: "Nada encontrado", use: "Usar \"{text}\"", clear: "Limpar escolha", remove: "Tirar {name}" },
   newCard: {
-    title: "Novo card", anyStatus: "O primeiro da coluna que o fluxo alcançar", type: "Tipo", column: "Coluna", description: "Descrição", descriptionHint: "Aceita Markdown.", create: "Criar card", noTypes: "Este token não pode criar cards neste quadro.",
+    title: "Novo card", another: "Criar outro", anyStatus: "O primeiro da coluna que o fluxo alcançar", type: "Tipo", column: "Coluna", description: "Descrição", descriptionHint: "Aceita Markdown.", create: "Criar card", noTypes: "Este token não pode criar cards neste quadro.",
     sprintLost: "A última sprint usada foi encerrada. O card vai para a escolhida aqui.", created: "{card} criado", createdIn: "Em {column}",
     unsure: "A resposta não chegou, e o card pode ter sido criado. Confira no quadro antes de tentar de novo.", sprintError: "{card} foi criado, mas não entrou na sprint",
   },

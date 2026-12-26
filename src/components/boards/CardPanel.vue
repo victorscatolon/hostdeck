@@ -3,7 +3,6 @@ import { ExternalLink, Flag, Pencil, X } from "@lucide/vue";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import MarkdownView from "@/components/notes/editor/MarkdownView.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import UiError from "@/components/ui/UiError.vue";
 import UiField from "@/components/ui/UiField.vue";
@@ -12,6 +11,7 @@ import UiSpinner from "@/components/ui/UiSpinner.vue";
 import type { AppError } from "@/ipc/bindings/AppError";
 import type { BoardCapabilities } from "@/ipc/bindings/BoardCapabilities";
 import type { Card } from "@/ipc/bindings/Card";
+import type { CardChild } from "@/ipc/bindings/CardChild";
 import type { CardChange } from "@/ipc/bindings/CardChange";
 import type { CardSummary } from "@/ipc/bindings/CardSummary";
 import type { NamedItem } from "@/ipc/bindings/NamedItem";
@@ -24,11 +24,17 @@ import { newId } from "@/lib/layout";
 import { useSubmit } from "@/lib/use-form";
 import { useBoards } from "@/stores/boards";
 import { useUi } from "@/stores/ui";
+import CardAttachments from "./CardAttachments.vue";
+import CardChecklists from "./CardChecklists.vue";
+import CardChildren from "./CardChildren.vue";
+import CardHistory from "./CardHistory.vue";
+import CardMarkdown from "./CardMarkdown.vue";
+import CommentArea from "./CommentArea.vue";
 import PickList from "./PickList.vue";
 
 /** One card open beside the board. Each field is saved by itself. */
 const props = defineProps<{ ctx: BoardContext; summary: CardSummary; can: BoardCapabilities; /** The tool does not have free labels. */ fixedLabels: boolean }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; open: [cardId: string] }>();
 const { t } = useI18n();
 const ui = useUi();
 const store = useBoards();
@@ -151,6 +157,17 @@ const send = () => {
     if (card.value) card.value = { ...card.value, comments: [...card.value.comments, sent] };
   });
 };
+/** Parts of the card that change by themselves. */
+const part = <K extends "checklists" | "children" | "attachments">(key: K) =>
+  computed({ get: () => card.value![key], set: (value: Card[K]) => (card.value = { ...card.value!, [key]: value }) });
+const checklists = part("checklists");
+const children = part("children");
+const attachments = part("attachments");
+/** One on this board opens here, and the others in the browser. */
+function openChild(child: CardChild) {
+  if (props.ctx.cards.some((c) => c.id === child.id)) emit("open", child.id);
+  else if (child.url) void openUrl(child.url).catch(ui.fail);
+}
 const open = () => props.summary.url && void openUrl(props.summary.url).catch(ui.fail);
 
 /** Something typed was not saved yet. */
@@ -192,10 +209,13 @@ defineExpose({ dirty: () => draft.value !== null && draft.value.text !== draft.v
           </form>
           <template v-else>
             <p v-if="!card.description.editable" class="mb-1 text-xs text-muted">{{ t("boards.card.locked") }}</p>
-            <MarkdownView v-if="card.description.markdown.trim()" class="selectable" :body="card.description.markdown" :note-id="null" notebook-id="" compact />
+            <CardMarkdown v-if="card.description.markdown.trim()" :text="card.description.markdown" />
             <p v-else class="text-muted">{{ t("boards.card.noDescription") }}</p>
           </template>
         </section>
+        <CardChecklists v-if="can.checklists" v-model="checklists" :account-id="accountId" :card-id="cardId" />
+        <CardChildren v-if="can.subtasks" v-model="children" :account-id="accountId" :board-id="boardId" :card-id="cardId" @open="openChild" />
+        <CardAttachments v-model="attachments" :account-id="accountId" :board-id="boardId" :card-id="cardId" />
         <section class="mt-5" :aria-label="t('boards.card.comments')">
           <h3 class="mb-1 font-semibold">{{ t("boards.card.comments") }}</h3>
           <p v-if="card.moreComments" class="mb-2 text-xs text-muted">{{ t("boards.card.moreComments") }}</p>
@@ -203,16 +223,17 @@ defineExpose({ dirty: () => draft.value !== null && draft.value.text !== draft.v
           <ul class="flex flex-col">
             <li v-for="c in card.comments" :key="c.id" class="border-t border-line py-2">
               <p class="text-xs text-muted"><span class="font-semibold text-text">{{ c.author.name }}</span><template v-if="c.mine"> ({{ t("boards.card.you") }})</template> · {{ formatDate(c.createdMs) }}<template v-if="c.edited"> · {{ t("boards.card.edited") }}</template></p>
-              <MarkdownView class="selectable" :body="c.text.markdown" :note-id="null" notebook-id="" compact />
+              <CardMarkdown :text="c.text.markdown" />
             </li>
           </ul>
           <form class="mt-2 flex flex-col gap-2" @submit.prevent="send">
-            <textarea v-model="comment" class="field" rows="3" :aria-label="t('boards.card.commentLabel')" :placeholder="t('boards.card.commentLabel')" @keydown.ctrl.enter.prevent="send" @keydown.meta.enter.prevent="send" @keydown.esc.stop />
+            <CommentArea v-model="comment" :label="t('boards.card.commentLabel')" :people="loadPeople" @send="send" />
             <UiError v-if="commenting.error.value" :error="commenting.error.value" inline />
             <div class="flex items-center gap-2"><span class="flex-1 text-xs text-faint">{{ t("boards.card.commentHint") }}</span><button type="submit" class="btn" :disabled="commenting.busy.value || !comment.trim()"><UiSpinner v-if="commenting.busy.value" :size="13" />{{ t("boards.card.comment") }}</button></div>
           </form>
-          <p v-if="card.reporter" class="mt-4 text-xs text-muted">{{ t("boards.card.reporter", { name: card.reporter.name, date: formatDate(card.createdMs) }) }}</p>
         </section>
+        <CardHistory :account-id="accountId" :board-id="boardId" :card-id="cardId" />
+        <p v-if="card.reporter" class="mt-4 text-xs text-muted">{{ t("boards.card.reporter", { name: card.reporter.name, date: formatDate(card.createdMs) }) }}</p>
       </template>
     </div>
   </section>

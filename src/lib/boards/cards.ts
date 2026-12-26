@@ -13,16 +13,18 @@ export interface CardFilter {
   /** Id of the person, `ME` or `NOBODY`. Empty is everyone. */
   who: string;
   label: string;
+  type: string;
   flagged: boolean;
 }
 export const ME = "\u0001me";
 export const NOBODY = "\u0001nobody";
-export const noFilter = (): CardFilter => ({ text: "", who: "", label: "", flagged: false });
-export const isFiltering = (f: CardFilter) => !!(f.text.trim() || f.who || f.label || f.flagged);
+export const noFilter = (): CardFilter => ({ text: "", who: "", label: "", type: "", flagged: false });
+export const isFiltering = (f: CardFilter) => !!(f.text.trim() || f.who || f.label || f.type || f.flagged);
 
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export function matches(card: CardSummary, filter: CardFilter, me: string | null): boolean {
   if (filter.flagged && !card.flagged) return false;
+  if (filter.type && card.cardType?.id !== filter.type) return false;
   if (filter.label && !card.labels.some((l) => l.id === filter.label)) return false;
   if (filter.who === NOBODY ? card.assignees.length : filter.who && !card.assignees.some((a) => a.id === (filter.who === ME ? me : filter.who))) return false;
   const words = plain(filter.text).split(/\s+/).filter(Boolean);

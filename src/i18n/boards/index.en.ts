@@ -47,7 +47,7 @@ export default {
     newCard: "New card", newCardIn: "New card in {name}", noColumns: "This board has no columns", noColumnsBody: "Set up the columns in the tool and refresh.",
     truncated: "The board has too many cards: these are the first {n}. Choose a sprint to see the others.", stale: "Could not refresh. Data from {time}.",
     count: "no cards | {n} card | {n} cards", limit: "limit {n}", over: "Over the limit of {n}", under: "Under the minimum of {n}", emptyColumn: "No cards", noStatus: "The tool links no status to this column.",
-    defaultLane: "Default lane", outside: "Outside the columns", hint: "Arrows to go through the cards, Enter to open, Alt and arrows to move.",
+    anyType: "All types", defaultLane: "Default lane", outside: "Outside the columns", hint: "Arrows to go through the cards, Enter to open, Alt and arrows to move, N for a new card.",
     moved: "{card} in {column}, position {n}", waiting: "{card} is being changed",
   },
   card: {
@@ -55,8 +55,15 @@ export default {
     copyLink: "Copy link", copyKey: "Copy {key}", copied: "Copied", moveTo: "Move to {name}", late: "Late: {date}", due: "Due: {date}", assigned: "With {names}", close: "Close card",
     status: "Status", assignee: "Assignee", assignees: "Assignees", priority: "Priority", labels: "Labels", dueDate: "Due date", sprint: "Sprint", backlog: "Backlog", lane: "Lane", parent: "Part of", reporter: "Created by {name} on {date}", none: "None", noneF: "None",
     title: "Title", description: "Description", noDescription: "No description.", locked: "This description has formatting that would be lost here. Edit it in the tool.", editDescription: "Edit description",
-    comments: "Comments", noComments: "No comments.", moreComments: "Only the most recent comments. See all of them in the browser.", comment: "Comment", commentLabel: "New comment", commentHint: "Markdown works. Ctrl+Enter sends it.", edited: "edited", you: "you",
+    comments: "Comments", noComments: "No comments.", moreComments: "Only the most recent comments. See all of them in the browser.", comment: "Comment", commentLabel: "New comment", commentHint: "Markdown works, and {'@'} mentions people. Ctrl+Enter sends it.", edited: "edited", you: "you",
+    toSprint: "Send to {name}", mention: "People to mention", checklist: "Checklist", checklistNew: "New checklist", checklistAdd: "New item in {name}", checklistItem: "New item",
+    children: "Subtasks", childNew: "New subtask", attachments: "Attachments", noAttachments: "No attachments.", attach: "Attach a file", attachmentSaved: "Attachment saved",
+    attachmentOpen: "Open {name}", attachmentShow: "Show {name}", attachmentHide: "Hide {name}", attachmentSave: "Save {name}",
+    history: "History", noHistory: "No changes.", moreHistory: "Only the most recent changes. See all of them in the browser.",
     failed: "Could not open the card", discard: "Discard the edited description?", discardConfirm: "Discard",
+  },
+  history: {
+    unknown: "Someone", created: "Created", status: "Status", title: "Title", description: "Description", assignee: "Assignee", labels: "Labels", priority: "Priority", due: "Due date", sprint: "Sprint", parent: "Part of", attachment: "Attachment", checklist: "Checklist",
   },
   move: {
     walked: "{card} reached the column", title: "{card} stopped on the way", path: "Steps taken: {path}", now: "It is now in {status}.",
@@ -67,7 +74,7 @@ export default {
   field: { unsupported: "{name}: fill it in the tool. This kind of field is not accepted here.", choose: "Choose" },
   pickList: { search: "Search", none: "Nothing found", use: "Use \"{text}\"", clear: "Clear choice", remove: "Remove {name}" },
   newCard: {
-    title: "New card", anyStatus: "The first of the column the workflow reaches", type: "Type", column: "Column", description: "Description", descriptionHint: "Markdown works.", create: "Create card", noTypes: "This token cannot create cards on this board.",
+    title: "New card", another: "Create another", anyStatus: "The first of the column the workflow reaches", type: "Type", column: "Column", description: "Description", descriptionHint: "Markdown works.", create: "Create card", noTypes: "This token cannot create cards on this board.",
     sprintLost: "The last sprint used was closed. The card goes to the one chosen here.", created: "{card} created", createdIn: "In {column}",
     unsure: "The answer did not arrive, and the card may have been created. Look at the board before trying again.", sprintError: "{card} was created, but did not get into the sprint",
   },

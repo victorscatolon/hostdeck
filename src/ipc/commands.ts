@@ -157,14 +157,19 @@ import type { BoardInfo } from "./bindings/BoardInfo";
 import type { BoardTool } from "./bindings/BoardTool";
 import type { BoardUser } from "./bindings/BoardUser";
 import type { Card } from "./bindings/Card";
+import type { CardAttachment } from "./bindings/CardAttachment";
 import type { CardChange } from "./bindings/CardChange";
+import type { CardChild } from "./bindings/CardChild";
 import type { CardComment } from "./bindings/CardComment";
 import type { CardField } from "./bindings/CardField";
 import type { CardLabel } from "./bindings/CardLabel";
+import type { CardHistory } from "./bindings/CardHistory";
 import type { CardPage } from "./bindings/CardPage";
 import type { CardScope } from "./bindings/CardScope";
 import type { CardSummary } from "./bindings/CardSummary";
 import type { CardTypeInfo } from "./bindings/CardTypeInfo";
+import type { Checklist } from "./bindings/Checklist";
+import type { ChecklistChange } from "./bindings/ChecklistChange";
 import type { CreateResult } from "./bindings/CreateResult";
 import type { MovePlan } from "./bindings/MovePlan";
 import type { MoveRequest } from "./bindings/MoveRequest";
@@ -808,6 +813,19 @@ export const boardMove = (accountId: string, boardId: string, request: MoveReque
 export const boardCardEdit = (accountId: string, boardId: string, cardId: string, change: CardChange) =>
   invoke<CardSummary>("board_card_edit", { accountId, boardId, cardId, change });
 export const boardComment = (accountId: string, cardId: string, markdown: string) => invoke<CardComment>("board_comment", { accountId, cardId, markdown });
+/** All the checklists of the card after the change. */
+export const boardChecklist = (accountId: string, cardId: string, change: ChecklistChange) => invoke<Checklist[]>("board_checklist", { accountId, cardId, change });
+export const boardChildAdd = (accountId: string, boardId: string, cardId: string, title: string) =>
+  invoke<CardChild>("board_child_add", { accountId, boardId, cardId, title });
+export const boardHistory = (accountId: string, boardId: string, cardId: string, opId: string) =>
+  invoke<CardHistory>("board_history", { accountId, boardId, cardId, opId });
+/** Sends a file of the disk. */
+export const boardAttach = (accountId: string, boardId: string, cardId: string, path: string) =>
+  invoke<CardAttachment>("board_attach", { accountId, boardId, cardId, path });
+export const boardAttachmentRead = (accountId: string, boardId: string, cardId: string, attachmentId: string, opId: string) =>
+  invoke<ArrayBuffer>("board_attachment_read", { accountId, boardId, cardId, attachmentId, opId });
+export const boardAttachmentSave = (accountId: string, boardId: string, cardId: string, attachmentId: string, path: string) =>
+  invoke<void>("board_attachment_save", { accountId, boardId, cardId, attachmentId, path });
 export const boardCardTypes = (accountId: string, boardId: string, opId: string) => invoke<CardTypeInfo[]>("board_card_types", { accountId, boardId, opId });
 /** Required fields beyond the title. */
 export const boardNewCardFields = (accountId: string, projectId: string, typeId: string, opId: string) =>

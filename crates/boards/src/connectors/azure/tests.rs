@@ -21,7 +21,7 @@ const BACKLOG: Route = (
     "GET /p1/t1/_apis/work/backlogconfiguration?",
     200,
     r#"{"backlogFields":{"typeFields":{"Order":"Microsoft.VSTS.Common.StackRank"}},
-     "portfolioBacklogs":[{"defaultWorkItemType":{"name":"Feature"}}],"requirementBacklog":{"defaultWorkItemType":{"name":"User Story"}},
+     "portfolioBacklogs":[{"defaultWorkItemType":{"name":"Feature"}}],"requirementBacklog":{"defaultWorkItemType":{"name":"User Story"}},"taskBacklog":{"defaultWorkItemType":{"name":"Task"}},
      "workItemTypeMappedStates":[{"workItemTypeName":"User Story","states":{"New":"Proposed","Active":"InProgress","Closed":"Completed"}}]}"#,
 );
 const AREAS: Route = (
@@ -441,25 +441,57 @@ async fn creates_in_the_sprint_and_then_moves() {
 
 #[tokio::test]
 async fn lists_the_boards_of_every_team_in_reach() {
-    let server = Server::start([
-        ("GET /_apis/teams?", 200, r#"{"value":[{"id":"t1","name":"Web","projectId":"p1","projectName":"Shop"},{"id":"t2","name":"Closed","projectId":"p2","projectName":"Lab"}]}"#),
-        ("GET /p1/t1/_apis/work/boards?", 200, r#"{"value":[{"id":"b1","name":"Stories"},{"id":"b2","name":"Epics"}]}"#),
-        ("GET /p2/", 403, "{}"),
-    ])
-    .await;
-    let boards = azure(&server).boards().await.unwrap();
-    let names: Vec<_> = boards
-        .iter()
-        .map(|b| (b.id.as_str(), b.name.as_str()))
-        .collect();
-    assert_eq!(
-        names,
-        [("p1/t1/b2", "Web – Epics"), ("p1/t1/b1", "Web – Stories")]
-    );
-    assert_eq!(
-        server.requests()[0].header("authorization"),
-        Some("Basic OnBhdDE=")
-    );
+    let teams = r#"{"value":[{"id":"t1","name":"Web","projectId":"p1","projectName":"Shop"},{"id":"t2","name":"New","projectId":"p2","projectName":"Lab"},
+      {"id":"t3","name":"Ops","projectId":"p3","projectName":"Shop"}]}"#;
+    let start = async |status: u16| {
+        Server::start([
+            ("GET /_apis/teams?", 200, teams),
+            (
+                "GET /p1/t1/_apis/work/boards?",
+                200,
+                r#"{"value":[{"id":"b1","name":"Stories"},{"id":"b2","name":"Epics"}]}"#,
+            ),
+            (
+                "GET /p2/",
+                status,
+                r#"{"message":"TF400499: You have not set your team field."}"#,
+            ),
+            (
+                "GET /p3/t3/_apis/work/boards?",
+                200,
+                r#"{"value":[{"id":"b3","name":"Tasks"}]}"#,
+            ),
+        ])
+        .await
+    };
+    for of_the_team in [400, 403, 404, 409] {
+        let server = start(of_the_team).await;
+        let boards = azure(&server).boards().await.unwrap();
+        let names: Vec<_> = boards
+            .iter()
+            .map(|b| (b.id.as_str(), b.name.as_str()))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("p3/t3/b3", "Ops – Tasks"),
+                ("p1/t1/b2", "Web – Epics"),
+                ("p1/t1/b1", "Web – Stories")
+            ]
+        );
+        assert_eq!(
+            server.requests()[0].header("authorization"),
+            Some("Basic OnBhdDE=")
+        );
+    }
+    for (of_all, code) in [
+        (401, ErrorCode::AuthFailed),
+        (429, ErrorCode::RateLimited),
+        (503, ErrorCode::Network),
+    ] {
+        let server = start(of_all).await;
+        assert_eq!(azure(&server).boards().await.unwrap_err().code, code);
+    }
 }
 
 #[tokio::test]
@@ -483,4 +515,112 @@ fn the_address_of_any_page_gives_the_organization() {
         Some("https://shop.visualstudio.com")
     );
     assert!(parts("a/b").is_err() && parts("a/b/c/d").is_err());
+}
+
+#[tokio::test]
+async fn files_children_and_history() {
+    let relations = r#""relations":[
+      {"rel":"System.LinkTypes.Hierarchy-Forward","url":"https://dev.azure.test/o/_apis/wit/workItems/30"},
+      {"rel":"System.LinkTypes.Related","url":"https://dev.azure.test/o/_apis/wit/workItems/31"},
+      {"rel":"AttachedFile","url":"https://dev.azure.test/o/_apis/wit/attachments/f-1","attributes":{"name":"a b.png","resourceSize":4,"resourceCreatedDate":"2026-01-02T00:00:00Z"}}],"fields""#;
+    let whole = ITEM.replacen("\"fields\"", relations, 1);
+    let child = r#"{"id":30,"fields":{"System.Title":"Read the card","System.WorkItemType":"Task","System.State":"Closed"}}"#;
+    let updates = r#"{"value":[
+      {"id":1,"rev":1,"revisedBy":{"displayName":"Ana","uniqueName":"ana@shop.test"},"fields":{"System.State":{"newValue":"New"},"System.ChangedDate":{"newValue":"2026-01-01T00:00:00Z"}}},
+      {"id":2,"rev":2,"revisedBy":{"displayName":"Bea"},"fields":{"System.Watermark":{"oldValue":1,"newValue":2}}},
+      {"id":3,"rev":3,"revisedBy":{"displayName":"Bea","uniqueName":"bea@shop.test"},"revisedDate":"9999-01-01T00:00:00Z","fields":{
+        "System.AssignedTo":{"newValue":{"displayName":"Ana"}},"System.IterationPath":{"oldValue":"Shop","newValue":"Shop\\S2"},"System.Description":{"newValue":"<p>x</p>"}},
+        "relations":{"added":[{"rel":"AttachedFile","attributes":{"name":"a.png"}}]}}]}"#;
+    let children = format!(r#"{{"value":[{child}]}}"#);
+    let server = server!(
+        (
+            "GET /p1/_apis/wit/workitems/12?%24expand=relations",
+            200,
+            whole.as_str()
+        ),
+        READ,
+        (
+            "PATCH /p1/_apis/wit/workitems/12?%24expand=relations",
+            200,
+            whole.as_str()
+        ),
+        (
+            r#"POST /p1/_apis/wit/workitemsbatch | "ids":[30]"#,
+            200,
+            children.as_str()
+        ),
+        ("POST /p1/_apis/wit/workitems/$Task?", 200, child),
+        (
+            "GET /p1/_apis/wit/workItems/12/comments?",
+            200,
+            r#"{"comments":[]}"#
+        ),
+        ("GET /p1/_apis/wit/workItems/12/updates?", 200, updates),
+        ("GET /p1/_apis/wit/attachments/f-1?", 200, "data"),
+        (
+            "POST /p1/_apis/wit/attachments?",
+            201,
+            r#"{"id":"f-1","url":"https://dev.azure.test/o/_apis/wit/attachments/f-1"}"#
+        ),
+        (
+            "GET /_apis/connectionData?",
+            200,
+            r#"{"authenticatedUser":{"id":"g1","providerDisplayName":"Ana"}}"#
+        ),
+    );
+    let azure = azure(&server);
+    let card = azure.card(ID, "12").await.unwrap();
+    assert_eq!(
+        (card.children.len(), card.children[0].key.as_str()),
+        (1, "#30")
+    );
+    let file = &card.attachments[0];
+    assert_eq!(
+        (file.id.as_str(), file.name.as_str(), file.size),
+        ("f-1", "a b.png", Some(4))
+    );
+    assert_eq!(azure.attachment(ID, "12", "f-1").await.unwrap(), b"data");
+
+    let new = NewFile {
+        name: "a b.png",
+        mime: "image/png",
+        bytes: b"data",
+    };
+    assert_eq!(azure.attach(ID, "12", new).await.unwrap().id, "f-1");
+    let requests = server.requests();
+    let sent = requests
+        .iter()
+        .find(|r| r.target.starts_with("/p1/_apis/wit/attachments?"))
+        .unwrap();
+    assert!(sent.target.contains("fileName=a+b.png") && sent.body == "data");
+
+    azure.add_child(ID, "12", "Read the card").await.unwrap();
+    let sent = &bodies(&server, "POST", "/p1/_apis/wit/workitems/$Task")[0];
+    let link = &sent[3]["value"];
+    assert_eq!(link["rel"], "System.LinkTypes.Hierarchy-Reverse");
+    assert!(
+        link["url"]
+            .as_str()
+            .unwrap()
+            .ends_with("/p1/_apis/wit/workitems/12")
+    );
+    assert_eq!(written(sent)[ITERATION], r"Shop\S2");
+
+    let history = azure.history(ID, "12").await.unwrap();
+    assert_eq!((history.events.len(), history.more), (2, false));
+    let kinds: Vec<_> = history.events[0]
+        .changes
+        .iter()
+        .map(|c| (c.kind, c.to.as_str()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            (CardEventKind::Description, ""),
+            (CardEventKind::Assignee, "Ana"),
+            (CardEventKind::Sprint, "S2"),
+            (CardEventKind::Attachment, "a.png")
+        ]
+    );
+    assert_eq!(history.events[1].changes[0].kind, CardEventKind::Created);
 }

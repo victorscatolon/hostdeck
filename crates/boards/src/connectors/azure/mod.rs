@@ -6,7 +6,7 @@ mod tests;
 
 use super::day;
 use crate::adf::html;
-use crate::provider::{AccountConfig, BoardProvider};
+use crate::provider::{AccountConfig, BoardProvider, MAX_FILE, NewFile};
 use async_trait::async_trait;
 use futures::StreamExt;
 use hostdeck_client::{Answer, Auth, Http, HttpOptions, segment};
@@ -118,6 +118,21 @@ fn moment(day: &str) -> Result<String> {
     day::noon(day, TimeZone::system()).map_err(|_| Error::invalid("the date is not valid"))
 }
 
+fn work_item(project: &str, card_id: &str) -> String {
+    format!(
+        "{}/_apis/wit/workitems/{}",
+        segment(project),
+        segment(card_id)
+    )
+}
+
+fn refused() -> Error {
+    Error::new(
+        ErrorCode::AuthFailed,
+        "Azure DevOps did not accept the token",
+    )
+}
+
 fn changed() -> Error {
     Error::new(
         ErrorCode::RemoteChanged,
@@ -167,10 +182,7 @@ impl Azure {
         let page = answer.status == StatusCode::NON_AUTHORITATIVE_INFORMATION
             || answer.status == StatusCode::FOUND;
         if page {
-            return Err(Error::new(
-                ErrorCode::AuthFailed,
-                "Azure DevOps did not accept the token",
-            ));
+            return Err(refused());
         }
         Ok(answer)
     }
@@ -428,12 +440,7 @@ impl Azure {
     }
 
     async fn item(&self, project: &str, card_id: &str) -> Result<Value> {
-        self.get(&format!(
-            "{}/_apis/wit/workitems/{}",
-            segment(project),
-            segment(card_id)
-        ))
-        .await
+        self.get(&work_item(project, card_id)).await
     }
 
     async fn on_board(&self, layout: &Layout, item: &Value) -> CardSummary {
@@ -441,6 +448,17 @@ impl Azure {
         self.name_parents(&layout.project, std::slice::from_mut(&mut card))
             .await;
         card
+    }
+
+    fn child(&self, layout: &Layout, item: &Value) -> CardChild {
+        let card = layout.card(item, &self.base);
+        CardChild {
+            id: card.id,
+            key: card.key,
+            title: card.title,
+            status: card.status,
+            url: card.url,
+        }
     }
 
     /// Sends the operations, telling apart the fields that the type requires.
@@ -500,11 +518,7 @@ impl Azure {
         if let Some(rev) = rev {
             operations.insert(0, json!({ "op": "test", "path": "/rev", "value": rev }));
         }
-        let path = format!(
-            "{}/_apis/wit/workitems/{}",
-            segment(project),
-            segment(card_id)
-        );
+        let path = work_item(project, card_id);
         let body = Value::Array(operations);
         let sent = self.call(Method::PATCH, &path, &[VERSION], Some((&body, PATCH)));
         sent.await.map_err(|e| {
@@ -609,11 +623,7 @@ impl Azure {
         )?;
         set.extend(values);
         set.extend(rank);
-        let path = format!(
-            "{}/_apis/wit/workitems/{}",
-            segment(&layout.project),
-            segment(&request.card_id)
-        );
+        let path = work_item(&layout.project, &request.card_id);
         let to = layout.status(&card_type, next.as_deref().unwrap_or(&state));
         let step = |fields| CardTransition {
             id: to.id.clone(),
@@ -756,15 +766,12 @@ impl BoardProvider for Azure {
         };
         // Without a token the tool still answers, as an anonymous user.
         if id.is_empty() || user["providerDisplayName"] == "Anonymous" {
-            return Err(Error::new(
-                ErrorCode::AuthFailed,
-                "Azure DevOps did not accept the token",
-            ));
+            return Err(refused());
         }
         let me = BoardUser {
             id: id.to_lowercase(),
             name: text(&user["providerDisplayName"]),
-            avatar_url: None,
+            ..BoardUser::default()
         };
         *lock(&self.me) = Some(me.clone());
         Ok(me)
@@ -801,11 +808,20 @@ impl BoardProvider for Azure {
         while let Some(found) = boards.next().await {
             match found {
                 Ok(found) => all.extend(found),
-                // One team out of reach does not hide the others.
-                Err(e) if matches!(e.code, ErrorCode::PermissionDenied | ErrorCode::NotFound) => {
-                    refused = Some(e);
+                Err(e)
+                    if matches!(
+                        e.code,
+                        ErrorCode::AuthFailed
+                            | ErrorCode::Network
+                            | ErrorCode::Timeout
+                            | ErrorCode::RateLimited
+                            | ErrorCode::Cancelled
+                    ) =>
+                {
+                    return Err(e);
                 }
-                Err(e) => return Err(e),
+                // A team out of reach, or not set up yet, does not hide the others.
+                Err(e) => refused = Some(e),
             }
         }
         match refused {
@@ -866,16 +882,24 @@ impl BoardProvider for Azure {
             segment(&layout.project),
             segment(card_id)
         );
+        let whole = work_item(&layout.project, card_id);
         let query = [("$top", COMMENTS), ("order", "desc"), COMMENTS_VERSION];
         let (item, comments, me) = futures::try_join!(
-            self.item(&layout.project, card_id),
+            self.call(
+                Method::GET,
+                &whole,
+                &[("$expand", "relations"), VERSION],
+                None
+            ),
             self.call(Method::GET, &path, &query, None),
             self.my_id()
         )?;
         let fields = &item["fields"];
-        let (summary, field) = futures::join!(
+        let ids = parse::children(&item);
+        let (summary, field, children) = futures::join!(
             self.on_board(&layout, &item),
-            self.text_field(&layout.project, item["fields"][TYPE].as_str().unwrap_or(""))
+            self.text_field(&layout.project, fields[TYPE].as_str().unwrap_or("")),
+            self.items(&layout.project, &ids, &["System.Id", TITLE, TYPE, STATE])
         );
         let more = comments["continuationToken"].is_string();
         let mut comments: Vec<_> = list(&comments["comments"])
@@ -890,7 +914,121 @@ impl BoardProvider for Azure {
             created_ms: fields["System.CreatedDate"].as_str().and_then(day::millis),
             comments,
             more_comments: more,
+            checklists: Vec::new(),
+            children: children?.iter().map(|c| self.child(&layout, c)).collect(),
+            attachments: parse::attachments(&item),
         })
+    }
+
+    async fn add_child(&self, board_id: &str, card_id: &str, title: &str) -> Result<CardChild> {
+        let layout = self.layout(board_id).await?;
+        let project = &layout.project;
+        let Some(card_type) = &layout.child_type else {
+            return Err(Error::new(
+                ErrorCode::Unsupported,
+                "the cards of this board have no smaller type",
+            ));
+        };
+        let parent = self.item(project, card_id).await?;
+        let fields = &parent["fields"];
+        // In the same place as the parent, as the site does.
+        let mut body = operations(&vec![
+            (TITLE.to_owned(), json!(title)),
+            (AREA.to_owned(), fields[AREA].clone()),
+            (ITERATION.to_owned(), fields[ITERATION].clone()),
+        ]);
+        body.push(json!({ "op": "add", "path": "/relations/-", "value": {
+            "rel": "System.LinkTypes.Hierarchy-Reverse",
+            "url": format!("{}{}", self.base, work_item(project, card_id)),
+        } }));
+        let path = format!(
+            "{}/_apis/wit/workitems/${}",
+            segment(project),
+            segment(card_type)
+        );
+        let body = Value::Array(body);
+        let made = self
+            .call(Method::POST, &path, &[VERSION], Some((&body, PATCH)))
+            .await?;
+        Ok(self.child(&layout, &made))
+    }
+
+    async fn history(&self, board_id: &str, card_id: &str) -> Result<CardHistory> {
+        let (project, _, _) = parts(board_id)?;
+        let item = self.item(project, card_id).await?;
+        // From the oldest to the newest. There is at least one update for each revision.
+        let skip = item["rev"].as_u64().unwrap_or_default().saturating_sub(100);
+        let path = format!(
+            "{}/_apis/wit/workItems/{}/updates",
+            segment(project),
+            segment(card_id)
+        );
+        let start = skip.to_string();
+        let query = [("$top", "200"), ("$skip", start.as_str()), VERSION];
+        let found = self.call(Method::GET, &path, &query, None).await?;
+        let mut events: Vec<_> = list(&found["value"]).filter_map(parse::event).collect();
+        events.reverse();
+        Ok(CardHistory {
+            events,
+            more: skip > 0,
+        })
+    }
+
+    async fn attach(
+        &self,
+        board_id: &str,
+        card_id: &str,
+        file: NewFile<'_>,
+    ) -> Result<CardAttachment> {
+        let (project, _, _) = parts(board_id)?;
+        let path = format!("{}/_apis/wit/attachments", segment(project));
+        let headers = HeaderMap::from_iter([(
+            CONTENT_TYPE,
+            HeaderValue::from_static("application/octet-stream"),
+        )]);
+        let query = [("fileName", file.name), VERSION];
+        let sent = self
+            .http
+            .send(Method::POST, &path, &query, headers, file.bytes.to_vec())
+            .await?;
+        if !sent.status.is_success() {
+            return Err(self.http.failure(&sent));
+        }
+        // Until it is linked to a card, nobody sees the file.
+        let link = json!([{ "op": "add", "path": "/relations/-", "value": {
+            "rel": "AttachedFile",
+            "url": sent.json()?["url"],
+            "attributes": { "name": file.name },
+        } }]);
+        let path = work_item(project, card_id);
+        let query = [("$expand", "relations"), VERSION];
+        let item = self
+            .call(Method::PATCH, &path, &query, Some((&link, PATCH)))
+            .await?;
+        let mut files = parse::attachments(&item);
+        files.sort_by_key(|f| f.created_ms);
+        let sent = files.into_iter().rfind(|f| f.name == file.name);
+        sent.ok_or_else(|| Error::not_found("attachment"))
+    }
+
+    async fn attachment(
+        &self,
+        board_id: &str,
+        _card_id: &str,
+        attachment_id: &str,
+    ) -> Result<Vec<u8>> {
+        let (project, _, _) = parts(board_id)?;
+        let path = format!(
+            "{}/_apis/wit/attachments/{}",
+            segment(project),
+            segment(attachment_id)
+        );
+        let query = [("download", "true"), VERSION];
+        let file = self.http.download(&path, &query, MAX_FILE).await?;
+        if file.status == StatusCode::NON_AUTHORITATIVE_INFORMATION {
+            return Err(refused());
+        }
+        Ok(file.body.to_vec())
     }
 
     async fn plan(&self, _board_id: &str, _request: &MoveRequest) -> Result<MovePlan> {

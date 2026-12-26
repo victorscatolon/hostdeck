@@ -1,3 +1,4 @@
+import { isImage, mentionAt, readable } from "@/lib/boards/text";
 import { describe, expect, it } from "vitest";
 import type { BoardColumn } from "@/ipc/bindings/BoardColumn";
 import type { CardSummary } from "@/ipc/bindings/CardSummary";
@@ -22,11 +23,11 @@ describe("cards of a board", () => {
     expect([...map].map(([id, list]) => [id, ids(list)])).toEqual([["a", "15"], ["b", "2"], ["", "34"]]);
   });
   it("are filtered by text without accents, by person, label and flag", () => {
-    const ana = { id: "u1", name: "Ana", avatarUrl: null };
-    const it1 = card("AB-1", "a", { title: "Página lenta", assignees: [ana], labels: [{ id: "web", name: "web", color: null }], flagged: true });
+    const ana = { id: "u1", name: "Ana", avatarUrl: null, mention: "" };
+    const it1 = card("AB-1", "a", { title: "Página lenta", assignees: [ana], labels: [{ id: "web", name: "web", color: null }], cardType: { id: "bug", name: "Bug" }, flagged: true });
     const yes = (patch: object, me: string | null = "u1") => matches(it1, { ...noFilter(), ...patch }, me);
-    expect([yes({ text: "pagina ab-1" }), yes({ who: ME }), yes({ who: "u1", label: "web", flagged: true })]).toEqual([true, true, true]);
-    expect([yes({ text: "rapida" }), yes({ who: ME }, "u2"), yes({ who: ME }, null), yes({ who: NOBODY }), yes({ label: "api" })]).toEqual([false, false, false, false, false]);
+    expect([yes({ text: "pagina ab-1" }), yes({ who: ME }), yes({ who: "u1", label: "web", type: "bug", flagged: true })]).toEqual([true, true, true]);
+    expect([yes({ text: "rapida" }), yes({ who: ME }, "u2"), yes({ who: ME }, null), yes({ who: NOBODY }), yes({ label: "api" }), yes({ type: "task" })]).toEqual([false, false, false, false, false, false]);
   });
   it("take their new place at once and can go back", () => {
     const cards = [card("1"), card("2"), card("3", "b"), card("4", "b")];
@@ -103,5 +104,20 @@ describe("details", () => {
   it("a board comes back with the workspace", () => {
     const layout = parseLayout({ version: 1, active: 0, tabs: [{ root: { type: "leaf", pane: { kind: "board", linkId: "x", extra: 1 } } }, { root: { type: "leaf", pane: { kind: "board" } } }] });
     expect(layout?.tabs.map((t) => (t.root as { pane: unknown }).pane)).toEqual([{ kind: "board", linkId: "x" }]);
+  });
+});
+
+describe("the text of a card", () => {
+  it("shows who was mentioned and the pictures only the tool can open", () => {
+    expect(readable("Hi [@Bea \\[QA\\]](mention:u2), see ![shot](<attachment:9 a.png>) and [docs](https://example.com)")).toBe("Hi **@Bea \\[QA\\]**, see *shot* and [docs](https://example.com)");
+  });
+  it("finds the mention being typed, and never an e-mail", () => {
+    expect(mentionAt("ask @Be", 7)).toEqual({ from: 4, search: "Be" });
+    expect(mentionAt("(@João Lu more", 9)).toEqual({ from: 1, search: "João Lu" });
+    expect(mentionAt("@", 1)).toEqual({ from: 0, search: "" });
+    expect([mentionAt("bea@example", 11), mentionAt("@Bea is not here", 16), mentionAt("ask @Be", 3)]).toEqual([null, null, null]);
+  });
+  it("trusts the type of a file before its name, and never shows an SVG", () => {
+    expect([["a.png", ""], ["a", "image/jpeg"], ["a.svg", ""], ["a.svg", "image/svg+xml"], ["a.png", "text/html"]].map(([name, mime]) => isImage({ name, mime }))).toEqual([true, true, false, false, false]);
   });
 });

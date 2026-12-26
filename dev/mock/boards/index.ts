@@ -5,14 +5,19 @@ import type { BoardCapabilities } from "@/ipc/bindings/BoardCapabilities";
 import type { BoardLink } from "@/ipc/bindings/BoardLink";
 import type { BoardTool } from "@/ipc/bindings/BoardTool";
 import type { BoardUser } from "@/ipc/bindings/BoardUser";
+import type { CardAttachment } from "@/ipc/bindings/CardAttachment";
 import type { CardChange } from "@/ipc/bindings/CardChange";
+import type { CardChild } from "@/ipc/bindings/CardChild";
 import type { CardComment } from "@/ipc/bindings/CardComment";
+import type { CardHistory } from "@/ipc/bindings/CardHistory";
 import type { CardLabel } from "@/ipc/bindings/CardLabel";
 import type { CardScope } from "@/ipc/bindings/CardScope";
 import type { CardStatus } from "@/ipc/bindings/CardStatus";
 import type { CardSummary } from "@/ipc/bindings/CardSummary";
 import type { CardTarget } from "@/ipc/bindings/CardTarget";
 import type { CardTransition } from "@/ipc/bindings/CardTransition";
+import type { Checklist } from "@/ipc/bindings/Checklist";
+import type { ChecklistChange } from "@/ipc/bindings/ChecklistChange";
 import type { ErrorCode } from "@/ipc/bindings/ErrorCode";
 import type { MoveRequest } from "@/ipc/bindings/MoveRequest";
 import type { MoveResult } from "@/ipc/bindings/MoveResult";
@@ -43,7 +48,7 @@ const CAPABILITIES: Record<BoardTool, BoardCapabilities> = {
   azureDevops: { ...LABELLED, sprints: true, lanes: true, cardTypes: true, priorities: true, manyAssignees: false, checklists: false, subtasks: true, appKey: null },
   trello: LABELLED,
 };
-const person = (id: string, name: string): BoardUser => ({ id, name, avatarUrl: null });
+const person = (id: string, name: string): BoardUser => ({ id, name, avatarUrl: null, mention: `[@${name}](mention:${id})` });
 const ALEX = person("u1", "Alex Moreau");
 const PEOPLE = [ALEX, person("u2", "Bea Lindqvist"), person("u3", "Chidi Okafor"), person("u4", "Dana Reyes")];
 const LABELS: CardLabel[] = [["checkout", "blue"], ["performance", "orange"], ["mobile", "green"], ["Blocked", "red"]].map(([name, color]) => ({ id: name, name, color }));
@@ -116,6 +121,9 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
     ["SHOP-41", [{ id: "c1", author: PEOPLE[1], text: { markdown: "It happens with **every** coupon. Steps:\n\n1. Apply the coupon\n2. Reload the page", editable: true }, createdMs: Date.now() - 2 * DAY, edited: false, mine: false }]],
   ]);
   const descriptions = new Map([["SHOP-41", "The discount is applied again each time the page is reloaded.\n\n- [ ] Cover it with a test\n- [ ] Check the orders of last week"]]);
+  const checklists = new Map<string, Checklist[]>([["t-1", [{ id: "k1", name: "Before the truck", items: [{ id: "i1", name: "Buy boxes", done: true }, { id: "i2", name: "Label them by room", done: false }] }]]]);
+  const children = new Map<string, CardChild[]>([["SHOP-41", [{ id: "SHOP-39", key: "SHOP-39", title: "Move the order history to the new API", status: REVIEW, url: null }]]]);
+  const attachments = new Map<string, CardAttachment[]>([["SHOP-41", [{ id: "f1", name: "receipt.png", mime: "image/png", size: 68, createdMs: Date.now() - 2 * DAY, link: null }, { id: "f2", name: "steps.pdf", mime: "application/pdf", size: 48_300, createdMs: Date.now() - 2 * DAY, link: null }]]]);
   let next = 61;
 
   const find = (boardId: string, id: string) => cards[boardId].find((c) => c.id === id) ?? fail("notFound", "card");
@@ -188,7 +196,7 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
     },
     board_card: async ({ boardId, cardId }: { boardId: string; cardId: string }) => {
       await wait(200);
-      return { summary: find(boardId, cardId), description: { markdown: descriptions.get(cardId) ?? "", editable: cardId !== "SHOP-39" }, reporter: PEOPLE[3], createdMs: Date.now() - 12 * DAY, comments: comments.get(cardId) ?? [], moreComments: false };
+      return { summary: find(boardId, cardId), description: { markdown: descriptions.get(cardId) ?? "", editable: cardId !== "SHOP-39" }, reporter: PEOPLE[3], createdMs: Date.now() - 12 * DAY, comments: comments.get(cardId) ?? [], moreComments: false, checklists: checklists.get(cardId) ?? [], children: children.get(cardId) ?? [], attachments: attachments.get(cardId) ?? [] };
     },
     board_move_plan: ({ boardId, request }: { boardId: string; request: MoveRequest }) => {
       const column = BOARDS[boardId].columns.find((c) => c.id === request.target.columnId)!;
@@ -218,6 +226,46 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
       comments.set(cardId, [...(comments.get(cardId) ?? []), sent]);
       return sent;
     },
+    board_checklist: async ({ cardId, change }: { cardId: string; change: ChecklistChange }) => {
+      await wait(200);
+      const now = structuredClone(checklists.get(cardId) ?? []);
+      if (change.type === "create") now.push({ id: `k${next++}`, name: change.name, items: [] });
+      else if (change.type === "add") now.find((l) => l.id === change.checklistId)?.items.push({ id: `i${next++}`, name: change.name, done: false });
+      else if (change.type === "check") now.flatMap((l) => l.items).filter((i) => i.id === change.itemId).forEach((i) => (i.done = change.done));
+      else now.forEach((l) => (l.items = l.items.filter((i) => i.id !== change.itemId)));
+      checklists.set(cardId, now);
+      return now;
+    },
+    board_child_add: async ({ boardId, cardId, title }: { boardId: string; cardId: string; title: string }) => {
+      await wait(300);
+      const id = boardId === "az" ? `${next++ + 200}` : `SHOP-${next++}`;
+      const child: CardChild = { id, key: boardId === "az" ? `#${id}` : id, title, status: boardId === "az" ? status("New", "New", "toDo") : TODO, url: null };
+      children.set(cardId, [...(children.get(cardId) ?? []), child]);
+      return child;
+    },
+    board_history: async (): Promise<CardHistory> => {
+      await wait(250);
+      const change = (kind: CardHistory["events"][number]["changes"][number]["kind"], from: string, to: string, name = "") => ({ kind, name, from, to });
+      return {
+        events: [
+          { id: "h3", author: PEOPLE[1], atMs: Date.now() - DAY, changes: [change("status", "To do", "In progress"), change("assignee", "", "Alex Moreau")] },
+          { id: "h2", author: ALEX, atMs: Date.now() - 2 * DAY, changes: [change("other", "2", "3", "Story points")] },
+          { id: "h1", author: PEOPLE[3], atMs: Date.now() - 12 * DAY, changes: [change("created", "", "To do")] },
+        ],
+        more: false,
+      };
+    },
+    board_attach: async ({ cardId, path }: { cardId: string; path: string }) => {
+      await wait(500);
+      const sent: CardAttachment = { id: `f${next++}`, name: path.split(/[\\/]/).at(-1)!, mime: "", size: 1200, createdMs: Date.now(), link: null };
+      attachments.set(cardId, [...(attachments.get(cardId) ?? []), sent]);
+      return sent;
+    },
+    board_attachment_read: async () => {
+      await wait(300);
+      return Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0)).buffer;
+    },
+    board_attachment_save: () => wait(200),
     board_card_types: async ({ boardId }: { boardId: string }) => {
       await wait(200);
       const project = { id: boardId, name: BOARDS[boardId].info.place };

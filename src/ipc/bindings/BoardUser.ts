@@ -3,4 +3,8 @@
 /**
  * Who the token belongs to.
  */
-export type BoardUser = { id: string, name: string, avatarUrl: string | null, };
+export type BoardUser = { id: string, name: string, avatarUrl: string | null, 
+/**
+ * What to write in a comment to call this person. Empty when it is not possible.
+ */
+mention: string, };

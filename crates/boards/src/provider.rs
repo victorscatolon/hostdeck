@@ -3,7 +3,7 @@ use crate::connectors::jira::Jira;
 use crate::connectors::trello::{self, Trello};
 use async_trait::async_trait;
 use hostdeck_core::boards::*;
-use hostdeck_core::{Result, Secret};
+use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use std::sync::Arc;
 
 /// A saved account with its token in hand.
@@ -13,6 +13,19 @@ pub struct AccountConfig {
     pub token: Secret,
     /// Name of the label that marks a blocked card, when it has to be created in the tool.
     pub blocked_label: String,
+}
+
+/// Files go whole through the memory.
+pub const MAX_FILE: usize = 50 * 1024 * 1024;
+
+pub struct NewFile<'a> {
+    pub name: &'a str,
+    pub mime: &'a str,
+    pub bytes: &'a [u8],
+}
+
+fn unsupported() -> Error {
+    Error::new(ErrorCode::Unsupported, "this tool does not have it")
 }
 
 pub fn connect(config: AccountConfig) -> Result<Arc<dyn BoardProvider>> {
@@ -49,6 +62,32 @@ pub trait BoardProvider: Send + Sync {
     -> Result<CardSummary>;
 
     async fn comment(&self, card_id: &str, markdown: &str) -> Result<CardComment>;
+
+    /// Checklists of the card after the change.
+    async fn checklist(&self, _card_id: &str, _change: &ChecklistChange) -> Result<Vec<Checklist>> {
+        Err(unsupported())
+    }
+
+    async fn add_child(&self, _board_id: &str, _card_id: &str, _title: &str) -> Result<CardChild> {
+        Err(unsupported())
+    }
+
+    async fn history(&self, board_id: &str, card_id: &str) -> Result<CardHistory>;
+
+    async fn attach(
+        &self,
+        board_id: &str,
+        card_id: &str,
+        file: NewFile<'_>,
+    ) -> Result<CardAttachment>;
+
+    /// The file, which is an error when it is larger than `MAX_FILE`.
+    async fn attachment(
+        &self,
+        board_id: &str,
+        card_id: &str,
+        attachment_id: &str,
+    ) -> Result<Vec<u8>>;
 
     async fn card_types(&self, board_id: &str) -> Result<Vec<CardTypeInfo>>;
 
