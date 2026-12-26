@@ -34,7 +34,7 @@ Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 | `crates/containers` | Docker and Podman: finding them, containers, logs, images, volumes and networks | core |
 | `crates/client` | HTTP with the token of an account, only to its origin: observability, Git and boards | core |
 | `crates/observe` | Observability: connectors for other tools, host metrics over SSH, shared queries, dashboard files, tools for agents | core, client |
-| `crates/forge` | Git services (GitLab; GitHub and Gitea to come): pull requests, conversations, pipelines and what asks for attention | core, client |
+| `crates/forge` | Git services (GitLab and GitHub; Gitea to come): pull requests, conversations, pipelines and what asks for attention | core, client |
 | `crates/mcp` | Server for the AI agents: protocol, HTTP, the process they start, definitions of the tools, persistent shell | core, observe |
 | `src-tauri` | Commands, events, app state and lifecycle. Connects the crates to each other | all |
 | `src` | Vue interface | the IPC contract |

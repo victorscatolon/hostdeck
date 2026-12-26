@@ -1,6 +1,5 @@
 /** The services, the page where each one creates tokens, and what a failure says about an account. */
 import { GitMerge, GitPullRequest } from "@lucide/vue";
-import type { TutorialWay } from "@/components/accounts/TokenTutorial.vue";
 import { t } from "@/i18n";
 import type { AppError } from "@/ipc/bindings/AppError";
 import type { ForgeAccount } from "@/ipc/bindings/ForgeAccount";
@@ -12,7 +11,7 @@ import { urlProblem } from "../observe/source-kinds";
 export const KIND_NAMES: Record<ForgeKind, string> = { gitlab: "GitLab", github: "GitHub", gitea: "Gitea" };
 export const KIND_ICONS = { gitlab: GitMerge, github: GitPullRequest, gitea: GitPullRequest };
 /** The ones the core already speaks to. */
-export const KINDS: ForgeKind[] = ["gitlab"];
+export const KINDS: ForgeKind[] = ["gitlab", "github"];
 const DEFAULT_URL: Record<ForgeKind, string> = { gitlab: "https://gitlab.com", github: "https://github.com", gitea: "" };
 
 export const newAccount = (kind: ForgeKind = "gitlab"): ForgeAccount => ({
@@ -40,11 +39,22 @@ export function tokenPage(kind: ForgeKind, address: string): string | null {
   return `${base}/user/settings/applications`;
 }
 
-export function tutorial(kind: ForgeKind, address: string): { ways: TutorialWay[]; problems: { when: string; then: string }[] } {
-  const steps = (["open", "name", "expiry", "scope", "copy", "test"] as const).map((s) => t(`forge.tutorial.gitlab.${s}`, { button: t("observe.source.test") }));
+/** With what the app uses already filled in. */
+const granularPage = (address: string) => `${address.trim().replace(/\/+$/, "")}/settings/personal-access-tokens/new?name=Hostdeck&contents=write&pull_requests=write&issues=write&actions=write&statuses=read`;
+
+export function tutorial(kind: ForgeKind, address: string): { ways: { id: string; label: string; steps: string[]; url: string | null }[]; problems: { when: string; then: string }[] } {
+  const button = { button: t("observe.source.test") };
+  const url = tokenPage(kind, address);
+  const steps = (way: "gitlab" | "classic" | "granular", names: readonly string[]) => names.map((s) => t(`forge.tutorial.${way}.${s}`, button));
+  const github = kind === "github";
   return {
-    ways: [{ id: kind, label: KIND_NAMES[kind], steps, url: tokenPage(kind, address) }],
-    problems: (["refused", "scope", "disabled", "silent"] as const).map((p) => ({ when: t(`forge.tutorial.problem.${p}.when`), then: t(`forge.tutorial.problem.${p}.then`) })),
+    ways: github
+      ? [
+          { id: "classic", label: t("forge.tutorial.classic.label"), steps: steps("classic", ["open", "expiry", "scope", "copy", "sso", "test"]), url },
+          { id: "granular", label: t("forge.tutorial.granular.label"), steps: steps("granular", ["open", "owner", "repos", "permissions", "copy", "approval", "test"]), url: url && granularPage(address) },
+        ]
+      : [{ id: kind, label: KIND_NAMES[kind], steps: steps("gitlab", ["open", "name", "expiry", "scope", "copy", "test"]), url }],
+    problems: (["refused", "scope", ...(github ? (["sso"] as const) : []), "disabled", "silent"] as const).map((p) => ({ when: t(`forge.tutorial.problem.${p}.when`), then: t(`forge.tutorial.problem.${p}.then`, { scope: github ? "repo" : "api" }) })),
   };
 }
 

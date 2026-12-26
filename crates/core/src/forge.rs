@@ -83,6 +83,8 @@ pub struct ForgeCapabilities {
     pub auto_merge: bool,
     pub resolve_threads: bool,
     pub manual_jobs: bool,
+    /// One job can be canceled without stopping the others.
+    pub cancel_jobs: bool,
     /// The token can be replaced through the API.
     pub rotate_token: bool,
 }
@@ -333,6 +335,8 @@ pub struct PullThread {
     pub id: String,
     pub resolvable: bool,
     pub resolved: bool,
+    /// It takes answers in place.
+    pub can_reply: bool,
     /// Where in the changes; `None` in the general conversation.
     pub place: Option<ThreadPlace>,
     pub comments: Vec<PullComment>,
@@ -403,7 +407,10 @@ pub enum PullAction {
         head_sha: String,
     },
     Unapprove,
-    RequestChanges,
+    /// `body` says what has to change.
+    RequestChanges {
+        body: String,
+    },
     Merge {
         head_sha: String,
         squash: bool,

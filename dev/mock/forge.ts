@@ -65,7 +65,7 @@ export function forgeMock(fail: (code: "notFound", message: string) => never) {
   const jobStates = new Map<string, RunState>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const commands: Record<string, (a: any) => unknown> = {
-    forge_capabilities: (): ForgeCapabilities => ({ requestChanges: true, autoMerge: true, resolveThreads: true, manualJobs: true, rotateToken: true }),
+    forge_capabilities: (): ForgeCapabilities => ({ requestChanges: true, autoMerge: true, resolveThreads: true, manualJobs: true, cancelJobs: true, rotateToken: true }),
     forge_test: (): ForgeTest => ({ user: ME, version: "18.2.0-ee", tokenExpiresOn: null, scopes: ["api"], missingScopes: [] }),
     forge_inbox: (): ForgeInbox => ({
       items: GROUPS.flatMap(([number, group]) => {
@@ -97,9 +97,9 @@ export function forgeMock(fail: (code: "notFound", message: string) => never) {
       const kept = said.get(ref.number);
       if (kept) return kept;
       const first: PullThread[] = [
-        { id: "t0", resolvable: false, resolved: false, place: null, comments: [{ id: "c0", author: CARLOS, body: "added 2 commits", createdAt, edited: false, system: true }] },
+        { id: "t0", resolvable: false, resolved: false, canReply: true, place: null, comments: [{ id: "c0", author: CARLOS, body: "added 2 commits", createdAt, edited: false, system: true }] },
         {
-          id: "t1", resolvable: true, resolved: openThreads === 0, place: { path: "src/search/cache.ts", oldLine: null, newLine: 42 },
+          id: "t1", resolvable: true, resolved: openThreads === 0, canReply: true, place: { path: "src/search/cache.ts", oldLine: null, newLine: 42 },
           comments: [{ id: "c1", author: FERNANDA, body: "Should this expire with the price list?", createdAt: createdAt + HOUR, edited: false, system: false }],
         },
       ];
@@ -112,7 +112,7 @@ export function forgeMock(fail: (code: "notFound", message: string) => never) {
       const comment = (body: string) => ({ id: `c${Date.now()}`, author: ME, body, createdAt: Date.now(), edited: false, system: false });
       const change = (more: Partial<PullDetail>) => done.set(ref.number, { ...done.get(ref.number), ...more });
       const thread = "thread" in action ? (threads.find((t) => t.id === action.thread) ?? fail("notFound", "thread not found")) : null;
-      if (action.type === "comment") threads.push({ id: `t${Date.now()}`, resolvable: false, resolved: false, place: null, comments: [comment(action.body)] });
+      if (action.type === "comment") threads.push({ id: `t${Date.now()}`, resolvable: false, resolved: false, canReply: true, place: null, comments: [comment(action.body)] });
       else if (action.type === "reply") thread?.comments.push(comment(action.body));
       else if (action.type === "resolve") Object.assign(thread ?? {}, { resolved: action.resolved });
       else if (action.type === "approve") change({ iApproved: true, approvedBy: [ME], approvalsLeft: 0, blockers: [] });

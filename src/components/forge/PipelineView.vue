@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
 import UiError from "@/components/ui/UiError.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
+import type { ForgeCapabilities } from "@/ipc/bindings/ForgeCapabilities";
 import type { JobAction } from "@/ipc/bindings/JobAction";
 import type { PipelineJob } from "@/ipc/bindings/PipelineJob";
 import type { PipelineRef } from "@/ipc/bindings/PipelineRef";
@@ -20,7 +21,7 @@ import { useUi } from "@/stores/ui";
 import ActionError from "./ActionError.vue";
 import RunMark from "./RunMark.vue";
 
-const props = defineProps<{ accountId: string; pipeline: PipelineRef; visible: boolean }>();
+const props = defineProps<{ accountId: string; pipeline: PipelineRef; visible: boolean; able: ForgeCapabilities | null }>();
 const emit = defineEmits<{ changed: [] }>();
 const { t } = useI18n();
 const ui = useUi();
@@ -59,8 +60,11 @@ const acting = useSubmit();
 const JOB_ICONS = { retry: RotateCcw, start: Play, cancel: Square };
 const jobAction = computed<JobAction | null>(() => {
   const state = job.value?.state;
-  if (!state || state === "skipped") return null;
-  return isMoving(state) ? "cancel" : state === "manual" ? "start" : "retry";
+  if (!job.value || !state || state === "skipped") return null;
+  if (isMoving(state)) return props.able?.cancelJobs ? "cancel" : null;
+  if (state === "manual") return props.able?.manualJobs ? "start" : null;
+  // What another service ran can only be seen in its own page.
+  return job.value.id.includes(":") ? null : "retry";
 });
 const act = (action: JobAction, { id, name, state }: PipelineJob) =>
   void acting.submit(async () => {
@@ -123,6 +127,7 @@ watch(logData, async (_, before) => {
         <div v-if="job" class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-1.5">
           <RunMark :state="job.state" text /><span class="min-w-0 flex-1 truncate font-medium">{{ job.name }}</span>
           <button v-if="jobAction" type="button" class="btn" :disabled="acting.busy.value" @click="act(jobAction, job)"><UiSpinner v-if="acting.busy.value" :size="12" /><component :is="JOB_ICONS[jobAction]" v-else :size="13" aria-hidden="true" />{{ t(`forge.pipeline.${jobAction}`) }}</button>
+          <IconButton v-if="job.url" :icon="ExternalLink" :size="14" :label="t('forge.openInBrowser')" @click="openWeb(job.url)" />
           <ActionError v-if="acting.error.value" class="w-full" :error="acting.error.value" />
         </div>
         <p v-if="!jobId" class="p-4 text-muted">{{ t("forge.pipeline.pick") }}</p>

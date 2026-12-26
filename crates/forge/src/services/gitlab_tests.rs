@@ -583,7 +583,13 @@ async fn a_mutation_tells_its_own_failure() {
     let failed = json!({"data": {"done": {"errors": ["You are not a reviewer"]}}});
     let (_server, forge) = open(vec![ok("POST /api/graphql", failed)]).await;
     let error = forge
-        .act(&target(), &PullAction::RequestChanges, None)
+        .act(
+            &target(),
+            &PullAction::RequestChanges {
+                body: "Tests".into(),
+            },
+            None,
+        )
         .await
         .unwrap_err();
     assert!(error.message.contains("not a reviewer"));

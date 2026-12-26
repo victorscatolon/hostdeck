@@ -6,7 +6,7 @@ export default {
     add: "Adicionar conta", edit: "Editar {name}", all: "Todas as contas", label: "Conta", service: "Serviço", url: "Endereço", urlHint: "O mesmo que você abre no navegador.",
     token: "Token de acesso", network: "Rede e certificado", routeHint: "Para um servidor que só responde dentro de uma rede.", newToken: "Novo token",
     deleteOf: "Excluir {name}", deleteTitle: "Excluir {name}?", deleteBody: "O token sai do Hostdeck, mas continua valendo até você revogá-lo no site.",
-    missing: "Conta não encontrada", missingBody: "Ela foi excluída ou ainda não foi sincronizada com este computador.", missingScope: "Comentar, aprovar e fazer merge: o token precisa do escopo {scope}.",
+    missing: "Conta não encontrada", missingBody: "Ela foi excluída ou ainda não foi sincronizada com este computador.", missingScope: "Comentar, aprovar e fazer merge: o token precisa do escopo {scope}.", missingOrg: "Ver equipes e organizações: o token precisa do escopo {scope}.",
   },
   health: {
     ok: "Conectada", waiting: "Conectando", offline: "Sem conexão", refused: "Token recusado", failed: "Falhou",
@@ -17,9 +17,20 @@ export default {
       open: "Abra a página do token e entre como sempre, com o segundo fator.", name: "Crie um token pessoal com o nome Hostdeck.", expiry: "Escolha a data de validade mais distante permitida.",
       scope: "Marque o escopo api. Com read_api dá para ler, mas não comentar, aprovar nem fazer merge.", copy: "Crie, copie na hora, porque o site não mostra de novo, e cole acima.", test: "Clique em \"{button}\".",
     },
+    classic: {
+      label: "Token clássico", open: "Abra a página do token e entre como sempre, com o segundo fator. O nome e os escopos já vêm preenchidos.", expiry: "Escolha por quanto tempo ele vale.",
+      scope: "Confira se repo e read:org estão marcados.", copy: "Gere, copie na hora, porque o site não mostra de novo, e cole acima.",
+      sso: "Se a organização usa SSO: na lista de tokens, clique em Configure SSO e autorize a organização.", test: "Clique em \"{button}\".",
+    },
+    granular: {
+      label: "Token granular", open: "Para organizações que bloqueiam o clássico. Abra a página do token e entre como sempre.", owner: "Em Resource owner, escolha a organização. O token só serve para uma.",
+      repos: "Escolha os repositórios.", permissions: "Confira as permissões: leitura e escrita em Contents, Pull requests, Issues e Actions, e leitura em Commit statuses.", copy: "Gere, copie na hora e cole acima.",
+      approval: "Se a organização precisa aprovar, nada dela aparece até um administrador aprovar.", test: "Clique em \"{button}\".",
+    },
     problem: {
+      sso: { when: "Uma organização não aparece ou nega acesso", then: "Autorize o token no SSO da organização ou peça a aprovação a um administrador." },
       refused: { when: "O token é recusado", then: "Confira se foi copiado inteiro, se não venceu e se não foi revogado." },
-      scope: { when: "Algo não é permitido", then: "Crie outro token com o escopo api." },
+      scope: { when: "Algo não é permitido", then: "Crie outro token com o escopo {scope}." },
       disabled: { when: "A página não deixa criar um token", then: "A empresa pode ter desativado. Fale com quem administra o servidor." },
       silent: { when: "O servidor não responde", then: "Confira o endereço e a VPN, ou passe por um host SSH em Rede e certificado." },
     },
@@ -49,7 +60,7 @@ export default {
     markdown: "Aceita Markdown. Ctrl+Enter envia.",
   },
   act: {
-    approve: "Aprovar", unapprove: "Retirar minha aprovação", requestChanges: "Pedir mudanças", merge: "Fazer merge", mergeLater: "Merge quando estiver pronto", scheduled: "O merge será feito quando tudo estiver pronto.", cancelAutoMerge: "Cancelar merge automático",
+    approve: "Aprovar", unapprove: "Retirar minha aprovação", requestChanges: "Pedir mudanças", changesTitle: "Pedir mudanças", changesLabel: "O que precisa mudar", merge: "Fazer merge", mergeLater: "Merge quando estiver pronto", scheduled: "O merge será feito quando tudo estiver pronto.", cancelAutoMerge: "Cancelar merge automático",
     draft: "Marcar como rascunho", ready: "Marcar como pronto", close: "Fechar sem merge", closeTitle: "Fechar {number} sem merge?", closeBody: "Dá para reabrir depois.", reopen: "Reabrir", more: "Mais ações",
     password: "Confirme a aprovação", passwordLabel: "Senha do site", passwordHint: "Este projeto pede a senha a cada aprovação. O Hostdeck não a guarda. Se a sua empresa entra com SAML, aprove no navegador.",
   },

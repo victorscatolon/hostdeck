@@ -42,7 +42,8 @@ function answer(go: boolean) {
       <div class="flex flex-col items-start gap-2">
         <UiCheck v-if="running" v-model="wait" :label="t('forge.merge.wait')" />
         <UiCheck v-model="squash" :label="t('forge.merge.squash')" />
-        <UiCheck v-model="removeBranch" :label="t('forge.merge.removeBranch', { branch: pull.sourceBranch })" />
+        <!-- GitHub only deletes it now, or always, by a setting of the repository. -->
+        <UiCheck v-if="!wait || kind !== 'github'" v-model="removeBranch" :label="t('forge.merge.removeBranch', { branch: pull.sourceBranch })" />
       </div>
     </form>
     <template #footer>

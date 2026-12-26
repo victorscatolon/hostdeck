@@ -14,6 +14,7 @@ import IconButton from "@/components/ui/IconButton.vue";
 import UiCheck from "@/components/ui/UiCheck.vue";
 import UiEmpty from "@/components/ui/UiEmpty.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
+import type { ForgeCapabilities } from "@/ipc/bindings/ForgeCapabilities";
 import type { PullAction } from "@/ipc/bindings/PullAction";
 import { forgeAct, forgeCapabilities, forgePull, forgeThreads } from "@/ipc/commands";
 import { useLoad } from "@/lib/forge/load";
@@ -49,8 +50,8 @@ async function act(action: PullAction, password?: string) {
     void forge.ask(accountId, false);
   }
 }
-const canResolve = ref(false);
-if (account.value) forgeCapabilities(account.value.kind).then((c) => (canResolve.value = c.resolveThreads), () => undefined);
+const able = ref<ForgeCapabilities | null>(null);
+if (account.value) forgeCapabilities(account.value.kind).then((c) => (able.value = c), () => undefined);
 /** Texts being written: by thread, and the new comment in "". */
 const drafts = reactive<Record<string, string>>({});
 const comment = computed({ get: () => drafts[""] ?? "", set: (v: string) => (drafts[""] = v) });
@@ -96,7 +97,7 @@ onBeforeUnmount(unregister);
           <span v-for="r in pull.reviewers" :key="r.user.username"><span class="font-medium">{{ r.user.name || r.user.username }}</span>: {{ t(`forge.review.${r.state}`) }}</span>
         </div>
         <p v-if="pull.state === 'open'" class="mt-2 text-xs" :class="detail.blockers.length ? 'text-muted' : 'text-accent'">{{ detail.blockers.length ? t("forge.detail.blocked", { why: detail.blockers.map((b) => t(`forge.blocker.${b}`)).join(", ") }) : t("forge.detail.mergeable") }}</p>
-        <PullActions class="mt-3" :kind="account.kind" :detail="detail" :act="act" />
+        <PullActions class="mt-3" :kind="account.kind" :able="able" :detail="detail" :act="act" />
       </header>
       <div class="flex shrink-0 items-center gap-3 border-b border-line px-3 py-1.5">
         <SegmentedTabs v-model="current" :items="views" :label="t('forge.detail.parts')" />
@@ -105,10 +106,10 @@ onBeforeUnmount(unregister);
       <div v-if="current === 'talk'" class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         <MarkdownView v-if="detail.body.trim()" class="selectable" :body="detail.body" :note-id="null" notebook-id="" compact embedded />
         <p v-else class="text-muted">{{ t("forge.detail.noBody") }}</p>
-        <ul class="mt-4 border-t border-line pt-2"><ThreadView v-for="x in threads" :key="x.id" v-model:draft="drafts[x.id]" :thread="x" :can-resolve="canResolve" :act="act" /></ul>
+        <ul class="mt-4 border-t border-line pt-2"><ThreadView v-for="x in threads" :key="x.id" v-model:draft="drafts[x.id]" :thread="x" :can-resolve="!!able?.resolveThreads" :act="act" /></ul>
         <CommentBox v-model="comment" class="mt-3" :label="t('forge.thread.newComment')" :button="t('forge.thread.comment')" :send="(body) => act({ type: 'comment', body })" />
       </div>
-      <div v-else-if="detail.pipeline" class="min-h-0 flex-1"><PipelineView :account-id="account.id" :pipeline="detail.pipeline" :visible="shown" @changed="load()" /></div>
+      <div v-else-if="detail.pipeline" class="min-h-0 flex-1"><PipelineView :account-id="account.id" :able="able" :pipeline="detail.pipeline" :visible="shown" @changed="load()" /></div>
     </template>
   </div>
 </template>

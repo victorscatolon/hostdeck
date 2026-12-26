@@ -8,7 +8,7 @@ import type { ForgeInbox } from "@/ipc/bindings/ForgeInbox";
 import type { MergeBlocker } from "@/ipc/bindings/MergeBlocker";
 import type { PullDetail } from "@/ipc/bindings/PullDetail";
 import type { PullSummary } from "@/ipc/bindings/PullSummary";
-import { healthOf, newAccount, sendsInClear, tidyAccount, tokenPage } from "@/lib/forge/accounts";
+import { healthOf, newAccount, sendsInClear, tidyAccount, tokenPage, tutorial } from "@/lib/forge/accounts";
 import { useLoad } from "@/lib/forge/load";
 import { groupInboxes, initials, mergeKind, numberOf } from "@/lib/forge/pulls";
 import { useEntities } from "@/stores/entities";
@@ -23,6 +23,13 @@ describe("git accounts", () => {
   it("open the token page of the server of the account", () => {
     expect(tokenPage("gitlab", " https://git.example/base/ ")).toBe("https://git.example/base/-/user_settings/personal_access_tokens?name=Hostdeck&scopes=api");
     expect(tokenPage("gitlab", "git.example")).toBeNull();
+  });
+  it("explain both tokens of GitHub, without a page while the address is wrong", () => {
+    const { ways, problems } = tutorial("github", "https://github.com/");
+    expect(ways.map((w) => w.url?.split("?")[0])).toEqual(["https://github.com/settings/tokens/new", "https://github.com/settings/personal-access-tokens/new"]);
+    expect(problems).toHaveLength(5);
+    expect(tutorial("github", "github.com").ways.every((w) => w.url === null)).toBe(true);
+    expect([...ways.flatMap((w) => w.steps), ...problems.map((p) => p.then)].filter((s) => /forge\.|[{}]/.test(s))).toEqual([]);
   });
   it("warn only when the token would really travel in the open", () => {
     const at = (url: string, hostId: string | null = null) => sendsInClear({ ...newAccount(), url, hostId });

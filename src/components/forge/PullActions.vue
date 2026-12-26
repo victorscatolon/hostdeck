@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Check, Ellipsis, GitMerge } from "@lucide/vue";
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
@@ -10,22 +10,19 @@ import type { ForgeCapabilities } from "@/ipc/bindings/ForgeCapabilities";
 import type { ForgeKind } from "@/ipc/bindings/ForgeKind";
 import type { PullAction } from "@/ipc/bindings/PullAction";
 import type { PullDetail } from "@/ipc/bindings/PullDetail";
-import { forgeCapabilities } from "@/ipc/commands";
 import { mergeKind, numberOf } from "@/lib/forge/pulls";
 import { useSubmit } from "@/lib/use-form";
 import { useUi } from "@/stores/ui";
 import ActionError from "./ActionError.vue";
 
 /** What can be done to the pull as a whole. `act` only ends after it was read again. */
-const props = defineProps<{ kind: ForgeKind; detail: PullDetail; act: (action: PullAction, password?: string) => Promise<void> }>();
+const props = defineProps<{ kind: ForgeKind; able: ForgeCapabilities | null; detail: PullDetail; act: (action: PullAction, password?: string) => Promise<void> }>();
 const { t } = useI18n();
 const ui = useUi();
 const { busy, error, submit } = useSubmit();
-const able = ref<ForgeCapabilities | null>(null);
-forgeCapabilities(props.kind).then((c) => (able.value = c), () => undefined);
 const pull = computed(() => props.detail.summary);
 const open = computed(() => pull.value.state === "open");
-const merging = computed(() => mergeKind(props.detail, !!able.value?.autoMerge));
+const merging = computed(() => mergeKind(props.detail, !!props.able?.autoMerge));
 const run = (action: PullAction, password?: string) => void submit(() => props.act(action, password));
 
 const approve = () =>
@@ -37,8 +34,13 @@ const approve = () =>
   });
 const merge = () =>
   void submit(async () => {
-    const action = await new Promise<PullAction | null>((resolve) => ui.open("forgeMerge", { kind: props.kind, detail: props.detail, autoMerge: !!able.value?.autoMerge, resolve }));
+    const action = await new Promise<PullAction | null>((resolve) => ui.open("forgeMerge", { kind: props.kind, detail: props.detail, autoMerge: !!props.able?.autoMerge, resolve }));
     if (action) await props.act(action);
+  });
+const requestChanges = () =>
+  void submit(async () => {
+    const body = await ui.prompt({ title: t("forge.act.changesTitle"), label: t("forge.act.changesLabel"), confirmLabel: t("forge.act.requestChanges") });
+    if (body !== null) await props.act({ type: "requestChanges", body });
   });
 const close = () =>
   void submit(async () => {
@@ -50,7 +52,7 @@ const more = computed<MenuItem[]>(() => {
   if (!open.value) return [{ label: t("forge.act.reopen"), run: () => run({ type: "setOpen", open: true }) }];
   const review = pull.value.myReview;
   return [
-    ...(able.value?.requestChanges && review && review !== "changesRequested" ? [{ label: t("forge.act.requestChanges"), run: () => run({ type: "requestChanges" }) }] : []),
+    ...(props.able?.requestChanges && review && review !== "changesRequested" ? [{ label: t("forge.act.requestChanges"), run: requestChanges }] : []),
     ...(props.detail.iApproved ? [{ label: t("forge.act.unapprove"), run: () => run({ type: "unapprove" }) }] : []),
     { label: t(pull.value.draft ? "forge.act.ready" : "forge.act.draft"), run: () => run({ type: "setDraft", draft: !pull.value.draft }) },
     { separator: true },

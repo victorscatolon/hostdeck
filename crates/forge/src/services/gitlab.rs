@@ -1,6 +1,6 @@
 //! GitLab, through GraphQL for the lists, which would need one request per pull in REST, and REST
 //! for the rest.
-use crate::service::{AccountConfig, Forge};
+use crate::service::{AccountConfig, Forge, stage_state};
 use crate::text::job_log;
 use crate::value::{count, flag, id, list, some_text, text, time};
 use async_trait::async_trait;
@@ -150,9 +150,11 @@ impl Gitlab {
                 post("approve", body).await
             }
             PullAction::Unapprove => post("unapprove", json!({})).await,
-            PullAction::RequestChanges => {
+            PullAction::RequestChanges { body } => {
                 self.mutate(pull, "mergeRequestRequestChanges", "", "", Value::Null)
-                    .await
+                    .await?;
+                // Last: repeating the first is harmless, and a comment would come twice.
+                post("notes", json!({ "body": body })).await
             }
             PullAction::Merge {
                 head_sha,
@@ -636,27 +638,6 @@ fn stages(mut jobs: Vec<Value>, project: &str) -> Vec<PipelineStage> {
     out
 }
 
-fn stage_state(jobs: &[PipelineJob]) -> RunState {
-    use RunState::*;
-    let has = |state| jobs.iter().any(|j| j.state == state && !j.allow_failure);
-    let every = |state| jobs.iter().all(|j| j.state == state);
-    if jobs.iter().any(|j| j.state == Running) {
-        Running
-    } else if has(Failed) {
-        Failed
-    } else if has(Canceled) {
-        Canceled
-    } else if has(Pending) {
-        Pending
-    } else if every(Manual) || has(Manual) {
-        Manual
-    } else if every(Skipped) {
-        Skipped
-    } else {
-        Success
-    }
-}
-
 #[async_trait]
 impl Forge for Gitlab {
     async fn test(&self) -> Result<ForgeTest> {
@@ -838,6 +819,7 @@ impl Forge for Gitlab {
                 PullThread {
                     id: text(v, "id"),
                     resolvable: list(v, "notes").any(|n| open(&n)),
+                    can_reply: list(v, "notes").any(|n| !flag(n, "system")),
                     resolved: list(v, "notes").any(|n| open(&n))
                         && list(v, "notes").filter(open).all(|n| flag(n, "resolved")),
                     place: some_text(position, "new_path")

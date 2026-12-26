@@ -153,6 +153,7 @@ and limits are those of the moment of the decision.
 |---|---|
 | [0130](0130-one-contract-for-the-git-services.md) | One contract for the git services |
 | [0131](0131-tokens-of-the-git-accounts.md) | Personal tokens, replaced only on request |
+| [0132](0132-acting-on-a-pull.md) | An action is sent once, with the commit on the screen |
 
 ## Boards
 
