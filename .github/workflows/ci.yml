@@ -3,7 +3,7 @@ name: CI
 on:
   push: { branches: [develop] }
   workflow_call:
-  pull_request: { branches: [main, develop] }
+  pull_request: { branches: [main, develop, "release-*"] }
 permissions: { contents: read }
 # A new push cancels the previous run of the same PR; every push to develop and main runs to the end.
 concurrency:
