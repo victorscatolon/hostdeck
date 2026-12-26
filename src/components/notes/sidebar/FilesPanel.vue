@@ -22,6 +22,7 @@ import { useNotes } from "@/stores/notes";
 import { useTabs } from "@/stores/tabs";
 import { startTreeDrag, treeDrag } from "./drag";
 import { buildFolders, keyOf, ORDERS, refOf, treeRows, type TreeOrder, type TreeRow } from "./tree";
+import { rowHeight } from "@/lib/platform";
 import { useVirtualRows } from "./virtual";
 
 const props = defineProps<{ notebook: Notebook }>();
@@ -30,7 +31,7 @@ const tabs = useTabs();
 const keymap = useKeymap();
 const { t } = useI18n();
 
-const HEIGHT = 26;
+const HEIGHT = rowHeight(26);
 const ORDER = "notes.order";
 const FOLLOW = "notes.follow";
 const openKey = () => `notes.open.${props.notebook.id}`;
@@ -363,7 +364,7 @@ const icon = (row: TreeRow) =>
             :aria-level="row.depth + 1"
             :aria-selected="selection.has(row.key)"
             :aria-expanded="row.type === 'folder' ? row.open : undefined"
-            class="absolute inset-x-0 flex h-[26px] items-center gap-1.5 rounded-sm pr-1.5"
+            class="absolute inset-x-0 flex h-[26px] touch:h-10 items-center gap-1.5 rounded-sm pr-1.5"
             :class="[
               treeDrag.over && treeDrag.over === folderOf(row) ? 'bg-accent-soft' : selection.has(row.key) ? 'bg-hover' : 'hover:bg-hover',
               row.key === activeKey && 'font-semibold',

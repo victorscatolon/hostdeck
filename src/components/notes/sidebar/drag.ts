@@ -3,6 +3,7 @@ import { reactive } from "vue";
 import type { NoteItemRef } from "@/ipc/bindings/NoteItemRef";
 import { canMove, moveItems } from "@/lib/notes/actions";
 import { canDropNoteItems, dropNoteItems } from "@/lib/notes/drop";
+import { isTouch } from "@/lib/platform";
 
 export const treeDrag = reactive({
   active: false,
@@ -18,7 +19,7 @@ export const treeDrag = reactive({
 const EDGE = 28;
 /** `items` is only asked for when the drag begins. `linger` opens the folder the pointer stops over. */
 export function startTreeDrag(e: PointerEvent, box: HTMLElement, items: () => { refs: NoteItemRef[]; label: string }, linger: (folderId: string) => void) {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || isTouch(e)) return;
   const { clientX: x0, clientY: y0 } = e;
   let refs: NoteItemRef[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;

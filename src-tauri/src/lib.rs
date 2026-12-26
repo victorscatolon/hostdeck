@@ -1,48 +1,44 @@
 //! Thin layer between the UI and the core: commands, events and lifecycle.
 mod api_preview;
 mod boards;
+#[cfg(desktop)]
 mod clipboard;
 mod commands;
 mod containers;
 mod delegate;
 mod events;
+#[cfg(desktop)]
 mod external;
 mod forge;
+#[cfg(desktop)]
 mod global_shortcut;
 mod local;
 mod mcp;
+#[cfg(mobile)]
+mod mobile;
+#[cfg(desktop)]
 mod notify;
 mod observe;
+#[cfg(desktop)]
 mod pasted;
+#[cfg(desktop)]
 mod relaunch;
 mod resolve;
 mod state;
 
 use state::AppState;
 use std::path::PathBuf;
-use tauri::{Manager, RunEvent, WindowEvent};
+use tauri::{Manager, RunEvent, WindowEvent, Wry};
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     init_log();
     portopus_db::install_crypto();
     let context = context();
     let updates = context.config().plugins.0.contains_key("updater");
-    let mut builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
-        }))
-        .plugin(
-            tauri_plugin_window_state::Builder::default()
-                .with_state_flags(window_flags())
-                .with_filter(|label| label == "main")
-                .build(),
-        )
+    let app = plugins(tauri::Builder::default(), updates)
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(global_shortcut::plugin())
         .plugin(tauri_plugin_opener::init())
         .register_uri_scheme_protocol(api_preview::SCHEME, |context, request| {
             api_preview::serve(&context, &request)
@@ -52,12 +48,7 @@ pub fn run() {
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 api_preview::close_all(window.app_handle());
             }
-        });
-    // Without a public key and address (only the release build has them) the plugin does not start.
-    if updates {
-        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
-    }
-    let app = builder
+        })
         .setup(move |app| {
             let dir = data_dir(app)?;
             let handle = app.handle().clone();
@@ -74,10 +65,14 @@ pub fn run() {
         .build(context);
     match app {
         Ok(app) => app.run(|app, event| {
-            if let RunEvent::Exit = event
-                && let Some(state) = app.try_state::<AppState>()
-            {
-                tauri::async_runtime::block_on(state.shutdown_in_time());
+            let Some(state) = app.try_state::<AppState>() else {
+                return;
+            };
+            match event {
+                RunEvent::Exit => tauri::async_runtime::block_on(state.shutdown_in_time()),
+                #[cfg(mobile)]
+                RunEvent::Resumed => mobile::resumed(app),
+                _ => {}
             }
         }),
         Err(e) => {
@@ -85,6 +80,34 @@ pub fn run() {
             std::process::exit(1);
         }
     }
+}
+
+#[cfg(desktop)]
+fn plugins(builder: tauri::Builder<Wry>, updates: bool) -> tauri::Builder<Wry> {
+    let builder = builder
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(window_flags())
+                .with_filter(|label| label == "main")
+                .build(),
+        )
+        .plugin(global_shortcut::plugin());
+    // Without a public key and address (only the release build has them) the plugin does not start.
+    if updates {
+        return builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
+}
+
+#[cfg(mobile)]
+fn plugins(builder: tauri::Builder<Wry>, _: bool) -> tauri::Builder<Wry> {
+    builder.plugin(mobile::plugin())
 }
 
 fn context() -> tauri::Context {
@@ -103,6 +126,7 @@ pub fn mcp_bridge(dir: Option<PathBuf>) -> std::process::ExitCode {
 }
 
 /// Visibility belongs to the UI, which only shows the window once the theme is applied.
+#[cfg(desktop)]
 fn window_flags() -> tauri_plugin_window_state::StateFlags {
     tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE
 }

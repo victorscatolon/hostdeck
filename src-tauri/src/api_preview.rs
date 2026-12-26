@@ -1,26 +1,33 @@
 //! Window for the HTML of a response or of `pm.visualizer`. The page is hostile: it has no command,
 //! no network and nowhere to go.
 use portopus_api::ApiPreview;
-use portopus_core::{Error, Result};
+#[cfg(desktop)]
+use portopus_core::Error;
+use portopus_core::Result;
 use std::collections::HashMap;
+#[cfg(desktop)]
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::http::{Request, Response, StatusCode};
+#[cfg(desktop)]
 use tauri::webview::NewWindowResponse;
-use tauri::{
-    AppHandle, Manager, UriSchemeContext, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry,
-};
+use tauri::{AppHandle, Manager, UriSchemeContext, Wry};
+#[cfg(desktop)]
+use tauri::{Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use crate::state::{AppState, lock};
 
 pub const SCHEME: &str = "portopus-preview";
 /// No capability has a window with this name.
+#[cfg(desktop)]
 const PREFIX: &str = "api-preview-";
+#[cfg(desktop)]
 const MAX_OPEN: usize = 8;
 
 /// Content of the open windows, by their label.
 #[derive(Default)]
 pub struct Previews {
+    #[cfg(desktop)]
     next: AtomicU64,
     open: Mutex<HashMap<String, Arc<ApiPreview>>>,
 }
@@ -74,6 +81,7 @@ pub fn serve(context: &UriSchemeContext<'_, Wry>, request: &Request<Vec<u8>>) ->
 }
 
 /// On Windows the scheme becomes the host of an address of `http`.
+#[cfg(desktop)]
 fn is_own(url: &Url) -> bool {
     let own = url.scheme() == SCHEME && url.host_str() == Some("localhost");
     let windows = url.scheme() == "http"
@@ -84,6 +92,13 @@ fn is_own(url: &Url) -> bool {
     (own || windows) && url.path() == "/" && url.port().is_none()
 }
 
+/// Every page has its own screen, out of the reach of the bridge the main one has with the core.
+#[cfg(mobile)]
+pub fn open(_: &AppHandle, preview: ApiPreview) -> Result<()> {
+    crate::mobile::device()?.preview(&preview, &policy(preview.visualizer))
+}
+
+#[cfg(desktop)]
 pub fn open(app: &AppHandle, preview: ApiPreview) -> Result<()> {
     let state = app.state::<AppState>();
     let previews = &state.previews;
@@ -129,6 +144,8 @@ pub fn open(app: &AppHandle, preview: ApiPreview) -> Result<()> {
 
 /// On locking, and when the main window goes away.
 pub fn close_all(app: &AppHandle) {
+    #[cfg(mobile)]
+    crate::mobile::close_previews();
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };

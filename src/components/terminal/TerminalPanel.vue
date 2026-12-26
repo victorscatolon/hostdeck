@@ -2,6 +2,7 @@
 import { History, KeySquare, Palette, ScrollText, SquareStack, X } from "@lucide/vue";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { compact } from "@/lib/platform";
 import IconButton from "@/components/ui/IconButton.vue";
 import type { TerminalDelivery, TerminalPanelTab } from "@/stores/tabs";
 import type { Block, BlockTracker } from "@/lib/blocks";
@@ -31,7 +32,7 @@ function move(e: KeyboardEvent, at: number) {
 }
 </script>
 <template>
-  <aside class="flex w-[300px] max-w-[65%] shrink-0 flex-col border-l border-line bg-panel" :aria-label="t('terminal.panel')" @keydown.esc="emit('close')">
+  <aside class="flex shrink-0 flex-col border-l border-line bg-panel" :class="compact ? 'absolute inset-y-0 right-0 z-20 w-[min(88%,340px)] shadow-pop' : 'w-[300px] max-w-[65%]'" :aria-label="t('terminal.panel')" @keydown.esc="emit('close')">
     <div class="flex items-center gap-1 border-b border-line p-1.5">
       <div role="tablist" class="flex flex-1 gap-0.5" :aria-label="t('terminal.panel')">
         <button

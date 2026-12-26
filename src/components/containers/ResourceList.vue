@@ -46,7 +46,7 @@ const more = (r: ResourceRow) => (props.kind === "image" && r.detail ? t("contai
       <span />
     </div>
     <ul>
-      <li v-for="r in rows" :key="r.id" class="r-row h-7 border-b border-line pl-4 pr-2 hover:bg-hover" :data-kind="kind" :aria-busy="removing.has(r.id)">
+      <li v-for="r in rows" :key="r.id" class="r-row h-7 touch:h-11 border-b border-line pl-4 pr-2 hover:bg-hover" :data-kind="kind" :aria-busy="removing.has(r.id)">
         <UiCheck :model-value="picked.has(r.id) && removable(r)" :aria-label="t('containers.select', { name: resourceName(r) })" :disabled="!removable(r) || disabled || removing.has(r.id)" @update:model-value="pick(r.id, $event)" />
         <span class="flex min-w-0 items-center gap-2" :title="[resourceName(r), kind === 'image' && r.detail].filter(Boolean).join('\n')"><span class="selectable truncate" :class="r.name ? 'font-medium' : 'text-muted'">{{ resourceName(r) }}</span><span v-if="more(r)" class="shrink-0 text-xs text-faint">{{ more(r) }}</span></span>
         <span class="r-use truncate" :class="r.inUse || r.builtIn ? 'text-text' : 'text-faint'">{{ t(r.builtIn ? "containers.builtIn" : r.inUse ? "containers.inUse" : "containers.unused") }}</span>

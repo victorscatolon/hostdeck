@@ -2,6 +2,7 @@
 import { Eye, Keyboard, LockOpen, Maximize, Minimize, MonitorOff, Proportions, RotateCw, X } from "@lucide/vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import KeyBar from "@/components/KeyBar.vue";
 import DesktopScreen from "@/components/desktop/DesktopScreen.vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import type { MenuItem } from "@/components/ui/types";
@@ -23,6 +24,9 @@ import type { Size } from "@/lib/desktop/wire";
 import { DESKTOP_PORT } from "@/lib/defaults";
 import { toAppError } from "@/lib/errors";
 import type { PaneSpec } from "@/lib/layout";
+import { onBack } from "@/lib/back";
+import { isAndroid } from "@/lib/platform";
+import type { TouchKey } from "@/lib/touch-keys";
 import { useEntities } from "@/stores/entities";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
@@ -190,11 +194,24 @@ watch(interactive, async (now) => {
   if (!at || at === document.body || root.value?.contains(at) || !at.closest("input, textarea, [contenteditable], [role=dialog], [role=menu]")) focus();
 });
 
+/** Of the bar over the keyboard of a phone. */
+const held = ref({ ctrl: false, alt: false });
+function press(key: TouchKey) {
+  view.value?.press(key, held.value);
+  held.value = { ctrl: false, alt: false };
+}
+const offBack = onBack(() => {
+  if (!fullscreen.value) return false;
+  toggleFullscreen(false);
+  return true;
+});
+
 const off = tabs.register(props.leafId, { focus });
 onMounted(connect);
 onBeforeUnmount(() => {
   gone = true;
   off();
+  offBack();
   clearTimeout(resizeTimer);
   toggleFullscreen(false);
   clearTimeout(barTimer);
@@ -221,6 +238,8 @@ onBeforeUnmount(() => {
         :interactive="interactive"
         :shown="shown"
         :frameless="fullscreen"
+        :modifiers="held"
+        @modified="held = { ctrl: false, alt: false }"
         @input="onInput"
         @clipboard="syncClipboard"
         @leave="tools?.focus()"
@@ -242,6 +261,8 @@ onBeforeUnmount(() => {
         </UiEmpty>
       </div>
     </div>
+
+    <KeyBar v-if="isAndroid && interactive" v-model="held" @key="press" @keyboard="view?.type()" />
 
     <!-- In full screen the buttons wait above the edge, with a handle to bring them down. -->
     <div v-show="fullscreen" class="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center">

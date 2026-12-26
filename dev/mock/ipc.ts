@@ -646,6 +646,17 @@ export function install() {
     backup_import: () => wait(300),
     op_cancel: (a) => void cancelled.add(a.opId),
 
+    device_pick: (a) => (a.options.directory ? ["/data/user/0/dev.portopus.app/files/picked/Sync"] : ["/data/user/0/dev.portopus.app/cache/picked/file.csv"]),
+    device_pick_save: (a) => `/data/user/0/dev.portopus.app/cache/saved/${a.name}`,
+    device_deliver: () => undefined,
+    device_bars: () => undefined,
+    device_keys: () => undefined,
+    device_hide: () => undefined,
+    device_latest_version: () => wait(300).then(() => (params.has("update") ? { version: "0.2.0", url: "https://github.com/victorscatolon/portopus/releases/tag/v0.2.0" } : null)),
+    "plugin:app|register_listener": () => undefined,
+    "plugin:app|registerListener": () => undefined,
+    "plugin:app|remove_listener": () => undefined,
+
     "plugin:event|listen": (a) => {
       const id = nextCallback++;
       listeners.set(id, { event: a.event, handler: a.handler });

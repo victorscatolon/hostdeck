@@ -1,7 +1,7 @@
 {
   "name": "portopus",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "license": "MIT",
   "homepage": "https://portopus.dev",
   "repository": {
@@ -24,6 +24,7 @@
     "notices": "node dev/notices.mjs",
     "check:bundle": "node dev/check-bundle.mjs",
     "shots": "node dev/shots.mjs",
+    "android": "node dev/android.mjs",
     "tour": "node dev/tour.mjs",
     "smoke": "node dev/smoke.mjs",
     "measure": "node dev/measure.mjs"

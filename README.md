@@ -7,7 +7,7 @@
 
 **All your servers, within arm's reach.** · [portopus.dev](https://portopus.dev)
 
-SSH terminal, files, databases, APIs, dashboards and notes in a single desktop app, organised by **host**: save the server once
+SSH terminal, files, databases, APIs, dashboards and notes in a single app, organised by **host**: save the server once
 and open everything from it. A database only reachable from the server opens through an SSH tunnel.
 
 The name joins *port* and *octopus*: one app with an arm for each thing you do on a server.
@@ -26,6 +26,7 @@ The name joins *port* and *octopus*: one app with an arm for each thing you do o
 | **Linux**, any distribution | x64 | [AppImage](https://github.com/victorscatolon/portopus/releases/latest/download/Portopus-linux-x64.AppImage) |
 | **Debian, Ubuntu** | x64 | [Package (.deb)](https://github.com/victorscatolon/portopus/releases/latest/download/Portopus-linux-x64.deb) |
 | **Fedora and derivatives** | x64 | [Package (.rpm)](https://github.com/victorscatolon/portopus/releases/latest/download/Portopus-linux-x64.rpm) |
+| **Android** | Android 8 or later, 64-bit | [APK](https://github.com/victorscatolon/portopus/releases/latest/download/Portopus-android-arm64.apk) |
 
 The links always point to the latest version, and the app tells you when there is a new one.
 
@@ -33,6 +34,7 @@ The installers do not have a Windows or Apple certificate yet, so the system war
 
 - **Windows:** in the SmartScreen notice, choose **More info** and then **Run anyway**.
 - **macOS:** try to open the app once, then choose **Open Anyway** in System Settings → Privacy & Security.
+- **Android:** allow your browser to install apps when the system asks. To update, download the new APK and open it.
 
 > **Coming from Hostdeck?** It is the same app with a new name, and your vault opens as before.
 
@@ -40,6 +42,7 @@ The installers do not have a Windows or Apple certificate yet, so the system war
 > accounts.
 > New Relic, SigNoz, Google Cloud, Azure and AWS have only been tested with recorded answers, not with real accounts.
 > Jira, Azure DevOps and Trello have only been tested with recorded answers, not with real accounts.
+> The Android app has only been tested in an emulator.
 > Of the AI agents, only Claude Code has been tried; the steps for the others come from their documentation.
 
 ## Modules
@@ -65,6 +68,8 @@ The installers do not have a Windows or Apple certificate yet, so the system war
 - **Containers:** Docker and Podman on this computer, in WSL and on the hosts: start, stop, logs, terminal, CPU and
   memory, images, volumes and networks.
 - **Remote access:** VNC and RDP screens in a tab, X11 windows, Telnet and serial terminals.
+
+On Android there are no local or serial terminals, X11, MCP server, external editors nor containers of the device itself.
 
 And in all of them:
 

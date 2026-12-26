@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/dialog";
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import BrandIcon from "@/components/BrandIcon.vue";
@@ -106,7 +106,7 @@ const clean = (): DbConnection => ({
   ...(sqlite.value ? { hostId: null, tls: "disabled" as const } : { filePath: null }),
 });
 async function pick(field: "filePath" | "caCertPath") {
-  const path = await open({ multiple: false });
+  const path = await open({ multiple: false, keep: true });
   if (path) form[field] = path;
 }
 const test = () => {

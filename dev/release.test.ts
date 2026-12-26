@@ -25,6 +25,7 @@ const BUILT = [
   "installers-Linux/appimage/Portopus_1.2.0_amd64.AppImage",
   "installers-Linux/deb/Portopus_1.2.0_amd64.deb",
   "installers-Linux/rpm/Portopus-1.2.0-1.x86_64.rpm",
+  "installers-Android/Portopus_1.2.0_arm64.apk",
 ];
 let dir = "";
 const { key, sign: signature } = signer();
@@ -34,7 +35,7 @@ beforeEach(() => {
     const file = join(dir, "in", path);
     mkdirSync(join(file, ".."), { recursive: true });
     writeFileSync(file, path);
-    if (!path.endsWith(".dmg")) writeFileSync(`${file}.sig`, signature(path));
+    if (!/\.(dmg|apk)$/.test(path)) writeFileSync(`${file}.sig`, signature(path));
   }
 });
 afterEach(() => rmSync(dir, { recursive: true }));
@@ -51,7 +52,7 @@ describe("release files", () => {
       expect(url).toContain("/releases/download/v1.2.0/");
       expect(out).toContain(url.split("/").at(-1));
     }
-    expect(out).toEqual(expect.arrayContaining(["Portopus-windows-x64-setup.exe", "Portopus-macos-universal.dmg", "Portopus-linux-x64.AppImage"]));
+    expect(out).toEqual(expect.arrayContaining(["Portopus-windows-x64-setup.exe", "Portopus-macos-universal.dmg", "Portopus-linux-x64.AppImage", "Portopus-android-arm64.apk"]));
   });
   it("refuses a missing file, another version and a signature from another key", () => {
     expect(() => run("1.3.0")).toThrow("is not version 1.3.0");

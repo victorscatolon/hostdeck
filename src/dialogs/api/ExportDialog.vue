@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { save, saveFolder, shownPath } from "@/lib/dialog";
+import { baseName } from "@/lib/paths";
 import { computed, reactive, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
 import ConversionNotes from "@/components/api/import/ConversionNotes.vue";
@@ -37,7 +38,7 @@ function toggle(id: string, on: boolean) {
 async function run() {
   const { extension } = target.value;
   const name = fileName(collection.value?.name ?? "");
-  const path = extension ? await save({ defaultPath: `${name}.${extension}` }) : await open({ directory: true, multiple: false, title: t("api.shell.export.folder") });
+  const path = extension ? await save({ defaultPath: `${name}.${extension}` }) : await saveFolder(t("api.shell.export.folder"));
   if (!path) return;
   await submit(async () => {
     result.value = await apiExport(props.collectionId, path, { ...options, environmentIds: withEnvironments.value ? options.environmentIds : [] });
@@ -48,7 +49,7 @@ async function run() {
   <UiDialog :title="t('api.shell.export.title', { name: collection?.name ?? '' })" :width="560" @close="emit('close')">
     <div v-if="result" role="status" class="flex flex-col gap-3">
       <p class="font-semibold">{{ t("api.shell.export.done") }}</p>
-      <ul class="selectable rounded-md border border-line px-3 py-2 font-mono text-xs"><li v-for="f in result.files" :key="f" class="[overflow-wrap:anywhere]">{{ f }}</li></ul>
+      <ul class="selectable rounded-md border border-line px-3 py-2 font-mono text-xs"><li v-for="f in result.files" :key="f" class="[overflow-wrap:anywhere]">{{ shownPath(f) ?? baseName(f) }}</li></ul>
       <ConversionNotes :notes="result.notes" :title="t('api.shell.export.review')" />
     </div>
     <div v-else class="flex flex-col gap-4">

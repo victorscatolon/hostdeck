@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/dialog";
 import { ShieldCheck } from "@lucide/vue";
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -134,7 +134,7 @@ const save = () => {
   });
 };
 async function pickCa() {
-  const path = await open({ multiple: false });
+  const path = await open({ multiple: false, keep: true });
   if (path) form.caCertPath = path;
 }
 const failure = computed(() => saving.error.value ?? testing.error.value);

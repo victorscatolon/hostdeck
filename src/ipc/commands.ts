@@ -2,7 +2,8 @@
  * Contract between the UI and the core. Each function corresponds to a Tauri command with the same
  * name in snake_case and the same arguments. Errors arrive as `AppError`.
  */
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { Channel } from "@tauri-apps/api/core";
+import { invoke } from "./invoke";
 import type { BoardInbox } from "@/ipc/bindings/BoardInbox";
 import type { BranchStart } from "@/ipc/bindings/BranchStart";
 import type { FoundCard } from "@/ipc/bindings/FoundCard";
@@ -899,3 +900,18 @@ export const mcpToken = (reset: boolean) => invoke<string>("mcp_token", { reset 
 export const mcpActivity = () => invoke<McpActivity[]>("mcp_activity");
 export const mcpActivityClear = () => invoke<void>("mcp_activity_clear");
 export const mcpAnswer = (id: string, answer: McpAnswer) => invoke<void>("mcp_answer", { id, answer });
+
+// What a phone does in its own way
+/** Paths of copies made into the app. `keep` when one of them will be saved in a record. */
+export const devicePick = (options: { multiple: boolean; directory: boolean; keep: boolean }) => invoke<string[]>("device_pick", { options });
+/** Where the core writes; `null` when the dialog was closed. `device_deliver` takes it to the place that was chosen. */
+export const devicePickSave = (name: string, directory: boolean) => invoke<string | null>("device_pick_save", { name, directory });
+export const deviceDeliver = (path: string, written: boolean) => invoke<void>("device_deliver", { path, written });
+/** `color` as `#rrggbb`. */
+export const deviceBars = (color: string, dark: boolean) => invoke<void>("device_bars", { color, dark });
+/** `raw`: the keyboard of the screen neither corrects nor learns. `show` opens it. */
+export const deviceKeys = (raw: boolean, show: boolean) => invoke<void>("device_keys", { raw, show });
+/** Leaves the screen without ending what is open. */
+export const deviceHide = () => invoke<void>("device_hide");
+/** `null` when this is the latest one. */
+export const deviceLatestVersion = () => invoke<{ version: string; url: string } | null>("device_latest_version");

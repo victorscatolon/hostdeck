@@ -1,5 +1,5 @@
-//! System keychain. Without the `keychain` feature the functions exist, but report it as
-//! unavailable.
+//! System keychain. Without the `keychain` feature, the app may [`install`] its own, and until then
+//! it is reported as unavailable.
 use portopus_core::Result;
 
 use crate::SymmetricKey;
@@ -51,8 +51,20 @@ mod imp {
 
 #[cfg(not(feature = "keychain"))]
 mod imp {
-    use super::{Result, SymmetricKey};
+    use super::{Keychain, Result, SymmetricKey};
     use portopus_core::{Error, ErrorCode};
+    use std::sync::OnceLock;
+
+    static INSTALLED: OnceLock<Box<dyn Keychain>> = OnceLock::new();
+
+    /// Only the first call counts.
+    pub fn install(keychain: Box<dyn Keychain>) {
+        let _ = INSTALLED.set(keychain);
+    }
+
+    fn installed() -> Result<&'static dyn Keychain> {
+        INSTALLED.get().map(AsRef::as_ref).ok_or_else(unsupported)
+    }
 
     fn unsupported() -> Error {
         Error::new(
@@ -61,17 +73,30 @@ mod imp {
         )
     }
     pub fn available() -> bool {
-        false
+        installed().is_ok_and(Keychain::available)
     }
-    pub fn save(_: &str, _: &SymmetricKey) -> Result<()> {
-        Err(unsupported())
+    pub fn save(vault_id: &str, key: &SymmetricKey) -> Result<()> {
+        installed()?.save(vault_id, key.expose())
     }
-    pub fn load(_: &str) -> Result<SymmetricKey> {
-        Err(unsupported())
+    pub fn load(vault_id: &str) -> Result<SymmetricKey> {
+        SymmetricKey::from_slice(&installed()?.load(vault_id)?)
     }
-    pub fn delete(_: &str) -> Result<()> {
-        Ok(())
+    pub fn delete(vault_id: &str) -> Result<()> {
+        installed().map_or(Ok(()), |k| k.delete(vault_id))
     }
+}
+
+#[cfg(not(feature = "keychain"))]
+pub use imp::install;
+
+/// Where a system without a library for it keeps the key of a vault. The calls may block.
+#[cfg(not(feature = "keychain"))]
+pub trait Keychain: Send + Sync {
+    fn available(&self) -> bool;
+    fn save(&self, vault_id: &str, key: &[u8]) -> Result<()>;
+    fn load(&self, vault_id: &str) -> Result<zeroize::Zeroizing<Vec<u8>>>;
+    /// A key that is not there is not an error.
+    fn delete(&self, vault_id: &str) -> Result<()>;
 }
 
 /// All of them may block (and open a system dialog): run them outside the async threads.

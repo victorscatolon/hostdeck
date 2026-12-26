@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isTouch } from "@/lib/platform";
 import { ArrowDown, ArrowUp, Bookmark, BookmarkMinus, FileText, Folder, Search } from "@lucide/vue";
 import { computed, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
@@ -51,7 +52,7 @@ const menuFor = (i: number): MenuItem[] => [
   { label: t("notes.shell.bookmarks.remove"), icon: BookmarkMinus, danger: true, run: () => remove(i) },
 ];
 function startDrag(e: PointerEvent, i: number) {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || isTouch(e)) return;
   const y0 = e.clientY;
   let at = i;
   const move = (m: PointerEvent) => {

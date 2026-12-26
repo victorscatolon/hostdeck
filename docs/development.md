@@ -9,6 +9,8 @@ How to build, run and test Portopus, and the conventions of the code. Branches, 
 - Node 22 or later (CI uses 24) and pnpm 10.
 - The [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system. On Ubuntu, CI installs
   `libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libdbus-1-dev`.
+- For the APK: JDK 17, the Android SDK with an NDK (r28 or later), `libclang` and
+  `rustup target add aarch64-linux-android x86_64-linux-android`.
 - Docker with Compose, only for the integration tests.
 
 ```
@@ -24,6 +26,7 @@ pnpm tauri dev
 | `pnpm tauri dev` | The full app, with reload |
 | `pnpm dev:mock` | Only the interface, in a browser, with simulated data |
 | `pnpm tauri build` | Installers for the current system |
+| `pnpm android --debug` | APK for a phone, in `target/android/`. `--target x86_64` builds for the emulator |
 | `pnpm typecheck`, `pnpm lint`, `pnpm test` | Types, ESLint and the frontend unit tests |
 | `pnpm build` | Production bundle of the frontend, in `dist/` |
 | `pnpm check:bundle` | Checks that `dist/` has no simulator, `eval` or remote resource, and shows its size |
@@ -40,6 +43,19 @@ Use `-p portopus-<crate>` to work on one crate.
 | `PORTOPUS_LOG` | Log filter for stderr, such as `info` or `portopus_ssh=debug` (default: `warn`) |
 
 The app allows a single instance: close the installed one before running yours.
+
+## Android
+
+`pnpm android` finds the SDK in `ANDROID_HOME` or in its usual folder and uses the newest NDK there, unless `NDK_HOME` says otherwise.
+On Windows, set `LIBCLANG_PATH` to the folder of `libclang.dll`: the package `libclang` of PyPI has one.
+
+```
+pnpm android --debug --target x86_64
+adb install -r target/android/*.apk
+```
+
+Without `src-tauri/gen/android/keystore.properties`, the APK gets the test key of the computer and does not install over a published
+one. The page of a debug build can be inspected at `chrome://inspect`. CI attaches an APK for phones to each pull request.
 
 ## Integration tests
 

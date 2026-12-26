@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUp, ChevronDown, Eye, EyeOff, File, FilePlus, FileSymlink, Folder, FolderPlus, House, RefreshCw, Search, SquareTerminal, X } from "@lucide/vue";
+import { ArrowUp, ChevronDown, Download, Eye, EyeOff, File, FilePlus, FileSymlink, Folder, FolderInput, FolderPlus, House, RefreshCw, Search, SquareTerminal, Upload, X } from "@lucide/vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import EnvBadge from "@/components/EnvBadge.vue";
@@ -21,6 +21,8 @@ import { drag, registerPanel, startFileDrag, type DropItem } from "@/lib/file-dr
 import { arrange, isDir, type FileSort } from "@/lib/file-list";
 import { formatBytes, formatDate, formatNumber } from "@/lib/format";
 import { isSsh } from "@/lib/host";
+import { bring, take } from "@/lib/phone-files";
+import { isAndroid, isTouch, rowHeight } from "@/lib/platform";
 import { crumbs, dirName, formatMode, isInside, joinPath, sideKey } from "@/lib/paths";
 import { useEntities } from "@/stores/entities";
 import { useTransfers } from "@/stores/transfers";
@@ -52,7 +54,7 @@ const searching = ref(false);
 let searchOp = "";
 
 const env = computed(() => (side.value.type === "remote" ? entities.hostEnv(side.value.hostId) : "none"));
-const places = computed(() => [{ value: "local", label: t("files.local") }, ...entities.lists.host.map((h) => ({ value: h.id, label: h.name }))]);
+const places = computed(() => [{ value: "local", label: t(isAndroid ? "device.local" : "files.local") }, ...entities.lists.host.map((h) => ({ value: h.id, label: h.name }))]);
 const place = computed({
   get: () => (side.value.type === "local" ? "local" : side.value.hostId),
   set: (v) => {
@@ -112,7 +114,7 @@ async function goBack() {
 }
 
 // Virtual list: fixed-height rows, only the visible ones in the DOM.
-const ROW = 24;
+const ROW = rowHeight(24);
 const scroller = ref<HTMLElement | null>(null);
 const scroll = reactive({ top: 0, height: 400 });
 const view = computed(() => arrange(found.value ?? entries.value, { sort: sort.value, desc: desc.value, hidden: hidden.value, filter: filter.value }));
@@ -157,6 +159,7 @@ function toggle(index: number) {
   cursor.value = anchor = index;
 }
 function onRowDown(e: PointerEvent, index: number) {
+  if (isTouch(e)) return;
   const entry = view.value[index];
   if (e.shiftKey) selectRange(index);
   else if (e.ctrlKey || e.metaKey) toggle(index);
@@ -169,6 +172,20 @@ function onRowDown(e: PointerEvent, index: number) {
   startFileDrag(e, ref_(path.value), () => chosen.value, (n) => t("files.items", { n }, n));
 }
 
+/** With a finger: a tap opens, holding selects, and with something selected a tap selects more. */
+function onTap(e: MouseEvent, index: number) {
+  if (!isTouch(e)) return;
+  if (selected.value.size) return toggle(index);
+  cursor.value = index;
+  void activate(view.value[index]);
+}
+function onHold(index: number) {
+  if (isAndroid && !selected.value.has(view.value[index].path)) toggle(index);
+}
+async function bringHere(directory: boolean) {
+  const items = await bring(directory);
+  if (items.length) await enqueue(items, ref_(path.value));
+}
 const isSql = (e: FileEntry) => /\.sql$/i.test(e.name) && !isDir(e);
 async function activate(entry: FileEntry | undefined) {
   if (!entry) return;
@@ -254,13 +271,20 @@ function stopSearch() {
 
 const chmod = ref<FileEntry[] | null>(null);
 /** An FTP host has no terminal. */
-const hasTerminal = computed(() => side.value.type === "local" || isSsh(entities.hostById.get(side.value.hostId)));
+const hasTerminal = computed(() => side.value.type === "local" ? !isAndroid : isSsh(entities.hostById.get(side.value.hostId)));
 const terminalHere = (dir: string) => (side.value.type === "remote" ? openTerminal(side.value.hostId, dir) : openLocalTerminal(null, dir));
 const menu = computed<MenuItem[]>(() => {
   const list = chosen.value;
   const one = list.length === 1 ? list[0] : undefined;
   if (!list.length)
     return [
+      ...(isAndroid
+        ? [
+            { label: t("device.bring"), icon: Upload, run: () => void bringHere(false).catch(ui.fail) },
+            { label: t("device.bringFolder"), icon: FolderInput, run: () => void bringHere(true).catch(ui.fail) },
+            { separator: true },
+          ]
+        : []),
       { label: t("files.newFolder"), icon: FolderPlus, shortcut: "F7", run: () => void create("dir") },
       { label: t("files.newFile"), icon: FilePlus, run: () => void create("file") },
       { separator: true },
@@ -270,10 +294,11 @@ const menu = computed<MenuItem[]>(() => {
     ];
   return [
     ...(one ? [{ label: t(isDir(one) ? "files.open" : "files.edit"), shortcut: "Enter", run: () => void activate(one) }] : []),
-    ...(one && !isDir(one) && side.value.type === "remote" ? [{ label: t("files.editExternal"), run: () => void ipc.fileEditExternal(ref_(one.path)).catch(ui.fail) }] : []),
+    ...(one && !isDir(one) && side.value.type === "remote" && !isAndroid ? [{ label: t("files.editExternal"), run: () => void ipc.fileEditExternal(ref_(one.path)).catch(ui.fail) }] : []),
     ...(one && isSql(one) ? [{ label: t("runSql.menu"), run: () => void ui.open("pickDatabase", { file: ref_(one.path) }) }] : []),
     ...(one && isDir(one) && hasTerminal.value ? [{ label: t("files.terminalHere"), icon: undefined, run: () => terminalHere(one.path) }] : []),
     { separator: true },
+    ...(isAndroid ? [{ label: t("device.take"), icon: Download, run: () => void take(list.map((e) => ({ ref: ref_(e.path), name: e.name, folder: isDir(e) }))).catch(ui.fail) }] : []),
     { label: t("files.copyToOther"), shortcut: "F5", disabled: !props.other(), run: () => send(list) },
     ...(one ? [{ label: t("files.rename"), shortcut: "F2", run: () => void rename(one) }] : []),
     { label: t("files.permissions"), disabled: list.every((e) => e.mode === null), run: () => (chmod.value = list) },
@@ -392,10 +417,11 @@ defineExpose({ current: () => (error.value || !path.value ? null : ref_(path.val
     @pointerdown.capture="emit('activate')"
     @focusin="emit('activate')"
   >
-    <div class="flex h-[34px] shrink-0 items-center gap-0.5 border-b border-line px-1.5" :class="active ? 'bg-panel' : ''">
+    <div class="flex h-[34px] touch:h-11 shrink-0 items-center gap-0.5 border-b border-line px-1.5" :class="active ? 'bg-panel' : ''">
       <UiSelect v-model="place" quiet class="w-auto! min-w-0 max-w-[190px] shrink font-semibold" :options="places" :label="t('files.place')" />
       <EnvBadge :env="env" />
       <span class="flex-1" />
+      <IconButton v-if="isAndroid" :icon="Upload" :size="14" :label="t('device.bring')" @click="bringHere(false).catch(ui.fail)" />
       <IconButton :icon="House" :size="14" :label="t('files.home')" @click="go('')" />
       <IconButton :icon="RefreshCw" :size="14" :label="t('files.refresh')" combo="Ctrl+R" @click="refresh" />
       <IconButton :icon="Search" :size="14" :label="t('files.search')" @click="searchDeep" />
@@ -403,7 +429,7 @@ defineExpose({ current: () => (error.value || !path.value ? null : ref_(path.val
       <IconButton :icon="FolderPlus" :size="14" :label="t('files.newFolder')" combo="F7" @click="create('dir')" />
       <IconButton v-if="hasTerminal" :icon="SquareTerminal" :size="14" :label="t('files.terminalHere')" @click="terminalHere(path)" />
     </div>
-    <div class="flex h-[30px] shrink-0 items-center border-b border-line px-1.5">
+    <div class="flex h-[30px] touch:h-10 shrink-0 items-center border-b border-line px-1.5">
       <IconButton :icon="ArrowUp" :size="14" :label="t('files.up')" combo="Backspace" :disabled="path === '/' || !path" @click="up" />
       <form v-if="editingPath !== null" class="flex-1" @submit.prevent="submitPath">
         <input ref="pathInput" v-model="editingPath" type="text" class="field h-6 font-mono text-xs" spellcheck="false" :aria-label="t('files.path')" @blur="editingPath = null" @keydown.esc.stop="editingPath = null" />
@@ -440,7 +466,8 @@ defineExpose({ current: () => (error.value || !path.value ? null : ref_(path.val
         :class="drag.overPanel === uid && !drag.overDir && 'bg-accent-soft'"
         @scroll.passive="onScroll"
         @keydown="onKey"
-        @pointerdown.self="selected = new Set()"
+        @pointerdown.self="!isTouch($event) && (selected = new Set())"
+        @click.self="selected = new Set()"
       >
         <div :style="{ height: `${view.length * ROW}px` }" class="pointer-events-none absolute inset-x-0 top-0" />
         <div
@@ -452,7 +479,7 @@ defineExpose({ current: () => (error.value || !path.value ? null : ref_(path.val
           :aria-posinset="index + 1"
           :aria-setsize="view.length"
           :data-drop-dir="isDir(entry) ? entry.path : undefined"
-          class="absolute inset-x-0 flex h-6 items-center gap-2 px-3"
+          class="absolute inset-x-0 flex h-6 touch:h-10 items-center gap-2 px-3"
           :class="[
             selected.has(entry.path) ? 'bg-accent-soft' : 'hover:bg-hover',
             index === cursor && active && 'shadow-[inset_0_0_0_1px_var(--edge)]',
@@ -461,7 +488,9 @@ defineExpose({ current: () => (error.value || !path.value ? null : ref_(path.val
           ]"
           :style="{ transform: `translateY(${index * ROW}px)` }"
           @pointerdown="onRowDown($event, index)"
-          @dblclick="activate(entry)"
+          @click="onTap($event, index)"
+          @contextmenu="onHold(index)"
+          @dblclick="!isAndroid && activate(entry)"
         >
           <span class="flex min-w-0 flex-1 items-center gap-1.5">
             <Folder v-if="entry.kind === 'dir'" :size="14" class="shrink-0 text-accent" fill="currentColor" fill-opacity="0.18" aria-hidden="true" />
@@ -473,7 +502,7 @@ defineExpose({ current: () => (error.value || !path.value ? null : ref_(path.val
           <span class="w-[126px] shrink-0 text-xs tabular-nums text-muted @max-[430px]:hidden">{{ formatDate(entry.modified) }}</span>
           <span class="w-[84px] shrink-0 font-mono text-2xs text-faint @max-[540px]:hidden" :title="[entry.owner, entry.group].filter(Boolean).join(':')">{{ entry.mode === null ? "" : formatMode(entry.mode) }}</span>
         </div>
-        <UiEmpty v-if="!view.length && !loading && !searching" small class="pointer-events-none" :title="t(filter || found ? 'files.noMatch' : 'files.empty')" :body="filter || found ? undefined : t('files.emptyBody')" />
+        <UiEmpty v-if="!view.length && !loading && !searching" small class="pointer-events-none" :title="t(filter || found ? 'files.noMatch' : 'files.empty')" :body="filter || found || isAndroid ? undefined : t('files.emptyBody')" />
       </div>
     </UiContextMenu>
     <footer class="flex h-[26px] shrink-0 items-center gap-2 border-t border-line px-3 text-xs text-muted">

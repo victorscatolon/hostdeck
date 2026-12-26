@@ -5,6 +5,7 @@ mod containers;
 mod credentials;
 mod db;
 mod desktop;
+mod device;
 mod entities;
 mod files;
 mod forge;
@@ -17,12 +18,19 @@ mod sync;
 mod terminal;
 mod vault;
 
+#[cfg(mobile)]
+use crate::mobile as notify;
+#[cfg(desktop)]
+use crate::notify;
 use crate::state::AppState;
 use portopus_core::db::JobProgress;
 use portopus_core::{Error, ErrorCode, Result};
 use tauri::ipc::{Channel, Invoke};
 use tauri::{State, Wry};
 use tokio::sync::mpsc;
+
+#[cfg(mobile)]
+pub use device::{LatestVersion, PickOptions};
 
 pub type App<'a> = State<'a, AppState>;
 
@@ -39,17 +47,19 @@ fn updates_enabled(app: App<'_>) -> bool {
 /// Combination that brings the window to the front from any program. Empty turns it off.
 #[tauri::command]
 fn global_shortcut_set(handle: tauri::AppHandle, combo: String) -> Result<()> {
-    crate::global_shortcut::set(&handle, &combo)
+    #[cfg(desktop)]
+    return crate::global_shortcut::set(&handle, &combo);
+    #[cfg(mobile)]
+    {
+        let _ = (handle, combo);
+        Err(unsupported())
+    }
 }
 
 #[tauri::command]
-fn notification_show(
-    app: App<'_>,
-    handle: tauri::AppHandle,
-    notice: crate::notify::Notice,
-) -> Result<()> {
+fn notification_show(app: App<'_>, handle: tauri::AppHandle, notice: notify::Notice) -> Result<()> {
     app.require_unlocked()?;
-    crate::notify::show(&handle, notice);
+    notify::show(&handle, notice);
     Ok(())
 }
 
@@ -66,7 +76,17 @@ async fn update_prepare(app: App<'_>) -> Result<bool> {
 /// Restarts into the version just installed.
 #[tauri::command]
 fn update_restart(handle: tauri::AppHandle) {
-    crate::relaunch::restart(&handle)
+    #[cfg(desktop)]
+    crate::relaunch::restart(&handle);
+    #[cfg(mobile)]
+    handle.restart();
+}
+
+fn unsupported() -> Error {
+    Error::new(
+        ErrorCode::Unsupported,
+        "this is not available on this system",
+    )
 }
 
 /// Carries the progress of a core task to the UI's channel.
@@ -130,6 +150,13 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         vault::vault_change_password,
         vault::vault_set_keychain,
         vault::vault_touch,
+        device::device_pick,
+        device::device_pick_save,
+        device::device_deliver,
+        device::device_bars,
+        device::device_hide,
+        device::device_keys,
+        device::device_latest_version,
         entities::entity_list,
         entities::entity_save,
         entities::entity_delete,

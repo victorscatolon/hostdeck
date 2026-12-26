@@ -19,7 +19,7 @@ The app reads this JSON from `oauth.json` in its data folder, when it starts:
 
 At build time, the same content in the `PORTOPUS_OAUTH_CLIENTS` environment variable is embedded in the app. If the file
 exists, it replaces the embedded content entirely. The release workflow fills the variable from a repository secret
-([release.md](release.md#4-oauth-client-ids-optional)).
+([release.md](release.md#5-oauth-client-ids-optional)).
 
 ```json
 {

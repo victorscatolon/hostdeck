@@ -3,14 +3,16 @@ import { ConfigProvider } from "reka-ui";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { t } from "./i18n";
 import { globalShortcutSet } from "./ipc/commands";
+import { followBack } from "./lib/back";
 import { displayCombo } from "./lib/combo";
 import { toAppError } from "./lib/errors";
 import { bindCoreEvents } from "./lib/events";
 import { openWaiting } from "./lib/notifications";
 import { mayLeaveApp } from "./lib/notes/actions";
-import { lockNoteDocs, unlockNoteDocs } from "./lib/notes/doc";
+import { flushNoteDocs, lockNoteDocs, unlockNoteDocs } from "./lib/notes/doc";
 import { forgetNotes } from "./lib/notes/lock";
 import { followSession, restoreSession, saveSession } from "./lib/session-restore";
+import { isAndroid } from "./lib/platform";
 import { guardClose } from "./lib/window";
 import { useApi } from "./stores/api";
 import { useContainers } from "./stores/containers";
@@ -40,6 +42,7 @@ const entities = useEntities();
 /** After the first unlock the shell stays mounted: locking does not take down open sessions. */
 const started = ref(false);
 let off: (() => void) | undefined;
+let offBack: (() => void) | undefined;
 
 async function start() {
   const results = await Promise.allSettled([
@@ -63,7 +66,7 @@ async function start() {
   }
   openWaiting();
   void useContainers().start();
-  void useTerminals().loadShells().catch(() => undefined);
+  if (!isAndroid) void useTerminals().loadShells().catch(() => undefined);
   // After the preferences, which may turn the check off.
   void useUpdates().start().catch(ui.fail);
 }
@@ -80,7 +83,7 @@ watch(
   () => (started.value ? prefs.value.globalShortcut : null),
   (combo, before) => {
     // Nothing to undo when the app opens without one.
-    if (combo === null || (!combo && !before)) return;
+    if (isAndroid || combo === null || (!combo && !before)) return;
     globalShortcutSet(combo).catch((e: unknown) => ui.toast("error", t("settings.globalFailed", { combo: displayCombo(combo) }), t("settings.globalFailedBody"), toAppError(e)));
   },
 );
@@ -91,6 +94,12 @@ const block = (e: Event) => {
 };
 /** Docker may have been installed or started in the meantime. */
 const lookForEngines = () => vault.ready && void useContainers().refresh().catch(() => undefined);
+/** The system may end an app that left the screen, without telling. */
+const onHide = () => {
+  if (!isAndroid || !document.hidden) return;
+  void flushNoteDocs().catch(() => undefined);
+  void saveSession().catch(() => undefined);
+};
 const noDrop = (e: DragEvent) => e.preventDefault();
 
 onMounted(async () => {
@@ -100,6 +109,8 @@ onMounted(async () => {
   addEventListener("dragover", noDrop);
   addEventListener("drop", noDrop);
   addEventListener("focus", lookForEngines);
+  document.addEventListener("visibilitychange", onHide);
+  offBack = followBack();
   off = await bindCoreEvents();
   await guardClose(async () => {
     if (!(await mayLeaveApp())) return false;
@@ -111,6 +122,8 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   off?.();
+  offBack?.();
+  document.removeEventListener("visibilitychange", onHide);
   removeEventListener("pointerdown", vault.touch, { capture: true });
   removeEventListener("keydown", vault.touch, { capture: true });
   removeEventListener("contextmenu", block);

@@ -9,6 +9,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import KeyBar from "@/components/KeyBar.vue";
 import BlockFilter from "@/components/terminal/BlockFilter.vue";
 import BlockLayer from "@/components/terminal/BlockLayer.vue";
 import TerminalPanel from "@/components/terminal/TerminalPanel.vue";
@@ -19,7 +20,7 @@ import UiError from "@/components/ui/UiError.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
 import type { AppError } from "@/ipc/bindings/AppError";
 import type { ConnectionState } from "@/ipc/bindings/ConnectionState";
-import { terminalHistoryAdd, terminalPasteSecret, terminalSendSnippet } from "@/ipc/commands";
+import { deviceKeys, terminalHistoryAdd, terminalPasteSecret, terminalSendSnippet } from "@/ipc/commands";
 import { copyText } from "@/lib/clipboard";
 import { displayCombo, isMac, isWindows } from "@/lib/combo";
 import { terminalHostId } from "@/lib/containers/engine";
@@ -28,6 +29,9 @@ import { CommandTracker, isReply } from "@/lib/command-tracker";
 import { toAppError } from "@/lib/errors";
 import { drag } from "@/lib/file-drag";
 import { leaves, type PaneSpec } from "@/lib/layout";
+import { isAndroid, isTouch } from "@/lib/platform";
+import { TouchScroll } from "@/lib/touch-scroll";
+import { sequence, withModifiers, type TouchKey } from "@/lib/touch-keys";
 import { bracketed } from "@/lib/terminal-paste";
 import { TerminalSession } from "@/lib/terminal-session";
 import { appTheme } from "@/lib/app-themes";
@@ -67,6 +71,7 @@ const bare = computed(() => props.pane.source.type === "connection");
 const connection = computed(() => (props.pane.source.type === "connection" ? entities.connectionById.get(props.pane.source.connectionId) : undefined));
 /** The port is chosen on each computer, and may be unplugged. */
 const noPort = computed(() => connection.value?.kind === "serial" && error.value?.code === "notFound");
+const onlyComputer = computed(() => isAndroid && props.pane.source.type === "local");
 const host = computed(() => entities.hostById.get(terminalHostId(props.pane.source) ?? ""));
 const container = computed(() => (props.pane.source.type === "container" ? props.pane.source.name : null));
 
@@ -100,13 +105,14 @@ function fontStack(family: string) {
 function openLink(e: MouseEvent, uri: string) {
   // A simple click places the selection; opening requires Ctrl/Cmd, and only http(s) leaves the
   // app.
-  if (!(isMac ? e.metaKey : e.ctrlKey) || !/^https?:\/\//i.test(uri)) return;
+  if ((!isAndroid && !(isMac ? e.metaKey : e.ctrlKey)) || !/^https?:\/\//i.test(uri)) return;
   openUrl(uri).catch(ui.fail);
 }
 
 /** WebGL only with the tab visible: the browser limits live contexts (about 16). */
 function syncRenderer() {
-  const want = props.visible && prefs.value.gpuAcceleration;
+  // Not on Android: some graphics drivers draw only half of each letter, without telling that anything failed.
+  const want = !isAndroid && props.visible && prefs.value.gpuAcceleration;
   if (!want) return releaseWebgl();
   if (webgl || !term.element) return;
   try {
@@ -337,6 +343,44 @@ term.attachCustomKeyEventHandler((e) => {
   return true;
 });
 
+/** Ctrl and Alt of the bar over the keyboard of a phone wait for the next key. */
+const held = ref({ ctrl: false, alt: false });
+const inEditor = () => editing.value && blocks.ready.value;
+const toEditor = (key: { key: string; code: string }, mods = held.value) =>
+  document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: key.key, code: key.code, ctrlKey: mods.ctrl, altKey: mods.alt, bubbles: true, cancelable: true }));
+function pressKey(key: TouchKey) {
+  const mods = held.value;
+  held.value = { ctrl: false, alt: false };
+  if (!inEditor()) return term.input(sequence(key.key, mods, term.modes.applicationCursorKeysMode));
+  if (key.key.length === 1 && !mods.ctrl && !mods.alt) editor.value?.insert(key.key);
+  else toEditor(key, mods);
+}
+/** The keyboard of the phone writes in the editor without saying which key it was. */
+function onBeforeInput(e: InputEvent) {
+  if (!inEditor() || !(held.value.ctrl || held.value.alt) || e.data?.length !== 1) return;
+  e.preventDefault();
+  toEditor({ key: e.data, code: /[a-z]/i.test(e.data) ? `Key${e.data.toUpperCase()}` : "" });
+  held.value = { ctrl: false, alt: false };
+}
+const screenBox = () => term.element?.querySelector(".xterm-screen");
+const cellHeight = () => (screenBox()?.getBoundingClientRect().height ?? 0) / term.rows;
+/** Programs that follow the mouse go down about three lines with each turn of the wheel. */
+const swipeStep = () => cellHeight() * (term.modes.mouseTrackingMode === "none" ? 1 : 3);
+const swipe = new TouchScroll(swipeStep, (lines, { clientX, clientY }) => {
+  if (term.buffer.active.type === "normal" && term.modes.mouseTrackingMode === "none") return term.scrollLines(lines);
+  // A program with the whole screen gets the wheel, or the arrows, as the terminal decides.
+  const wheel = { deltaMode: WheelEvent.DOM_DELTA_LINE, deltaY: Math.sign(lines), clientX, clientY, bubbles: true, cancelable: true };
+  for (let i = 0; i < Math.abs(lines); i++) screenBox()?.dispatchEvent(new WheelEvent("wheel", wheel));
+});
+const swiping = (call: "down" | "move" | "up") => (e: PointerEvent) => {
+  if (isTouch(e)) swipe[call](e);
+};
+const rawKeys = (raw: boolean, show = false) => isAndroid && void deviceKeys(raw, show).catch(() => undefined);
+function showKeyboard() {
+  focus();
+  rawKeys(true, true);
+}
+
 const finding = ref(false);
 const query = ref("");
 const caseSensitive = ref(false);
@@ -433,6 +477,11 @@ async function deliver(item: TerminalDelivery) {
 const pointed = shallowRef<Block | null>(null);
 function onMenu(e: MouseEvent) {
   const screen = term.element?.querySelector(".xterm-screen")?.getBoundingClientRect();
+  // A finger cannot drag over the text: holding a line chooses it, to be copied.
+  if (isAndroid && screen && !term.hasSelection()) {
+    const line = term.buffer.active.viewportY + Math.floor(((e.clientY - screen.top) / screen.height) * term.rows);
+    term.selectLines(line, line);
+  }
   if (!screen || term.buffer.active.type === "alternate") return (pointed.value = null);
   return (pointed.value = blockTracker.at(term.buffer.active.viewportY + Math.floor(((e.clientY - screen.top) / screen.height) * term.rows)));
 }
@@ -502,7 +551,9 @@ onMounted(async () => {
   box.value.addEventListener("paste", onPaste, { capture: true });
   search.onDidChangeResults((r) => (matches.value = { index: r.resultIndex, count: r.resultCount }));
   term.onSelectionChange(() => (hasSelection.value = term.hasSelection()));
-  term.onData((data) => {
+  term.onData((typed) => {
+    const data = withModifiers(typed, held.value);
+    if (data !== typed) held.value = { ctrl: false, alt: false };
     tracker.input(data);
     session?.write(data);
     broadcast(data);
@@ -524,6 +575,7 @@ onBeforeUnmount(() => {
   blockTracker.dispose();
   terminals.forget(props.leafId);
   observer?.disconnect();
+  swipe.stop();
   box.value?.removeEventListener("paste", onPaste, { capture: true });
   session?.close();
   session = undefined;
@@ -533,7 +585,7 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <div class="flex h-full flex-col" :data-drop-panel="leafId" :data-renderer="renderer" :style="{ background: terminalTheme(prefs.value.terminalTheme, prefs.theme).background }">
+  <div class="relative flex h-full flex-col" :data-drop-panel="leafId" @beforeinput.capture="onBeforeInput" @focusin="rawKeys(true)" @focusout="rawKeys(false)" :data-renderer="renderer" :style="{ background: terminalTheme(prefs.value.terminalTheme, prefs.theme).background }">
     <Teleport defer :to="`#pane-tools-${leafId}`">
       <IconButton v-if="canEdit" :icon="TextCursorInput" :size="14" :label="t('terminal.inputToggle')" :combo="displayCombo(keymap.combos.toggleInput)" :on="prefs.value.terminalInput" @click="toggleInput" />
       <IconButton :icon="Search" :size="14" :label="t('terminal.find')" :combo="displayCombo(keymap.combos.find)" :on="finding" @click="finding ? closeFind() : openFind()" />
@@ -548,7 +600,7 @@ onBeforeUnmount(() => {
       <UiContextMenu :items="menu">
         <div class="relative min-h-0 min-w-0 flex-1 py-1 pl-2.5" @contextmenu.capture="onMenu">
           <!-- Isolated: xterm raises its own layers, which would take the clicks of what is drawn over it. -->
-          <div ref="box" class="isolate h-full" />
+          <div ref="box" class="isolate h-full touch-none" @pointerdown.capture="swiping('down')($event)" @pointermove.capture="swiping('move')($event)" @pointerup.capture="swiping('up')($event)" @pointercancel="swipe.cancel()" />
           <BlockLayer
             :term="term"
             :tracker="blockTracker"
@@ -583,8 +635,9 @@ onBeforeUnmount(() => {
       <TerminalPanel v-if="panel" :tab="panel" :bare="bare" :host-id="hostId" :only-all="container !== null" :stamp="historyStamp" :disabled="phase !== 'open'" :tracker="blockTracker" :blocks="blockStamp" @scroll="blocks.scrollTo" @output="blocks.copyOutput" @update:tab="openPanel" @close="openPanel(null)" @insert="paste" @run="runCommand" @deliver="deliver" />
     </div>
     <InputEditor v-if="editing" ref="editor" :session="session?.id ?? null" :cwd="live?.cwd ?? null" :shell="live?.shell?.kind ?? 'other'" :ready="blocks.ready.value" @submit="submitEditor" @key="term.input($event)" @clipboard="pasteClipboard" />
+    <KeyBar v-if="isAndroid && phase === 'open'" v-model="held" @key="pressKey" @keyboard="showKeyboard" />
     <div v-if="phase === 'failed' && error" class="border-t border-line bg-bg p-3">
-      <UiError :error="error" :title="noPort ? t('remote.connection.noPort') : undefined" :action="noPort ? t('remote.connection.noPortBody') : undefined" inline @retry="reconnect">
+      <UiError :error="error" :title="onlyComputer ? t('device.computerOnly') : noPort ? t('remote.connection.noPort') : undefined" :action="onlyComputer ? t('device.computerOnlyBody') : noPort ? t('remote.connection.noPortBody') : undefined" inline @retry="reconnect">
         <button v-if="error.code === 'hostKeyChanged'" type="button" class="btn" @click="showKeyAlert">{{ t("hostKey.review") }}</button>
         <button v-if="host" type="button" class="btn" @click="ui.open('host', { value: host })">{{ t("host.edit") }}</button>
         <button v-if="connection" type="button" class="btn" @click="ui.open('terminalConnection', { value: connection, onSaved: reconnect })">{{ t(noPort ? "remote.connection.choosePort" : "remote.connection.edit") }}</button>

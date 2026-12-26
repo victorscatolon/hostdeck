@@ -1,6 +1,6 @@
 # Release and signing
 
-Merging a new version into `main` publishes it: `release.yml` runs CI, builds the installers of the three systems, checks them
+Merging a new version into `main` publishes it: `release.yml` runs CI, builds the installers of the three systems and the APK, checks them
 and creates the tag and the GitHub release. Installed copies find it within a day.
 
 An ordinary build (`pnpm tauri build`) does not look for updates. Publishing requires the update key below, only once.
@@ -35,7 +35,25 @@ macOS builds have an ad-hoc signature (`signingIdentity: "-"`), without which Ap
 certificate, remove that line from `tauri.release.conf.json` and pass the
 [`APPLE_*` variables](https://tauri.app/distribute/sign/macos/) to the build step of `release.yml`.
 
-## 4. OAuth client IDs (optional)
+## 4. Android key
+
+Android only accepts an update signed by the same key as the installed app. Create it once:
+
+```
+keytool -genkeypair -storetype PKCS12 -keystore portopus-android.p12 -alias portopus -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=Portopus"
+```
+
+- The secrets `ANDROID_KEYSTORE`, with the file in base64 (`base64 -w0 portopus-android.p12`), and
+  `ANDROID_KEYSTORE_PASSWORD` go to GitHub. Without them the release stops before publishing anything.
+- **Keep a copy with the update key.** If it is lost, nobody receives another update without uninstalling, which deletes the
+  vault of that device.
+
+To sign on your own computer, create `src-tauri/gen/android/keystore.properties`, which git ignores, with `storeFile`, `keyAlias` and
+`password`.
+
+The updater does not work on Android: the app reads the latest release on GitHub, tells about it and opens its page.
+
+## 5. OAuth client IDs (optional)
 
 Google Drive, Dropbox and OneDrive only work in builds with client IDs. `release.yml` embeds the ones in the
 `PORTOPUS_OAUTH_CLIENTS` repository secret, which has the same content as `oauth.json`
@@ -48,7 +66,7 @@ gh secret set PORTOPUS_OAUTH_CLIENTS < oauth.json
 The secret only keeps the values out of the repository and the logs: anyone can extract them from the published app. A service
 that is missing from the secret does not work in the release, and without the secret none of the three does.
 
-## 5. Third-party notices
+## 6. Third-party notices
 
 `pnpm tauri build` runs `pnpm notices`, which collects the licence texts of the crates, npm packages and fonts in the
 installers. The app shows them under Preferences → About. The build fails if a dependency has no text: get it from the
@@ -65,7 +83,7 @@ Releases follow the branches in [CONTRIBUTING.md](../CONTRIBUTING.md#branches):
 2. On it, set the version in `package.json` (the installers use this one) and in `Cargo.toml`, run
    `cargo update --workspace` to update `Cargo.lock`, and update [CHANGELOG.md](../CHANGELOG.md). Only fixes for this
    version go in from here on.
-3. Before merging, run what CI does not: the [end-to-end test](development.md#end-to-end) on Windows and, if the app or its
+3. Before merging, run what CI does not: the APK on a phone, installed over the previous version, the [end-to-end test](development.md#end-to-end) on Windows and, if the app or its
    dependencies changed enough to matter, the measurements in [performance.md](performance.md).
 4. Merge the branch into `main`, and follow the "Release" workflow. If a job fails for an outside reason, run the failed jobs
    again: nothing is published until all of them pass.

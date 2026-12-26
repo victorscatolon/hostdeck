@@ -15,6 +15,7 @@ import { hostAddress } from "./host";
 import type { PaneSpec } from "./layout";
 import { sourceEnv, sourceHost, sourceTitle } from "./observe/sources";
 import { baseName } from "./paths";
+import { isAndroid } from "./platform";
 import { connectionAddress, connectionIcon, desktopAddress } from "./remote";
 
 export interface PaneInfo {
@@ -26,7 +27,7 @@ export interface PaneInfo {
 }
 
 export const sideName = (side: FileSide) =>
-  side.type === "local" ? t("files.local") : (useEntities().hostById.get(side.hostId)?.name ?? t("host.missing"));
+  side.type === "local" ? t(isAndroid ? "device.local" : "files.local") : (useEntities().hostById.get(side.hostId)?.name ?? t("host.missing"));
 
 const NOTE_ICONS = { markdown: NotebookText, canvas: Shapes, base: Table2 };
 /** Icon of each page, the same in the rail and in the tab. */

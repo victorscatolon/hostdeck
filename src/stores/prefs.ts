@@ -6,7 +6,7 @@ import { preferencesGet, preferencesSet } from "@/ipc/commands";
 import { appTheme, isDark, resolveTheme } from "@/lib/app-themes";
 import { defaultPreferences } from "@/lib/defaults";
 import { noteFont } from "@/lib/notes/text-size";
-import { setNativeTheme } from "@/lib/window";
+import { paintBars, setNativeTheme } from "@/lib/window";
 
 /** Theme and language are also kept outside the vault: the unlock screen needs them. */
 const CACHE = "ui.look";
@@ -44,6 +44,7 @@ export const usePrefs = defineStore("prefs", () => {
   /** The title bar only knows light and dark. */
   const native = computed(() => (appTheme(value.value.theme) ? (dark.value ? "dark" : "light") : value.value.theme));
   watch(native, (v) => void setNativeTheme(v).catch(() => undefined), { immediate: true });
+  watch(theme, () => void paintBars(dark.value).catch(() => undefined), { immediate: true });
   watch(() => value.value.locale, (l) => setLocale(asLocale(l)), { immediate: true, flush: "sync" });
 
   const cache = () =>

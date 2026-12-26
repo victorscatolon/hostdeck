@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { MenuItem } from "@/components/ui/types";
+import { isAndroid, isTouch } from "@/lib/platform";
 import UiContextMenu from "@/components/ui/UiContextMenu.vue";
 import type { ResultColumn } from "@/ipc/bindings/ResultColumn";
 import { copyText } from "@/lib/clipboard";
@@ -354,11 +355,24 @@ const at = (e: MouseEvent) => {
   const y = e.clientY - box.top;
   return { x, y, inside: x < geo.viewW && y < geo.viewH, ...geo.hit(x, y, el.scrollLeft, geo.toReal(el.scrollTop)) };
 };
+/** A finger scrolls when it moves, so it only chooses on lifting; holding it opens the menu. */
+function onTap(e: MouseEvent) {
+  if (!isTouch(e)) return;
+  const p = at(e);
+  if (!p.inside) return;
+  if (p.area === "head" && p.col >= 0 && p.col < props.columns.length) return toggleSort(p.col);
+  if (p.row >= 0 && p.row < total.value && p.col < props.columns.length) selectAt(p, false);
+}
+function onHold(e: MouseEvent) {
+  const p = at(e);
+  if (isAndroid && p.inside && p.row >= 0 && p.row < total.value && p.col < props.columns.length) selectAt(p, false);
+}
 function onDown(e: PointerEvent) {
   const p = at(e);
   if (!p.inside) return;
   if (editing.value) commit();
   root.value?.focus();
+  if (isTouch(e)) return;
   if (e.button !== 0) {
     const s = range.value;
     const inside = p.row >= s.r0 && p.row <= s.r1 && ((p.col >= s.c0 && p.col <= s.c1) || p.area === "gutter");
@@ -619,6 +633,8 @@ defineExpose({
       :style="{ cursor: cursorStyle }"
       @pointerdown="onDown"
       @pointermove="onMove"
+      @click="onTap"
+      @contextmenu.capture="onHold"
       @dblclick="onDouble"
       @keydown="onKey"
       @focus="((focused = true), invalidate())"

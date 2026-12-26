@@ -7,6 +7,7 @@ import { reactive } from "vue";
 import type { FileEntry } from "@/ipc/bindings/FileEntry";
 import type { FileRef } from "@/ipc/bindings/FileRef";
 import { baseName } from "./paths";
+import { isAndroid, isTouch } from "./platform";
 
 export interface DropItem {
   ref: FileRef;
@@ -34,7 +35,7 @@ export const drag = reactive({
 
 export function registerPanel(id: string, panel: DropPanel): () => void {
   panels.set(id, panel);
-  unlisten ??= listenSystem();
+  if (!isAndroid) unlisten ??= listenSystem();
   return () => {
     panels.delete(id);
     if (panels.size) return;
@@ -75,7 +76,7 @@ function listenSystem(): Promise<() => void> {
 
 /** Starts when the pointer moves a few pixels, so as not to get in the way of clicks. */
 export function startFileDrag(e: PointerEvent, from: FileRef, entries: () => FileEntry[], label: (n: number) => string) {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || isTouch(e)) return;
   const { clientX: x0, clientY: y0 } = e;
   let items: FileEntry[] = [];
   const move = (m: PointerEvent) => {

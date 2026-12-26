@@ -1,6 +1,9 @@
 use super::{App, blocking};
 use crate::containers::remote_exec_command;
 use crate::local;
+#[cfg(mobile)]
+use crate::mobile::Clip;
+#[cfg(desktop)]
 use crate::pasted::Clip;
 use crate::resolve;
 use crate::state::{AppState, OpenTerminal, lock, now_ms};
@@ -61,6 +64,7 @@ pub async fn terminal_open(
 ) -> Result<OpenedTerminal> {
     app.require_unlocked()?;
     let (mut shell, mut mark) = (None, None);
+    let direct = matches!(source, TerminalSource::Connection { .. });
     let (session, output) = match source {
         TerminalSource::Ssh { host_id, cwd } => {
             let host: Host = app.store.get(&host_id).await?;
@@ -113,6 +117,7 @@ pub async fn terminal_open(
     let terminal = OpenTerminal {
         session: Arc::new(session),
         shell: shell.clone(),
+        direct,
     };
     lock(&app.terminals).insert(id.clone(), terminal);
     tauri::async_runtime::spawn(pump(handle, id.clone(), output, channel));
