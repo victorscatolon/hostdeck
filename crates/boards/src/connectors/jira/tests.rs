@@ -375,3 +375,30 @@ async fn a_refused_token_is_not_shown() {
     assert_eq!(e.code, ErrorCode::AuthFailed);
     assert!(!e.message.contains("test-token"), "{}", e.message);
 }
+
+#[tokio::test]
+async fn an_address_of_something_else_is_not_a_network_error() {
+    let server = Server::start([("GET /", 200, r#"{"hello":"world"}"#)]).await;
+    let e = jira(&server).me().await.unwrap_err();
+    assert_eq!(e.code, ErrorCode::InvalidInput);
+}
+
+#[tokio::test]
+async fn a_question_to_the_user_keeps_the_workflow_already_read() {
+    const STEPS: &str = r#"{"transitions":[{"id":"9","name":"Finish","isAvailable":true,"to":{"id":"4","name":"Test","statusCategory":{"key":"done"}},
+      "fields":{"resolution":{"name":"Resolution","required":true,"hasDefaultValue":false,"schema":{"type":"resolution"},"allowedValues":[{"id":"1","name":"Done"}]}}}]}"#;
+    let server = Server::start([
+        LAYOUT,
+        STATUS,
+        FIELD,
+        ("GET /rest/api/3/issue/10/transitions", 200, STEPS),
+        ("GET /rest/api/3/issue/10", 200, CARD),
+    ])
+    .await;
+    let jira = jira(&server);
+    let column = jira.layout("7").await.unwrap().columns[2].id.clone();
+    let moved = jira.move_card("7", &to(&column)).await.unwrap();
+    assert!(matches!(moved.stop, Some(MoveStop::Fields { .. })));
+    let kept = lock(&jira.workflows).values().any(|w| w.knows("1"));
+    assert!(kept);
+}

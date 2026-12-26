@@ -285,8 +285,11 @@ impl Jira {
             id: &request.card_id,
         };
         let walked = walk(&card, &mut map, &targets, request).await;
-        let refused = !matches!(&walked, Ok(w) if w.stop.is_none());
-        if refused {
+        let failed = match &walked {
+            Ok(walked) => matches!(walked.stop, Some(MoveStop::Failed { .. })),
+            Err(_) => true,
+        };
+        if failed {
             // The workflow may have changed: the next time it is read from the start.
             lock(&self.workflows).remove(&key);
         } else {
@@ -443,12 +446,8 @@ impl Walker for Moving<'_> {
 impl BoardProvider for Jira {
     async fn me(&self) -> Result<BoardUser> {
         let found = self.http.get("rest/api/3/myself", &[]).await?;
-        let me = parse::user(&found).ok_or_else(|| {
-            Error::new(
-                ErrorCode::Network,
-                "the address does not seem to be of Jira",
-            )
-        })?;
+        let me = parse::user(&found)
+            .ok_or_else(|| Error::invalid("the address does not seem to be of Jira"))?;
         *lock(&self.me) = Some(me.clone());
         Ok(me)
     }

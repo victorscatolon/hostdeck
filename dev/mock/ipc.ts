@@ -31,6 +31,7 @@ import { fillSnippet } from "@/lib/snippet";
 import { ABSENT_SECRETS, entities, LOCAL_HOME, now, ORDERS, order, REMOTE_HOME, TEXTS, tree } from "./data";
 import { childrenOf, resultOf, statementAt, statementsOf, VERSIONS } from "./engines";
 import { apiMock } from "./api";
+import { boardsMock } from "./boards";
 import { containersMock } from "./containers";
 import { desktopMock } from "./desktop";
 import { notesMock } from "./notes";
@@ -230,6 +231,7 @@ export function install() {
   const notes = notesMock({ emit, fail, job, cancelled: (opId) => cancelled.has(opId), locked: () => vault.state === "locked" });
   const api = apiMock({ emit, fail, sender, cancelled: (opId) => cancelled.has(opId), locked: () => vault.state === "locked", history: () => prefs.apiHistory, connect });
   const observe = observeMock({ fail, connected: (hostId) => connections.get(hostId)?.state.state === "connected", connect, entities: () => db });
+  const boards = boardsMock({ fail }) as Record<string, (args: Args) => unknown>;
   const desktop = desktopMock({ fail, sender, cancelled: (opId) => cancelled.has(opId), desktops: () => db.remoteDesktop });
   const containers = containersMock({ params, emit, fail, wait, sender, connect, isCancelled: (opId) => cancelled.has(opId), production: (hostId) => db.host.find((h) => h.id === hostId)?.environment === "production" });
   const save = (kind: EditableKind, value: any) => {
@@ -682,7 +684,7 @@ export function install() {
     unregisterCallback: (id: number) => callbacks.delete(id),
     invoke: async (cmd: string, args: Args = {}, options?: { headers?: Record<string, string> }) => {
       calls.push({ cmd, args });
-      const run = commands[cmd] ?? observe[cmd] ?? desktop.commands[cmd] ?? containers.commands[cmd];
+      const run = commands[cmd] ?? observe[cmd] ?? boards[cmd] ?? desktop.commands[cmd] ?? containers.commands[cmd];
       const note = notes.run(cmd, args, options?.headers) ?? api.run(cmd, args);
       if (note) return (await note).value;
       if (!run) return fail("unsupported", `mock: ${cmd}`);

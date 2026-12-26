@@ -1,4 +1,4 @@
-import { Activity, ArrowLeftRight, Braces, ChartLine, Container, Database, FileText, Folder, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Monitor, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
+import { Activity, ArrowLeftRight, Braces, ChartLine, Container, Database, FileText, Folder, IdCard, KeySquare, LayoutDashboard, LayoutGrid, ListChecks, Monitor, Network, NotebookText, Paperclip, RefreshCw, ScrollText, Settings, Shapes, SquareKanban, SquareTerminal, Table2, Waypoints } from "@lucide/vue";
 import type { Component } from "vue";
 import { t } from "@/i18n";
 import type { DbConnection } from "@/ipc/bindings/DbConnection";
@@ -30,7 +30,7 @@ export const sideName = (side: FileSide) =>
 
 const NOTE_ICONS = { markdown: NotebookText, canvas: Shapes, base: Table2 };
 /** Icon of each page, the same in the rail and in the tab. */
-export const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, apis: Braces, tunnels: Network, containers: Container, snippets: ScrollText, dashboards: LayoutDashboard, credentials: KeySquare, identities: IdCard, sync: RefreshCw, settings: Settings };
+export const ICONS = { deck: LayoutGrid, terminals: SquareTerminal, apis: Braces, tunnels: Network, containers: Container, snippets: ScrollText, dashboards: LayoutDashboard, boards: SquareKanban, credentials: KeySquare, identities: IdCard, sync: RefreshCw, settings: Settings };
 
 /** With the id of the pane, a local terminal shows the folder it is in. */
 export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
@@ -95,6 +95,11 @@ export function paneInfo(pane: PaneSpec, leafId?: string): PaneInfo {
     }
     case "dashboard":
       return { ...base, icon: LayoutDashboard, title: entities.dashboardById.get(pane.dashboardId)?.name ?? t("observe.dashboard.missing") };
+    case "board": {
+      const link = entities.lists.boardLink.find((l) => l.id === pane.linkId);
+      const account = link && entities.lists.boardAccount.find((a) => a.id === link.accountId);
+      return { ...base, icon: SquareKanban, title: link?.name ?? (entities.loaded ? t("boards.board.missing") : ""), subtitle: account?.name ?? "" };
+    }
     case "explore":
       return { ...base, icon: ChartLine, title: t("observe.explore.title"), subtitle: pane.source ? sourceTitle(pane.source) : "", env: sourceEnv(pane.source), hostId: sourceHost(pane.source) };
     case "service":

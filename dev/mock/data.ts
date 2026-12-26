@@ -2,6 +2,7 @@ import type { CellKind } from "@/ipc/bindings/CellKind";
 import type { FileEntry } from "@/ipc/bindings/FileEntry";
 import type { EntityMap, EditableKind } from "@/ipc/commands";
 import { localDay } from "@/lib/credentials";
+import { boardEntities } from "./boards";
 import { observeEntities } from "./observe/dashboards";
 import { newAuth, newCredential, newDb, newDesktop, newForward, newHost, newTerminalConnection } from "@/lib/defaults";
 
@@ -71,8 +72,6 @@ export function entities(empty: boolean): Db {
       { ...newDesktop(), id: "r-office", groupId: "g-r-office", name: "office-pc", address: "office-pc.example.com", username: "alex", domain: "EXAMPLE", passwordSecretId: "s-r-office", tags: ["windows"] },
       { ...newDesktop(), id: "r-mon", name: "monitoring desktop", protocol: "vnc", port: 5900, hostId: "h-mon", address: "127.0.0.1", tags: ["grafana"] },
     ],
-    boardAccount: [],
-    boardLink: [],
     terminalConnection: [
       { ...newTerminalConnection(), id: "t-switch", groupId: "g-r-net", name: "core-switch", hostId: "h-bastion", address: "10.0.0.2", environment: "production", color: "pink", tags: ["network"] },
       { ...newTerminalConnection(), id: "t-router", groupId: "g-r-net", name: "router console", kind: "serial", baudRate: 9600, tags: ["network"] },
@@ -92,6 +91,7 @@ export function entities(empty: boolean): Db {
     ],
     workspace: [],
     ...observeEntities(false),
+    ...boardEntities(),
     credential: [
       credential("k-git", "GitHub deploy token", { username: "shop-bot", url: "https://github.com/settings/tokens", groupId: "g-p-shop", tags: ["ci", "git"], favorite: true, expiresAt: inDays(6), notes: "Read-only access to the shop repositories." }),
       credential("k-pay", "Payment gateway", { kind: "apiKey", username: "acct_example", url: "dashboard.example.com/keys", groupId: "g-p-pay", tags: ["production"], fields: [{ id: "f-hook", label: "Webhook secret", secretId: "s-k-hook" }, { id: "f-codes", label: "Recovery codes", secretId: "s-k-codes" }], totpSecretId: "s-k-pay-totp" }),

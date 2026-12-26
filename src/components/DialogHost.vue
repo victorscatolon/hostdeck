@@ -49,6 +49,10 @@ const DIALOGS: Record<DialogName, Component> = {
   notebook: defineAsyncComponent(() => import("@/dialogs/notes/NotebookDialog.vue")),
   observeSource: defineAsyncComponent(() => import("@/dialogs/observe/SourceDialog.vue")),
   observeWidget: defineAsyncComponent(() => import("@/dialogs/observe/WidgetDialog.vue")),
+  boardAccount: defineAsyncComponent(() => import("@/dialogs/boards/AccountDialog.vue")),
+  boardPick: defineAsyncComponent(() => import("@/dialogs/boards/PickBoardsDialog.vue")),
+  boardMove: defineAsyncComponent(() => import("@/dialogs/boards/MoveDialog.vue")),
+  boardCardNew: defineAsyncComponent(() => import("@/dialogs/boards/NewCardDialog.vue")),
   dashboardNew: defineAsyncComponent(() => import("@/dialogs/observe/NewDashboardDialog.vue")),
   dashboardEdit: defineAsyncComponent(() => import("@/dialogs/observe/DashboardDialog.vue")),
 };

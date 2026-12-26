@@ -9,9 +9,40 @@ use hostdeck_store::Store;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+/// What was built, and how many times it was forgotten: building waits for the vault, which can change meanwhile.
+struct Ready<T> {
+    items: HashMap<String, T>,
+    generation: u64,
+}
+
+impl<T> Default for Ready<T> {
+    fn default() -> Self {
+        Self {
+            items: HashMap::new(),
+            generation: 0,
+        }
+    }
+}
+
+impl<T: Clone> Ready<T> {
+    fn forget(&mut self) {
+        self.items.clear();
+        self.generation += 1;
+    }
+
+    /// `false` when it was built from what is no longer valid.
+    fn keep(&mut self, generation: u64, id: &str, item: &T) -> bool {
+        let valid = self.generation == generation;
+        if valid {
+            self.items.insert(id.to_owned(), item.clone());
+        }
+        valid
+    }
+}
+
 pub struct Boards {
     store: Store,
-    ready: Mutex<HashMap<String, Arc<dyn BoardProvider>>>,
+    ready: Mutex<Ready<Arc<dyn BoardProvider>>>,
 }
 
 impl Boards {
@@ -30,7 +61,7 @@ impl Boards {
     }
 
     pub fn forget_all(&self) {
-        lock(&self.ready).clear();
+        lock(&self.ready).forget();
     }
 
     /// Connector of an account being edited, or saved. `typed` replaces the saved token.
@@ -49,13 +80,35 @@ impl Boards {
     }
 
     pub async fn account(&self, id: &str) -> Result<Arc<dyn BoardProvider>> {
-        // Also refuses with the vault locked.
-        let saved: BoardAccount = self.store.get(id).await?;
-        if let Some(ready) = lock(&self.ready).get(id) {
-            return Ok(ready.clone());
+        loop {
+            let generation = lock(&self.ready).generation;
+            // Also refuses with the vault locked.
+            let saved: BoardAccount = self.store.get(id).await?;
+            if let Some(ready) = lock(&self.ready).items.get(id) {
+                return Ok(ready.clone());
+            }
+            let ready = self.build(saved, None).await?;
+            if lock(&self.ready).keep(generation, id, &ready) {
+                return Ok(ready);
+            }
         }
-        let ready = self.build(saved, None).await?;
-        lock(&self.ready).insert(id.to_owned(), ready.clone());
-        Ok(ready)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn does_not_keep_what_was_built_before_forgetting() {
+        let mut ready = Ready::default();
+        let before = ready.generation;
+        ready.forget();
+        assert!(!ready.keep(before, "a", &1));
+        assert!(ready.items.is_empty());
+        assert!(ready.keep(ready.generation, "a", &2));
+        assert_eq!(ready.items.get("a"), Some(&2));
+        ready.forget();
+        assert!(ready.items.is_empty());
     }
 }

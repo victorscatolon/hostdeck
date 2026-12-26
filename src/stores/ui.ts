@@ -4,6 +4,14 @@ import { t } from "@/i18n";
 import type { ApiCollection } from "@/ipc/bindings/ApiCollection";
 import type { ApiFolder } from "@/ipc/bindings/ApiFolder";
 import type { AppError } from "@/ipc/bindings/AppError";
+import type { Board } from "@/ipc/bindings/Board";
+import type { BoardAccount } from "@/ipc/bindings/BoardAccount";
+import type { BoardColumn } from "@/ipc/bindings/BoardColumn";
+import type { BoardLink } from "@/ipc/bindings/BoardLink";
+import type { CardSummary } from "@/ipc/bindings/CardSummary";
+import type { CreateResult } from "@/ipc/bindings/CreateResult";
+import type { MoveRequest } from "@/ipc/bindings/MoveRequest";
+import type { MoveStop } from "@/ipc/bindings/MoveStop";
 import type { Credential } from "@/ipc/bindings/Credential";
 import type { Danger } from "@/ipc/bindings/Danger";
 import type { Dashboard } from "@/ipc/bindings/Dashboard";
@@ -107,6 +115,14 @@ export interface DialogMap {
   observeWidget: { value: Widget; minutes?: number };
   dashboardNew: Record<string, never>;
   dashboardEdit: { value: Dashboard };
+  /** Without `value`, the tool is chosen first. */
+  boardAccount: { value?: BoardAccount };
+  /** Which boards of the account stay at hand. */
+  boardPick: { accountId: string };
+  /** A move that stopped on the way. `onMoved` gets `null` when the card has to be read again. */
+  boardMove: { link: BoardLink; card: CardSummary; request: MoveRequest; stop: MoveStop; columns: BoardColumn[]; onMoved: (card: CardSummary | null) => void };
+  /** `sprintId` is the one on the screen, if any. */
+  boardCardNew: { link: BoardLink; board: Board; columnId?: string; sprintId: string | null; onCreated: (result: CreateResult, request: MoveRequest) => void };
 }
 export type DialogName = keyof DialogMap;
 export interface OpenDialog<K extends DialogName = DialogName> {

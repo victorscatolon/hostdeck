@@ -39,6 +39,8 @@ const VIEWS: Record<PaneKind, Component> = {
   snippets: defineAsyncComponent(() => import("@/views/SnippetsView.vue")),
   dashboards: defineAsyncComponent(() => import("@/views/observe/DashboardsView.vue")),
   dashboard: defineAsyncComponent(() => import("@/views/observe/DashboardPane.vue")),
+  boards: defineAsyncComponent(() => import("@/views/boards/BoardsView.vue")),
+  board: defineAsyncComponent(() => import("@/views/boards/BoardPane.vue")),
   explore: defineAsyncComponent(() => import("@/views/observe/ExplorePane.vue")),
   service: defineAsyncComponent(() => import("@/views/observe/ServicePane.vue")),
   credentials: defineAsyncComponent(() => import("@/views/CredentialsView.vue")),
@@ -48,7 +50,7 @@ const VIEWS: Record<PaneKind, Component> = {
 };
 const vault = useVault();
 /** These show content of the vault; `NotePane` takes care of the texts. */
-const shown = computed(() => vault.ready || !["noteGraph", "noteFile", "apis", "api", "apiRun", "containers", "dashboard", "explore", "service"].includes(props.leaf.pane.kind));
+const shown = computed(() => vault.ready || !["noteGraph", "noteFile", "apis", "api", "apiRun", "containers", "dashboard", "board", "explore", "service"].includes(props.leaf.pane.kind));
 const isDeck = computed(() => props.leaf.pane.kind === "deck");
 </script>
 <template>
