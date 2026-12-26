@@ -7,8 +7,11 @@ import type { AttentionGroup } from "@/ipc/bindings/AttentionGroup";
 import type { ForgeInbox } from "@/ipc/bindings/ForgeInbox";
 import type { MergeBlocker } from "@/ipc/bindings/MergeBlocker";
 import type { PullDetail } from "@/ipc/bindings/PullDetail";
+import type { PullFile } from "@/ipc/bindings/PullFile";
 import type { PullSummary } from "@/ipc/bindings/PullSummary";
+import type { PullThread } from "@/ipc/bindings/PullThread";
 import { healthOf, newAccount, sendsInClear, tidyAccount, tokenPage, tutorial } from "@/lib/forge/accounts";
+import { patchRows, placeThreads, saveViewed, viewKey } from "@/lib/forge/diff";
 import { useLoad } from "@/lib/forge/load";
 import { groupInboxes, initials, mergeKind, numberOf } from "@/lib/forge/pulls";
 import { useEntities } from "@/stores/entities";
@@ -51,6 +54,28 @@ describe("lists of pulls", () => {
   });
   it("name numbers and people as the services do", () => {
     expect([numberOf("gitlab", 3), numberOf("github", 3), initials("Ana Maria Lima"), initials("ana"), initials("")]).toEqual(["!3", "#3", "AL", "A", ""]);
+  });
+});
+
+describe("changes", () => {
+  const file = (patch: string | null): PullFile => ({ path: "b.ts", oldPath: "a.ts", change: "modified", additions: 0, deletions: 0, patch });
+  const on = (path: string, oldLine: number | null, newLine: number | null) => ({ id: `${path}${oldLine}${newLine}`, resolvable: true, resolved: false, place: { path, oldLine, newLine } }) as PullThread;
+  const PATCH = "@@ -3,3 +3,3 @@ class A {\n same\n-old\n+--now\n\\ No newline at end of file\n@@ -20 +20 @@\n-x\r\n+y\r\n";
+  it("number the lines of each side", () => {
+    expect(patchRows(PATCH).map((r) => (r.kind === "hunk" ? "@" : [r.old, r.now, r.text]))).toEqual(["@", [3, 3, "same"], [4, null, "old"], [null, 4, "--now"], "@", [20, null, "x"], [null, 20, "y"]]);
+  });
+  it("find the line of a conversation, also under the old name", () => {
+    const { byLine, loose } = placeThreads(file(PATCH), patchRows(PATCH), [on("b.ts", null, 4), on("a.ts", 4, null), on("b.ts", 3, 3), on("b.ts", null, 99), on("other.ts", null, 4)]);
+    expect([...byLine.keys()].sort()).toEqual(["+3", "+4", "-4"]);
+    expect(loose).toHaveLength(1);
+  });
+  it("forget what was viewed when the file changes, without the name in the disk", () => {
+    localStorage.clear();
+    const key = viewKey("acme/secret", file("x"));
+    expect(saveViewed(key, true)).toEqual([key]);
+    expect(viewKey("acme/secret", file("y"))).not.toBe(key);
+    expect(JSON.stringify(localStorage)).not.toContain("acme");
+    expect(saveViewed(key, false)).toEqual([]);
   });
 });
 

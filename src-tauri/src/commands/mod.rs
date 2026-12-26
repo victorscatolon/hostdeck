@@ -368,6 +368,7 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         forge::forge_pulls,
         forge::forge_pull,
         forge::forge_threads,
+        forge::forge_diff,
         forge::forge_pipeline,
         forge::forge_job_log,
         mcp::mcp_status,

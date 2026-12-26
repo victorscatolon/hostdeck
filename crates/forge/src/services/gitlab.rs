@@ -1,7 +1,7 @@
 //! GitLab, through GraphQL for the lists, which would need one request per pull in REST, and REST
 //! for the rest.
 use crate::service::{AccountConfig, Forge, stage_state};
-use crate::text::job_log;
+use crate::text::{changed_lines, job_log};
 use crate::value::{count, flag, id, list, some_text, text, time};
 use async_trait::async_trait;
 use futures::{StreamExt, TryStreamExt, stream};
@@ -133,6 +133,28 @@ impl Gitlab {
         };
         match action {
             PullAction::Comment { body } => post("notes", json!({ "body": body })).await,
+            PullAction::CommentLine {
+                body,
+                path,
+                old_path,
+                old_line,
+                new_line,
+                base_sha,
+                start_sha,
+                head_sha,
+            } => {
+                let position = json!({
+                    "position_type": "text",
+                    "base_sha": base_sha,
+                    "start_sha": start_sha,
+                    "head_sha": seen(head_sha)?,
+                    "old_path": old_path,
+                    "new_path": path,
+                    "old_line": old_line,
+                    "new_line": new_line,
+                });
+                post("discussions", json!({ "body": body, "position": position })).await
+            }
             PullAction::Reply { thread, body } => {
                 let path = format!("discussions/{}/notes", segment(thread));
                 post(&path, json!({ "body": body })).await
@@ -613,6 +635,30 @@ fn job(v: &Value, project: &str) -> PipelineJob {
     }
 }
 
+fn file(v: &Value) -> PullFile {
+    let (path, old_path) = (text(v, "new_path"), text(v, "old_path"));
+    let patch = some_text(v, "diff");
+    let (additions, deletions) = patch.as_deref().map(changed_lines).unwrap_or_default();
+    PullFile {
+        change: if flag(v, "new_file") {
+            FileChange::Added
+        } else if flag(v, "deleted_file") {
+            FileChange::Removed
+        } else if flag(v, "renamed_file") {
+            FileChange::Renamed
+        } else {
+            FileChange::Modified
+        },
+        // Nothing to show in a file that only changed its name.
+        patch: patch
+            .or_else(|| (flag(v, "renamed_file") && !flag(v, "too_large")).then(String::new)),
+        path,
+        old_path,
+        additions,
+        deletions,
+    }
+}
+
 fn some_id(v: &Value) -> Option<String> {
     Some(id(v)).filter(|s| !s.is_empty())
 }
@@ -752,10 +798,12 @@ impl Forge for Gitlab {
         let place = place(pull);
         let (approvals_path, reviewers_path) =
             (format!("{place}/approvals"), format!("{place}/reviewers"));
-        let (v, approvals, reviewers, me) = futures::try_join!(
+        let project_path = format!("projects/{}", segment(&pull.project));
+        let (v, approvals, reviewers, project, me) = futures::try_join!(
             self.rest(&place, &[]),
             self.optional(&approvals_path),
             self.optional(&reviewers_path),
+            self.optional(&project_path),
             self.me(),
         )?;
         let approvals = approvals.unwrap_or_default();
@@ -796,6 +844,11 @@ impl Forge for Gitlab {
                 project: id(&pipeline["project_id"]),
                 id: id(&pipeline["id"]),
             }),
+            squash_rule: match project.unwrap_or_default()["squash_option"].as_str() {
+                Some("always") => SquashRule::Always,
+                Some("never") => SquashRule::Never,
+                _ => SquashRule::Optional,
+            },
             squash: flag(&v, "squash") || flag(&v, "squash_on_merge"),
             remove_branch: flag(&v, "force_remove_source_branch")
                 || flag(&v, "should_remove_source_branch"),
@@ -842,6 +895,37 @@ impl Forge for Gitlab {
                 }
             })
             .collect())
+    }
+
+    async fn diff(&self, pull: &PullRef) -> Result<PullDiff> {
+        let place = place(pull);
+        // First: if commits arrive in between, the comments go to a commit that has the lines or are refused.
+        let v = self.rest(&place, &[]).await?;
+        let refs = &v["diff_refs"];
+        let path = format!("api/v4/{place}/diffs");
+        let pages = self
+            .http
+            .get_pages(&path, &[("per_page", "100")], REST_PAGES);
+        let (found, truncated) = match pages.await {
+            Ok(pages) => (pages.items, pages.more),
+            // Before 15.7.
+            Err(e) if e.code == ErrorCode::NotFound => {
+                let mut old = self.rest(&format!("{place}/changes"), &[]).await?;
+                let more = flag(&old, "overflow");
+                match old["changes"].take() {
+                    Value::Array(files) => (files, more),
+                    _ => return Err(unexpected()),
+                }
+            }
+            Err(e) => return Err(e),
+        };
+        Ok(PullDiff {
+            files: found.iter().map(file).collect(),
+            base_sha: text(refs, "base_sha"),
+            start_sha: text(refs, "start_sha"),
+            head_sha: text(refs, "head_sha"),
+            truncated,
+        })
     }
 
     async fn pipeline(&self, pipeline: &PipelineRef) -> Result<Pipeline> {

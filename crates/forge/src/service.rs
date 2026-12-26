@@ -35,6 +35,8 @@ pub trait Forge: Send + Sync {
 
     async fn threads(&self, pull: &PullRef) -> Result<Vec<PullThread>>;
 
+    async fn diff(&self, pull: &PullRef) -> Result<PullDiff>;
+
     async fn pipeline(&self, pipeline: &PipelineRef) -> Result<Pipeline>;
 
     async fn job_log(&self, project: &str, job: &str) -> Result<JobLog>;

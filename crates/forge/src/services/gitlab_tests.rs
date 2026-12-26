@@ -602,3 +602,81 @@ async fn a_job_is_started_again() {
     forge.run_job("9", "33", JobAction::Retry).await.unwrap();
     assert_eq!(server.requests().len(), 1);
 }
+
+#[tokio::test]
+async fn the_changes_come_with_the_commits_a_comment_needs() {
+    let mr = json!({"diff_refs": {"base_sha": "b", "start_sha": "s", "head_sha": "h"}});
+    let one = |path: &str, diff: &str, renamed: bool, large: bool| {
+        json!({"old_path": "a.rs", "new_path": path,
+        "diff": diff, "new_file": false, "deleted_file": false, "renamed_file": renamed, "too_large": large})
+    };
+    let files = json!([
+        one("a.rs", "@@ -1,2 +1,2 @@\n-x\n+y\n z\n", false, false),
+        one("b.rs", "", true, false),
+        one("big.rs", "", false, true),
+    ]);
+    let (_server, forge) = open(vec![
+        ok(
+            "GET /api/v4/projects/group%2Fapp/merge_requests/12/diffs",
+            files.clone(),
+        ),
+        ok(
+            "GET /api/v4/projects/group%2Fapp/merge_requests/12",
+            mr.clone(),
+        ),
+    ])
+    .await;
+    let diff = forge.diff(&target()).await.unwrap();
+    assert_eq!(
+        (
+            diff.base_sha.as_str(),
+            diff.start_sha.as_str(),
+            diff.head_sha.as_str()
+        ),
+        ("b", "s", "h")
+    );
+    assert_eq!((diff.files[0].additions, diff.files[0].deletions), (1, 1));
+    assert_eq!(
+        (diff.files[1].change, diff.files[1].patch.as_deref()),
+        (FileChange::Renamed, Some(""))
+    );
+    assert_eq!(diff.files[2].patch, None);
+
+    // An old server has them all in one answer.
+    let (_server, forge) = open(vec![
+        (
+            "GET /api/v4/projects/group%2Fapp/merge_requests/12/diffs",
+            404,
+            "{}".into(),
+        ),
+        ok(
+            "GET /api/v4/projects/group%2Fapp/merge_requests/12/changes",
+            json!({"changes": files, "overflow": true}),
+        ),
+        ok("GET /api/v4/projects/group%2Fapp/merge_requests/12", mr),
+    ])
+    .await;
+    let diff = forge.diff(&target()).await.unwrap();
+    assert!(diff.truncated && diff.files.len() == 3);
+}
+
+#[tokio::test]
+async fn a_comment_on_a_line_tells_the_three_commits() {
+    let action = PullAction::CommentLine {
+        body: "Why?".into(),
+        path: "b.rs".into(),
+        old_path: "a.rs".into(),
+        old_line: Some(3),
+        new_line: Some(4),
+        base_sha: "b".into(),
+        start_sha: "s".into(),
+        head_sha: "h".into(),
+    };
+    let route = "POST /api/v4/projects/group%2Fapp/merge_requests/12/discussions";
+    let (_, body) = sent(action, route, json!({})).await;
+    assert_eq!(
+        body["position"],
+        json!({"position_type": "text", "base_sha": "b", "start_sha": "s", "head_sha": "h",
+            "old_path": "a.rs", "new_path": "b.rs", "old_line": 3, "new_line": 4})
+    );
+}

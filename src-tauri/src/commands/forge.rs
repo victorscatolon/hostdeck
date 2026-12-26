@@ -85,6 +85,21 @@ pub async fn forge_threads(
 }
 
 #[tauri::command]
+pub async fn forge_diff(
+    app: App<'_>,
+    account_id: String,
+    pull: PullRef,
+    connect: bool,
+    op_id: String,
+) -> Result<PullDiff> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, connect, &cancel).await?;
+        account.diff(&pull).await
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn forge_pipeline(
     app: App<'_>,
     account_id: String,

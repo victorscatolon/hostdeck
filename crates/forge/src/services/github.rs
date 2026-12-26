@@ -407,7 +407,8 @@ const SUMMARY: &str = "number title url state isDraft createdAt updatedAt headRe
     commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } \
     reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login name } ... on Team { slug } } } } \
     latestReviews(first: 20) { nodes { state author { login ... on User { name } } } } \
-    viewerLatestReview { id state commit { oid } } \
+    latestOpinionatedReviews(first: 20) { nodes { id state author { login ... on User { name } } commit { oid } } } \
+    viewerLatestReview { state commit { oid } } \
     reviewThreads(first: 50) { nodes { isResolved comments(last: 1) { nodes { author { login } } } } }";
 
 const DETAIL: &str = "body changedFiles assignees(first: 10) { nodes { login name } } \
@@ -453,6 +454,19 @@ fn review_state(v: &Value) -> ReviewState {
     }
 }
 
+fn is_opinion(review: &Value) -> bool {
+    matches!(
+        review_state(review),
+        ReviewState::Approved | ReviewState::ChangesRequested
+    )
+}
+
+/// The approval or the request for changes that is valid now.
+fn opinion_of<'a>(v: &'a Value, me: &str) -> Option<&'a Value> {
+    list(&v["latestOpinionatedReviews"], "nodes")
+        .find(|r| r["author"]["login"] == me && is_opinion(r))
+}
+
 fn summary(v: &Value, me: &str) -> PullSummary {
     // Asked again after a review: the request is what counts.
     let mut reviewers: Vec<Reviewer> = list(&v["reviewRequests"], "nodes")
@@ -464,7 +478,10 @@ fn summary(v: &Value, me: &str) -> PullSummary {
         })
         .collect();
     let author = user(&v["author"]);
-    for review in list(&v["latestReviews"], "nodes") {
+    // An answer in the code is also a review, and must not hide an approval given before it. One
+    // that was dismissed is the last opinion of that person, and counts as none.
+    let opinions = list(&v["latestOpinionatedReviews"], "nodes").filter(|r| is_opinion(r));
+    for review in opinions.chain(list(&v["latestReviews"], "nodes")) {
         let who = user(&review["author"]);
         // Answers of the author to the reviews also count as a review there.
         if who.username != author.username
@@ -476,7 +493,7 @@ fn summary(v: &Value, me: &str) -> PullSummary {
             });
         }
     }
-    let mine = &v["viewerLatestReview"];
+    let mine = opinion_of(v, me).unwrap_or(&v["viewerLatestReview"]);
     let requested = reviewers
         .iter()
         .any(|r| r.user.username == me && r.state == ReviewState::Pending);
@@ -662,6 +679,15 @@ fn blockers(v: &Value, pull: &PullSummary) -> Vec<MergeBlocker> {
     out
 }
 
+fn squash_rule(repository: &Value) -> SquashRule {
+    let other = flag(repository, "mergeCommitAllowed") || flag(repository, "rebaseMergeAllowed");
+    match (flag(repository, "squashMergeAllowed"), other) {
+        (true, false) => SquashRule::Always,
+        (false, _) => SquashRule::Never,
+        (true, true) => SquashRule::Optional,
+    }
+}
+
 /// Without squash, the one the repository prefers among the others.
 fn merge_method(repository: &Value, squash: bool) -> &'static str {
     if squash {
@@ -673,6 +699,27 @@ fn merge_method(repository: &Value, squash: bool) -> &'static str {
         return "REBASE";
     }
     "MERGE"
+}
+
+fn file(v: &Value) -> PullFile {
+    let path = text(v, "filename");
+    let change = match v["status"].as_str() {
+        Some("added" | "copied") => FileChange::Added,
+        Some("removed") => FileChange::Removed,
+        Some("renamed") => FileChange::Renamed,
+        _ => FileChange::Modified,
+    };
+    PullFile {
+        old_path: some_text(v, "previous_filename").unwrap_or_else(|| path.clone()),
+        path,
+        additions: count(v, "additions"),
+        deletions: count(v, "deletions"),
+        // Nothing to show in a file that only changed its name.
+        patch: some_text(v, "patch").or_else(|| {
+            (change == FileChange::Renamed && count(v, "changes") == 0).then(String::new)
+        }),
+        change,
+    }
 }
 
 fn comment(v: &Value) -> PullComment {
@@ -833,7 +880,8 @@ impl Forge for Github {
 
     async fn pull(&self, pull: &PullRef) -> Result<PullDetail> {
         let fields = format!(
-            "{SUMMARY} {DETAIL} repository {{ viewerPermission isArchived viewerDefaultMergeMethod deleteBranchOnMerge }}"
+            "{SUMMARY} {DETAIL} repository {{ viewerPermission isArchived viewerDefaultMergeMethod \
+             deleteBranchOnMerge squashMergeAllowed mergeCommitAllowed rebaseMergeAllowed }}"
         );
         let data = self.read(pull, &fields).await?;
         let v = &data.value;
@@ -877,6 +925,7 @@ impl Forge for Github {
                 id: summary.head_sha.clone(),
             }),
             squash: repository["viewerDefaultMergeMethod"] == "SQUASH",
+            squash_rule: squash_rule(repository),
             remove_branch: flag(repository, "deleteBranchOnMerge"),
             auto_merge: v["autoMergeRequest"].is_object(),
             changed_files: Some(count(v, "changedFiles")),
@@ -907,6 +956,21 @@ impl Forge for Github {
         out.extend(threads.iter().map(thread));
         out.sort_by_key(|t| t.comments.first().map(|c| c.created_at));
         Ok(out)
+    }
+
+    async fn diff(&self, pull: &PullRef) -> Result<PullDiff> {
+        let found = self.read(pull, "headRefOid baseRefOid").await?.value;
+        let path = format!("{}/pulls/{}/files", self.repo(&pull.project)?, pull.number);
+        let query = [("per_page", "100")];
+        let pages = self.http.get_pages(&path, &query, PAGES).await?;
+        let base = text(&found, "baseRefOid");
+        Ok(PullDiff {
+            files: pages.items.iter().map(file).collect(),
+            start_sha: base.clone(),
+            base_sha: base,
+            head_sha: text(&found, "headRefOid"),
+            truncated: pages.more,
+        })
     }
 
     async fn pipeline(&self, pipeline: &PipelineRef) -> Result<Pipeline> {
@@ -972,6 +1036,27 @@ impl Forge for Github {
                 )
                 .await
             }
+            PullAction::CommentLine {
+                body,
+                path,
+                old_line,
+                new_line,
+                head_sha,
+                ..
+            } => {
+                let found = self.read(pull, "id").await?.value;
+                let (side, line) = match new_line {
+                    Some(line) => ("RIGHT", Some(*line)),
+                    None => ("LEFT", *old_line),
+                };
+                // In a review sent at once: a conversation alone would wait in a draft.
+                let thread = json!({ "path": path, "line": line, "side": side, "body": body });
+                let input = json!({
+                    "pullRequestId": found["id"], "event": "COMMENT", "commitOID": head_sha,
+                    "threads": [thread],
+                });
+                self.mutate("addPullRequestReview", input).await
+            }
             PullAction::Reply { thread, body } => {
                 let input = json!({ "pullRequestReviewThreadId": thread, "body": body });
                 self.mutate("addPullRequestReviewThreadReply", input).await
@@ -991,9 +1076,14 @@ impl Forge for Github {
                 self.review(pull, "REQUEST_CHANGES", None, body).await
             }
             PullAction::Unapprove => {
-                let found = self.read(pull, "viewerLatestReview { id }").await?.value;
+                let fields =
+                    "latestOpinionatedReviews(first: 100) { nodes { id state author { login } } }";
+                let found = self.read(pull, fields).await?.value;
+                let mine = opinion_of(&found, self.me().await?)
+                    .filter(|r| review_state(r) == ReviewState::Approved)
+                    .ok_or_else(|| Error::new(ErrorCode::Conflict, "there is no approval"))?;
                 let input = json!({
-                    "pullRequestReviewId": found["viewerLatestReview"]["id"],
+                    "pullRequestReviewId": mine["id"],
                     // Required by the service.
                     "message": "Approval withdrawn",
                 });

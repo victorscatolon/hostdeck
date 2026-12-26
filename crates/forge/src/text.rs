@@ -64,6 +64,16 @@ fn without_escapes(text: &str) -> String {
     out
 }
 
+/// Lines added and removed in a patch without the names of the files.
+pub fn changed_lines(patch: &str) -> (u32, u32) {
+    patch.lines().fold((0, 0), |(added, removed), line| {
+        (
+            added + u32::from(line.starts_with('+')),
+            removed + u32::from(line.starts_with('-')),
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

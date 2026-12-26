@@ -48,7 +48,7 @@ export default {
   run: { pending: "Waiting", running: "Running", success: "Passed", failed: "Failed", canceled: "Canceled", skipped: "Skipped", manual: "Manual" },
   review: { pending: "not reviewed", commented: "commented", approved: "approved", changesRequested: "requested changes" },
   detail: {
-    parts: "Parts", talk: "Conversation", pipeline: "Pipeline", history: "Show activity", noBody: "No description.", discard: "Discard the text you did not send?", discardConfirm: "Discard", approvalsLeft: "{n} approval missing | {n} approvals missing", approved: "Approved",
+    parts: "Parts", talk: "Conversation", changes: "Changes", pipeline: "Pipeline", history: "Show activity", noBody: "No description.", discard: "Discard the text you did not send?", discardConfirm: "Discard", approvalsLeft: "{n} approval missing | {n} approvals missing", approved: "Approved",
     mergeable: "Ready to merge", blocked: "Cannot be merged yet: {why}",
   },
   blocker: {
@@ -66,13 +66,18 @@ export default {
   },
   merge: {
     title: "Merge {number}", into: "Into", approvals: "Approvals", noApprovals: "None", noPipeline: "None", later: "Still missing: {why}. The service will merge it by itself once that is solved.", wait: "Wait for the pipeline to pass",
-    squash: "Join the commits into one (squash)", removeBranch: "Delete the branch {branch}", now: "Merge now", schedule: "Merge when ready",
+    squash: "Join the commits into one (squash)", squashAlways: "Join the commits into one (squash), as the project requires", removeBranch: "Delete the branch {branch}", now: "Merge now", schedule: "Merge when ready",
   },
   failed: {
     changed: { title: "It changed meanwhile", action: "Nothing was done. What is on the screen is already the new version: look at it before trying again." },
     unsure: { title: "The server did not confirm", action: "It may have been done. The page was read again: check it before repeating." },
     denied: { title: "You are not allowed to do this", action: "The project does not let you, or the token falls short. If a password was asked for, check it." },
     rejected: { title: "The service did not accept it", action: "Nothing was done. The reason is below." },
+  },
+  diff: {
+    files: "Changed files", progress: "{done} of {total} viewed", viewed: "Viewed", none: "No changes.", empty: "Only the name changed.", noPatch: "It is not text, or it is too big for the service to send. Open it in the browser.",
+    added: "New", removed: "Deleted", renamed: "Renamed", commentNew: "Comment on line {line}", commentOld: "Comment on removed line {line}", newCommits: "There are new commits.", loose: "About lines that are no longer in the changes:",
+    truncated: "There are more files. See the rest in the browser.",
   },
   pipeline: {
     jobs: "Jobs", pick: "Choose a job to see its log.", child: "another pipeline", back: "Back to the previous pipeline", stale: "Could not refresh", truncated: "Only the end of the log is shown.", retry: "Run again", start: "Start", cancel: "Cancel job", startTitle: "Start {name}?", startBody: "Manual jobs often publish to an environment.", retryTitle: "Run {name} again?", retryBody: "It has already passed. If it publishes to an environment, it will publish again.", cancelTitle: "Cancel {name}?", cancelBody: "If it publishes to an environment, it may stop halfway.", log: "Log of {name}", noLog: "There is no log yet.",
