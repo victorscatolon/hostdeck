@@ -110,7 +110,7 @@ onMounted(async () => {
   addEventListener("drop", noDrop);
   addEventListener("focus", lookForEngines);
   document.addEventListener("visibilitychange", onHide);
-  offBack = await followBack();
+  offBack = followBack();
   off = await bindCoreEvents();
   await guardClose(async () => {
     if (!(await mayLeaveApp())) return false;

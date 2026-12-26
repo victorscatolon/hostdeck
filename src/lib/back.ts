@@ -1,5 +1,4 @@
 /** The back button of a phone: undoes the last thing that opened, and at the end leaves the app. */
-import { onBackButtonPress } from "@tauri-apps/api/app";
 import { deviceHide } from "@/ipc/commands";
 import { DECK_TAB, useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
@@ -31,8 +30,13 @@ export function goBack() {
   if (tabs.activeId !== DECK_TAB) return tabs.activate(DECK_TAB);
   return deviceHide();
 }
-export async function followBack(): Promise<() => void> {
+/** The activity asks the page first (`MainActivity.kt`), and hides the app when nobody answers. */
+export function followBack(): () => void {
   if (!isAndroid) return () => undefined;
-  const listener = await onBackButtonPress(() => void goBack());
-  return () => void listener.unregister();
+  const answer = (e: Event) => {
+    e.preventDefault();
+    void goBack();
+  };
+  window.addEventListener("device-back", answer);
+  return () => window.removeEventListener("device-back", answer);
 }

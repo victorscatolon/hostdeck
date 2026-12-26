@@ -3,12 +3,16 @@ package dev.portopus.app
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.webkit.WebView
+import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  private var page: WebView? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -23,6 +27,18 @@ class MainActivity : TauriActivity() {
     }
     current = this
     paintBars()
+    // Tauri only listens to the first activity: in one that the system made again, back would end the app.
+    onBackPressedDispatcher.addCallback(this) {
+      val page = page
+      if (page == null) moveTaskToBack(true)
+      // `false` is the page saying that it took care of it.
+      else page.evaluateJavascript("window.dispatchEvent(new Event('device-back', { cancelable: true }))") { if (it != "false") moveTaskToBack(true) }
+    }
+  }
+
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    page = webView
   }
 
   override fun onDestroy() {

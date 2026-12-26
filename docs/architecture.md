@@ -159,8 +159,8 @@ sessions or transfers. See [security.md](security.md#limitations).
 4. Answer it in the simulator, `dev/mock/ipc.ts`. Unknown commands fail there with `unsupported`.
 5. Put any new text in both `src/i18n/en.ts` and `src/i18n/pt-BR.ts`.
 
-A Tauri plugin command also needs a permission in `src-tauri/capabilities/`: `main.json` for every system, `desktop.json` or `mobile.json` for one
-kind. Keep those lists minimal.
+A Tauri plugin command also needs a permission in `src-tauri/capabilities/`: `main.json` for every system, `desktop.json` for computers
+only. Keep those lists minimal.
 
 **A field in a saved record.** Add it to the struct in `crates/core/src/model.rs`. The struct has to accept data without the
 field: use `#[serde(default)]`, on the struct or on the field. Records from other versions pass through sync.
