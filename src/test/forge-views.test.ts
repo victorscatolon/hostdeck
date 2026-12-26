@@ -7,6 +7,8 @@ import { nextTick, type Component } from "vue";
 import { forgeAccounts, forgeMock } from "../../dev/mock/forge";
 import AccountDialog from "@/dialogs/forge/AccountDialog.vue";
 import MergeDialog from "@/dialogs/forge/MergeDialog.vue";
+import NewIssueDialog from "@/dialogs/forge/NewIssueDialog.vue";
+import NewPullDialog from "@/dialogs/forge/NewPullDialog.vue";
 import { i18n } from "@/i18n";
 import type { PullDiff } from "@/ipc/bindings/PullDiff";
 import type { PullDetail } from "@/ipc/bindings/PullDetail";
@@ -15,6 +17,7 @@ import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
 import { useVault } from "@/stores/vault";
 import GitView from "@/views/forge/GitView.vue";
+import IssuePane from "@/views/forge/IssuePane.vue";
 import PullPane from "@/views/forge/PullPane.vue";
 
 /** The screens against the core of the simulator. */
@@ -353,5 +356,138 @@ describe("account form", () => {
     button("Test").click();
     await until(() => expect(confirm).toHaveBeenCalledTimes(1));
     expect(sent("forge_test")).toHaveLength(0);
+  });
+});
+
+const picker = (label: string) => document.querySelector<HTMLElement>(`button[aria-label^="${label}:"]`)!;
+/** Opens a list of choices and takes one. */
+async function choose(label: string, option: string) {
+  picker(label).click();
+  const found = () => [...document.querySelectorAll<HTMLElement>("[role=option]")].find((o) => o.textContent.trim() === option);
+  await until(() => expect(found()).toBeTruthy());
+  found()!.click();
+}
+const alsoChoose = async (option: string) => {
+  await nextTick();
+  [...document.querySelectorAll<HTMLElement>("[role=option]")].find((o) => o.textContent.trim() === option)!.click();
+};
+/** A list with several choices answers when it closes. */
+const closeList = async () => {
+  document.querySelector("[role=listbox]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await until(() => expect(document.querySelector("[role=listbox]")).toBeNull());
+};
+const submit = () => document.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+const field = (label: string) => {
+  const at = [...document.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label))!;
+  return document.getElementById(at.htmlFor) as HTMLInputElement | HTMLTextAreaElement;
+};
+
+describe("projects", () => {
+  it("opens one, with its parts, and goes back", async () => {
+    show(GitView, { ...leaf, pane: { kind: "git" } });
+    button("Projects").click();
+    await until(() => expect(text()).toContain("platform/payments"));
+    // The starred ones come first.
+    expect(text().indexOf("design/tokens")).toBeLessThan(text().indexOf("platform/payments"));
+    button("storefront").click();
+    await until(() => expect(sent("forge_pulls").at(-1)!.filter).toMatchObject({ project: "platform/storefront", role: "any" }));
+    button("Branches").click();
+    await until(() => expect(text()).toContain("Has a pull request"));
+    const dialog = vi.spyOn(useUi(), "open");
+    button("New pull request from fix/slow-search").click();
+    expect(dialog.mock.calls[0]).toMatchObject(["forgePullNew", { project: "platform/storefront", branch: "fix/slow-search" }]);
+    button("Pipelines").click();
+    await until(() => expect(text()).toContain("Upgrade the payment client"));
+    button("Retry failed webhooks").click();
+    await until(() => button("All pipelines"));
+    button("Back to the projects").click();
+    await until(() => expect(text()).toContain("design/tokens"));
+  });
+});
+
+describe("a new pull", () => {
+  const props = () => ({ account: forgeAccounts()[0], project: "platform/storefront", branch: "feature/88-gift-cards" });
+  it("starts from the branch and the template, and opens what was created", async () => {
+    const dialog = show(NewPullDialog, props());
+    await until(() => expect(field("Description").value).toContain("## How to test"));
+    expect(field("Title").value).toBe("Gift cards");
+    expect(picker("Into the branch").textContent).toContain("main");
+    const opened = vi.spyOn(useTabs(), "open");
+    submit();
+    await until(() => expect(dialog.emitted("close")).toBeTruthy());
+    expect(sent("forge_create_pull")[0].pull).toEqual({
+      project: "platform/storefront", sourceBranch: "feature/88-gift-cards", targetBranch: "main", title: "Gift cards", body: "## What changes\n\n## How to test\n", reviewers: [], draft: false, removeBranch: true,
+    });
+    expect(opened.mock.calls[0][0]).toMatchObject({ kind: "pull", title: "Gift cards" });
+  });
+  it("keeps the description already written", async () => {
+    let answer = (): void => undefined;
+    const whole = forgeMock((() => undefined) as never).forge_project({ project: "platform/storefront" });
+    handlers.forge_project = () => new Promise((resolve) => (answer = () => resolve(whole)));
+    show(NewPullDialog, props());
+    await until(() => expect(sent("forge_project")).toHaveLength(1));
+    type(field("Description"), "Mine");
+    answer();
+    await until(() => expect(picker("Into the branch").textContent).toContain("main"));
+    expect(field("Description").value).toBe("Mine");
+  });
+  it("does not go from a branch to itself", async () => {
+    show(NewPullDialog, { ...props(), branch: "main" });
+    await until(() => expect(text()).toContain("Choose another branch."));
+    submit();
+    await nextTick();
+    expect(sent("forge_create_pull")).toHaveLength(0);
+  });
+  it("says that it may exist when the answer is lost", async () => {
+    handlers.forge_create_pull = () => {
+      throw { code: "timeout", message: "", detail: null };
+    };
+    const dialog = show(NewPullDialog, props());
+    await until(() => expect(picker("Into the branch").textContent).toContain("main"));
+    submit();
+    await until(() => expect(text()).toContain("It may have been created"));
+    expect(dialog.emitted("close")).toBeFalsy();
+  });
+});
+
+describe("issues", () => {
+  const issue = { ...pane, kind: "issue", number: 77 };
+  it("lists mine, and all only inside a project", async () => {
+    show(GitView, { ...leaf, pane: { kind: "git" } });
+    button("Issues").click();
+    await until(() => expect(text()).toContain("Gift cards at the checkout"));
+    expect(text()).not.toContain("Wrong currency in the receipt");
+    expect(sent("forge_issues")[0].filter).toMatchObject({ role: "assignee", project: null, closed: false });
+  });
+  it("sends only what changed in the labels", async () => {
+    show(IssuePane, { ...leaf, pane: issue });
+    await until(() => expect(text()).toContain("four seconds"));
+    await choose("Labels", "mobile");
+    await alsoChoose("bug");
+    await closeList();
+    await until(() => expect(sent("forge_act_on_issue")).toHaveLength(1));
+    expect(sent("forge_act_on_issue")[0].action).toEqual({ type: "labels", add: ["mobile"], remove: ["bug"] });
+  });
+  it("answers, comments and closes", async () => {
+    show(IssuePane, { ...leaf, pane: issue });
+    await until(() => expect(text()).toContain("four seconds"));
+    type(box("Write a comment"), "On it");
+    await nextTick();
+    button("Comment").click();
+    await until(() => expect(text()).toContain("On it"));
+    button("Close issue").click();
+    await until(() => button("Reopen issue"));
+    expect(sent("forge_act_on_issue").map((a) => a.action)).toEqual([{ type: "comment", body: "On it" }, { type: "setOpen", open: false }]);
+  });
+  it("creates one in the chosen project", async () => {
+    show(NewIssueDialog, { account: forgeAccounts()[0] });
+    await until(() => field("Title"));
+    submit();
+    await until(() => expect(text()).toContain("Fill in this field."));
+    await choose("Project", "platform/payments");
+    type(field("Title"), "Refund twice");
+    submit();
+    await until(() => expect(sent("forge_create_issue")).toHaveLength(1));
+    expect(sent("forge_create_issue")[0].issue).toEqual({ project: "platform/payments", title: "Refund twice", body: "", labels: [], assignees: [] });
   });
 });

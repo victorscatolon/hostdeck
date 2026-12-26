@@ -87,6 +87,8 @@ pub struct ForgeCapabilities {
     pub cancel_jobs: bool,
     /// The token can be replaced through the API.
     pub rotate_token: bool,
+    /// A new pull already tells whether its branch goes away after the merge.
+    pub remove_branch_on_create: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -564,4 +566,208 @@ pub struct ForgeInbox {
     pub mentions: Vec<ForgeMention>,
     /// Why the mentions are missing, when only they failed.
     pub mentions_error: Option<Error>,
+}
+
+/// A project the user follows, or takes part in.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ForgeProject {
+    /// Full path, such as `group/app`.
+    pub path: String,
+    pub name: String,
+    pub url: String,
+    /// Empty in a project without commits.
+    pub default_branch: String,
+    pub starred: bool,
+    #[ts(type = "number")]
+    pub updated_at: i64,
+}
+
+/// What is needed to open a pull or an issue in a project.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ProjectDetail {
+    pub project: ForgeProject,
+    /// Text the description of a new pull starts with.
+    pub template: String,
+    pub labels: Vec<ForgeLabel>,
+    /// The project removes the branch after the merge.
+    pub remove_branch: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ForgeBranch {
+    pub name: String,
+    pub url: String,
+    /// Of the last commit.
+    #[ts(type = "number")]
+    pub updated_at: i64,
+    pub author: String,
+    /// The last commit is from the user of the account.
+    pub mine: bool,
+    /// There is an open pull from it.
+    pub has_pull: bool,
+}
+
+/// Someone who can be chosen. The service only takes the `id`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ForgePerson {
+    pub id: String,
+    pub user: ForgeUser,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct PipelineSummary {
+    pub reference: PipelineRef,
+    pub state: RunState,
+    pub title: String,
+    pub branch: String,
+    pub sha: String,
+    pub url: String,
+    #[ts(type = "number")]
+    pub created_at: i64,
+}
+
+/// Both branches are of the same project.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct NewPull {
+    pub project: String,
+    pub source_branch: String,
+    pub target_branch: String,
+    pub title: String,
+    pub body: String,
+    /// `ForgePerson::id`.
+    pub reviewers: Vec<String>,
+    pub draft: bool,
+    /// Only where `ForgeCapabilities::remove_branch_on_create`.
+    pub remove_branch: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct CreatedPull {
+    pub reference: PullRef,
+    /// It was created, but without some of the reviewers.
+    pub reviewers_missing: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct IssueRef {
+    pub project: String,
+    #[ts(type = "number")]
+    pub number: u64,
+}
+
+/// Relation of the user of the account with the issue.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum IssueRole {
+    #[default]
+    Assignee,
+    Author,
+    /// Asks for a project.
+    Any,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct IssueFilter {
+    pub role: IssueRole,
+    pub closed: bool,
+    pub project: Option<String>,
+    pub text: String,
+    /// `IssuePage::next` of the previous page.
+    pub cursor: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct IssueSummary {
+    pub reference: IssueRef,
+    pub title: String,
+    pub url: String,
+    pub closed: bool,
+    pub author: ForgeUser,
+    pub assignees: Vec<ForgePerson>,
+    pub labels: Vec<ForgeLabel>,
+    pub comments: u32,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    #[ts(type = "number")]
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct IssuePage {
+    pub items: Vec<IssueSummary>,
+    pub next: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct IssueDetail {
+    pub summary: IssueSummary,
+    /// Markdown written by third parties.
+    pub body: String,
+}
+
+/// Labels and people are added and removed, not replaced: someone may have changed the others.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+#[ts(export)]
+pub enum IssueAction {
+    Comment {
+        body: String,
+    },
+    Reply {
+        thread: String,
+        body: String,
+    },
+    SetOpen {
+        open: bool,
+    },
+    Labels {
+        add: Vec<String>,
+        remove: Vec<String>,
+    },
+    /// `ForgePerson::id`.
+    Assignees {
+        add: Vec<String>,
+        remove: Vec<String>,
+    },
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct NewIssue {
+    pub project: String,
+    pub title: String,
+    pub body: String,
+    pub labels: Vec<String>,
+    /// `ForgePerson::id`.
+    pub assignees: Vec<String>,
 }

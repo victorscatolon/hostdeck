@@ -36,6 +36,7 @@ export type PaneSpec =
   | { kind: "apiRun"; collectionId: string; /** Empty is the whole collection. */ items: ApiRunItem[] }
   /** `title` is the last one known, for the tab. */
   | { kind: "pull"; accountId: string; project: string; number: number; title: string }
+  | { kind: "issue"; accountId: string; project: string; number: number; title: string }
   | { kind: "dashboard"; dashboardId: string }
   /** `linkId` is `BoardLink.id`. */
   | { kind: "board"; linkId: string }

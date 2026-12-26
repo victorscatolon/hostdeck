@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 const USER: &str = r#"{"id":7,"username":"ana","name":"Ana Lima","avatar_url":null}"#;
 
-type Route = (&'static str, u16, String);
+pub(super) type Route = (&'static str, u16, String);
 
-fn ok(route: &'static str, body: impl ToString) -> Route {
+pub(super) fn ok(route: &'static str, body: impl ToString) -> Route {
     (route, 200, body.to_string())
 }
 
@@ -36,11 +36,21 @@ fn config(url: String) -> AccountConfig {
     }
 }
 
-async fn open(mut routes: Vec<Route>) -> (Server, Arc<dyn Forge>) {
+pub(super) async fn open(mut routes: Vec<Route>) -> (Server, Arc<dyn Forge>) {
     routes.push(ok("GET /api/v4/user", USER));
     let server = serve(routes).await;
     let forge = connect(config(server.url())).unwrap();
     (server, forge)
+}
+
+/// The body of the last request that `route` answered.
+pub(super) fn sent_to(server: &Server, route: &str) -> Value {
+    let requests = server.requests();
+    let found = requests
+        .iter()
+        .rfind(|r| format!("{} {}", r.method, r.target) == route)
+        .unwrap();
+    serde_json::from_str(&found.body).unwrap()
 }
 
 fn target() -> PullRef {

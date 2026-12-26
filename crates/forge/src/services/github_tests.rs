@@ -4,15 +4,19 @@ use crate::{AccountConfig, connect};
 use hostdeck_client::testing::Server;
 use std::sync::Arc;
 
-type Route = (&'static str, u16, String);
+pub(super) type Route = (&'static str, u16, String);
 
-const GRAPHQL: &str = "POST /api/graphql";
+pub(super) const GRAPHQL: &str = "POST /api/graphql";
 
-async fn open(route: &'static str, status: u16, body: Value) -> (Server, Arc<dyn Forge>) {
+pub(super) async fn open(
+    route: &'static str,
+    status: u16,
+    body: Value,
+) -> (Server, Arc<dyn Forge>) {
     serve([(route, status, body.to_string())]).await
 }
 
-async fn serve<const N: usize>(routes: [Route; N]) -> (Server, Arc<dyn Forge>) {
+pub(super) async fn serve<const N: usize>(routes: [Route; N]) -> (Server, Arc<dyn Forge>) {
     let routes =
         std::array::from_fn::<_, N, _>(|i| (routes[i].0, routes[i].1, routes[i].2.as_str()));
     let server = Server::start(routes).await;
@@ -26,6 +30,16 @@ async fn serve<const N: usize>(routes: [Route; N]) -> (Server, Arc<dyn Forge>) {
         channels: None,
     };
     (server, connect(config).unwrap())
+}
+
+/// The body of the last request that `route` answered.
+pub(super) fn sent_to(server: &Server, route: &str) -> Value {
+    let requests = server.requests();
+    let found = requests
+        .iter()
+        .rfind(|r| format!("{} {}", r.method, r.target) == route)
+        .unwrap();
+    serde_json::from_str(&found.body).unwrap()
 }
 
 fn target() -> PullRef {

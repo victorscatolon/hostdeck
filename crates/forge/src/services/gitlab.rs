@@ -21,9 +21,18 @@ const REST_PAGES: usize = 10;
 const MAX_LOG: usize = 32 * 1024 * 1024;
 const PARALLEL: usize = 4;
 
+mod work;
+
+/// The user of the token.
+struct Me {
+    username: String,
+    /// How their commits may be signed.
+    signatures: Vec<String>,
+}
+
 pub struct Gitlab {
     http: Http,
-    me: OnceCell<String>,
+    me: OnceCell<Me>,
     /// The server does not know the newer fields of `query`.
     old: AtomicBool,
 }
@@ -67,11 +76,21 @@ impl Gitlab {
         Ok(pages.await?.items)
     }
 
-    async fn me(&self) -> Result<&str> {
+    async fn myself(&self) -> Result<&Me> {
         self.me
-            .get_or_try_init(|| async { Ok(text(&self.rest("user", &[]).await?, "username")) })
+            .get_or_try_init(|| async {
+                let v = self.rest("user", &[]).await?;
+                let keys = ["name", "email", "commit_email", "public_email"];
+                Ok(Me {
+                    username: text(&v, "username"),
+                    signatures: keys.iter().filter_map(|k| some_text(&v, k)).collect(),
+                })
+            })
             .await
-            .map(String::as_str)
+    }
+
+    async fn me(&self) -> Result<&str> {
+        self.myself().await.map(|me| me.username.as_str())
     }
 
     async fn graphql(&self, query: &str, variables: &Value) -> Result<Value> {
@@ -408,6 +427,43 @@ impl Gitlab {
         let url = Url::parse(url).ok()?;
         let path = url.path().strip_prefix(self.http.base().path())?;
         Some(path.split_once("/-/")?.0.to_owned())
+    }
+
+    /// Conversations of a merge request or of an issue.
+    async fn discussions(&self, place: &str) -> Result<Vec<PullThread>> {
+        let found = self.all(&format!("{place}/discussions")).await?;
+        Ok(found
+            .iter()
+            .map(|v| {
+                let open = |n: &&Value| flag(n, "resolvable");
+                let position = &v["notes"][0]["position"];
+                let line = |key: &str| position[key].as_u64().and_then(|n| n.try_into().ok());
+                PullThread {
+                    id: text(v, "id"),
+                    resolvable: list(v, "notes").any(|n| open(&n)),
+                    can_reply: list(v, "notes").any(|n| !flag(n, "system")),
+                    resolved: list(v, "notes").any(|n| open(&n))
+                        && list(v, "notes").filter(open).all(|n| flag(n, "resolved")),
+                    place: some_text(position, "new_path")
+                        .or_else(|| some_text(position, "old_path"))
+                        .map(|path| ThreadPlace {
+                            path,
+                            old_line: line("old_line"),
+                            new_line: line("new_line"),
+                        }),
+                    comments: list(v, "notes")
+                        .map(|n| PullComment {
+                            id: id(&n["id"]),
+                            author: self.user(&n["author"]),
+                            body: text(n, "body"),
+                            created_at: time(n, "created_at").unwrap_or_default(),
+                            edited: !flag(n, "system") && !n["last_edited_at"].is_null(),
+                            system: flag(n, "system"),
+                        })
+                        .collect(),
+                }
+            })
+            .collect())
     }
 
     /// When the last commits arrived, or `None` if it cannot be told.
@@ -862,39 +918,7 @@ impl Forge for Gitlab {
     }
 
     async fn threads(&self, pull: &PullRef) -> Result<Vec<PullThread>> {
-        let found = self.all(&format!("{}/discussions", place(pull))).await?;
-        Ok(found
-            .iter()
-            .map(|v| {
-                let open = |n: &&Value| flag(n, "resolvable");
-                let position = &v["notes"][0]["position"];
-                let line = |key: &str| position[key].as_u64().and_then(|n| n.try_into().ok());
-                PullThread {
-                    id: text(v, "id"),
-                    resolvable: list(v, "notes").any(|n| open(&n)),
-                    can_reply: list(v, "notes").any(|n| !flag(n, "system")),
-                    resolved: list(v, "notes").any(|n| open(&n))
-                        && list(v, "notes").filter(open).all(|n| flag(n, "resolved")),
-                    place: some_text(position, "new_path")
-                        .or_else(|| some_text(position, "old_path"))
-                        .map(|path| ThreadPlace {
-                            path,
-                            old_line: line("old_line"),
-                            new_line: line("new_line"),
-                        }),
-                    comments: list(v, "notes")
-                        .map(|n| PullComment {
-                            id: id(&n["id"]),
-                            author: self.user(&n["author"]),
-                            body: text(n, "body"),
-                            created_at: time(n, "created_at").unwrap_or_default(),
-                            edited: !flag(n, "system") && !n["last_edited_at"].is_null(),
-                            system: flag(n, "system"),
-                        })
-                        .collect(),
-                }
-            })
-            .collect())
+        self.discussions(&place(pull)).await
     }
 
     async fn diff(&self, pull: &PullRef) -> Result<PullDiff> {

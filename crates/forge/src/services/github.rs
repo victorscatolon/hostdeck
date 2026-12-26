@@ -19,6 +19,8 @@ const PAGES: usize = 10;
 /// Of a log. Only its end is shown.
 const MAX_LOG: usize = 32 * 1024 * 1024;
 
+mod work;
+
 pub struct Github {
     http: Http,
     /// Address of the site, for the pages.
@@ -192,10 +194,23 @@ impl Github {
 
     /// Every item of a list of the pull, such as its comments.
     async fn all(&self, pull: &PullRef, field: &str, fields: &str) -> Result<Vec<Value>> {
-        let (owner, name) = names(&pull.project)?;
+        self.all_of(&pull.project, "pullRequest", pull.number, field, fields)
+            .await
+    }
+
+    /// `holder` is `pullRequest` or `issue`.
+    async fn all_of(
+        &self,
+        project: &str,
+        holder: &str,
+        number: u64,
+        field: &str,
+        fields: &str,
+    ) -> Result<Vec<Value>> {
+        let (owner, name) = names(project)?;
         let query = format!(
             "query($owner: String!, $name: String!, $number: Int!, $after: String) {{ \
-             repository(owner: $owner, name: $name) {{ pullRequest(number: $number) {{ \
+             repository(owner: $owner, name: $name) {{ item: {holder}(number: $number) {{ \
              items: {field}(first: 100, after: $after) {{ pageInfo {{ hasNextPage endCursor }} \
              nodes {{ {fields} }} }} }} }} }}"
         );
@@ -203,9 +218,9 @@ impl Github {
         let mut cursor: Option<String> = None;
         for _ in 0..PAGES {
             let variables =
-                json!({ "owner": owner, "name": name, "number": pull.number, "after": cursor });
+                json!({ "owner": owner, "name": name, "number": number, "after": cursor });
             let mut data = self.ask(&query, variables).await?.value;
-            let found = &mut data["repository"]["pullRequest"]["items"];
+            let found = &mut data["repository"]["item"]["items"];
             cursor = next_page(found);
             if let Value::Array(nodes) = found["nodes"].take() {
                 out.extend(nodes.into_iter().filter(|n| !n.is_null()));
@@ -413,6 +428,8 @@ const SUMMARY: &str = "number title url state isDraft createdAt updatedAt headRe
 
 const DETAIL: &str = "body changedFiles assignees(first: 10) { nodes { login name } } \
     autoMergeRequest { enabledAt } baseRef { refUpdateRule { requiredApprovingReviewCount } }";
+
+const COMMENT: &str = "id body createdAt lastEditedAt author { login ... on User { name } }";
 
 const CHECKS: &str = "query($owner: String!, $name: String!, $sha: GitObjectID!, $after: String) { \
     repository(owner: $owner, name: $name) { object(oid: $sha) { ... on Commit { statusCheckRollup { \
@@ -935,8 +952,6 @@ impl Forge for Github {
     }
 
     async fn threads(&self, pull: &PullRef) -> Result<Vec<PullThread>> {
-        const COMMENT: &str =
-            "id body createdAt lastEditedAt author { login ... on User { name } }";
         let conversation = format!(
             "id isResolved path line originalLine diffSide comments(first: 100) {{ nodes {{ {COMMENT} }} }}"
         );

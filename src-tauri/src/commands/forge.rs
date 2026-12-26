@@ -164,3 +164,168 @@ pub async fn forge_run_job(
     })
     .await
 }
+
+#[tauri::command]
+pub async fn forge_projects(
+    app: App<'_>,
+    account_id: String,
+    text: String,
+    connect: bool,
+    op_id: String,
+) -> Result<Vec<ForgeProject>> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, connect, &cancel).await?;
+        account.projects(&text).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn forge_project(
+    app: App<'_>,
+    account_id: String,
+    project: String,
+    connect: bool,
+    op_id: String,
+) -> Result<ProjectDetail> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, connect, &cancel).await?;
+        account.project(&project).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn forge_branches(
+    app: App<'_>,
+    account_id: String,
+    project: String,
+    text: String,
+    connect: bool,
+    op_id: String,
+) -> Result<Vec<ForgeBranch>> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, connect, &cancel).await?;
+        account.branches(&project, &text).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn forge_people(
+    app: App<'_>,
+    account_id: String,
+    project: String,
+    text: String,
+    connect: bool,
+    op_id: String,
+) -> Result<Vec<ForgePerson>> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, connect, &cancel).await?;
+        account.people(&project, &text).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn forge_pipelines(
+    app: App<'_>,
+    account_id: String,
+    project: String,
+    connect: bool,
+    op_id: String,
+) -> Result<Vec<PipelineSummary>> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, connect, &cancel).await?;
+        account.pipelines(&project).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn forge_create_pull(
+    app: App<'_>,
+    account_id: String,
+    pull: NewPull,
+    op_id: String,
+) -> Result<CreatedPull> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, true, &cancel).await?;
+        account.create_pull(&pull).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn forge_issues(
+    app: App<'_>,
+    account_id: String,
+    filter: IssueFilter,
+    connect: bool,
+    op_id: String,
+) -> Result<IssuePage> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, connect, &cancel).await?;
+        account.issues(&filter).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn forge_issue(
+    app: App<'_>,
+    account_id: String,
+    issue: IssueRef,
+    connect: bool,
+    op_id: String,
+) -> Result<IssueDetail> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, connect, &cancel).await?;
+        account.issue(&issue).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn forge_issue_threads(
+    app: App<'_>,
+    account_id: String,
+    issue: IssueRef,
+    connect: bool,
+    op_id: String,
+) -> Result<Vec<PullThread>> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, connect, &cancel).await?;
+        account.issue_threads(&issue).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn forge_act_on_issue(
+    app: App<'_>,
+    account_id: String,
+    issue: IssueRef,
+    action: IssueAction,
+    op_id: String,
+) -> Result<()> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, true, &cancel).await?;
+        account.act_on_issue(&issue, &action).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn forge_create_issue(
+    app: App<'_>,
+    account_id: String,
+    issue: NewIssue,
+    op_id: String,
+) -> Result<IssueRef> {
+    cancellable(&app, &op_id, async |cancel| {
+        let account = app.forges.account(&account_id, true, &cancel).await?;
+        account.create_issue(&issue).await
+    })
+    .await
+}

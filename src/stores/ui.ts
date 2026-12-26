@@ -118,6 +118,9 @@ export interface DialogMap {
   /** Without `dashboardId`, the dialog asks for the dashboard. */
   observeWidget: { value: Widget; minutes?: number };
   forgeAccount: { value?: ForgeAccount };
+  /** Without `project`, the dialog asks for it. */
+  forgePullNew: { account: ForgeAccount; project?: string; branch?: string };
+  forgeIssueNew: { account: ForgeAccount; project?: string };
   forgeMerge: { kind: ForgeKind; detail: PullDetail; autoMerge: boolean; resolve: (action: PullAction | null) => void };
   dashboardNew: Record<string, never>;
   dashboardEdit: { value: Dashboard };
