@@ -5894,7 +5894,7 @@ dependencies = [
 
 [[package]]
 name = "portopus"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "arboard",
  "async-trait",
@@ -5941,7 +5941,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-api"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -5965,7 +5965,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-boards"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "futures",
@@ -5984,7 +5984,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-client"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6005,7 +6005,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-containers"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -6024,7 +6024,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "serde",
@@ -6038,7 +6038,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-db"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "bson",
@@ -6064,7 +6064,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-desktop"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aes",
  "async-trait",
@@ -6093,7 +6093,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-forge"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6109,7 +6109,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-formats"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "jsonschema",
  "portopus-core",
@@ -6124,7 +6124,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-http"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aes",
  "async-trait",
@@ -6182,7 +6182,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-import"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aes",
  "argon2",
@@ -6207,7 +6207,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-mcp"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6228,7 +6228,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-notes"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "portopus-core",
  "portopus-store",
@@ -6246,7 +6246,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-observe"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6271,7 +6271,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-script"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -6304,7 +6304,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-ssh"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -6323,7 +6323,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-store"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "portopus-core",
  "portopus-vault",
@@ -6340,7 +6340,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-sync"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6370,7 +6370,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-transfer"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "futures",
@@ -6392,7 +6392,7 @@ dependencies = [
 
 [[package]]
 name = "portopus-vault"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "argon2",
  "base64 0.23.1",

@@ -600,7 +600,7 @@ pub(super) fn check_state(v: &Value) -> RunState {
 pub(super) fn seconds(v: &Value, from: &str, to: &str) -> Option<f64> {
     let millis = time(v, to)? - time(v, from)?;
     #[allow(clippy::cast_precision_loss)]
-    (millis >= 0).then(|| millis as f64 / 1000.0)
+    (millis >= 0).then_some(millis as f64 / 1000.0)
 }
 
 pub(super) fn stage(name: String, jobs: Vec<PipelineJob>) -> PipelineStage {
