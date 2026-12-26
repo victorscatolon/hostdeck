@@ -8,7 +8,7 @@ import IconButton from "@/components/ui/IconButton.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
 import type { CardAttachment } from "@/ipc/bindings/CardAttachment";
 import { boardAttach, boardAttachmentRead, boardAttachmentSave, opCancel } from "@/ipc/commands";
-import { isImage } from "@/lib/boards/text";
+import { isImage, safeName } from "@/lib/boards/text";
 import { isCode } from "@/lib/errors";
 import { formatBytes, formatDate } from "@/lib/format";
 import { newId } from "@/lib/layout";
@@ -52,7 +52,7 @@ async function work(file: CardAttachment, run: () => Promise<void>) {
 }
 const toDisk = (file: CardAttachment) =>
   work(file, async () => {
-    const path = await save({ defaultPath: file.name });
+    const path = await save({ defaultPath: safeName(file.name) });
     if (!path) return;
     await boardAttachmentSave(props.accountId, props.boardId, props.cardId, file.id, path);
     ui.ok(t("boards.card.attachmentSaved"), path);

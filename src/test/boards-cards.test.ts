@@ -1,4 +1,4 @@
-import { isImage, mentionAt, readable } from "@/lib/boards/text";
+import { isImage, mentionAt, readable, safeName } from "@/lib/boards/text";
 import { describe, expect, it } from "vitest";
 import type { BoardColumn } from "@/ipc/bindings/BoardColumn";
 import type { CardSummary } from "@/ipc/bindings/CardSummary";
@@ -116,6 +116,9 @@ describe("the text of a card", () => {
     expect(mentionAt("(@João Lu more", 9)).toEqual({ from: 1, search: "João Lu" });
     expect(mentionAt("@", 1)).toEqual({ from: 0, search: "" });
     expect([mentionAt("bea@example", 11), mentionAt("@Bea is not here", 16), mentionAt("ask @Be", 3)]).toEqual([null, null, null]);
+  });
+  it("suggests only a plain name for a file, whatever the name says", () => {
+    expect(["C:\\Users\\x\\Startup\\x.bat", "..\\..\\x", "../../a.txt", "C:x.bat", 'a<b>|"?*.pdf', "report\u202Efdp.exe", "nul.txt", "..", "a/", "", "Relatório final.pdf"].map(safeName)).toEqual(["x.bat", "x", "a.txt", "C_x.bat", "a_b_____.pdf", "report_fdp.exe", "_nul.txt", "file", "file", "file", "Relatório final.pdf"]);
   });
   it("trusts the type of a file before its name, and never shows an SVG", () => {
     expect([["a.png", ""], ["a", "image/jpeg"], ["a.svg", ""], ["a.svg", "image/svg+xml"], ["a.png", "text/html"]].map(([name, mime]) => isImage({ name, mime }))).toEqual([true, true, false, false, false]);
