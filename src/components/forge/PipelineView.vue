@@ -1,22 +1,29 @@
 <script setup lang="ts">
-import { ArrowLeft, ExternalLink } from "@lucide/vue";
+import { ArrowLeft, ExternalLink, Play, RotateCcw, Square } from "@lucide/vue";
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import IconButton from "@/components/ui/IconButton.vue";
 import UiError from "@/components/ui/UiError.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
+import type { JobAction } from "@/ipc/bindings/JobAction";
 import type { PipelineJob } from "@/ipc/bindings/PipelineJob";
 import type { PipelineRef } from "@/ipc/bindings/PipelineRef";
-import { forgeJobLog, forgePipeline } from "@/ipc/commands";
+import { forgeJobLog, forgePipeline, forgeRunJob } from "@/ipc/commands";
 import { useLoad } from "@/lib/forge/load";
 import { isMoving } from "@/lib/forge/pulls";
 import { formatDuration } from "@/lib/format";
+import { newId } from "@/lib/layout";
 import { openWeb } from "@/lib/observe/explore-query";
 import { useRefreshClock } from "@/lib/observe/refresh";
+import { useSubmit } from "@/lib/use-form";
+import { useUi } from "@/stores/ui";
+import ActionError from "./ActionError.vue";
 import RunMark from "./RunMark.vue";
 
 const props = defineProps<{ accountId: string; pipeline: PipelineRef; visible: boolean }>();
+const emit = defineEmits<{ changed: [] }>();
 const { t } = useI18n();
+const ui = useUi();
 /** Pipelines started by this one, opened from the outside in. */
 const trail = shallowRef<PipelineRef[]>([]);
 const reference = computed(() => trail.value.at(-1) ?? props.pipeline);
@@ -39,6 +46,28 @@ function pick(j: PipelineJob) {
   log.reset();
   void log.load();
 }
+const acting = useSubmit();
+const JOB_ICONS = { retry: RotateCcw, start: Play, cancel: Square };
+const jobAction = computed<JobAction | null>(() => {
+  const state = job.value?.state;
+  if (!state || state === "skipped") return null;
+  return isMoving(state) ? "cancel" : state === "manual" ? "start" : "retry";
+});
+const act = (action: JobAction, { id, name }: PipelineJob) =>
+  void acting.submit(async () => {
+    const from = reference.value;
+    // A manual job is often a deploy.
+    if (action === "start" && !(await ui.confirm({ title: t("forge.pipeline.startTitle", { name }), body: t("forge.pipeline.startBody"), confirmLabel: t("forge.pipeline.start") }))) return;
+    try {
+      await forgeRunJob(props.accountId, from.project, id, action, newId());
+    } finally {
+      if (reference.value === from) await run.load();
+      emit("changed");
+    }
+    // Trying again creates another job with the same name.
+    const again = data.value?.stages.flatMap((s) => s.jobs).find((j) => j.name === name);
+    if (again && jobId.value === id && reference.value === from) pick(again);
+  });
 const moving = computed(() => isMoving(data.value?.state));
 useRefreshClock(ref(15), computed(() => props.visible && moving.value), () => {
   void run.load(true);
@@ -81,6 +110,11 @@ watch(logData, async (_, before) => {
         </section>
       </nav>
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div v-if="job" class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-1.5">
+          <RunMark :state="job.state" text /><span class="min-w-0 flex-1 truncate font-medium">{{ job.name }}</span>
+          <button v-if="jobAction" type="button" class="btn" :disabled="acting.busy.value" @click="act(jobAction, job)"><UiSpinner v-if="acting.busy.value" :size="12" /><component :is="JOB_ICONS[jobAction]" v-else :size="13" aria-hidden="true" />{{ t(`forge.pipeline.${jobAction}`) }}</button>
+          <ActionError v-if="acting.error.value" class="w-full" :error="acting.error.value" />
+        </div>
         <p v-if="!jobId" class="p-4 text-muted">{{ t("forge.pipeline.pick") }}</p>
         <UiError v-else-if="logError && !logData" :error="logError" :on-retry="() => log.load()" />
         <p v-else-if="!logData" role="status" class="flex items-center gap-2 p-4 text-muted"><UiSpinner v-if="logBusy" />{{ t("common.loading") }}</p>

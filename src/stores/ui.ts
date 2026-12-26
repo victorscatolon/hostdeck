@@ -23,6 +23,9 @@ import type { Host } from "@/ipc/bindings/Host";
 import type { Identity } from "@/ipc/bindings/Identity";
 import type { Notebook } from "@/ipc/bindings/Notebook";
 import type { ForgeAccount } from "@/ipc/bindings/ForgeAccount";
+import type { ForgeKind } from "@/ipc/bindings/ForgeKind";
+import type { PullAction } from "@/ipc/bindings/PullAction";
+import type { PullDetail } from "@/ipc/bindings/PullDetail";
 import type { ObserveSource } from "@/ipc/bindings/ObserveSource";
 import type { RemoteDesktop } from "@/ipc/bindings/RemoteDesktop";
 import type { Snippet } from "@/ipc/bindings/Snippet";
@@ -115,6 +118,7 @@ export interface DialogMap {
   /** Without `dashboardId`, the dialog asks for the dashboard. */
   observeWidget: { value: Widget; minutes?: number };
   forgeAccount: { value?: ForgeAccount };
+  forgeMerge: { kind: ForgeKind; detail: PullDetail; autoMerge: boolean; resolve: (action: PullAction | null) => void };
   dashboardNew: Record<string, never>;
   dashboardEdit: { value: Dashboard };
   /** Without `value`, the tool is chosen first. */

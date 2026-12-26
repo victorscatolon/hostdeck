@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ExternalLink, RefreshCw } from "@lucide/vue";
-import { computed, ref, useTemplateRef, onBeforeUnmount } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import SegmentedTabs from "@/components/api/fields/SegmentedTabs.vue";
 import AccountState from "@/components/forge/AccountState.vue";
+import CommentBox from "@/components/forge/CommentBox.vue";
 import PipelineView from "@/components/forge/PipelineView.vue";
+import PullActions from "@/components/forge/PullActions.vue";
 import RunMark from "@/components/forge/RunMark.vue";
 import ThreadView from "@/components/forge/ThreadView.vue";
 import MarkdownView from "@/components/notes/editor/MarkdownView.vue";
@@ -12,15 +14,18 @@ import IconButton from "@/components/ui/IconButton.vue";
 import UiCheck from "@/components/ui/UiCheck.vue";
 import UiEmpty from "@/components/ui/UiEmpty.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
-import { forgePull, forgeThreads } from "@/ipc/commands";
+import type { PullAction } from "@/ipc/bindings/PullAction";
+import { forgeAct, forgeCapabilities, forgePull, forgeThreads } from "@/ipc/commands";
 import { useLoad } from "@/lib/forge/load";
 import { isMoving, numberOf } from "@/lib/forge/pulls";
-import type { PaneSpec } from "@/lib/layout";
+import { newId, type PaneSpec } from "@/lib/layout";
 import { openWeb } from "@/lib/observe/explore-query";
 import { timeAgo } from "@/lib/observe/explore-rows";
 import { useDocumentVisible, useRefreshClock } from "@/lib/observe/refresh";
 import { useEntities } from "@/stores/entities";
+import { useForge } from "@/stores/forge";
 import { useTabs } from "@/stores/tabs";
+import { useUi } from "@/stores/ui";
 
 const props = defineProps<{ leafId: string; pane: Extract<PaneSpec, { kind: "pull" }>; visible: boolean; active: boolean }>();
 const { t } = useI18n();
@@ -33,6 +38,25 @@ const { data, error, at, busy, load } = useLoad(async (connect, opId, alsoOp) =>
 });
 void load();
 const detail = computed(() => data.value?.detail);
+const forge = useForge();
+/** Done or not, everything is read again: after a silence, only that tells what happened. */
+async function act(action: PullAction, password?: string) {
+  const { accountId } = props.pane;
+  try {
+    await forgeAct(accountId, reference.value, action, password ?? null, newId());
+  } finally {
+    await load();
+    void forge.ask(accountId, false);
+  }
+}
+const canResolve = ref(false);
+if (account.value) forgeCapabilities(account.value.kind).then((c) => (canResolve.value = c.resolveThreads), () => undefined);
+/** Texts being written: by thread, and the new comment in "". */
+const drafts = reactive<Record<string, string>>({});
+const comment = computed({ get: () => drafts[""] ?? "", set: (v: string) => (drafts[""] = v) });
+const ui = useUi();
+const mayLeave = async () => !Object.values(drafts).some((d) => d.trim()) || (await ui.confirm({ title: t("forge.detail.discard"), confirmLabel: t("forge.detail.discardConfirm"), danger: true }));
+
 const windowVisible = useDocumentVisible();
 const shown = computed(() => props.visible && windowVisible.value);
 useRefreshClock(computed(() => (isMoving(detail.value?.summary.pipeline) ? 15 : 60)), shown, () => void load(true));
@@ -50,7 +74,7 @@ const history = ref(false);
 const threads = computed(() => (data.value?.threads ?? []).filter((x) => history.value || x.comments.some((c) => !c.system)));
 
 const head = useTemplateRef<HTMLElement>("head");
-const unregister = useTabs().register(props.leafId, { focus: () => head.value?.focus() });
+const unregister = useTabs().register(props.leafId, { focus: () => head.value?.focus(), canClose: mayLeave });
 onBeforeUnmount(unregister);
 </script>
 <template>
@@ -72,6 +96,7 @@ onBeforeUnmount(unregister);
           <span v-for="r in pull.reviewers" :key="r.user.username"><span class="font-medium">{{ r.user.name || r.user.username }}</span>: {{ t(`forge.review.${r.state}`) }}</span>
         </div>
         <p v-if="pull.state === 'open'" class="mt-2 text-xs" :class="detail.blockers.length ? 'text-muted' : 'text-accent'">{{ detail.blockers.length ? t("forge.detail.blocked", { why: detail.blockers.map((b) => t(`forge.blocker.${b}`)).join(", ") }) : t("forge.detail.mergeable") }}</p>
+        <PullActions class="mt-3" :kind="account.kind" :detail="detail" :act="act" />
       </header>
       <div class="flex shrink-0 items-center gap-3 border-b border-line px-3 py-1.5">
         <SegmentedTabs v-model="current" :items="views" :label="t('forge.detail.parts')" />
@@ -80,9 +105,10 @@ onBeforeUnmount(unregister);
       <div v-if="current === 'talk'" class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         <MarkdownView v-if="detail.body.trim()" class="selectable" :body="detail.body" :note-id="null" notebook-id="" compact embedded />
         <p v-else class="text-muted">{{ t("forge.detail.noBody") }}</p>
-        <ul class="mt-4 border-t border-line pt-2"><ThreadView v-for="x in threads" :key="x.id" :thread="x" /></ul>
+        <ul class="mt-4 border-t border-line pt-2"><ThreadView v-for="x in threads" :key="x.id" v-model:draft="drafts[x.id]" :thread="x" :can-resolve="canResolve" :act="act" /></ul>
+        <CommentBox v-model="comment" class="mt-3" :label="t('forge.thread.newComment')" :button="t('forge.thread.comment')" :send="(body) => act({ type: 'comment', body })" />
       </div>
-      <div v-else-if="detail.pipeline" class="min-h-0 flex-1"><PipelineView :account-id="account.id" :pipeline="detail.pipeline" :visible="shown" /></div>
+      <div v-else-if="detail.pipeline" class="min-h-0 flex-1"><PipelineView :account-id="account.id" :pipeline="detail.pipeline" :visible="shown" @changed="load()" /></div>
     </template>
   </div>
 </template>

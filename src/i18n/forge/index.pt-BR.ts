@@ -36,15 +36,33 @@ export default {
   run: { pending: "Esperando", running: "Rodando", success: "Passou", failed: "Falhou", canceled: "Cancelada", skipped: "Pulada", manual: "Manual" },
   review: { pending: "não revisou", commented: "comentou", approved: "aprovou", changesRequested: "pediu mudanças" },
   detail: {
-    parts: "Partes", talk: "Conversa", pipeline: "Pipeline", history: "Mostrar atividade", noBody: "Sem descrição.", approvalsLeft: "Falta {n} aprovação | Faltam {n} aprovações", approved: "Aprovada",
+    parts: "Partes", talk: "Conversa", pipeline: "Pipeline", history: "Mostrar atividade", noBody: "Sem descrição.", discard: "Descartar o texto que você não enviou?", discardConfirm: "Descartar", approvalsLeft: "Falta {n} aprovação | Faltam {n} aprovações", approved: "Aprovada",
     mergeable: "Pronta para merge", blocked: "Ainda não pode receber merge: {why}",
   },
   blocker: {
     draft: "é um rascunho", conflicts: "há conflitos", pipelineRunning: "a pipeline está rodando", pipelineFailed: "a pipeline precisa passar", approvals: "faltam aprovações", changesRequested: "pediram mudanças",
     openThreads: "há conversas abertas", needsRebase: "precisa de rebase", notOpen: "não está aberta", checking: "o servidor ainda está verificando", other: "uma regra do projeto",
   },
-  thread: { general: "Conversa", open: "Aberta", resolved: "Resolvida", edited: "editado" },
+  thread: {
+    general: "Conversa", open: "Aberta", resolved: "Resolvida", edited: "editado", replyTo: "Escreva uma resposta", reply: "Responder", resolve: "Resolver", reopen: "Reabrir conversa", newComment: "Escreva um comentário", comment: "Comentar",
+    markdown: "Aceita Markdown. Ctrl+Enter envia.",
+  },
+  act: {
+    approve: "Aprovar", unapprove: "Retirar minha aprovação", requestChanges: "Pedir mudanças", merge: "Fazer merge", mergeLater: "Merge quando estiver pronta", scheduled: "O merge será feito quando tudo estiver pronto.", cancelAutoMerge: "Cancelar merge automático",
+    draft: "Marcar como rascunho", ready: "Marcar como pronta", close: "Fechar sem merge", closeTitle: "Fechar {number} sem merge?", closeBody: "Dá para reabrir depois.", reopen: "Reabrir", more: "Mais ações",
+    password: "Confirme a aprovação", passwordLabel: "Senha do site", passwordHint: "Este projeto pede a senha a cada aprovação. O Hostdeck não a guarda. Se a sua empresa entra com SAML, aprove no navegador.",
+  },
+  merge: {
+    title: "Merge de {number}", into: "Para", approvals: "Aprovações", noApprovals: "Nenhuma", noPipeline: "Nenhuma", later: "Ainda falta: {why}. O serviço fará o merge sozinho quando isso for resolvido.", wait: "Esperar a pipeline passar",
+    squash: "Juntar os commits em um só (squash)", removeBranch: "Apagar a branch {branch}", now: "Fazer merge agora", schedule: "Merge quando estiver pronta",
+  },
+  failed: {
+    changed: { title: "Mudou enquanto isso", action: "Nada foi feito. A tela já mostra a versão nova: olhe antes de tentar de novo." },
+    unsure: { title: "O servidor não confirmou", action: "Pode ter sido feito. A página foi lida de novo: confira antes de repetir." },
+    denied: { title: "Você não pode fazer isso", action: "O projeto não permite ou falta permissão ao token. Se uma senha foi pedida, confira." },
+    rejected: { title: "O serviço não aceitou", action: "Nada foi feito. O motivo está abaixo." },
+  },
   pipeline: {
-    jobs: "Jobs", pick: "Escolha um job para ver o log.", child: "outra pipeline", back: "Voltar à pipeline anterior", stale: "Não foi possível atualizar", truncated: "Só o fim do log é mostrado.", log: "Log de {name}", noLog: "Ainda não há log.",
+    jobs: "Jobs", pick: "Escolha um job para ver o log.", child: "outra pipeline", back: "Voltar à pipeline anterior", stale: "Não foi possível atualizar", truncated: "Só o fim do log é mostrado.", retry: "Rodar de novo", start: "Iniciar", cancel: "Cancelar job", startTitle: "Iniciar {name}?", startBody: "Jobs manuais costumam publicar em um ambiente.", log: "Log de {name}", noLog: "Ainda não há log.",
   },
 };

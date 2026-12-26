@@ -3,15 +3,28 @@ import { CircleCheck } from "@lucide/vue";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import MarkdownView from "@/components/notes/editor/MarkdownView.vue";
+import type { PullAction } from "@/ipc/bindings/PullAction";
 import type { PullThread } from "@/ipc/bindings/PullThread";
 import { initials } from "@/lib/forge/pulls";
 import { timeAgo } from "@/lib/observe/explore-rows";
+import { useSubmit } from "@/lib/use-form";
+import ActionError from "./ActionError.vue";
+import CommentBox from "./CommentBox.vue";
 
 /** A conversation. The text is written by others: it is drawn as Markdown, never as HTML. */
-const props = defineProps<{ thread: PullThread }>();
+const props = defineProps<{ thread: PullThread; canResolve: boolean; act: (action: PullAction) => Promise<void> }>();
+/** Reply being written. It belongs to the pane, which outlives this view. */
+const draft = defineModel<string>("draft", { default: "" });
 const { t } = useI18n();
 const system = computed(() => props.thread.comments.every((c) => c.system));
-const open = ref(!props.thread.resolved);
+const open = ref(!props.thread.resolved || !!draft.value);
+const resolving = useSubmit();
+const resolve = () =>
+  void resolving.submit(async () => {
+    const resolved = !props.thread.resolved;
+    await props.act({ type: "resolve", thread: props.thread.id, resolved });
+    if (!draft.value) open.value = !resolved;
+  });
 const place = computed(() => {
   const at = props.thread.place;
   const line = at?.newLine ?? at?.oldLine;
@@ -35,6 +48,12 @@ const place = computed(() => {
           <MarkdownView class="selectable" :body="c.body" :note-id="null" notebook-id="" compact embedded />
         </div>
       </article>
+      <div class="border-t border-line px-3 py-2.5">
+        <CommentBox v-model="draft" :label="t('forge.thread.replyTo')" :button="t('forge.thread.reply')" :send="(body) => act({ type: 'reply', thread: thread.id, body })">
+          <button v-if="canResolve && thread.resolvable" type="button" class="btn ml-auto" :disabled="resolving.busy.value" @click="resolve">{{ t(thread.resolved ? "forge.thread.reopen" : "forge.thread.resolve") }}</button>
+        </CommentBox>
+        <ActionError v-if="resolving.error.value" class="mt-2" :error="resolving.error.value" />
+      </div>
     </template>
   </li>
 </template>

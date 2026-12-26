@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use futures::{StreamExt, TryStreamExt, stream};
 use hostdeck_client::{Auth, Http, HttpOptions, segment};
 use hostdeck_core::forge::*;
-use hostdeck_core::{Error, ErrorCode, Result};
+use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::OnceCell;
@@ -86,6 +86,113 @@ impl Gitlab {
             return Err(Error::new(code, self.http.redact(message)));
         }
         Ok(answer["data"].take())
+    }
+
+    /// A mutation of a merge request. `extra` goes in the input, declared in `declared`.
+    async fn mutate(
+        &self,
+        pull: &PullRef,
+        name: &str,
+        declared: &str,
+        extra: &str,
+        value: Value,
+    ) -> Result<()> {
+        let query = format!(
+            "mutation($path: ID!, $iid: String!{declared}) {{ \
+             done: {name}(input: {{ projectPath: $path, iid: $iid{extra} }}) {{ errors }} }}"
+        );
+        let mut variables = json!({ "path": pull.project, "iid": pull.number.to_string() });
+        if !value.is_null() {
+            variables["value"] = value;
+        }
+        let data = self.graphql(&query, &variables).await?;
+        match data["done"]["errors"][0].as_str() {
+            Some(message) => Err(Error::invalid(self.http.redact(message))),
+            None => Ok(()),
+        }
+    }
+
+    /// GitLab answers 401 both to a refused token and to someone who may not do that.
+    async fn refused(&self, error: Error) -> Error {
+        if error.code == ErrorCode::AuthFailed && self.rest("user", &[]).await.is_ok() {
+            return Error::new(ErrorCode::PermissionDenied, error.message);
+        }
+        error
+    }
+
+    async fn apply(
+        &self,
+        pull: &PullRef,
+        action: &PullAction,
+        password: Option<&Secret>,
+    ) -> Result<()> {
+        let place = format!("api/v4/{}", place(pull));
+        let post = async |path: &str, body: Value| {
+            let path = format!("{place}/{path}");
+            self.http.post(&path, &body).await.map(drop)
+        };
+        match action {
+            PullAction::Comment { body } => post("notes", json!({ "body": body })).await,
+            PullAction::Reply { thread, body } => {
+                let path = format!("discussions/{}/notes", segment(thread));
+                post(&path, json!({ "body": body })).await
+            }
+            PullAction::Resolve { thread, resolved } => {
+                let path = format!("{place}/discussions/{}", segment(thread));
+                let body = json!({ "resolved": resolved });
+                self.http.put(&path, &body).await.map(drop)
+            }
+            PullAction::Approve { head_sha } => {
+                let mut body = json!({ "sha": seen(head_sha)? });
+                if let Some(password) = password {
+                    body["approval_password"] = password.expose().into();
+                }
+                post("approve", body).await
+            }
+            PullAction::Unapprove => post("unapprove", json!({})).await,
+            PullAction::RequestChanges => {
+                self.mutate(pull, "mergeRequestRequestChanges", "", "", Value::Null)
+                    .await
+            }
+            PullAction::Merge {
+                head_sha,
+                squash,
+                remove_branch,
+                when_ready,
+            } => {
+                let mut body = json!({
+                    "sha": seen(head_sha)?,
+                    "squash": squash,
+                    "should_remove_source_branch": remove_branch,
+                });
+                if *when_ready {
+                    // The second is the name before 17.11. A server ignores the one it does not know,
+                    // and without either it would merge now.
+                    body["auto_merge"] = true.into();
+                    body["merge_when_pipeline_succeeds"] = true.into();
+                }
+                let path = format!("{place}/merge");
+                self.http.put(&path, &body).await.map(drop)
+            }
+            PullAction::CancelAutoMerge => {
+                post("cancel_merge_when_pipeline_succeeds", json!({})).await
+            }
+            PullAction::SetOpen { open } => {
+                let event = if *open { "reopen" } else { "close" };
+                let body = json!({ "state_event": event });
+                self.http.put(&place, &body).await.map(drop)
+            }
+            PullAction::SetDraft { draft } => {
+                self.mutate(
+                    pull,
+                    "mergeRequestSetDraft",
+                    ", $value: Boolean!",
+                    ", draft: $value",
+                    (*draft).into(),
+                )
+                .await
+            }
+        }
     }
 
     /// One page of a connection of merge requests.
@@ -395,6 +502,14 @@ fn query(owner: &Owner, old: bool) -> String {
 
 fn unexpected() -> Error {
     Error::new(ErrorCode::Unsupported, "unexpected answer from the server")
+}
+
+/// Without the commit the server would accept whatever is there now.
+fn seen(sha: &str) -> Result<&str> {
+    if sha.is_empty() {
+        return Err(Error::invalid("the commit on the screen is not known"));
+    }
+    Ok(sha)
 }
 
 fn place(pull: &PullRef) -> String {
@@ -783,6 +898,35 @@ impl Forge for Gitlab {
         let answer = self.http.download(&path, &[], MAX_LOG).await?;
         let (text, truncated) = job_log(&String::from_utf8_lossy(&answer.body));
         Ok(JobLog { text, truncated })
+    }
+
+    async fn act(
+        &self,
+        pull: &PullRef,
+        action: &PullAction,
+        password: Option<&Secret>,
+    ) -> Result<()> {
+        match self.apply(pull, action, password).await {
+            Ok(()) => Ok(()),
+            Err(e) => Err(self.refused(e).await),
+        }
+    }
+
+    async fn run_job(&self, project: &str, job: &str, action: JobAction) -> Result<()> {
+        let verb = match action {
+            JobAction::Retry => "retry",
+            JobAction::Start => "play",
+            JobAction::Cancel => "cancel",
+        };
+        let path = format!(
+            "api/v4/projects/{}/jobs/{}/{verb}",
+            segment(project),
+            segment(job)
+        );
+        match self.http.post(&path, &json!({})).await {
+            Ok(_) => Ok(()),
+            Err(e) => Err(self.refused(e).await),
+        }
     }
 }
 

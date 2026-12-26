@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, type Component } from "vue";
 import { forgeAccounts, forgeMock } from "../../dev/mock/forge";
 import AccountDialog from "@/dialogs/forge/AccountDialog.vue";
+import MergeDialog from "@/dialogs/forge/MergeDialog.vue";
 import { i18n } from "@/i18n";
 import { useEntities } from "@/stores/entities";
 import { useTabs } from "@/stores/tabs";
@@ -124,11 +125,104 @@ describe("a pull", () => {
   });
 });
 
-describe("account form", () => {
-  const type = (at: HTMLInputElement, value: string) => {
-    at.value = value;
-    at.dispatchEvent(new Event("input"));
+const type = (at: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+  at.value = value;
+  at.dispatchEvent(new Event("input"));
+};
+const box = (label: string) => document.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`)!;
+const actions = () => sent("forge_act").map((a) => a.action);
+
+describe("acting on a pull", () => {
+  const start = async (number: number) => {
+    const one = show(PullPane, { ...leaf, pane: { ...pane, number } });
+    await until(() => expect(box("Write a comment")).toBeTruthy());
+    return one;
   };
+  it("replies and resolves, and shows what the service has afterwards", async () => {
+    await start(409);
+    type(box("Write a reply"), "It does now");
+    await nextTick();
+    button("Reply").click();
+    await until(() => expect(text()).toContain("It does now"));
+    expect(actions()).toEqual([{ type: "reply", thread: "t1", body: "It does now" }]);
+    expect(box("Write a reply").value).toBe("");
+    button("Resolve").click();
+    await until(() => expect(text()).toContain("Resolved"));
+    expect(actions()[1]).toEqual({ type: "resolve", thread: "t1", resolved: true });
+  });
+  it("keeps the text and reads everything again when nobody confirms the comment", async () => {
+    await start(412);
+    handlers.forge_act = () => {
+      throw { code: "timeout", message: "", detail: null };
+    };
+    type(box("Write a comment"), "Hello");
+    await nextTick();
+    const before = sent("forge_threads").length;
+    button("Comment").click();
+    await until(() => expect(text()).toContain("It may have been done"));
+    expect(box("Write a comment").value).toBe("Hello");
+    expect(sent("forge_threads").length).toBe(before + 1);
+    expect(actions()).toHaveLength(1);
+  });
+  it("asks before closing the tab with a text that was not sent", async () => {
+    const register = vi.spyOn(useTabs(), "register");
+    await start(412);
+    const { canClose } = register.mock.calls[0][1];
+    const confirm = vi.spyOn(useUi(), "confirm").mockResolvedValue(false);
+    expect(await canClose!([])).toBe(true);
+    type(box("Write a comment"), "Hello");
+    expect(await canClose!([])).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+  it("approves the commit on the screen, with the password when the project asks", async () => {
+    await start(418);
+    button("Approve").click();
+    await until(() => expect(text()).not.toContain("1 approval missing"));
+    expect(sent("forge_act")[0]).toMatchObject({ action: { type: "approve", headSha: expect.stringMatching(/^418/) as string }, password: null });
+  });
+  it("does not send an approval when the password is not given", async () => {
+    const detail = forgeMock((() => undefined) as never).forge_pull({ pull: { project: "platform/storefront", number: 415 } }) as object;
+    handlers.forge_pull = () => ({ ...detail, passwordToApprove: true });
+    const prompt = vi.spyOn(useUi(), "prompt").mockResolvedValueOnce(null).mockResolvedValueOnce("secret");
+    await start(415);
+    button("Approve").click();
+    await until(() => expect(prompt).toHaveBeenCalledTimes(1));
+    await nextTick();
+    expect(actions()).toHaveLength(0);
+    await until(() => expect(button("Approve").hasAttribute("disabled")).toBe(false));
+    button("Approve").click();
+    await until(() => expect(sent("forge_act")[0].password).toBe("secret"));
+  });
+  it("merges only after the confirmation", async () => {
+    await start(401);
+    const opened = vi.spyOn(useUi(), "open");
+    button("Merge").click();
+    await until(() => expect(opened).toHaveBeenCalled());
+    expect(actions()).toHaveLength(0);
+    show(MergeDialog, opened.mock.calls[0][1] as Record<string, unknown>);
+    await until(() => button("Merge now"));
+    button("Merge now").click();
+    await until(() => expect(text()).toContain("Merged"));
+    expect(actions()).toEqual([{ type: "merge", headSha: expect.stringMatching(/^401/) as string, squash: false, removeBranch: true, whenReady: false }]);
+  });
+  it("starts a manual job only after the confirmation", async () => {
+    const confirm = vi.spyOn(useUi(), "confirm").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await start(412);
+    button("Pipeline").click();
+    await until(() => button("staging"));
+    button("staging").click();
+    await until(() => button("Start"));
+    button("Start").click();
+    await until(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(sent("forge_run_job")).toHaveLength(0);
+    await until(() => expect(button("Start").hasAttribute("disabled")).toBe(false));
+    button("Start").click();
+    await until(() => button("Cancel job"));
+    expect(sent("forge_run_job")[0]).toMatchObject({ job: "20", action: "start" });
+  });
+});
+
+describe("account form", () => {
   it("needs a token", async () => {
     show(AccountDialog, {});
     await until(() => button("Save"));

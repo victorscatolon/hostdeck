@@ -379,6 +379,8 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         mcp::mcp_activity,
         mcp::mcp_activity_clear,
         mcp::mcp_answer,
+        forge::forge_act,
+        forge::forge_run_job,
         sync::sync_status,
         sync::sync_configure,
         sync::sync_join,

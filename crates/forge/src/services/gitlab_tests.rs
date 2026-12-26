@@ -446,3 +446,153 @@ fn print_queries() {
     }
     println!("Q {REVIEWED_AT}");
 }
+
+const PULL: &str = "/api/v4/projects/group%2Fapp/merge_requests/12";
+
+/// What was sent by one action, given the answer to it.
+async fn sent(action: PullAction, route: &'static str, answer: Value) -> (String, Value) {
+    let (server, forge) = open(vec![ok(route, answer)]).await;
+    forge.act(&target(), &action, None).await.unwrap();
+    let request = server.requests().remove(0);
+    let body = serde_json::from_str(&request.body).unwrap();
+    (request.target, body)
+}
+
+#[tokio::test]
+async fn comments_and_threads_are_written_where_they_belong() {
+    let body = "Done".to_owned();
+    let route = "POST /api/v4/projects/group%2Fapp/merge_requests/12/notes";
+    let (path, seen) = sent(PullAction::Comment { body: body.clone() }, route, json!({})).await;
+    assert_eq!(
+        (path.as_str(), seen),
+        (&*format!("{PULL}/notes"), json!({"body": "Done"}))
+    );
+
+    let thread = "ab/c".to_owned();
+    let reply = PullAction::Reply {
+        thread: "abc".into(),
+        body,
+    };
+    let route = "POST /api/v4/projects/group%2Fapp/merge_requests/12/discussions/abc/notes";
+    assert_eq!(
+        sent(reply, route, json!({})).await.1,
+        json!({"body": "Done"})
+    );
+
+    let route = "PUT /api/v4/projects/group%2Fapp/merge_requests/12/discussions/ab%2Fc";
+    let resolve = PullAction::Resolve {
+        thread,
+        resolved: true,
+    };
+    assert_eq!(
+        sent(resolve, route, json!({})).await.1,
+        json!({"resolved": true})
+    );
+}
+
+#[tokio::test]
+async fn approving_and_merging_send_the_commit_on_the_screen() {
+    let approve = "POST /api/v4/projects/group%2Fapp/merge_requests/12/approve";
+    let (server, forge) = open(vec![ok(approve, json!({}))]).await;
+    let action = PullAction::Approve {
+        head_sha: "abc".into(),
+    };
+    let password = Secret::new("hunter2");
+    forge
+        .act(&target(), &action, Some(&password))
+        .await
+        .unwrap();
+    let body: Value = serde_json::from_str(&server.requests()[0].body).unwrap();
+    assert_eq!(body, json!({"sha": "abc", "approval_password": "hunter2"}));
+
+    let merge = |when_ready| PullAction::Merge {
+        head_sha: "abc".into(),
+        squash: true,
+        remove_branch: false,
+        when_ready,
+    };
+    let route = "PUT /api/v4/projects/group%2Fapp/merge_requests/12/merge";
+    let now = json!({"sha": "abc", "squash": true, "should_remove_source_branch": false});
+    assert_eq!(sent(merge(false), route, json!({})).await.1, now);
+    let later = sent(merge(true), route, json!({})).await.1;
+    assert_eq!(later["auto_merge"], true);
+    assert_eq!(later["merge_when_pipeline_succeeds"], true);
+
+    // Without the commit nothing is sent.
+    let (server, forge) = open(vec![]).await;
+    let blind = PullAction::Approve {
+        head_sha: String::new(),
+    };
+    let error = forge.act(&target(), &blind, None).await.unwrap_err();
+    assert_eq!(error.code, ErrorCode::InvalidInput);
+    assert!(server.requests().is_empty());
+}
+
+#[tokio::test]
+async fn a_commit_that_arrived_meanwhile_is_a_conflict() {
+    let route = "PUT /api/v4/projects/group%2Fapp/merge_requests/12/merge";
+    let answer = json!({"message": "SHA does not match HEAD of source branch"});
+    let (_server, forge) = open(vec![(route, 409, answer.to_string())]).await;
+    let action = PullAction::Merge {
+        head_sha: "abc".into(),
+        squash: false,
+        remove_branch: true,
+        when_ready: false,
+    };
+    let error = forge.act(&target(), &action, None).await.unwrap_err();
+    assert_eq!(error.code, ErrorCode::Conflict);
+}
+
+#[tokio::test]
+async fn not_being_allowed_is_not_a_refused_token() {
+    let route = "POST /api/v4/projects/group%2Fapp/merge_requests/12/unapprove";
+    let answer = || (route, 401, r#"{"message":"401 Unauthorized"}"#.to_owned());
+    let (_server, forge) = open(vec![answer()]).await;
+    let error = forge
+        .act(&target(), &PullAction::Unapprove, None)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, ErrorCode::PermissionDenied);
+
+    let refused = ("GET /api/v4/user", 401, "{}".to_owned());
+    let server = serve(vec![answer(), refused]).await;
+    let forge = connect(config(server.url())).unwrap();
+    let error = forge
+        .act(&target(), &PullAction::Unapprove, None)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, ErrorCode::AuthFailed);
+}
+
+#[tokio::test]
+async fn a_mutation_tells_its_own_failure() {
+    let done = json!({"data": {"done": {"errors": []}}});
+    let draft = PullAction::SetDraft { draft: true };
+    let (_, body) = sent(draft, "POST /api/graphql", done).await;
+    assert_eq!(
+        body["variables"],
+        json!({"path": "group/app", "iid": "12", "value": true})
+    );
+    assert!(
+        body["query"]
+            .as_str()
+            .unwrap()
+            .contains("mergeRequestSetDraft")
+    );
+
+    let failed = json!({"data": {"done": {"errors": ["You are not a reviewer"]}}});
+    let (_server, forge) = open(vec![ok("POST /api/graphql", failed)]).await;
+    let error = forge
+        .act(&target(), &PullAction::RequestChanges, None)
+        .await
+        .unwrap_err();
+    assert!(error.message.contains("not a reviewer"));
+}
+
+#[tokio::test]
+async fn a_job_is_started_again() {
+    let route = "POST /api/v4/projects/9/jobs/33/retry";
+    let (server, forge) = open(vec![ok(route, json!({"id": 34}))]).await;
+    forge.run_job("9", "33", JobAction::Retry).await.unwrap();
+    assert_eq!(server.requests().len(), 1);
+}
