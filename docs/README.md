@@ -8,6 +8,7 @@ branches, commits and pull requests.
 | [development.md](development.md) | Setup, commands, tests, test services and code conventions |
 | [architecture.md](architecture.md) | Crates, the frontend/core boundary, how data flows, where to add things |
 | [security.md](security.md) | What is protected, how, and what is not |
+| [brand.md](brand.md) | Name, voice, logo and colours, and the content of the site |
 | [design.md](design.md) | Colours, typography, spacing and behaviour of the interface |
 | [sync-protocol.md](sync-protocol.md) | Format and rules of the encrypted synchronization |
 | [oauth-setup.md](oauth-setup.md) | Registering the client IDs for Google Drive, Dropbox and OneDrive |
