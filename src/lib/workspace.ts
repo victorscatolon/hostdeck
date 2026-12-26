@@ -61,6 +61,7 @@ function parsePane(v: unknown): PaneSpec | null {
     case "dashboards":
     case "credentials":
     case "identities":
+    case "agents":
     case "sync":
     case "settings":
       return { kind: v.kind };

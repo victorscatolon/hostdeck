@@ -17,6 +17,7 @@ import { useConnections } from "./stores/connections";
 import { useEntities } from "./stores/entities";
 import { useForwards } from "./stores/forwards";
 import { useKeymap } from "./stores/keymap";
+import { useMcp } from "./stores/mcp";
 import { useNotes } from "./stores/notes";
 import { usePrefs } from "./stores/prefs";
 import { useSync } from "./stores/sync";
@@ -49,6 +50,7 @@ async function start() {
     useConnections().load(),
     useForwards().load(),
     useSync().load(),
+    useMcp().load(),
     useTransfers().subscribe(),
   ]);
   const first = !started.value;

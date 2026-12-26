@@ -21,7 +21,7 @@ export interface OpenRequest {
 }
 /** Live preview, plain Markdown or reading. */
 export type NoteMode = "live" | "source" | "read";
-export type SingletonKind = "deck" | "terminals" | "apis" | "tunnels" | "containers" | "snippets" | "dashboards" | "credentials" | "identities" | "sync" | "settings";
+export type SingletonKind = "deck" | "terminals" | "apis" | "tunnels" | "containers" | "snippets" | "dashboards" | "credentials" | "identities" | "agents" | "sync" | "settings";
 export type PaneSpec =
   | { kind: SingletonKind }
   | { kind: "terminal"; source: TerminalSource }

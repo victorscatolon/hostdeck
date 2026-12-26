@@ -7,6 +7,7 @@ pub mod error;
 pub mod files;
 pub mod hlc;
 pub mod import;
+pub mod mcp;
 pub mod model;
 pub mod notes;
 pub mod observe;

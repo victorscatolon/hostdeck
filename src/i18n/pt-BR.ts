@@ -1,3 +1,4 @@
+import agents from "./agents/index.pt-BR";
 import api from "./api/index.pt-BR";
 import remote from "./desktop/forms.pt-BR";
 import desktopPane from "./desktop/pane.pt-BR";
@@ -13,9 +14,10 @@ export default {
     name: "Nome", optional: "opcional", removeItem: "Remover {name}", retry: "Tentar de novo", save: "Salvar",
     selectAll: "Selecionar tudo", tags: "Tags", unfavorite: "Tirar dos favoritos",
   },
-  nav: { label: "Navegação", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Túneis", containers: "Containers", snippets: "Snippets", dashboards: "Painéis", credentials: "Chaves", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
+  nav: { label: "Navegação", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Túneis", containers: "Containers", snippets: "Snippets", dashboards: "Painéis", credentials: "Chaves", identities: "Identidades", agents: "Agentes de IA", sync: "Sincronização", settings: "Preferências" },
   notes,
   api,
+  agents,
   observe,
   desktop: { pane: desktopPane },
   remote,

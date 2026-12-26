@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **AI agents:** an MCP server, off by default, with a page of its own. Claude, Claude Code, ChatGPT, Codex, Cursor, Antigravity,
+  OpenCode and others can run commands and handle files on the hosts, query databases, read keys, read and write notes, send API
+  requests, build dashboards and search logs and errors in the monitoring sources. You choose, item by item, what they may read or
+  change; changes wait for your approval, and the page shows what each agent does. It has the steps to install in each program.
+
 ## [0.4.0] - 2026-12-25
 
 The sidebar in the order you want, and environments and connection strings from other programs.

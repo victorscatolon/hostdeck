@@ -6,6 +6,7 @@ import { comboFromEvent } from "@/lib/combo";
 import { newHost } from "@/lib/defaults";
 import { newNote, openDaily, openGraph, searchNotes } from "@/lib/notes/actions";
 import { useConnections } from "@/stores/connections";
+import { useMcp } from "@/stores/mcp";
 import { useKeymap, type ActionId } from "@/stores/keymap";
 import { usePrefs } from "@/stores/prefs";
 import { useTabs, type BlockAction } from "@/stores/tabs";
@@ -25,6 +26,7 @@ const tabs = useTabs();
 const keymap = useKeymap();
 const vault = useVault();
 const connections = useConnections();
+const mcp = useMcp();
 
 const prefs = usePrefs();
 const BLOCK_ACTIONS = new Set<ActionId>(["blockPrevious", "blockNext", "copyOutput", "bookmarkBlock"]);
@@ -86,7 +88,7 @@ function onKey(e: KeyboardEvent) {
   const action = keymap.actionFor.get(combo);
   const index = /^Mod\+([1-9])$/.exec(combo);
   if (!action && !index) return;
-  const blocked = ui.dialogs.length > 0 || connections.questions.length > 0;
+  const blocked = ui.dialogs.length > 0 || connections.questions.length > 0 || !!mcp.question;
   if (blocked || (ui.paletteOpen && action !== "palette" && action !== "quickNote")) return;
   const result = action && run[action]();
   // Without blocks to act on, the keys belong to the program in the terminal.

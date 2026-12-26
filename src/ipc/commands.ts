@@ -112,6 +112,10 @@ import type { NoteMatches } from "./bindings/NoteMatches";
 import type { NoteMeta } from "./bindings/NoteMeta";
 import type { NoteProperty } from "./bindings/NoteProperty";
 import type { NoteSaved } from "./bindings/NoteSaved";
+import type { McpActivity } from "./bindings/McpActivity";
+import type { McpAnswer } from "./bindings/McpAnswer";
+import type { McpConfig } from "./bindings/McpConfig";
+import type { McpStatus } from "./bindings/McpStatus";
 import type { NotesChanged } from "./bindings/NotesChanged";
 import type { NotesTree } from "./bindings/NotesTree";
 import type { NoteTag } from "./bindings/NoteTag";
@@ -192,6 +196,10 @@ export interface AppEvents {
   "api:device-code": { opId: string; userCode: string; verificationUrl: string; expiresAt: number };
   /** The whole list, whenever an engine appears, goes away or changes state. */
   "containers:engines": ContainerEngineInfo[];
+  /** The server started or stopped, a change waits for the user, or the core changed the permissions: read again. */
+  "mcp:changed": null;
+  /** New line of the log, or a new state of one. */
+  "mcp:activity": McpActivity;
   /** File open in an external editor: uploaded, or changed on the server in the meantime. */
   "files:external-edit": { file: FileRef; status: "uploaded" | "remoteChanged" | "failed"; message: string | null };
 }
@@ -712,3 +720,17 @@ export const containerResources = (source: ContainerSource) => invoke<ContainerR
 /** Never forces. `ids` are the names in the case of volumes. */
 export const containerResourceRemove = (source: ContainerSource, kind: ContainerResourceKind, ids: string[]) =>
   invoke<ContainerOutcome[]>("container_resource_remove", { source, kind, ids });
+
+// Server for the AI agents
+export const mcpStatus = () => invoke<McpStatus>("mcp_status");
+export const mcpConfigGet = () => invoke<McpConfig>("mcp_config_get");
+export const mcpConfigSet = (value: McpConfig) => invoke<void>("mcp_config_set", { value });
+/** Fails with `conflict`, and the port in `detail`, when another program uses the port. */
+export const mcpStart = () => invoke<void>("mcp_start");
+export const mcpStop = () => invoke<void>("mcp_stop");
+/** Token of the HTTP address. `reset` makes another, and the old one stops working. */
+export const mcpToken = (reset: boolean) => invoke<string>("mcp_token", { reset });
+/** Newest first. */
+export const mcpActivity = () => invoke<McpActivity[]>("mcp_activity");
+export const mcpActivityClear = () => invoke<void>("mcp_activity_clear");
+export const mcpAnswer = (id: string, answer: McpAnswer) => invoke<void>("mcp_answer", { id, answer });

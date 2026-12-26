@@ -2,6 +2,8 @@ use crate::api_preview::Previews;
 use crate::clipboard::SecretClipboard;
 use crate::containers::Containers;
 use crate::delegate::Delegate;
+use crate::events::Emit;
+use crate::mcp::Mcp;
 use crate::observe::Observe;
 use crate::pasted::PastedImages;
 use crate::resolve;
@@ -26,7 +28,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::AppHandle;
 use tokio::sync::mpsc;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
@@ -185,7 +186,9 @@ pub struct AppState {
     pub api: Api,
     pub previews: Previews,
     pub connector: Arc<Connector>,
-    pub observe: Observe,
+    pub observe: Arc<Observe>,
+    /// Server for the AI agents.
+    pub mcp: Mcp,
     pub containers: Arc<Containers>,
     pub files: Files,
     pub transfers: TransferManager,
@@ -223,10 +226,10 @@ impl Drop for Op {
 }
 
 impl AppState {
-    pub async fn start(app: &AppHandle, dir: PathBuf, updates: bool) -> Result<Self> {
+    pub async fn start(emit: Emit, dir: PathBuf, updates: bool) -> Result<Self> {
         std::fs::create_dir_all(&dir)?;
         let store = Store::open(&dir.join("hostdeck.db")).await?;
-        let delegate = Arc::new(Delegate::new(app.clone(), store.clone()));
+        let delegate = Arc::new(Delegate::new(emit.clone(), store.clone()));
         let ssh = SshManager::new(delegate.clone());
         let connector = Arc::new(Connector {
             store: store.clone(),
@@ -254,12 +257,25 @@ impl AppState {
             link_poll: LINK_POLL,
         };
         let api = Api::start(store.clone(), options)?;
+        let observe = Arc::new(Observe::new(connector.clone()));
+        let mcp = Mcp::new(crate::mcp::Parts {
+            store: store.clone(),
+            notes: notes.clone(),
+            api: api.clone(),
+            connector: connector.clone(),
+            observe: observe.clone(),
+            files: files.clone(),
+            transfers: transfers.clone(),
+            dir: dir.clone(),
+            emit,
+        });
         Ok(Self {
             store,
             notes,
             api,
             previews: Previews::default(),
-            observe: Observe::new(connector.clone()),
+            observe,
+            mcp,
             containers: Containers::new(connector.clone(), dir.join("containers.json")),
             connector,
             files,
@@ -366,6 +382,7 @@ impl AppState {
     async fn shutdown(&self) {
         self.clipboard.clear_now();
         self.containers.stop();
+        self.mcp.stop().await;
         for op in lock(&self.ops).values() {
             op.cancel();
         }

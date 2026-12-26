@@ -7,6 +7,7 @@ mod desktop;
 mod entities;
 mod files;
 mod import;
+mod mcp;
 mod notes;
 mod observe;
 mod ssh;
@@ -331,6 +332,15 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         observe::observe_host_summary,
         observe::dashboard_export,
         observe::dashboard_import,
+        mcp::mcp_status,
+        mcp::mcp_config_get,
+        mcp::mcp_config_set,
+        mcp::mcp_start,
+        mcp::mcp_stop,
+        mcp::mcp_token,
+        mcp::mcp_activity,
+        mcp::mcp_activity_clear,
+        mcp::mcp_answer,
         sync::sync_status,
         sync::sync_configure,
         sync::sync_join,

@@ -9,8 +9,8 @@ export const NAV_GROUPS: (SingletonKind | "notes")[][] = [
   ["deck", "terminals", "tunnels", "containers", "apis", "dashboards"],
   ["notes", "snippets", "credentials", "identities"],
 ];
-/** About the app itself, at the bottom of the rail. */
-export const NAV_SYSTEM: SingletonKind[] = ["sync", "settings"];
+/** About the app itself and who else uses it, at the bottom of the rail. */
+export const NAV_SYSTEM: SingletonKind[] = ["agents", "sync", "settings"];
 export const NAV_PAGES: SingletonKind[] = [...NAV_GROUPS.flat(), ...NAV_SYSTEM].filter((k) => k !== "notes");
 /** Pages that only make sense with something found on the computer or on a host. */
 export const pageAvailable = (kind: SingletonKind | "notes") => kind !== "containers" || useContainers().available;
