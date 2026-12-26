@@ -194,8 +194,7 @@ export function useBoard(link: Ref<BoardLink | undefined>, visible: Ref<boolean>
     const chosen = scope.value;
     if (chosen.type === "sprint") return sprintId === chosen.sprintId;
     if (chosen.type === "backlog") return sprintId === null;
-    const { sprints } = board.value ?? { sprints: [] };
-    return !sprints.length || sprints.some((s) => s.id === sprintId && s.state === "active");
+    return !board.value?.activeOnly || board.value.sprints.some((s) => s.id === sprintId && s.state === "active");
   }
 
   onScopeDispose(() => {

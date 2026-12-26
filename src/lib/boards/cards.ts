@@ -1,6 +1,7 @@
 /** What the board does with the cards it has: grouping, filters, positions and joining what came from the tool. */
 import type { Board } from "@/ipc/bindings/Board";
 import type { BoardColumn } from "@/ipc/bindings/BoardColumn";
+import type { BoardLane } from "@/ipc/bindings/BoardLane";
 import type { BoardLink } from "@/ipc/bindings/BoardLink";
 import type { CardSummary } from "@/ipc/bindings/CardSummary";
 import type { CardTarget } from "@/ipc/bindings/CardTarget";
@@ -41,6 +42,25 @@ export function byColumn(cards: CardSummary[], columns: BoardColumn[]): Map<stri
   }
   return map;
 }
+
+export interface LaneGroup {
+  /** `null` when the board has no lanes. */
+  id: string | null;
+  name: string;
+  cards: CardSummary[];
+}
+/** Cards of one column in each lane. The first lane also has the cards that say none. */
+export function byLane(cards: CardSummary[], lanes: BoardLane[]): LaneGroup[] {
+  if (!lanes.length) return [{ id: null, name: "", cards }];
+  return lanes.map((l) => ({ id: l.id, name: l.name, cards: cards.filter((c) => laneOf(c, lanes) === l.id) }));
+}
+export const laneOf = (card: CardSummary, lanes: BoardLane[]) => (lanes.some((l) => l.id === card.laneId) ? card.laneId : (lanes.at(0)?.id ?? null));
+
+/** What to add and to take off, so that what someone else changed meanwhile is kept. */
+export const difference = (before: { id: string }[], after: { id: string }[]) => ({
+  add: after.filter((a) => !before.some((b) => b.id === a.id)).map((a) => a.id),
+  remove: before.filter((b) => !after.some((a) => a.id === b.id)).map((b) => b.id),
+});
 
 /** Neighbours for the tool, which only needs one. `list` is the column without the card. */
 export function neighbours(list: CardSummary[], beforeId: string | null): Pick<CardTarget, "beforeId" | "afterId"> {

@@ -169,6 +169,37 @@ impl Trello {
         })
     }
 
+    /// Trello answers 401 both to a token it does not accept and to someone who only may look at the
+    /// board. If the token still says who the user is, there is nothing wrong with it.
+    async fn told<T>(&self, result: Result<T>) -> Result<T> {
+        match result {
+            Err(e) if e.code == ErrorCode::AuthFailed => {
+                let me = self.http.get("1/members/me", &[("fields", "id")]).await;
+                Err(match me {
+                    Ok(_) => Error::new(ErrorCode::PermissionDenied, e.message),
+                    Err(_) => e,
+                })
+            }
+            result => result,
+        }
+    }
+
+    async fn get(&self, path: &str, query: &[(&str, &str)]) -> Result<Value> {
+        self.told(self.http.get(path, query).await).await
+    }
+
+    async fn post(&self, path: &str, body: &Value) -> Result<Value> {
+        self.told(self.http.post(path, body).await).await
+    }
+
+    async fn put(&self, path: &str, body: &Value) -> Result<Value> {
+        self.told(self.http.put(path, body).await).await
+    }
+
+    async fn delete(&self, path: &str) -> Result<()> {
+        self.told(self.http.delete(path).await).await
+    }
+
     async fn my_id(&self) -> Result<String> {
         let known = {
             let me = self.me.lock().unwrap_or_else(PoisonError::into_inner);
@@ -183,7 +214,7 @@ impl Trello {
     async fn lists(&self, board_id: &str) -> Result<Vec<BoardColumn>> {
         let path = format!("1/boards/{}/lists", segment(board_id));
         let query = [("filter", "open"), ("fields", "name,softLimit")];
-        let found = self.http.get(&path, &query).await?;
+        let found = self.get(&path, &query).await?;
         // A number in practice and a text in the documentation.
         let limit = |v: &Value| match v {
             Value::String(text) => text.parse().ok(),
@@ -216,7 +247,7 @@ impl Trello {
             ("members", "true"),
             ("member_fields", "fullName,username"),
         ];
-        self.http.get(&path, &query).await
+        self.get(&path, &query).await
     }
 
     async fn summary(&self, board_id: &str, card_id: &str) -> Result<CardSummary> {
@@ -226,15 +257,30 @@ impl Trello {
 
     async fn set(&self, card_id: &str, body: &Value) -> Result<()> {
         let path = format!("1/cards/{}", segment(card_id));
-        self.http.put(&path, body).await.map(drop)
+        self.put(&path, body).await.map(drop)
+    }
+
+    /// The list as it is now in Trello with only this difference: what others did stays.
+    async fn alter(
+        &self,
+        card_id: &str,
+        field: &str,
+        add: &[String],
+        remove: &[String],
+    ) -> Result<()> {
+        let now = self.read(card_id, ",idMembers").await?;
+        let mut ids: Vec<_> = list(&now[field]).map(text).collect();
+        ids.retain(|id| !remove.contains(id));
+        let new = add.iter().filter(|id| !ids.contains(id)).cloned();
+        let new: Vec<_> = new.collect();
+        ids.extend(new);
+        self.set(card_id, &json!({ field: ids })).await
     }
 
     async fn board_labels(&self, board_id: &str) -> Result<Vec<CardLabel>> {
         let path = format!("1/boards/{}/labels", segment(board_id));
         let query = [("fields", "name,color"), ("limit", "1000")];
-        Ok(list(&self.http.get(&path, &query).await?)
-            .map(label)
-            .collect())
+        Ok(list(&self.get(&path, &query).await?).map(label).collect())
     }
 
     /// The label is of the board, so the whole team sees it. Other labels are left alone.
@@ -245,7 +291,7 @@ impl Trello {
         if !on {
             for label in labels.iter().filter(|l| is_blocked(l)) {
                 let path = format!("{path}/{}", segment(&label.id));
-                self.http.delete(&path).await?;
+                self.delete(&path).await?;
             }
             return Ok(());
         }
@@ -258,13 +304,10 @@ impl Trello {
             None => {
                 let body = json!({ "name": self.blocked_label, "color": "red" });
                 let path = format!("1/boards/{}/labels", segment(board_id));
-                text(&self.http.post(&path, &body).await?["id"])
+                text(&self.post(&path, &body).await?["id"])
             }
         };
-        self.http
-            .post(&path, &json!({ "value": id }))
-            .await
-            .map(drop)
+        self.post(&path, &json!({ "value": id })).await.map(drop)
     }
 
     /// Position between the neighbours, which are cards of the list.
@@ -275,7 +318,7 @@ impl Trello {
             (None, None) => return Ok(json!("bottom")),
         };
         let path = format!("1/lists/{}/cards", segment(&target.column_id));
-        let found = self.http.get(&path, &[("fields", "pos")]).await?;
+        let found = self.get(&path, &[("fields", "pos")]).await?;
         let mut cards: Vec<_> = list(&found)
             .filter(|c| c["id"] != card_id)
             .filter_map(|c| Some((text(&c["id"]), c["pos"].as_f64()?)))
@@ -316,7 +359,7 @@ impl BoardProvider for Trello {
             ("organization", "true"),
             ("organization_fields", "displayName"),
         ];
-        let found = self.http.get("1/members/me/boards", &query).await?;
+        let found = self.get("1/members/me/boards", &query).await?;
         let mut boards: Vec<_> = list(&found).map(info).collect();
         boards.sort_by_key(|b| b.name.to_lowercase());
         Ok(boards)
@@ -325,8 +368,7 @@ impl BoardProvider for Trello {
     async fn board(&self, board_id: &str) -> Result<Board> {
         let path = format!("1/boards/{}", segment(board_id));
         let query = [("fields", "name,url")];
-        let (found, columns) =
-            futures::try_join!(self.http.get(&path, &query), self.lists(board_id))?;
+        let (found, columns) = futures::try_join!(self.get(&path, &query), self.lists(board_id))?;
         Ok(Board {
             info: info(&found),
             columns,
@@ -346,8 +388,7 @@ impl BoardProvider for Trello {
             ("members", "true"),
             ("member_fields", "fullName,username"),
         ];
-        let (found, lists) =
-            futures::try_join!(self.http.get(&path, &query), self.statuses(board_id))?;
+        let (found, lists) = futures::try_join!(self.get(&path, &query), self.statuses(board_id))?;
         let mut found: Vec<_> = list(&found).collect();
         found.sort_by(|a, b| {
             let pos = |c: &Value| c["pos"].as_f64().unwrap_or_default();
@@ -364,7 +405,7 @@ impl BoardProvider for Trello {
         let query = [("filter", "commentCard")];
         let (found, comments, lists, me) = futures::try_join!(
             self.read(card_id, ",desc"),
-            self.http.get(&path, &query),
+            self.get(&path, &query),
             self.statuses(board_id),
             self.my_id()
         )?;
@@ -420,10 +461,12 @@ impl BoardProvider for Trello {
                 }
                 self.set(card_id, &json!({ "desc": markdown })).await?;
             }
-            CardChange::Assignees { ids } => {
-                self.set(card_id, &json!({ "idMembers": ids })).await?;
+            CardChange::Assignees { add, remove } => {
+                self.alter(card_id, "idMembers", add, remove).await?;
             }
-            CardChange::Labels { ids } => self.set(card_id, &json!({ "idLabels": ids })).await?,
+            CardChange::Labels { add, remove } => {
+                self.alter(card_id, "idLabels", add, remove).await?;
+            }
             CardChange::Due { date } => {
                 let date = date.as_deref().map(due).transpose()?;
                 self.set(card_id, &json!({ "due": date })).await?;
@@ -436,7 +479,7 @@ impl BoardProvider for Trello {
 
     async fn comment(&self, card_id: &str, markdown: &str) -> Result<CardComment> {
         let path = format!("1/cards/{}/actions/comments", segment(card_id));
-        let sent = self.http.post(&path, &json!({ "text": markdown })).await?;
+        let sent = self.post(&path, &json!({ "text": markdown })).await?;
         let mut sent = comment(&sent, "");
         sent.mine = true;
         Ok(sent)
@@ -471,7 +514,7 @@ impl BoardProvider for Trello {
         if let Some(date) = &new.due {
             body.insert("due".into(), json!(due(date)?));
         }
-        let made = self.http.post("1/cards", &body.into()).await?;
+        let made = self.post("1/cards", &body.into()).await?;
         // The card exists: without the names of the people it is still better than an error.
         let read = self.summary(board_id, &text(&made["id"])).await;
         Ok(CreateResult {
@@ -483,7 +526,7 @@ impl BoardProvider for Trello {
     async fn people(&self, board_id: &str, search: &str) -> Result<Vec<BoardUser>> {
         let path = format!("1/boards/{}/members", segment(board_id));
         let query = [("fields", "fullName,username")];
-        let found = self.http.get(&path, &query).await?;
+        let found = self.get(&path, &query).await?;
         let search = search.trim().to_lowercase();
         Ok(list(&found)
             .map(user)

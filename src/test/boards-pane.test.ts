@@ -152,6 +152,46 @@ describe("the board", () => {
   });
 });
 
+describe("a board with lanes", () => {
+  const lane = (pane: Pane, column: string, id: string) => pane.findAll(`[data-column="${column}"] [data-lane="${id}"] [data-card]`).map((c) => c.attributes("data-card"));
+  it("moves between columns without leaving the lane, and between lanes at the edge", async () => {
+    const pane = await board("bl-stock");
+    expect(lane(pane, "Work", "ln0")).toEqual(["202"]);
+    expect(lane(pane, "Work", "ln1")).toEqual(["203"]);
+    // The whole board, with every sprint: a card without one is there too.
+    expect(lane(pane, "Check", "ln0")).toEqual(["204"]);
+    await press(pane, "203", "ArrowRight", true);
+    expect(lane(pane, "Check", "ln1")).toEqual(["203"]);
+    expect(sent("board_move")[0]).toMatchObject({ request: { target: { columnId: "Check", laneId: null, beforeId: null, afterId: null } } });
+    await until(() => expect(pane.get('[data-card="203"]').attributes("aria-busy")).not.toBe("true"));
+    await until(async () => {
+      await press(pane, "203", "ArrowUp", true);
+      expect(sent("board_move")[1]).toMatchObject({ request: { target: { columnId: "Check", laneId: "ln0", afterId: "204" } } });
+    });
+    expect(lane(pane, "Check", "ln0")).toEqual(["204", "203"]);
+  });
+  it("is dragged to another lane", async () => {
+    const pane = await board("bl-stock");
+    const column = pane.get('[data-column="Closed"]').element;
+    document.elementFromPoint = () => column;
+    column.querySelectorAll("[data-lane]").forEach((l, i) => (l.getBoundingClientRect = () => new DOMRect(0, i * 100, 200, 100)));
+    const point = (type: string, x: number, y: number, on: EventTarget = window) => on.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y, pointerType: "mouse" }));
+    point("pointerdown", 10, 10, pane.get('[data-card="201"]').element);
+    point("pointermove", 200, 150);
+    point("pointerup", 200, 150);
+    await nextTick();
+    expect(lane(pane, "Closed", "ln1")).toEqual(["201"]);
+    expect(sent("board_move")[0]).toMatchObject({ request: { cardId: "201", target: { columnId: "Closed", laneId: "ln1" } } });
+  });
+  it("the panel offers the columns, though the state of the card is another", async () => {
+    const pane = await board("bl-stock");
+    await pane.get('[data-card="202"]').trigger("click");
+    await until(() => expect(pane.get("aside").text()).toContain("Default lane"));
+    expect(pane.get("aside").text()).toContain("Work");
+    expect(pane.get("aside").text()).not.toContain("Active");
+  });
+});
+
 const click = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")].find((b) => b.textContent.trim() === text)!.click();
 
 describe("a move that stopped", () => {

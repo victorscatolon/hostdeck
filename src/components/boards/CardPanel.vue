@@ -16,6 +16,7 @@ import type { CardChange } from "@/ipc/bindings/CardChange";
 import type { CardSummary } from "@/ipc/bindings/CardSummary";
 import type { NamedItem } from "@/ipc/bindings/NamedItem";
 import { boardCard, boardComment, boardLabels, boardPeople, boardPriorities, opCancel } from "@/ipc/commands";
+import { difference, laneOf } from "@/lib/boards/cards";
 import { targetOf, type BoardContext } from "@/lib/boards/use-board";
 import { toAppError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
@@ -85,15 +86,24 @@ async function saveTitle() {
   if (!value || value === props.summary.title) return void (editTitle.value = null);
   if (await save({ type: "title", value })) editTitle.value = null;
 }
+/** In tools where the state depends on the type of the card, what is chosen is the column. */
+const shownStatus = computed(() => {
+  const { status, columnId } = props.summary;
+  const columns = props.ctx.board?.columns ?? [];
+  if (columns.some((c) => c.statuses.some((s) => s.id === status.id))) return status.id;
+  return columns.find((c) => c.id === columnId)?.statuses.at(0)?.id ?? status.id;
+});
+const lanes = computed(() => props.ctx.board?.lanes ?? []);
+const toLane = (laneId: string) => props.summary.columnId !== null && void props.ctx.move(cardId, targetOf(props.summary.columnId, { laneId }));
 const statusOptions = computed(() => {
   const columns = props.ctx.board?.columns ?? [];
   const all = columns.flatMap((c) => c.statuses.map((s) => ({ value: s.id, label: c.statuses.length > 1 || c.name !== s.name ? `${c.name} · ${s.name}` : s.name })));
   const { status } = props.summary;
-  return all.some((o) => o.value === status.id) ? all : [{ value: status.id, label: status.name, disabled: true }, ...all];
+  return all.some((o) => o.value === shownStatus.value) ? all : [{ value: status.id, label: status.name, disabled: true }, ...all];
 });
 function moveTo(statusId: string) {
   const column = props.ctx.board?.columns.find((c) => c.statuses.some((s) => s.id === statusId));
-  if (column && statusId !== props.summary.status.id) void props.ctx.move(cardId, targetOf(column.id, { statusId }));
+  if (column && statusId !== shownStatus.value) void props.ctx.move(cardId, targetOf(column.id, { statusId }));
 }
 const priorities = shallowRef<NamedItem[]>([]);
 if (props.can.priorities) void boardPriorities(accountId, boardId, newId()).then((found) => (priorities.value = found), () => undefined);
@@ -108,7 +118,6 @@ const sprintOptions = computed(() => {
 });
 const loadPeople = (text: string, op: string) => boardPeople(accountId, boardId, text, op);
 const loadLabels = (text: string, op: string) => boardLabels(accountId, boardId, text, op);
-const ids = (items: NamedItem[]) => items.map((i) => i.id);
 
 // Description
 const draft = ref<{ text: string; before: string } | null>(null);
@@ -163,12 +172,13 @@ defineExpose({ dirty: () => draft.value !== null && draft.value.text !== draft.v
       <h2 v-else class="group flex items-start gap-1 text-base font-semibold"><span class="selectable min-w-0 [overflow-wrap:anywhere]">{{ summary.title }}</span><IconButton :icon="Pencil" :size="13" class="-my-1" :label="`${t('common.edit')}: ${t('boards.card.title')}`" @click="editTitle = summary.title" /></h2>
       <p v-if="summary.parent" class="mt-0.5 text-xs text-muted">{{ t("boards.card.parent") }} {{ summary.parent.name }}</p>
       <div class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5">
-        <UiField v-slot="{ id }" :label="t('boards.card.status')"><UiSelect :id="id" :model-value="summary.status.id" :options="statusOptions" :disabled="busy" @update:model-value="moveTo" /></UiField>
-        <UiField v-slot="{ id }" :label="t(can.manyAssignees ? 'boards.card.assignees' : 'boards.card.assignee')"><PickList :id="id" :many="can.manyAssignees" :model-value="summary.assignees" :disabled="busy" :label="t('boards.card.assignee')" :placeholder="t('boards.board.nobody')" :load="loadPeople" @update:model-value="save({ type: 'assignees', ids: ids($event) })" /></UiField>
+        <UiField v-slot="{ id }" :label="t('boards.card.status')"><UiSelect :id="id" :model-value="shownStatus" :options="statusOptions" :disabled="busy" @update:model-value="moveTo" /></UiField>
+        <UiField v-slot="{ id }" :label="t(can.manyAssignees ? 'boards.card.assignees' : 'boards.card.assignee')"><PickList :id="id" :many="can.manyAssignees" :model-value="summary.assignees" :disabled="busy" :label="t('boards.card.assignee')" :placeholder="t('boards.board.nobody')" :load="loadPeople" @update:model-value="save({ type: 'assignees', ...difference(summary.assignees, $event) })" /></UiField>
+        <UiField v-if="lanes.length && summary.columnId !== null" v-slot="{ id }" :label="t('boards.card.lane')"><UiSelect :id="id" :model-value="laneOf(summary, lanes) ?? ''" :options="lanes.map((l) => ({ value: l.id, label: l.name || t('boards.board.defaultLane') }))" :disabled="busy" @update:model-value="toLane" /></UiField>
         <UiField v-if="can.priorities && priorityOptions.length" v-slot="{ id }" :label="t('boards.card.priority')"><UiSelect :id="id" :model-value="summary.priority?.id ?? ''" :options="priorityOptions" :placeholder="t('boards.card.noneF')" :disabled="busy" @update:model-value="save({ type: 'priority', id: $event })" /></UiField>
         <UiField v-if="can.sprints && ctx.board?.sprints.length" v-slot="{ id }" :label="t('boards.card.sprint')"><UiSelect :id="id" :model-value="summary.sprintId ?? ''" :options="sprintOptions" :disabled="busy" @update:model-value="save({ type: 'sprint', id: $event || null })" /></UiField>
         <UiField v-slot="{ id }" :label="t('boards.card.dueDate')"><input :id="id" type="date" class="field" :value="summary.due ?? ''" :disabled="busy" @change="save({ type: 'due', date: ($event.target as HTMLInputElement).value || null })" /></UiField>
-        <UiField v-slot="{ id }" :label="t('boards.card.labels')"><PickList :id="id" many :free="!fixedLabels" :model-value="summary.labels" :disabled="busy" :label="t('boards.card.labels')" :placeholder="t('boards.card.noneF')" :load="loadLabels" @update:model-value="save({ type: 'labels', ids: ids($event) })" /></UiField>
+        <UiField v-slot="{ id }" :label="t('boards.card.labels')"><PickList :id="id" many :free="!fixedLabels" :model-value="summary.labels" :disabled="busy" :label="t('boards.card.labels')" :placeholder="t('boards.card.noneF')" :load="loadLabels" @update:model-value="save({ type: 'labels', ...difference(summary.labels, $event) })" /></UiField>
       </div>
       <UiError v-if="error && !card" class="mt-4" :error="error" :title="t('boards.card.failed')" inline @retry="load" />
       <p v-else-if="!card" role="status" class="mt-6 flex items-center gap-2 text-muted"><UiSpinner />{{ t("common.loading") }}</p>

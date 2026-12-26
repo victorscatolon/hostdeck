@@ -1,8 +1,9 @@
+use crate::connectors::azure::Azure;
 use crate::connectors::jira::Jira;
 use crate::connectors::trello::{self, Trello};
 use async_trait::async_trait;
 use hostdeck_core::boards::*;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use hostdeck_core::{Result, Secret};
 use std::sync::Arc;
 
 /// A saved account with its token in hand.
@@ -18,10 +19,7 @@ pub fn connect(config: AccountConfig) -> Result<Arc<dyn BoardProvider>> {
     match config.account.tool {
         BoardTool::Jira => Ok(Arc::new(Jira::new(&config)?)),
         BoardTool::Trello => Ok(Arc::new(Trello::new(&config)?)),
-        BoardTool::AzureDevops => Err(Error::new(
-            ErrorCode::Unsupported,
-            "this tool is not available yet",
-        )),
+        BoardTool::AzureDevops => Ok(Arc::new(Azure::new(&config)?)),
     }
 }
 

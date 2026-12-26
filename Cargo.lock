@@ -2887,6 +2887,7 @@ dependencies = [
  "futures",
  "hostdeck-client",
  "hostdeck-core",
+ "html5ever",
  "http",
  "jiff",
  "pulldown-cmark",

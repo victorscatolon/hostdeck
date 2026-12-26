@@ -1,4 +1,6 @@
 //! Atlassian Document Format, the rich text of Jira, to and from Markdown.
+pub mod html;
+
 use hostdeck_core::boards::CardText;
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use serde_json::{Map, Value, json};

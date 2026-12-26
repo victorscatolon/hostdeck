@@ -25,6 +25,7 @@ const PARALLEL: usize = 4;
 const MAX_STATUSES: usize = 40;
 
 /// What does not change while a board is open. Read again by `board`.
+#[derive(Clone)]
 struct Layout {
     columns: Vec<BoardColumn>,
     scrum: bool,
@@ -468,8 +469,16 @@ impl BoardProvider for Jira {
     }
 
     async fn board(&self, board_id: &str) -> Result<Board> {
-        let ((layout, config), sprints) =
+        let ((mut layout, config), sprints) =
             futures::try_join!(self.read_layout(board_id), self.sprints(board_id))?;
+        if !layout.scrum && !sprints.is_empty() {
+            // A team-managed project only shows on the board what is in the active sprint.
+            layout = Arc::new(Layout {
+                scrum: true,
+                ..Layout::clone(&layout)
+            });
+            lock(&self.layouts).insert(board_id.to_owned(), layout.clone());
+        }
         let key = text(&config["location"]["key"]);
         let url = self
             .site
@@ -487,6 +496,7 @@ impl BoardProvider for Jira {
             lanes: Vec::new(),
             sprints,
             can_rank: layout.can_rank,
+            active_only: layout.scrum,
         })
     }
 
@@ -579,12 +589,18 @@ impl BoardProvider for Jira {
             CardChange::Description { markdown, before } => {
                 self.describe(card_id, markdown, before).await
             }
-            CardChange::Assignees { ids } => {
-                let user = ids.first().map(|id| json!({ "accountId": id }));
+            CardChange::Assignees { add, .. } => {
+                let user = add.first().map(|id| json!({ "accountId": id }));
                 self.set(card_id, "assignee", user.unwrap_or_default())
                     .await
             }
-            CardChange::Labels { ids } => self.set(card_id, "labels", json!(ids)).await,
+            CardChange::Labels { add, remove } => {
+                let add = add.iter().map(|label| json!({ "add": label }));
+                let remove = remove.iter().map(|label| json!({ "remove": label }));
+                let labels: Vec<_> = add.chain(remove).collect();
+                let body = json!({ "update": { "labels": labels } });
+                self.http.put(&issue(card_id), &body).await.map(drop)
+            }
             CardChange::Priority { id } => self.set(card_id, "priority", json!({ "id": id })).await,
             CardChange::Due { date } => self.set(card_id, "duedate", json!(date)).await,
             CardChange::Flag { on } => self.flag(card_id, *on).await,
