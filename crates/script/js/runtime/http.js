@@ -1,6 +1,6 @@
 // Between the requests and responses of the app and those of the SDK.
-const native = require("hostdeck:native");
-const host = require("hostdeck:host");
+const native = require("portopus:native");
+const host = require("portopus:host");
 const sdk = require("postman-collection");
 const { expect } = require("expect");
 

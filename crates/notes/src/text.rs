@@ -1,5 +1,5 @@
 //! Lines of a text with what was found in them.
-use hostdeck_core::notes::NoteMatch;
+use portopus_core::notes::NoteMatch;
 use std::ops::Range;
 
 /// Lines kept for each note; the rest is only counted.

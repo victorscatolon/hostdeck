@@ -7,13 +7,13 @@
 
 ## Goal
 
-Show metrics, logs, errors, traces and alerts from several tools inside Hostdeck, and connect them to the hosts already saved:
+Show metrics, logs, errors, traces and alerts from several tools inside Portopus, and connect them to the hosts already saved:
 
 - **dashboards** made of widgets from different sources, to follow what is happening;
 - an **Explore** screen, to investigate an error down to its trace, its logs and the server;
 - the same queries offered to AI agents through **MCP**, without giving them the tokens.
 
-Putting charts together is something Grafana already does. What Hostdeck adds is the host:
+Putting charts together is something Grafana already does. What Portopus adds is the host:
 
 - from a CPU peak in a chart to the terminal of that server in one click;
 - a Prometheus or Grafana without a public port, reached through the host's SSH tunnel;
@@ -24,7 +24,7 @@ Putting charts together is something Grafana already does. What Hostdeck adds is
 
 - Creating or editing alerts, marking deploys, installing agents or managing cloud resources. Sources are read-only, so the
   tools' own CLIs are still needed for that.
-- Collecting or storing telemetry. Hostdeck queries what other tools keep, or reads the current state of a host.
+- Collecting or storing telemetry. Portopus queries what other tools keep, or reads the current state of a host.
 - Replacing an uptime monitor. HTTP checks only run while the app is open.
 - Embedding the original web interfaces. The CSP blocks frames ([ADR 0054](decisions/0054-csp-and-frozen-prototype.md)) and
   stays that way; widgets offer "open in Grafana" (or the equivalent) in the browser instead.
@@ -97,7 +97,7 @@ Not scheduled; each one waits for someone who needs it.
 |---|---|
 | Generic HTTP | URL, token and the JSON field to show. Covers internal APIs without a connector for each |
 | Sentry | recent errors per project |
-| Zabbix | its hosts can be matched to the ones in Hostdeck |
+| Zabbix | its hosts can be matched to the ones in Portopus |
 | Datadog, Elastic and OpenSearch | each brings its own query language |
 | GitHub Actions and GitLab CI | only deploy markers on the charts, not a CI panel |
 | Kubernetes | pods, logs, exec and contexts are almost a product of their own: needs a separate plan |
@@ -110,7 +110,7 @@ from the backend that receives it, so it is covered from phase 1 with Prometheus
 ## User experience
 
 **Adding a source.** Choose the tool, paste the URL and the token, optionally choose the SSH host to go through, and test the
-connection. For the clouds, Hostdeck uses the existing CLI login and lists projects, subscriptions or profiles. Sources that
+connection. For the clouds, Portopus uses the existing CLI login and lists projects, subscriptions or profiles. Sources that
 reuse a saved host or database need no setup: they appear in the picker.
 
 **Creating a dashboard.** Start from a template (host, web service, database) or from an empty one. Writing the query by hand
@@ -133,11 +133,11 @@ is the advanced mode; the usual path is choosing a metric from a list.
 4. the logs of that trace, from the same source or another one;
 5. the linked host: terminal, files, databases.
 
-Simple filters (service, environment, period, only errors, text) are the same for every source, and Hostdeck translates them.
+Simple filters (service, environment, period, only errors, text) are the same for every source, and Portopus translates them.
 Advanced queries are written in the tool's own language: NRQL, PromQL, LogQL, KQL. A query can become a widget.
 
 Moving between sources needs something in common. A `trace_id` present on both sides gives an exact match; without it,
-Hostdeck suggests the same service and time, and says that the match is approximate.
+Portopus suggests the same service and time, and says that the match is approximate.
 
 **Searching.** The command palette already finds hosts, databases and snippets. It also finds what exists in the sources:
 typing `middleware-core` lists, for example:
@@ -153,7 +153,7 @@ typing `middleware-core` lists, for example:
   filtered by that service.
 - Each result shows its source, account and environment, because names repeat. The same service in two sources stays as two
   results; joining them is a choice of the user, never a guess from the name.
-- Results already saved in Hostdeck appear at once. Names from the sources come from a list kept in memory, renewed in the
+- Results already saved in Portopus appear at once. Names from the sources come from a list kept in memory, renewed in the
   background; sources with too many items are searched on their own API, after a pause in typing.
 - A slow or failing source does not hold the others: the palette says which one did not answer.
 - Searching never opens an SSH connection. Containers and sources behind a tunnel appear only when the host is connected.
@@ -239,7 +239,7 @@ One scheduler in Rust serves every open dashboard:
 
 ## MCP
 
-Hostdeck is expected to have an MCP server. This plan does not cover the server, only what observability offers through it. Its
+Portopus is expected to have an MCP server. This plan does not cover the server, only what observability offers through it. Its
 tools call the same `crates/observe` as the interface, so every source works without extra code per tool.
 
 | Tool | What it does |
@@ -269,7 +269,7 @@ With them an agent can answer "why is checkout returning 500?" by crossing New R
   real server name is still the one checked.
 - Tokens are never sent to another origin on a redirect, and never appear in errors or logs.
 - `gcloud`, `az` and `aws` run with fixed arguments and no shell. Their credentials stay in memory until they expire.
-- Commands on a host are fixed and read-only, and names of containers and services are escaped. Hostdeck never uses `sudo`:
+- Commands on a host are fixed and read-only, and names of containers and services are escaped. Portopus never uses `sudo`:
   without permission, the widget says what is missing. Access to Docker is usually equivalent to root on that server, so the
   documentation must not suggest granting it only for a dashboard.
 - Database health uses fixed queries. Text of running queries may contain personal data and is not cached.
@@ -302,7 +302,7 @@ Then, on the same base:
 
 - [x] Docker over SSH: state and usage; its logs wait for the log widget in phase 2
 - [x] Database health for MySQL/MariaDB and PostgreSQL, with a database template
-- [x] Command palette: dashboards of Hostdeck and Grafana, and containers of connected hosts
+- [x] Command palette: dashboards of Portopus and Grafana, and containers of connected hosts
 - [x] Metrics summary on the cards of connected hosts
 - [x] Exporting and importing a dashboard
 
@@ -323,7 +323,7 @@ export are part of this delivery; the split above is only the order of work.
 - [x] MCP tools: they exist in `crates/observe/src/agent.rs`, but nothing reaches them until there is a server
 
 **Done when** typing the name of an application in the palette opens its page, a dashboard combines SigNoz and New Relic with phase 1 sources, someone can go from an error to its trace, its
-logs and the host without leaving Hostdeck, and rate limiting is covered by tests. If the phase grows too much, Loki,
+logs and the host without leaving Portopus, and rate limiting is covered by tests. If the phase grows too much, Loki,
 Alertmanager, systemd and HTTP checks are released separately; Explore and traces are not postponed.
 
 ### 3. Clouds

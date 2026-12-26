@@ -10,7 +10,7 @@ pub mod source;
 pub mod transfer;
 
 pub use engine::Engine;
-pub use hostdeck_client as http;
+pub use portopus_client as http;
 pub use source::{SourceConfig, TelemetrySource, capabilities, connect};
 
 #[cfg(test)]

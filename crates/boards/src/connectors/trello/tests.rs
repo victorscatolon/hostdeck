@@ -1,6 +1,6 @@
 //! Against recorded answers, written from the documentation of Trello.
 use super::*;
-use hostdeck_client::testing::Server;
+use portopus_client::testing::Server;
 
 const LISTS: (&str, u16, &str) = (
     "GET /1/boards/b1/lists?",

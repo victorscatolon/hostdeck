@@ -510,7 +510,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> Connection<S> {
         Ok(())
     }
 
-    /// Hostdeck: the server still has a message to send, besides the one that
+    /// Portopus: the server still has a message to send, besides the one that
     /// was already read to its end.
     pub(crate) fn expect_message(&mut self) {
         self.flushed = false;

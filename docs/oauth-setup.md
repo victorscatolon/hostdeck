@@ -17,7 +17,7 @@ The app reads this JSON from `oauth.json` in its data folder, when it starts:
 | macOS | `~/Library/Application Support/app.hostdeck.desktop` |
 | Linux | `~/.local/share/app.hostdeck.desktop` |
 
-At build time, the same content in the `HOSTDECK_OAUTH_CLIENTS` environment variable is embedded in the app. If the file
+At build time, the same content in the `PORTOPUS_OAUTH_CLIENTS` environment variable is embedded in the app. If the file
 exists, it replaces the embedded content entirely. The release workflow fills the variable from a repository secret
 ([release.md](release.md#4-oauth-client-ids-optional)).
 
@@ -43,7 +43,7 @@ Optional: `redirectPort` (fixed port) and `endpoints`, for tests or national clo
    users get in, and the authorization expires after 7 days.
 
 The redirect uses `http://127.0.0.1` with a free port and does not need to be registered. With `drive.file` the app only sees
-the files it created. The "folder" field is the name of a folder in My Drive (default: `Hostdeck`).
+the files it created. The "folder" field is the name of a folder in My Drive (default: `Portopus`).
 
 ## Dropbox
 

@@ -1,10 +1,10 @@
 //! Boards of Jira, Azure DevOps and Trello, one saved board at a time.
 use super::call::Call;
 use super::{Inner, parse, text};
-use hostdeck_boards::agent::*;
-use hostdeck_core::boards::{BoardAccount, BoardLink};
-use hostdeck_core::mcp::*;
-use hostdeck_core::{Error, Result};
+use portopus_boards::agent::*;
+use portopus_core::boards::{BoardAccount, BoardLink};
+use portopus_core::mcp::*;
+use portopus_core::{Error, Result};
 use serde::Deserialize;
 use serde_json::Value;
 

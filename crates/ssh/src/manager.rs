@@ -3,10 +3,10 @@ use crate::exec;
 use crate::forward::ForwardEntry;
 use crate::session::{Session, lock};
 use async_trait::async_trait;
-use hostdeck_core::ssh::{
+use portopus_core::ssh::{
     BoxStream, ConnectionInfo, ConnectionState, RemoteProcess, SshChannels, SshDelegate, SshTarget,
 };
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasher, Hasher};
 use std::path::PathBuf;

@@ -2,13 +2,13 @@
 use super::call::Call;
 use super::{Inner, text};
 use crate::resolve::is_production;
-use hostdeck_core::api::ApiCollection;
-use hostdeck_core::boards::{BoardAccount, BoardLink};
-use hostdeck_core::mcp::*;
-use hostdeck_core::model::{Credential, DbConnection, Entity, Environment, Host};
-use hostdeck_core::notes::Notebook;
-use hostdeck_core::observe::{Dashboard, SourceRef};
-use hostdeck_core::{Error, Result};
+use portopus_core::api::ApiCollection;
+use portopus_core::boards::{BoardAccount, BoardLink};
+use portopus_core::mcp::*;
+use portopus_core::model::{Credential, DbConnection, Entity, Environment, Host};
+use portopus_core::notes::Notebook;
+use portopus_core::observe::{Dashboard, SourceRef};
+use portopus_core::{Error, Result};
 use serde_json::{Value, json};
 
 pub trait Named {
@@ -75,7 +75,7 @@ impl Inner {
         call.about(area, found.name(), false);
         if config.access(area, &id) < Some(need) {
             return Err(call.denied(format!(
-                "{} is read-only for agents. The user can change that in Hostdeck, on the AI agents page",
+                "{} is read-only for agents. The user can change that in Portopus, on the AI agents page",
                 found.name()
             )));
         }

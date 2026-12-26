@@ -1,5 +1,5 @@
 # Real services for the integration tests. They only listen on 127.0.0.1, on high ports of their own.
-name: hostdeck-test
+name: portopus-test
 configs:
   # The image turns off the cgroups and the networks of the containers, and with them the statistics.
   podman:
@@ -13,7 +13,7 @@ configs:
 services:
   ssh:
     build: ./sshd
-    ports: ["127.0.0.1:${HOSTDECK_SSH_PORT:-42022}:22"]
+    ports: ["127.0.0.1:${PORTOPUS_SSH_PORT:-42022}:22"]
     mem_limit: 256m
   # The passive ports are the same inside and outside: the client opens them on the control address.
   # 42121: FTP and explicit FTPS; 42990: implicit FTPS.
@@ -36,19 +36,19 @@ services:
     mem_limit: 256m
   mysql:
     image: mysql:8.4
-    environment: { MYSQL_ROOT_PASSWORD: hostdeck-test, MYSQL_DATABASE: hostdeck, MYSQL_USER: deck, MYSQL_PASSWORD: deck-test }
+    environment: { MYSQL_ROOT_PASSWORD: portopus-test, MYSQL_DATABASE: portopus, MYSQL_USER: deck, MYSQL_PASSWORD: deck-test }
     command: ["--innodb-buffer-pool-size=64M", "--performance-schema=OFF"]
     ports: ["127.0.0.1:43306:3306"]
     mem_limit: 768m
   postgres:
     image: postgres:17-alpine
-    environment: { POSTGRES_PASSWORD: deck-test, POSTGRES_USER: deck, POSTGRES_DB: hostdeck }
+    environment: { POSTGRES_PASSWORD: deck-test, POSTGRES_USER: deck, POSTGRES_DB: portopus }
     ports: ["127.0.0.1:45432:5432"]
     mem_limit: 384m
   minio:
     image: cgr.dev/chainguard/minio:latest
     command: ["server", "/data"]
-    environment: { MINIO_ROOT_USER: hostdeck, MINIO_ROOT_PASSWORD: hostdeck-test }
+    environment: { MINIO_ROOT_USER: portopus, MINIO_ROOT_PASSWORD: portopus-test }
     ports: ["127.0.0.1:49000:9000"]
     mem_limit: 384m
   webdav:
@@ -58,7 +58,7 @@ services:
     mem_limit: 128m
   clickhouse:
     image: clickhouse/clickhouse-server:25.8-alpine
-    environment: { CLICKHOUSE_USER: deck, CLICKHOUSE_PASSWORD: deck-test, CLICKHOUSE_DB: hostdeck, CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1" }
+    environment: { CLICKHOUSE_USER: deck, CLICKHOUSE_PASSWORD: deck-test, CLICKHOUSE_DB: portopus, CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1" }
     ports: ["127.0.0.1:48123:8123"]
     mem_limit: 1g
   mongodb:
@@ -94,7 +94,7 @@ services:
   grafana:
     image: grafana/grafana:13.4.1
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: hostdeck-test
+      GF_SECURITY_ADMIN_PASSWORD: portopus-test
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
@@ -116,17 +116,17 @@ services:
     init: true
     ports: ["127.0.0.1:43389:3389"]
     mem_limit: 512m
-  # An engine of its own for `hostdeck-containers`, reached with `podman system dial-stdio` through
+  # An engine of its own for `portopus-containers`, reached with `podman system dial-stdio` through
   # `docker exec`. Running containers inside a container needs the privileges.
   podman:
     image: quay.io/podman/stable:v5.8.0
     command: ["sh", "-c", "mkdir -p /run/podman && exec podman system service --time=0 unix:///run/podman/podman.sock"]
     privileged: true
     # How the tests find it, whatever the name of the project.
-    labels: { hostdeck.test: podman }
+    labels: { portopus.test: podman }
     init: true
     volumes: ["/var/lib/containers"]
-    configs: [{ source: podman, target: /etc/containers/containers.conf.d/50-hostdeck.conf }]
+    configs: [{ source: podman, target: /etc/containers/containers.conf.d/50-portopus.conf }]
     healthcheck:
       test: ["CMD", "podman", "--remote", "--url", "unix:///run/podman/podman.sock", "version"]
       interval: 5s
@@ -135,7 +135,7 @@ services:
     mem_limit: 512m
   # The address they were configured with is not the one the tests use, as through an SSH host.
   gitea: &gitea
-    image: "${HOSTDECK_GITEA_IMAGE:-gitea/gitea:1.26.4-rootless}"
+    image: "${PORTOPUS_GITEA_IMAGE:-gitea/gitea:1.26.4-rootless}"
     environment:
       GITEA__database__DB_TYPE: sqlite3
       GITEA__security__INSTALL_LOCK: "true"

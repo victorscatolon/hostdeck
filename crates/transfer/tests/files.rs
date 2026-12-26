@@ -2,11 +2,11 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::ErrorCode;
-use hostdeck_core::files::*;
+use portopus_core::ErrorCode;
+use portopus_core::files::*;
 #[cfg(feature = "external-edit")]
-use hostdeck_transfer::{ExternalEditStatus, ExternalEditor};
-use hostdeck_transfer::{TransferOptions, folder_apply, folder_compare};
+use portopus_transfer::{ExternalEditStatus, ExternalEditor};
+use portopus_transfer::{TransferOptions, folder_apply, folder_compare};
 use std::time::Duration;
 
 const NAMES: [&str; 5] = [
@@ -515,14 +515,14 @@ async fn inbox_is_private_and_forgets_old_files() {
         path: path.to_owned(),
     };
     for path in &sent {
-        assert!(path.starts_with("/home/deck/.cache/hostdeck/inbox/"));
+        assert!(path.starts_with("/home/deck/.cache/portopus/inbox/"));
         assert!(path.ends_with("-shot one.png"));
         let entry = env.files.stat(&at(path)).await.unwrap();
         assert_eq!((entry.size, entry.mode.unwrap() & 0o777), (4, 0o600));
     }
     let inbox = env
         .files
-        .stat(&at("/home/deck/.cache/hostdeck/inbox"))
+        .stat(&at("/home/deck/.cache/portopus/inbox"))
         .await
         .unwrap();
     assert_eq!(inbox.mode.unwrap() & 0o777, 0o700);

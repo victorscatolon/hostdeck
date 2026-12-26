@@ -8,7 +8,7 @@ use crate::assemble::{
     Assembly, fields, has_header, is_json, list, object, row, split_url, variable,
 };
 use crate::common::{language_of, shorten};
-use hostdeck_core::api::{ApiExample, ApiNoteCode, ApiNoteLevel, ApiParam, ApiRequest};
+use portopus_core::api::{ApiExample, ApiNoteCode, ApiNoteLevel, ApiParam, ApiRequest};
 use serde_json::{Map, Value};
 
 /// Examples of one response.

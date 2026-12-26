@@ -5,7 +5,7 @@ export default {
   widgets: "sem widgets | {n} widget | {n} widgets", favorite: "Colocar {name} nos favoritos", unfavorite: "Tirar {name} dos favoritos",
   rename: "Renomear", renameTitle: "Renomear {name}", menuOf: "Ações de {name}", more: "Mais ações", settings: "Configurações do painel",
   deleteTitle: "Excluir o painel {name}?", deleteBody: "Não dá para desfazer. | O widget dele também é excluído. Não dá para desfazer. | Os {n} widgets dele também são excluídos. Não dá para desfazer.", deleteWidget: "Excluir o widget {name}?",
-  exportTitle: "Exportar {name}", exportBody: "O arquivo leva os widgets e os nomes das fontes, sem tokens, endereços ou hosts. As consultas vão como foram escritas e podem ter nomes internos: confira antes de compartilhar.", exported: "Painel exportado", file: "Painel do Hostdeck",
+  exportTitle: "Exportar {name}", exportBody: "O arquivo leva os widgets e os nomes das fontes, sem tokens, endereços ou hosts. As consultas vão como foram escritas e podem ter nomes internos: confira antes de compartilhar.", exported: "Painel exportado", file: "Painel do Portopus",
   controls: "Controles do painel", period: "Período", refreshEvery: "Atualização automática", refresh: "Atualizar agora", manual: "Sem atualização automática",
   lastMinutes: "Últimos {n} minutos | Último minuto | Últimos {n} minutos", lastHours: "Últimas {n} horas | Última hora | Últimas {n} horas", lastDays: "Últimos {n} dias | Último dia | Últimos {n} dias",
   everySecs: "A cada {n} segundos | A cada segundo | A cada {n} segundos", everyMinutes: "A cada {n} minutos | A cada minuto | A cada {n} minutos",

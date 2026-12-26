@@ -2,8 +2,8 @@
 use crate::http::{Auth, Http, segment};
 use crate::{SourceConfig, TelemetrySource};
 use async_trait::async_trait;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::observe::*;
+use portopus_core::{Error, ErrorCode, Result};
 use reqwest::Method;
 use reqwest::header::{HeaderMap, HeaderValue};
 use serde_json::{Map, Value, json};

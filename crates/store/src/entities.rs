@@ -1,11 +1,11 @@
-use hostdeck_core::boards::{BoardAccount, BoardLink};
-use hostdeck_core::forge::ForgeAccount;
-use hostdeck_core::model::{
+use portopus_core::boards::{BoardAccount, BoardLink};
+use portopus_core::forge::ForgeAccount;
+use portopus_core::model::{
     Credential, DbConnection, Entity, EntityKind, Forward, Group, Host, Identity, Keymap,
     Preferences, RemoteDesktop, SavedQuery, Snippet, TerminalConnection, Workspace,
 };
-use hostdeck_core::observe::{Dashboard, ObserveSource, ServiceLink, Widget};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::observe::{Dashboard, ObserveSource, ServiceLink, Widget};
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use zeroize::Zeroizing;
@@ -194,7 +194,7 @@ impl Store {
         let mut fields = to_fields(entity)?;
         fields.remove("id");
         let id = match entity.id() {
-            "" => hostdeck_core::new_id(),
+            "" => portopus_core::new_id(),
             id => id.to_owned(),
         };
         let mut w = self.writer().await?;
@@ -304,7 +304,7 @@ impl Store {
     pub async fn secret_set(&self, id: Option<&str>, value: &Secret) -> Result<String> {
         let id = id
             .filter(|id| !id.is_empty())
-            .map_or_else(hostdeck_core::new_id, str::to_owned);
+            .map_or_else(portopus_core::new_id, str::to_owned);
         let new = Value::from(value.expose());
         let mut w = self.writer().await?;
         w.edit(EntityKind::Secret.as_str(), &id, |raw| {

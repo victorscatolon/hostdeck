@@ -1,6 +1,6 @@
-use hostdeck_core::Result;
-use hostdeck_core::forge::ForgeAccount;
-use hostdeck_core::model::EntityKind;
+use portopus_core::Result;
+use portopus_core::forge::ForgeAccount;
+use portopus_core::model::EntityKind;
 
 use crate::Store;
 

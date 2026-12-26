@@ -1,4 +1,4 @@
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
@@ -6,6 +6,7 @@ use crate::key::{KdfParams, SealedKey, SymmetricKey, random};
 use crate::recovery;
 
 pub const HEADER_VERSION: u32 = 1;
+// Authenticated with the data: these keep the first name of the app (ADR 0002).
 const AAD_PASSWORD: &[u8] = b"hostdeck/header/v1/password";
 const AAD_RECOVERY: &[u8] = b"hostdeck/header/v1/recovery";
 const AAD_KEYCHAIN: &[u8] = b"hostdeck/header/v1/keychain";

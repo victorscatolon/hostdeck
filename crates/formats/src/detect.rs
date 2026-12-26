@@ -1,8 +1,8 @@
 //! Recognises a file by its content; the name only breaks ties.
 use crate::common::{MAX_FILES, MAX_FOLDER_BYTES, unsupported};
 use crate::{Input, MAX_FILE, environment, yaml};
-use hostdeck_core::api::ApiFormat;
-use hostdeck_core::{Error, Result};
+use portopus_core::api::ApiFormat;
+use portopus_core::{Error, Result};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 

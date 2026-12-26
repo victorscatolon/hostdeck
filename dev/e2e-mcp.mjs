@@ -1,8 +1,8 @@
 /**
- * End to end of the AI agents on the real app (WebView2 + core): an agent connects through `hostdeck --mcp`, against `ssh`,
+ * End to end of the AI agents on the real app (WebView2 + core): an agent connects through `portopus --mcp`, against `ssh`,
  * `postgres` and `prometheus` of `docker/compose.yml`. Windows only. The executable is the one of `dev/e2e.mjs`:
  *   pnpm tauri build --no-bundle --config dev/e2e.conf.json
- * Usage: node dev/e2e-mcp.mjs <path to hostdeck.exe>. Variables: HOSTDECK_TEST_SSH_PORT, SHOTS_DIR=folder (keeps screenshots).
+ * Usage: node dev/e2e-mcp.mjs <path to portopus.exe>. Variables: PORTOPUS_TEST_SSH_PORT, SHOTS_DIR=folder (keeps screenshots).
  * Uses a disposable data folder; does not touch the data of the installed app.
  */
 import assert from "node:assert/strict";
@@ -17,7 +17,7 @@ const exe = process.argv[2];
 assert(exe, "give the path to the executable");
 const CDP = "http://127.0.0.1:9377";
 const PASSWORD = "test master password";
-const dir = mkdtempSync(join(tmpdir(), "hostdeck-e2e-mcp-"));
+const dir = mkdtempSync(join(tmpdir(), "portopus-e2e-mcp-"));
 const data = join(dir, "data");
 const shots = process.env.SHOTS_DIR ?? join(dir, "shots");
 mkdirSync(shots, { recursive: true });
@@ -25,7 +25,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 assert(!(await fetch(`${CDP}/json/version`).catch(() => null)), "the debugging port is in use by another program");
 
 const child = spawn(exe, [], {
-  env: { ...process.env, HOSTDECK_DATA_DIR: data, WEBVIEW2_USER_DATA_FOLDER: join(dir, "webview"), HOSTDECK_LOG: "warn" },
+  env: { ...process.env, PORTOPUS_DATA_DIR: data, WEBVIEW2_USER_DATA_FOLDER: join(dir, "webview"), PORTOPUS_LOG: "warn" },
   stdio: ["ignore", "inherit", "inherit"],
 });
 let browser;
@@ -103,11 +103,11 @@ const steps = {
     await page.getByRole("button", { name: "Continue" }).click();
     const key = await secret(readFileSync(new URL("../docker/sshd/id_test", import.meta.url), "utf8"));
     await save("host", {
-      id: "", name: "srv-agents", protocol: "ssh", address: "127.0.0.1", port: Number(process.env.HOSTDECK_TEST_SSH_PORT ?? 42022), groupId: null, tags: [], color: null, favorite: false, environment: "production", identityId: null, username: "deck",
+      id: "", name: "srv-agents", protocol: "ssh", address: "127.0.0.1", port: Number(process.env.PORTOPUS_TEST_SSH_PORT ?? 42022), groupId: null, tags: [], color: null, favorite: false, environment: "production", identityId: null, username: "deck",
       auth: { methods: ["privateKey"], passwordSecretId: null, keySecretId: key, keyPath: null, passphraseSecretId: null }, jumpHostIds: [], keepaliveSecs: 30, autoReconnect: true, startupCommand: null, notes: "",
     });
     await save("dbConnection", {
-      id: "", name: "pg-agents", driver: "postgres", hostId: null, address: "127.0.0.1", port: 45432, username: "deck", passwordSecretId: await secret("deck-test"), database: "hostdeck", filePath: null, tls: "preferred", caCertPath: null,
+      id: "", name: "pg-agents", driver: "postgres", hostId: null, address: "127.0.0.1", port: 45432, username: "deck", passwordSecretId: await secret("deck-test"), database: "portopus", filePath: null, tls: "preferred", caCertPath: null,
       readOnly: false, environment: "none", color: null, favorite: false, tags: [],
     });
     await save("observeSource", {
@@ -117,7 +117,7 @@ const steps = {
     await page.locator("article", { hasText: "srv-agents" }).waitFor();
   },
   async "before starting, the agent is told what to do"() {
-    assert.equal((await bot.start()).result.serverInfo.name, "hostdeck");
+    assert.equal((await bot.start()).result.serverInfo.name, "portopus");
     assert((await bot.tools()).length > 30);
     const r = await bot.call("list_access");
     assert(r.failed, r.text);

@@ -4,8 +4,8 @@
 use crate::credential::{ATTACHMENTS, CredentialDraft, PASSKEYS, PASSWORD_HISTORY};
 use crate::json::Json;
 use crate::{Draft, Item, MAX_TEXT, too_large};
-use hostdeck_core::model::{Credential, CredentialKind};
-use hostdeck_core::{Error, Result, Secret};
+use portopus_core::model::{Credential, CredentialKind};
+use portopus_core::{Error, Result, Secret};
 use std::fs::File;
 use std::io::{BufReader, Read, Seek};
 use std::path::Path;
@@ -313,7 +313,7 @@ fn date(unix_secs: i64) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hostdeck_core::ErrorCode;
+    use portopus_core::ErrorCode;
     use serde_json::{Value, json};
     use std::io::{Cursor, Write};
 

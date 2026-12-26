@@ -1,12 +1,12 @@
 //! The whole client against an engine that only exists in memory.
 use crate::{Dial, Engine, LocalDial, detect_remote};
 use async_trait::async_trait;
-use hostdeck_core::containers::{
+use portopus_core::containers::{
     ContainerAction, ContainerEngine, ContainerEngineState, ContainerEvent, ContainerHealth,
     ContainerResourceKind, ContainerState,
 };
-use hostdeck_core::ssh::{BoxStream, RemoteProcess, SshChannels};
-use hostdeck_core::{ErrorCode, Result};
+use portopus_core::ssh::{BoxStream, RemoteProcess, SshChannels};
+use portopus_core::{ErrorCode, Result};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -630,7 +630,7 @@ async fn detects_a_host_and_leaves_nothing_running() {
     let (ended, mut gone) = mpsc::unbounded_channel();
     let mut host = Host {
         fake: Fake::new(|_| Say::Die),
-        programs: "hostdeck:docker:Docker version 29\nhostdeck:podman:podman version 5\nhostdeck:end\n",
+        programs: "portopus:docker:Docker version 29\nportopus:podman:podman version 5\nportopus:end\n",
         ended,
     };
     let found = detect_remote(&host, &never()).await.unwrap();
@@ -646,7 +646,7 @@ async fn detects_a_host_and_leaves_nothing_running() {
     tokio::time::timeout(Duration::from_secs(5), gone.recv())
         .await
         .unwrap();
-    host.programs = "hostdeck:end\n";
+    host.programs = "portopus:end\n";
     assert!(detect_remote(&host, &never()).await.unwrap().is_empty());
     host.programs = "";
     assert!(detect_remote(&host, &never()).await.is_err());
@@ -654,7 +654,7 @@ async fn detects_a_host_and_leaves_nothing_running() {
 
 #[tokio::test]
 async fn reaches_a_service_of_this_computer() {
-    let name = format!("hostdeck-containers-{}", std::process::id());
+    let name = format!("portopus-containers-{}", std::process::id());
     let local = |path: &str| Engine::new(Arc::new(LocalDial { path: path.into() }));
     #[cfg(windows)]
     let path = format!("//./pipe/{name}");

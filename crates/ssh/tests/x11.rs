@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_ssh::*;
+use portopus_ssh::*;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -163,7 +163,7 @@ async fn works_after_reconnecting_and_ends_with_the_terminal() {
                 Some(TerminalOutput::Data(d)) = rx.recv() => s.ack(d.len()),
                 () = tokio::time::sleep(Duration::from_millis(50)) => {}
             }
-            if c.info().state == hostdeck_core::ssh::ConnectionState::Connected
+            if c.info().state == portopus_core::ssh::ConnectionState::Connected
                 && s.write(b"xeyes\r").await.is_ok()
             {
                 break;

@@ -1,10 +1,10 @@
 //! A call in progress: its line in the log and the approval of the user.
 use super::{Inner, MAX_LOG, Pending, cut};
 use crate::state::{lock, now_ms};
-use hostdeck_core::mcp::*;
-use hostdeck_core::{Error, ErrorCode, Result, new_id};
-use hostdeck_mcp::{Agent, tools};
-use hostdeck_observe::agent::mask;
+use portopus_core::mcp::*;
+use portopus_core::{Error, ErrorCode, Result, new_id};
+use portopus_mcp::{Agent, tools};
+use portopus_observe::agent::mask;
 use serde_json::Value;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -165,7 +165,7 @@ impl<'a> Call<'a> {
                 "the user did not allow this change. Do not try it again in another way; ask the user what to do",
             )),
             Err(_) => Err(self.denied(
-                "the user did not answer in the Hostdeck window in 5 minutes. Ask before trying again",
+                "the user did not answer in the Portopus window in 5 minutes. Ask before trying again",
             )),
         }
     }

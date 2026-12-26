@@ -1,7 +1,7 @@
 //! Names of a notebook and how links find them, as Obsidian does.
 use crate::parse::{self, Heading, Parsed};
-use hostdeck_core::notes::{NoteFolder, NoteFormat, NoteItemRef};
-use hostdeck_core::{Error, Result};
+use portopus_core::notes::{NoteFolder, NoteFormat, NoteItemRef};
+use portopus_core::{Error, Result};
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

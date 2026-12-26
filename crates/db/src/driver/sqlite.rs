@@ -7,9 +7,9 @@ use crate::error::DbResult;
 use crate::lexer::Flavor;
 use async_trait::async_trait;
 use futures::StreamExt;
-use hostdeck_core::db::{CellKind, DbTarget, ResultColumn, Row};
-use hostdeck_core::model::DbDriver;
-use hostdeck_core::{Error, ErrorCode};
+use portopus_core::db::{CellKind, DbTarget, ResultColumn, Row};
+use portopus_core::model::DbDriver;
+use portopus_core::{Error, ErrorCode};
 use sqlx::sqlite::{
     SqliteColumn, SqliteConnectOptions, SqliteConnection, SqliteRow, SqliteValueRef,
 };

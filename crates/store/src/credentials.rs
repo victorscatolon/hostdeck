@@ -1,5 +1,5 @@
-use hostdeck_core::model::{Credential, EntityKind};
-use hostdeck_core::{ErrorCode, Result};
+use portopus_core::model::{Credential, EntityKind};
+use portopus_core::{ErrorCode, Result};
 
 use crate::change::Change;
 use crate::writer::decode_row;

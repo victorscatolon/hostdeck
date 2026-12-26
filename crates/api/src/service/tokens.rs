@@ -2,10 +2,10 @@
 use super::Api;
 use super::send::{Context, Flight, lock};
 use crate::vars::Resolver;
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_http::oauth2::{self, DeviceCode, Params, Token};
-use hostdeck_store::{ApiRecord, ApiWrite};
+use portopus_core::api::*;
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_http::oauth2::{self, DeviceCode, Params, Token};
+use portopus_store::{ApiRecord, ApiWrite};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use tokio_util::sync::CancellationToken;
@@ -117,7 +117,7 @@ impl Api {
         if valid || !params.contains_key("refreshToken") {
             return Ok(out);
         }
-        let options = hostdeck_http::Options {
+        let options = portopus_http::Options {
             cookies: None,
             ..flight.options(context, vars).await?
         };
@@ -187,7 +187,7 @@ impl Api {
             return Err(Error::invalid(format!("the variable {name} has no value"))
                 .with_detail("unresolved"));
         }
-        let options = hostdeck_http::Options {
+        let options = portopus_http::Options {
             cookies: None,
             ..flight.options(&context, &mut vars).await?
         };

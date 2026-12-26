@@ -8,6 +8,7 @@ and limits are those of the moment of the decision.
 | ADR | Decision |
 |---|---|
 | [0001](0001-foundation.md) | Foundation |
+| [0002](0002-renamed-to-portopus.md) | Hostdeck becomes Portopus, and some identifiers stay |
 
 ## Vault and sync
 

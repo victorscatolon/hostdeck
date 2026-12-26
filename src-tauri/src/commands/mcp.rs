@@ -1,6 +1,6 @@
 use super::App;
-use hostdeck_core::Result;
-use hostdeck_core::mcp::*;
+use portopus_core::Result;
+use portopus_core::mcp::*;
 
 #[tauri::command]
 pub async fn mcp_status(app: App<'_>) -> Result<McpStatus> {

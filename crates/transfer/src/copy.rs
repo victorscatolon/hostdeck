@@ -6,8 +6,8 @@ use crate::plan::same_time;
 use crate::sftp::lock;
 use futures::future::BoxFuture;
 use futures::stream::{FuturesOrdered, StreamExt};
-use hostdeck_core::files::{FileKind, FileVersion};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::files::{FileKind, FileVersion};
+use portopus_core::{Error, ErrorCode, Result};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -224,7 +224,7 @@ impl CopyJob<'_> {
         let style = self.target.style();
         let key = partial_key(self.source_key, path, source);
         let dir = style.parent(path).unwrap_or_default();
-        let temp = style.join(&dir, &format!(".hostdeck-{key}.part"));
+        let temp = style.join(&dir, &format!(".portopus-{key}.part"));
         let known = lock(self.partials).get(path).cloned();
         let same = known.as_ref().is_some_and(|p| p.key == key);
         if let Some(old) = known.as_ref().filter(|p| !same && !p.keep) {
@@ -650,7 +650,7 @@ mod tests {
         let job = env.job("a", &target).await;
         let meta = job.reader.meta().await.unwrap();
         let key = partial_key("source", &target, &meta);
-        let partial = env.path(&format!(".hostdeck-{key}.part"));
+        let partial = env.path(&format!(".portopus-{key}.part"));
         // Holes in the last window, as after a crash.
         let mut broken = data[..15 * 1024 * 1024].to_vec();
         broken[8 * 1024 * 1024..].fill(0);

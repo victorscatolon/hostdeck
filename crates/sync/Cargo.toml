@@ -1,5 +1,5 @@
 [package]
-name = "hostdeck-sync"
+name = "portopus-sync"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,9 +9,9 @@ publish = false
 workspace = true
 
 [dependencies]
-hostdeck-core.workspace = true
-hostdeck-store.workspace = true
-hostdeck-vault.workspace = true
+portopus-core.workspace = true
+portopus-store.workspace = true
+portopus-vault.workspace = true
 async-trait.workspace = true
 futures.workspace = true
 serde.workspace = true

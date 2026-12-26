@@ -1,7 +1,7 @@
 //! Against recorded answers, written from the documentation of Azure DevOps.
 use super::*;
-use hostdeck_client::testing::Server;
-use hostdeck_core::Secret;
+use portopus_client::testing::Server;
+use portopus_core::Secret;
 
 type Route<'a> = (&'a str, u16, &'a str);
 
@@ -785,7 +785,7 @@ async fn a_field_never_takes_the_card_to_another_place() {
             assert_eq!(error.expect(name).code, ErrorCode::InvalidInput, "{name}");
         }
     }
-    let writes = |r: &hostdeck_client::testing::Request| {
+    let writes = |r: &portopus_client::testing::Request| {
         r.method == "PATCH" || r.target.contains("/workitems/$")
     };
     assert!(!server.requests().iter().any(writes));

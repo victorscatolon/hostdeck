@@ -1,9 +1,9 @@
 use crate::connectors as c;
 use crate::http::{Auth, HttpOptions};
 use async_trait::async_trait;
-use hostdeck_core::observe::*;
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::observe::*;
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use std::sync::Arc;
 
 /// A saved source with its secret in hand.

@@ -3,9 +3,9 @@ use crate::services::gitea::Gitea;
 use crate::services::github::Github;
 use crate::services::gitlab::Gitlab;
 use async_trait::async_trait;
-use hostdeck_core::forge::*;
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::forge::*;
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use std::collections::HashSet;
 use std::sync::Arc;
 

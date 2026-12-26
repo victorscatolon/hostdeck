@@ -2,9 +2,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::ErrorCode;
-use hostdeck_core::files::*;
-use hostdeck_transfer::{TransferManager, TransferOptions};
+use portopus_core::ErrorCode;
+use portopus_core::files::*;
+use portopus_transfer::{TransferManager, TransferOptions};
 use std::time::{Duration, Instant};
 
 const BIG: usize = 200 * 1024 * 1024;
@@ -224,7 +224,7 @@ async fn reconnects_alone_in_the_middle_of_a_folder() {
     for i in 0..1500 {
         assert!(env.get(&format!("q/{i}")) == random(5000, i), "{i}");
     }
-    let left = format!("find '{}' -name '.hostdeck*' | wc -l", env.remote);
+    let left = format!("find '{}' -name '.portopus*' | wc -l", env.remote);
     assert_eq!(env.sh(&left).await, "0");
     env.finish().await;
 }
@@ -422,7 +422,7 @@ async fn permissions_links_and_failures() {
     // Destination without permission: clear error, no automatic retry.
     env.put("x", "x");
     let mut target = env.r("");
-    target.path = "/etc/hostdeck-test".into();
+    target.path = "/etc/portopus-test".into();
     let id = env.start(env.l("x"), target, OverwritePolicy::Ask);
     let info = env.settled(&id).await;
     assert_eq!(info.error.unwrap().code, ErrorCode::PermissionDenied);

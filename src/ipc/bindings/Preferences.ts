@@ -52,7 +52,7 @@ deckMetrics: boolean,
  */
 checkUpdates: boolean, 
 /**
- * Notifications of the system for Git and boards, with Hostdeck out of sight.
+ * Notifications of the system for Git and boards, with Portopus out of sight.
  */
 systemNotifications: boolean, 
 /**

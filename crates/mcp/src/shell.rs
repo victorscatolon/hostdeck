@@ -1,7 +1,7 @@
 //! A shell of a host kept open between the commands of an agent, so that the folder, the variables
 //! and the functions stay.
-use hostdeck_core::ssh::{RemoteProcess, SshChannels};
-use hostdeck_core::{Error, ErrorCode, Result, new_id};
+use portopus_core::ssh::{RemoteProcess, SshChannels};
+use portopus_core::{Error, ErrorCode, Result, new_id};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::time::Instant;
@@ -82,7 +82,7 @@ impl Shell {
     /// Gives the shell back when it can go on. After a time-out it cannot: the command may still be
     /// running in it, and dropping it asks the server to end it.
     pub async fn run(mut self, command: &str, limit: Duration) -> Result<(Output, Option<Self>)> {
-        let mark = format!("hostdeck-{}", new_id());
+        let mark = format!("portopus-{}", new_id());
         // `command` keeps a syntax error from ending a POSIX shell. The input is empty, so that the
         // program does not read the lines that come next.
         let line = format!(
@@ -153,7 +153,7 @@ fn find(text: &[u8], what: &[u8]) -> Option<usize> {
 mod tests {
     use super::*;
     use async_trait::async_trait;
-    use hostdeck_core::ssh::BoxStream;
+    use portopus_core::ssh::BoxStream;
     use std::path::Path;
     use std::process::Stdio;
 

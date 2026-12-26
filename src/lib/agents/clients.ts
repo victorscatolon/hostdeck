@@ -35,32 +35,32 @@ const toml = (text: string) => (text.includes("'") ? JSON.stringify(text) : `'${
 
 export function clientsFor({ program, args }: Pick<McpStatus, "program" | "args">, system: System): Client[] {
   const line = [program, ...args].map((p) => word(p, system)).join(" ");
-  const servers = json({ mcpServers: { hostdeck: { command: program, args } } });
+  const servers = json({ mcpServers: { portopus: { command: program, args } } });
   const home = (path: string) => (system === "windows" ? `%USERPROFILE%\\${path.replaceAll("/", "\\")}` : `~/${path}`);
   const config = { windows: "%APPDATA%\\Claude\\claude_desktop_config.json", macos: "~/Library/Application Support/Claude/claude_desktop_config.json", linux: "~/.config/Claude/claude_desktop_config.json" };
   const devin = system === "windows" ? "%APPDATA%\\devin\\mcp_config.json" : "~/.config/devin/mcp_config.json";
   const file = (path: string, code: string): Step[] => [{ text: "openFile", code: path }, { text: "paste", code, merge: true }];
   // Whoever uses it answers a question on the screen, which takes longer than the usual limit of a tool.
-  const codex = `[mcp_servers.hostdeck]\ncommand = ${toml(program)}\nargs = [${args.map(toml).join(", ")}]\ntool_timeout_sec = 600`;
+  const codex = `[mcp_servers.portopus]\ncommand = ${toml(program)}\nargs = [${args.map(toml).join(", ")}]\ntool_timeout_sec = 600`;
   const tunnel = system === "windows" ? `"${line.replaceAll('"', '\\"')}"` : word(line, system);
   return [
     { id: "claude", name: "Claude", steps: [{ text: "claudeDesktop", code: config[system] }, { text: "paste", code: servers, merge: true }, { text: "claudeDesktopRestart" }] },
-    { id: "claudeCode", name: "Claude Code", steps: [{ text: "terminal", code: `claude mcp add --scope user --transport stdio hostdeck -- ${line}` }, { text: "claudeCodeCheck" }] },
-    { id: "chatgpt", name: "ChatGPT / Codex", steps: [{ text: "codexShared", code: `codex mcp add hostdeck -- ${line}` }, ...file(home(".codex/config.toml"), codex), { text: "codexCheck" }] },
+    { id: "claudeCode", name: "Claude Code", steps: [{ text: "terminal", code: `claude mcp add --scope user --transport stdio portopus -- ${line}` }, { text: "claudeCodeCheck" }] },
+    { id: "chatgpt", name: "ChatGPT / Codex", steps: [{ text: "codexShared", code: `codex mcp add portopus -- ${line}` }, ...file(home(".codex/config.toml"), codex), { text: "codexCheck" }] },
     {
       id: "web",
       steps: [
         { text: "webWhy" },
         { text: "webCreate", links: [{ label: "tunnels", url: "https://platform.openai.com/settings/organization/tunnels" }, { label: "docs", url: "https://developers.openai.com/api/docs/guides/secure-mcp-tunnels" }] },
-        { text: "webInit", code: `tunnel-client init --sample sample_mcp_stdio_local --profile hostdeck --tunnel-id tunnel_ID --mcp-command ${tunnel}` },
-        { text: "webRun", code: "tunnel-client run --profile hostdeck" },
+        { text: "webInit", code: `tunnel-client init --sample sample_mcp_stdio_local --profile portopus --tunnel-id tunnel_ID --mcp-command ${tunnel}` },
+        { text: "webRun", code: "tunnel-client run --profile portopus" },
         { text: "webAdd" },
       ],
     },
     { id: "cursor", name: "Cursor", steps: [...file(home(".cursor/mcp.json"), servers), { text: "cursorCheck" }] },
     { id: "antigravity", name: "Antigravity", steps: [...file(home(".gemini/config/mcp_config.json"), servers), { text: "antigravityCheck" }] },
-    { id: "opencode", name: "OpenCode", steps: [...file(home(".config/opencode/opencode.json"), json({ mcp: { servers: { hostdeck: { type: "local", command: [program, ...args] } } } })), { text: "opencodeCheck" }] },
-    { id: "vscode", name: "VS Code (Copilot)", steps: [...file(home(".copilot/mcp-config.json"), json({ mcpServers: { hostdeck: { type: "stdio", command: program, args, tools: ["*"] } } })), { text: "vscodeCheck" }] },
+    { id: "opencode", name: "OpenCode", steps: [...file(home(".config/opencode/opencode.json"), json({ mcp: { servers: { portopus: { type: "local", command: [program, ...args] } } } })), { text: "opencodeCheck" }] },
+    { id: "vscode", name: "VS Code (Copilot)", steps: [...file(home(".copilot/mcp-config.json"), json({ mcpServers: { portopus: { type: "stdio", command: program, args, tools: ["*"] } } })), { text: "vscodeCheck" }] },
     { id: "gemini", name: "Gemini CLI", steps: [...file(home(".gemini/settings.json"), servers), { text: "restart" }] },
     { id: "devin", name: "Windsurf / Devin", steps: [...file(devin, servers), { text: "restart" }] },
     { id: "other", steps: [{ text: "other", code: servers, merge: true }] },

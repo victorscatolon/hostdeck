@@ -11,9 +11,9 @@ pub use rdp_file::read_rdp_file;
 pub use screen::{Rect, Screen};
 pub use session::{DesktopOutput, DesktopReceiver, DesktopSession};
 
-use hostdeck_core::model::DesktopProtocol;
-use hostdeck_core::ssh::{BoxStream, SshDelegate};
-use hostdeck_core::{Error, Result, Secret};
+use portopus_core::model::DesktopProtocol;
+use portopus_core::ssh::{BoxStream, SshDelegate};
+use portopus_core::{Error, Result, Secret};
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 

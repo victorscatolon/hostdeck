@@ -1,5 +1,5 @@
 //! Files written whole or not at all, and only where they should be.
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 
@@ -71,7 +71,7 @@ pub fn write(path: &Path, data: &[u8]) -> Result<()> {
         .parent()
         .ok_or_else(|| Error::invalid("not a path of a file"))?;
     std::fs::create_dir_all(folder)?;
-    let partial = folder.join(format!(".{}.hostdeck-partial", hostdeck_core::new_id()));
+    let partial = folder.join(format!(".{}.portopus-partial", portopus_core::new_id()));
     let result = (|| {
         let mut file = std::fs::OpenOptions::new()
             .write(true)

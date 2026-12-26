@@ -4,9 +4,9 @@ mod common;
 use common::certs::{Authority, self_signed, server};
 use common::proxy::proxy;
 use common::*;
-use hostdeck_core::api::{ApiAuthKind, ApiClientCert, ApiHttpVersion, ApiPhase};
-use hostdeck_core::{ErrorCode, Secret};
-use hostdeck_http::{Body, ClientCert, Engine, Proxy};
+use portopus_core::api::{ApiAuthKind, ApiClientCert, ApiHttpVersion, ApiPhase};
+use portopus_core::{ErrorCode, Secret};
+use portopus_http::{Body, ClientCert, Engine, Proxy};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 

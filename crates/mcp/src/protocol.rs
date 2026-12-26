@@ -205,7 +205,7 @@ fn supported() -> Vec<&'static str> {
 }
 
 fn server_info() -> Value {
-    json!({ "name": "hostdeck", "title": "Hostdeck", "version": env!("CARGO_PKG_VERSION") })
+    json!({ "name": "portopus", "title": "Portopus", "version": env!("CARGO_PKG_VERSION") })
 }
 
 #[cfg(test)]

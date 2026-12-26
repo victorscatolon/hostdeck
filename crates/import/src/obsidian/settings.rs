@@ -1,6 +1,6 @@
-//! What Hostdeck understands of the `.obsidian` folder, in both directions.
+//! What Portopus understands of the `.obsidian` folder, in both directions.
 use super::{Issues, REGISTRY_LIMIT, join, read_json};
-use hostdeck_core::notes::{Notebook, ObsidianIssueKind};
+use portopus_core::notes::{Notebook, ObsidianIssueKind};
 use serde_json::{Map, Value, json};
 use std::path::Path;
 
@@ -88,7 +88,7 @@ impl Reader<'_> {
         parsed
     }
 
-    /// Groups are flattened: Hostdeck has a single list. Bounded by the depth JSON accepts.
+    /// Groups are flattened: Portopus has a single list. Bounded by the depth JSON accepts.
     fn bookmarks(&mut self, items: Option<&Value>, out: &mut Vec<Mark>) {
         const FILE: &str = "bookmarks.json";
         let Some(items) = items.and_then(Value::as_array) else {

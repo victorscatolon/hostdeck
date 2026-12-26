@@ -1,11 +1,11 @@
 //! What the libraries report, in words the user can act on.
-use hostdeck_core::{Error, ErrorCode};
 use ironrdp::connector::sspi::credssp::NStatusCode;
 use ironrdp::connector::{ConnectorError, ConnectorErrorKind, sspi};
 use ironrdp::pdu::nego::FailureCode;
 use ironrdp::pdu::rdp::server_error_info::{
     ErrorInfo, ProtocolIndependentCode, ProtocolIndependentLicensingCode,
 };
+use portopus_core::{Error, ErrorCode};
 use std::error::Error as StdError;
 use std::io;
 

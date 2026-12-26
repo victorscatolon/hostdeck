@@ -812,7 +812,7 @@ pub struct Preferences {
     pub deck_metrics: bool,
     /// Looks for a new version when the app opens and once a day.
     pub check_updates: bool,
-    /// Notifications of the system for Git and boards, with Hostdeck out of sight.
+    /// Notifications of the system for Git and boards, with Portopus out of sight.
     pub system_notifications: bool,
     /// Shows the title of the item in them, which may appear on a locked screen.
     pub notification_titles: bool,

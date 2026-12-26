@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_script::*;
+use portopus_script::*;
 use std::process::Command;
 use tokio_util::sync::CancellationToken;
 
@@ -10,7 +10,7 @@ fn kill_children() {
     let id = std::process::id();
     let status = if cfg!(windows) {
         let children = format!(
-            "Get-CimInstance Win32_Process -Filter 'ParentProcessId={id} AND Name LIKE \"hostdeck-script-host%\"'"
+            "Get-CimInstance Win32_Process -Filter 'ParentProcessId={id} AND Name LIKE \"portopus-script-host%\"'"
         );
         let kill = format!(
             "$c = @({children}); if (!$c) {{ exit 3 }}; $c | % {{ Stop-Process -Force -Id $_.ProcessId }}"

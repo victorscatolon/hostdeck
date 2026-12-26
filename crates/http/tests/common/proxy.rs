@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 use super::read_head;
-use hostdeck_core::ssh::BoxStream;
+use portopus_core::ssh::BoxStream;
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};

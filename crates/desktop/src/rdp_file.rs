@@ -1,6 +1,6 @@
 //! Connections saved by the Windows client in `.rdp` files: one `name:type:value` per line.
-use hostdeck_core::model::{DesktopProtocol, RemoteDesktop};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::model::{DesktopProtocol, RemoteDesktop};
+use portopus_core::{Error, ErrorCode, Result};
 use std::io::Read;
 use std::path::Path;
 
@@ -111,7 +111,7 @@ mod tests {
         password 51:b:01000000D08C9DDF\r\nalternate shell:s:\r\n";
 
     fn save(name: &str, data: &[u8]) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("hostdeck-rdp-{}", hostdeck_core::new_id()));
+        let dir = std::env::temp_dir().join(format!("portopus-rdp-{}", portopus_core::new_id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(name);
         std::fs::write(&path, data).unwrap();

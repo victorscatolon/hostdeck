@@ -38,7 +38,7 @@ export default {
   secret: { placeholder: "Valor ou {example}", pick: "Usar uma chave salva", unlink: "Deixar de usar a chave salva", keyMissing: "A chave salva não existe mais", noKeys: "Nenhuma chave salva", noKeysBody: "Adicione uma na página Chaves para usar aqui." },
   auth: {
     label: "Autenticação", more: "Mais opções", fromFolder: "{kind}, da pasta {name}", fromCollection: "{kind}, da coleção", noneHint: "A requisição é enviada sem autenticação.",
-    unsupported: "Esta autenticação veio de um arquivo e o Hostdeck não a suporta. A requisição não é enviada até você escolher outra.",
+    unsupported: "Esta autenticação veio de um arquivo e o Portopus não a suporta. A requisição não é enviada até você escolher outra.",
     getToken: "Obter token", gettingToken: "Aguardando o servidor de autorização", gotToken: "Token recebido e guardado no cofre",
     deviceHint: "Digite este código na página que abriu no navegador.", copyCode: "Copiar código", codeCopied: "Código copiado", openPage: "Abrir a página de novo",
     kind: { inherit: "Herdar", none: "Sem autenticação", basic: "Basic", bearer: "Token Bearer", apiKey: "Chave de API", digest: "Digest", oauth1: "OAuth 1.0", oauth2: "OAuth 2.0", awsV4: "Assinatura AWS", hawk: "Hawk", ntlm: "NTLM", jwt: "JWT", unsupported: "Não suportada" },
@@ -69,7 +69,7 @@ export default {
     testHint: { request: "Roda depois da resposta, depois dos da coleção e das pastas", collection: "Roda depois de cada resposta da coleção, antes dos outros testes", folder: "Roda depois de cada resposta da pasta, depois dos da coleção" },
     preRequestPlaceholder: "Prepare variáveis, cabeçalhos ou assinaturas", testPlaceholder: "Verifique a resposta com pm.test", snippets: "Trechos prontos", ofCollection: "Coleção",
     blocked: "Os scripts desta coleção não rodaram, porque vieram de fora.", review: "Revisar e permitir", allowed: "Scripts permitidos", allowedBody: "Eles rodam no próximo envio.",
-    allowTitle: "Permitir os scripts de {name}?", allowBody: "Eles vieram de fora. Um script pode ler as variáveis da coleção, inclusive segredos, e enviá-las a qualquer endereço. O Hostdeck pergunta de novo se eles mudarem por fora.",
+    allowTitle: "Permitir os scripts de {name}?", allowBody: "Eles vieram de fora. Um script pode ler as variáveis da coleção, inclusive segredos, e enviá-las a qualquer endereço. O Portopus pergunta de novo se eles mudarem por fora.",
     count: "{n} script | {n} scripts", allow: "Permitir scripts", refuse: "Enviar sem scripts",
   },
   snippet: {
@@ -99,7 +99,7 @@ export default {
     search: "Buscar no corpo", resend: "Enviar de novo", wrap: "Quebrar linhas", saveFile: "Salvar em arquivo", saved: "Resposta salva", more: "Mostrar mais", partial: "Mostrando os primeiros {n} caracteres.", cut: "O corpo passou do limite e está incompleto. Foram guardados {size}.",
     empty: "O corpo está vazio", emptyExpected: "Este status nunca tem corpo.", emptyBody: "O servidor respondeu só com cabeçalhos.", cancelled: "A requisição foi cancelada", cancelledBody: "O servidor pode já tê-la recebido.", skipped: "O script pediu para não enviar esta requisição.",
     unresolved: "Variável sem valor: {names} | Variáveis sem valor: {names}", image: "Imagem da resposta", imageFailed: "Esta imagem não pode ser mostrada aqui. Salve em um arquivo.", pdf: "Documento PDF", pdfBody: "{size}. Salve em um arquivo para abrir.",
-    binary: "Conteúdo binário", binaryBody: "{type}, {size}. Salve em um arquivo para abrir.", html: "Página HTML", visualizer: "Visualização feita pelo script", htmlBody: "Abre em uma janela separada, sem acesso ao Hostdeck nem à rede.", openPreview: "Abrir prévia",
+    binary: "Conteúdo binário", binaryBody: "{type}, {size}. Salve em um arquivo para abrir.", html: "Página HTML", visualizer: "Visualização feita pelo script", htmlBody: "Abre em uma janela separada, sem acesso ao Portopus nem à rede.", openPreview: "Abrir prévia",
   },
   tests: {
     all: "Todos", passed: "Passaram", failed: "Falharam", skipped: "Pulados", filter: "Filtrar testes", failedCount: "{n} teste falhou | {n} testes falharam", none: "Nenhum teste", noneBody: "Os testes verificam a resposta a cada envio.", write: "Escrever um teste",

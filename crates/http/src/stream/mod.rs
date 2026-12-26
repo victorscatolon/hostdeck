@@ -8,8 +8,8 @@ mod websocket;
 pub use grpc::{GrpcCall, grpc, grpc_services};
 pub use websocket::websocket;
 
-use hostdeck_core::api::{ApiDirection, ApiFailure, ApiPhase, ApiStreamEvent, ApiStreamMessage};
-use hostdeck_core::{Error, ErrorCode};
+use portopus_core::api::{ApiDirection, ApiFailure, ApiPhase, ApiStreamEvent, ApiStreamMessage};
+use portopus_core::{Error, ErrorCode};
 
 /// Largest message accepted.
 const MAX_MESSAGE: usize = 64 << 20;

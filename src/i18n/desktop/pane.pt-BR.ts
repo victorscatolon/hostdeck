@@ -1,6 +1,6 @@
 export default {
   screen: "Tela de {name}", tools: "Tela remota",
-  keysHint: "As teclas vão para o computador remoto. Pressione {combo} para voltar ao Hostdeck.",
+  keysHint: "As teclas vão para o computador remoto. Pressione {combo} para voltar ao Portopus.",
   connecting: "Conectando a {name}", ended: "O computador remoto encerrou a sessão", endedBody: "Reconecte para abrir a tela de {name} de novo.",
   cancelled: "Conexão cancelada", cancelledBody: "Nada está aberto em {name}.", connect: "Conectar", reconnect: "Reconectar", edit: "Editar conexão",
   missing: "Conexão não encontrada", missingBody: "Ela foi excluída, aqui ou em outro dispositivo.",

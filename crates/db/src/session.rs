@@ -7,12 +7,12 @@ use crate::lexer::{Flavor, Splitter};
 use async_trait::async_trait;
 use futures::future::BoxFuture;
 use futures::{FutureExt, StreamExt};
-use hostdeck_core::db::{
+use portopus_core::db::{
     CompletionTable, CsvImport, Danger, DangerKind, DbNode, DbTarget, EditableTable, ExportFormat,
     JobProgress, QueryEvent, ResultColumn, Row, RowEdit, TableRef,
 };
-use hostdeck_core::model::DbDriver;
-use hostdeck_core::{Error, ErrorCode, Result, new_id};
+use portopus_core::model::DbDriver;
+use portopus_core::{Error, ErrorCode, Result, new_id};
 use std::collections::HashMap;
 use std::path::Path;
 use std::pin::pin;
@@ -860,7 +860,7 @@ fn editable(
     })
 }
 
-const CURSOR: &str = "hostdeck_page";
+const CURSOR: &str = "portopus_page";
 
 struct Runner<'a> {
     inner: &'a Inner,

@@ -1,11 +1,11 @@
 use super::{App, entities};
 use crate::resolve::local_user;
 use futures::StreamExt;
-use hostdeck_core::model::{AuthConfig, AuthMethodKind, Forward, Host, SnippetCall};
-use hostdeck_core::ssh::{ActiveForward, ConnectionInfo, SshConfigEntry, X11Status};
-use hostdeck_core::template::Shell;
-use hostdeck_core::{Error, Result, Secret};
-use hostdeck_ssh::{ExecOptions, X11Server, exec_collect, read_ssh_config};
+use portopus_core::model::{AuthConfig, AuthMethodKind, Forward, Host, SnippetCall};
+use portopus_core::ssh::{ActiveForward, ConnectionInfo, SshConfigEntry, X11Status};
+use portopus_core::template::Shell;
+use portopus_core::{Error, Result, Secret};
+use portopus_ssh::{ExecOptions, X11Server, exec_collect, read_ssh_config};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::time::Duration;

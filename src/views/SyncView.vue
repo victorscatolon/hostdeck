@@ -61,13 +61,13 @@ const resolve = (c: SyncConflict, restore: boolean) => submit(async () => {
   if (restore) await useEntities().reloadKinds([c.kind]);
 });
 async function exportBackup() {
-  const path = await save({ defaultPath: `hostdeck-${new Date().toISOString().slice(0, 10)}.hostdeck`, filters: [{ name: "Hostdeck", extensions: ["hostdeck"] }] });
+  const path = await save({ defaultPath: `portopus-${new Date().toISOString().slice(0, 10)}.portopus`, filters: [{ name: "Portopus", extensions: ["portopus"] }] });
   if (!path) return;
   const password = await ui.prompt({ title: t("backup.export"), label: t("backup.password"), hint: t("backup.passwordHint"), password: true, confirmLabel: t("backup.export") });
   if (password) await submit(async () => { await ipc.backupExport(path, password); ui.ok(t("backup.exported"), path); });
 }
 async function importBackup() {
-  const path = await open({ multiple: false, filters: [{ name: "Hostdeck", extensions: ["hostdeck"] }, { name: "*", extensions: ["*"] }] });
+  const path = await open({ multiple: false, filters: [{ name: "Portopus", extensions: ["portopus", "hostdeck"] }, { name: "*", extensions: ["*"] }] });
   if (!path) return;
   const password = await ui.prompt({ title: t("backup.import"), label: t("backup.password"), hint: t("backup.importHint"), password: true, confirmLabel: t("backup.import") });
   if (password) await submit(async () => { await ipc.backupImport(path, password); await useEntities().loadAll(); ui.ok(t("backup.imported")); });

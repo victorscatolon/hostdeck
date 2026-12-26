@@ -5,11 +5,11 @@ use crate::protocol::{self, Agent, Answer, PARSE_ERROR, Tools};
 use crate::server::{AGENT, PATH};
 use async_trait::async_trait;
 use bytes::Bytes;
-use hostdeck_core::{Error, Result, new_id};
 use http_body_util::{BodyExt, Full};
 use hyper::header::{AUTHORIZATION, CONTENT_TYPE, HOST};
 use hyper::{Request, StatusCode};
 use hyper_util::rt::TokioIo;
+use portopus_core::{Error, Result, new_id};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
@@ -23,7 +23,7 @@ use tokio::task::{AbortHandle, JoinSet};
 /// Time for what is running to finish after the agent closes the input.
 const LAST_WAIT: Duration = Duration::from_secs(2);
 
-const OFF: &str = "Hostdeck is not reachable: it is closed, or its MCP server is off. Ask the user to open Hostdeck, go to the \"AI agents\" page and press Start; then try again.";
+const OFF: &str = "Portopus is not reachable: it is closed, or its MCP server is off. Ask the user to open Portopus, go to the \"AI agents\" page and press Start; then try again.";
 
 struct App {
     dir: PathBuf,
@@ -46,7 +46,7 @@ impl Tools for App {
             Ok(Some(answer)) => answer,
             Ok(None) => failed(OFF.into()),
             Err(_) => failed(
-                "Hostdeck closed the connection before answering. The action may or may not have been done: check before repeating it.".into(),
+                "Portopus closed the connection before answering. The action may or may not have been done: check before repeating it.".into(),
             ),
         }
     }
@@ -262,7 +262,7 @@ mod tests {
         )
         .await;
         assert_eq!(out.len(), 3);
-        assert_eq!(out[0]["result"]["serverInfo"]["name"], "hostdeck");
+        assert_eq!(out[0]["result"]["serverInfo"]["name"], "portopus");
         assert_eq!(
             out[2]["result"]["content"][0]["text"],
             r#"claude-ai|list_access|{"é":2}"#

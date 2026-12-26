@@ -46,7 +46,7 @@ export default {
     detach: "Trazer de volta ao cofre", detachTitle: "Trazer {name} de volta ao cofre?", detachBody: "As requisições vão para o cofre e passam a sincronizar com seus dados. Os arquivos ficam na pasta, sem ligação com ela.", detached: "{name} está no cofre",
     create: "Guardar em uma pasta", createTitle: "Guardar {name} em uma pasta", created: "{name} está na pasta", missing: "Pasta não encontrada", linked: "Guardada em uma pasta",
     folder: "Pasta", folderHint: "Nova ou vazia. Uma pasta dentro de um repositório git é um bom lugar.", move: "Mover para a pasta",
-    pointSource: "A coleção vira arquivos nesta pasta, e o que mudar neles aparece aqui.", pointGit: "O git a leva para sua equipe e seus outros computadores. O Hostdeck deixa de sincronizá-la.", pointSecrets: "Valores secretos nunca vão para os arquivos: ficam no seu cofre.",
+    pointSource: "A coleção vira arquivos nesta pasta, e o que mudar neles aparece aqui.", pointGit: "O git a leva para sua equipe e seus outros computadores. O Portopus deixa de sincronizá-la.", pointSecrets: "Valores secretos nunca vão para os arquivos: ficam no seu cofre.",
   },
   count: {
     requests: "{n} requisição | {n} requisições", folders: "{n} pasta | {n} pastas", examples: "{n} exemplo | {n} exemplos", variables: "{n} variável | {n} variáveis",
@@ -56,7 +56,7 @@ export default {
     title: "Importar APIs", environments: "Importar ambientes", environmentPlaceholder: "Cole o JSON exportado ou as linhas de um arquivo .env", body: "Nada é salvo até você conferir o que foi encontrado.", source: "De onde vem", from: { files: "Arquivos", text: "Texto ou endereço" },
     pickFiles: "Escolher arquivos", pickFolder: "Escolher pasta", dropHint: "ou solte aqui", formats: "Lê {list}.", fileTypes: "Arquivos de API", allFiles: "Todos os arquivos",
     textPlaceholder: "Cole um comando cURL, JSON ou YAML, ou o endereço de uma especificação", download: "Baixar", read: "Ler", urlHint: "O endereço é aberto a partir deste computador.", reading: "Lendo",
-    nothing: "Nada para importar foi encontrado", nothingBody: "O conteúdo não está em um formato que o Hostdeck conhece.",
+    nothing: "Nada para importar foi encontrado", nothingBody: "O conteúdo não está em um formato que o Portopus conhece.",
     into: "Importar para", newCollection: "Uma nova coleção", groupByPath: "Criar pastas pelo endereço em vez das tags", externalRefs: "Baixar os outros arquivos que a especificação cita",
     run: "Importar | Importar | Importar {n} itens", done: "Importado: {list}.", review: "Vale conferir",
   },

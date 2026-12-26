@@ -1,7 +1,7 @@
 use async_trait::async_trait;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use opendal::layers::{RetryLayer, TimeoutLayer};
 use opendal::{ErrorKind, OperationContext, Operator, services};
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use std::time::Duration;
 
 use super::{SyncProvider, already_exists, http};

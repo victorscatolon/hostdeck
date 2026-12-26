@@ -24,7 +24,7 @@ use tauri::{Manager, RunEvent, WindowEvent};
 
 pub fn run() {
     init_log();
-    hostdeck_db::install_crypto();
+    portopus_db::install_crypto();
     let context = context();
     let updates = context.config().plugins.0.contains_key("updater");
     let mut builder = tauri::Builder::default()
@@ -94,10 +94,10 @@ fn context() -> tauri::Context {
 /// The process an AI agent starts, with `--mcp`. The data folder comes next when it is not the usual.
 pub fn mcp_bridge(dir: Option<PathBuf>) -> std::process::ExitCode {
     let dir = dir
-        .or_else(|| std::env::var_os(DATA_DIR).map(Into::into))
+        .or_else(chosen_data_dir)
         .or_else(|| Some(dirs::data_dir()?.join(&context().config().identifier)));
     match dir {
-        Some(dir) => hostdeck_mcp::bridge_main(&dir),
+        Some(dir) => portopus_mcp::bridge_main(&dir),
         None => std::process::ExitCode::FAILURE,
     }
 }
@@ -107,12 +107,17 @@ fn window_flags() -> tauri_plugin_window_state::StateFlags {
     tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE
 }
 
-const DATA_DIR: &str = "HOSTDECK_DATA_DIR";
+/// `PORTOPUS_DATA_DIR` isolates the data in tests and portable installations. The name it had before
+/// still works: ignoring it would open an empty vault.
+fn chosen_data_dir() -> Option<PathBuf> {
+    std::env::var_os("PORTOPUS_DATA_DIR")
+        .or_else(|| std::env::var_os("HOSTDECK_DATA_DIR"))
+        .map(Into::into)
+}
 
-/// `HOSTDECK_DATA_DIR` isolates the data in tests and portable installations.
 fn data_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
-    match std::env::var_os(DATA_DIR) {
-        Some(dir) => Ok(dir.into()),
+    match chosen_data_dir() {
+        Some(dir) => Ok(dir),
         None => app.path().app_data_dir(),
     }
 }
@@ -120,8 +125,8 @@ fn data_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
 fn init_log() {
     use tracing_subscriber::EnvFilter;
     // russh logs signature data at debug level, and the RDP libraries log the password and what was
-    // copied: the limit holds even with HOSTDECK_LOG.
-    let filter = EnvFilter::try_from_env("HOSTDECK_LOG").unwrap_or_else(|_| EnvFilter::new("warn"));
+    // copied: the limit holds even with PORTOPUS_LOG.
+    let filter = EnvFilter::try_from_env("PORTOPUS_LOG").unwrap_or_else(|_| EnvFilter::new("warn"));
     let filter = [
         "russh=warn",
         "russh_sftp=warn",

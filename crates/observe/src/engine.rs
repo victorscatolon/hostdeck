@@ -1,5 +1,5 @@
 //! Shares identical queries and holds back a source that asked for a pause. Nothing goes to disk.
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

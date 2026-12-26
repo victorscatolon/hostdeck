@@ -2,7 +2,7 @@
 FROM debian:trixie-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl \
  && useradd -m -s /bin/bash deck && echo 'deck:deck-test' | chpasswd \
- && openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=hostdeck-test \
+ && openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=portopus-test \
       -keyout /etc/ssl/private/ftp.key -out /etc/ssl/private/ftp.crt
 
 FROM base AS vsftpd

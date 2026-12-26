@@ -2,13 +2,13 @@
 use crate::observe::OpenHost;
 use crate::resolve::secret;
 use crate::state::{Connector, lock};
-use hostdeck_core::forge::ForgeAccount;
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_forge::{AccountConfig, Forge, NewToken, TokenHome, connect};
-use hostdeck_store::Store;
-use hostdeck_sync::SyncEngine;
+use portopus_core::forge::ForgeAccount;
+use portopus_core::model::EntityKind;
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_forge::{AccountConfig, Forge, NewToken, TokenHome, connect};
+use portopus_store::Store;
+use portopus_sync::SyncEngine;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
@@ -176,8 +176,8 @@ impl TokenHome for SavedToken<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hostdeck_core::sync::SyncProviderConfig;
-    use hostdeck_sync::{ProviderFactory, SyncOptions, SyncProvider};
+    use portopus_core::sync::SyncProviderConfig;
+    use portopus_sync::{ProviderFactory, SyncOptions, SyncProvider};
 
     struct NoProvider;
 

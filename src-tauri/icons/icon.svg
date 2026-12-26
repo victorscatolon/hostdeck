@@ -1,7 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="#14201f"/>
-  <rect x="248" y="248" width="528" height="136" rx="36" fill="#3a4d4b"/>
-  <rect x="248" y="444" width="528" height="136" rx="36" fill="#6f8683"/>
-  <rect x="248" y="640" width="528" height="136" rx="36" fill="#4fd1b8"/>
-  <circle cx="322" cy="708" r="24" fill="#14201f"/>
+  <g transform="translate(64 64) scale(.875)">
+    <rect width="1024" height="1024" rx="228" fill="#17212b"/>
+    <g transform="translate(40.96 18.88) scale(0.92)">
+      <path fill="#ff6f4f" d="M232 440a280 280 0 0 1 560 0v220a88 88 0 0 0 88 88a52 52 0 0 1 0 104a192 192 0 0 1-192-192v-20a24 24 0 0 0-48 0v220a52 52 0 0 1-104 0v-220a24 24 0 0 0-48 0v220a52 52 0 0 1-104 0v-220a24 24 0 0 0-48 0v20a192 192 0 0 1-192 192a52 52 0 0 1 0-104a88 88 0 0 0 88-88z"/>
+      <path fill="none" stroke="#17212b" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" d="M368 366l84 78-84 78M556 522h108"/>
+      <path fill="#17212b" d="M122 800a22 22 0 1 0 44 0a22 22 0 1 0-44 0zM414 860a22 22 0 1 0 44 0a22 22 0 1 0-44 0zM566 860a22 22 0 1 0 44 0a22 22 0 1 0-44 0z"/>
+      <circle cx="880" cy="800" r="26" fill="#7df0cf"/>
+    </g>
+  </g>
 </svg>

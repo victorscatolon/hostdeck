@@ -150,7 +150,7 @@ export function install() {
   ];
   /** The marks of the scripts in `crates/ssh/src/shells`. */
   const mark = (kind: string) => `\x1b]633;m;${kind}\x07`;
-  const LOCAL_DIR = "C:\\Users\\alex\\hostdeck";
+  const LOCAL_DIR = "C:\\Users\\alex\\portopus";
   const G = "\x1b[32m", B = "\x1b[34m", Y = "\x1b[33m", R = "\x1b[31m", D = "\x1b[90m", X = "\x1b[0m";
   const runShell = (id: string, line: string) => {
     if (line === "exit") return terminals.get(id)?.send({ type: "exit", code: 0 });
@@ -215,7 +215,7 @@ export function install() {
     { id: "f-1", hostId: "h-mon", name: "Grafana", kind: "local", bindAddress: "127.0.0.1", bindPort: 3000, target: "127.0.0.1:3000", connections: 2, bytesIn: 18_422_001, bytesOut: 402_113, error: null },
     { id: "auto-1", hostId: "h-db1", name: "shop (primary)", kind: "local", bindAddress: "127.0.0.1", bindPort: 51_882, target: "localhost:5432", connections: 1, bytesIn: 882_104, bytesOut: 22_410, error: null },
   ];
-  let sync: SyncStatus = params.has("empty") ? { phase: { state: "off" }, provider: null, lastSync: null, pendingOps: 0, includeSecrets: false } : { phase: { state: "idle" }, provider: "Cloudflare R2, bucket hostdeck-sync", lastSync: now - 180_000, pendingOps: 0, includeSecrets: false };
+  let sync: SyncStatus = params.has("empty") ? { phase: { state: "off" }, provider: null, lastSync: null, pendingOps: 0, includeSecrets: false } : { phase: { state: "idle" }, provider: "Cloudflare R2, bucket portopus-sync", lastSync: now - 180_000, pendingOps: 0, includeSecrets: false };
   const setSync = (patch: Partial<SyncStatus>) => emit("sync:status", (sync = { ...sync, ...patch }));
   let conflicts = [
     { id: "c-1", kind: "host", entityId: "h-hml", entityName: "shop-staging", field: "address", losingValue: "10.21.0.8", winningValue: "staging.shop.example.com", losingDevice: "Alex's MacBook", detectedAt: now - 7_200_000 },
@@ -621,8 +621,8 @@ export function install() {
     db_restore: (a) => job(a, "bytes", 48_000_000),
 
     sync_status: () => sync,
-    sync_configure: async () => (await wait(400), setSync({ phase: { state: "idle" }, provider: "Cloudflare R2, bucket hostdeck-sync", lastSync: Date.now() })),
-    sync_join: async () => (await wait(400), setSync({ phase: { state: "idle" }, provider: "Cloudflare R2, bucket hostdeck-sync", lastSync: Date.now() })),
+    sync_configure: async () => (await wait(400), setSync({ phase: { state: "idle" }, provider: "Cloudflare R2, bucket portopus-sync", lastSync: Date.now() })),
+    sync_join: async () => (await wait(400), setSync({ phase: { state: "idle" }, provider: "Cloudflare R2, bucket portopus-sync", lastSync: Date.now() })),
     sync_oauth: () => wait(500),
     sync_oauth_configured: () => ["googleDrive"],
     sync_disable: () => setSync({ phase: { state: "off" }, provider: null }),
@@ -675,7 +675,7 @@ export function install() {
     "plugin:clipboard-manager|write_text": (a) => void (clipboard = a.text),
     "plugin:clipboard-manager|read_text": () => clipboard || fail("notFound", "the clipboard has no text"),
     terminal_clipboard: (): TerminalClip => (clipFiles.length ? { type: "files", paths: clipFiles } : clipboard ? { type: "text", text: clipboard } : { type: "empty" }),
-    terminal_send_files: (a) => wait(300).then(() => (a.paths as string[]).map((p) => `/home/deck/.cache/hostdeck/inbox/1f2e3d4c-${p.split(/[\\/]/).pop()}`)),
+    terminal_send_files: (a) => wait(300).then(() => (a.paths as string[]).map((p) => `/home/deck/.cache/portopus/inbox/1f2e3d4c-${p.split(/[\\/]/).pop()}`)),
     "plugin:opener|open_url": () => undefined,
   };
   let clipboard = "";

@@ -1,5 +1,5 @@
-use hostdeck_core::Result;
-use hostdeck_core::ssh::CommandHistoryItem;
+use portopus_core::Result;
+use portopus_core::ssh::CommandHistoryItem;
 use sqlx::Row;
 use std::collections::HashSet;
 
@@ -21,7 +21,7 @@ impl Store {
         item: &CommandHistoryItem,
         limit: u32,
     ) -> Result<()> {
-        let id = hostdeck_core::new_id();
+        let id = portopus_core::new_id();
         let data = self.seal_json(AAD, &id, item)?;
         let host = self.command_host(item.host_id.as_deref())?;
         let _guard = self.0.write.lock().await;
@@ -115,8 +115,8 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hostdeck_core::Secret;
-    use hostdeck_vault::KdfParams;
+    use portopus_core::Secret;
+    use portopus_vault::KdfParams;
 
     fn item(host: Option<&str>, command: &str) -> CommandHistoryItem {
         CommandHistoryItem {

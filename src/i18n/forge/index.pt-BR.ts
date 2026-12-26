@@ -5,13 +5,13 @@ export default {
   account: {
     add: "Adicionar conta", edit: "Editar {name}", all: "Todas as contas", label: "Conta", service: "Serviço", url: "Endereço", urlHint: "O mesmo que você abre no navegador.",
     token: "Token de acesso", network: "Rede e certificado", routeHint: "Para um servidor que só responde dentro de uma rede.", newToken: "Novo token",
-    deleteOf: "Excluir {name}", deleteTitle: "Excluir {name}?", deleteBody: "O token sai do Hostdeck, mas continua valendo até você revogá-lo no site.",
+    deleteOf: "Excluir {name}", deleteTitle: "Excluir {name}?", deleteBody: "O token sai do Portopus, mas continua valendo até você revogá-lo no site.",
     missing: "Conta não encontrada", missingBody: "Ela foi excluída ou ainda não foi sincronizada com este computador.", missingScope: "Comentar, aprovar e fazer merge: o token precisa do escopo {scope}.", missingOrg: "Ver equipes e organizações: o token precisa do escopo {scope}.", missingMentions: "Ver menções: o token precisa do escopo {scope}.",
   },
   notice: { review: "Pediram sua revisão", pipelineFailed: "A pipeline falhou", pipelinePassed: "A pipeline passou", comment: "Novo comentário", mention: "Mencionaram você", issue: "Uma issue para você", many: "{n} novidades no Git" },
-  notify: { title: "Avisos", reviews: "Pedem minha revisão", pipelines: "Termina a pipeline de um pull request meu", comments: "Comentários nos meus pull requests e menções", hint: "Só com o Hostdeck aberto e desbloqueado. Podem levar até 3 minutos." },
+  notify: { title: "Avisos", reviews: "Pedem minha revisão", pipelines: "Termina a pipeline de um pull request meu", comments: "Comentários nos meus pull requests e menções", hint: "Só com o Portopus aberto e desbloqueado. Podem levar até 3 minutos." },
   renew: {
-    open: "Renovar", of: "Token de {name}", title: "Renovar o token de {name}", until: "Válido até", hint: "Muitos servidores aceitam no máximo um ano.", go: "Renovar token", body: "O servidor cria um token novo e revoga o atual. O Hostdeck guarda o novo, sem precisar abrir o site.",
+    open: "Renovar", of: "Token de {name}", title: "Renovar o token de {name}", until: "Válido até", hint: "Muitos servidores aceitam no máximo um ano.", go: "Renovar token", body: "O servidor cria um token novo e revoga o atual. O Portopus guarda o novo, sem precisar abrir o site.",
     alone: "Os outros computadores vão precisar do token novo", aloneBody: "A sincronização das senhas está desligada. Depois de renovar, a conta para de funcionar neles até você digitar um token novo lá.", done: "Token renovado.", notSynced: "Token renovado, mas só neste computador", notSyncedBody: "Os outros recebem quando a sincronização voltar a funcionar.",
     unsure: "Pode ter sido renovado. Se a conta mostrar token recusado, crie outro no site.", lostTitle: "Não foi possível salvar o token novo", lost: "O token foi trocado, mas não pôde ser salvo. Crie outro no site e digite-o na conta.",
   },
@@ -21,7 +21,7 @@ export default {
   },
   tutorial: {
     gitlab: {
-      open: "Abra a página do token e entre como sempre, com o segundo fator.", name: "Crie um token pessoal com o nome Hostdeck.", expiry: "Escolha a data de validade mais distante permitida.",
+      open: "Abra a página do token e entre como sempre, com o segundo fator.", name: "Crie um token pessoal com o nome Portopus.", expiry: "Escolha a data de validade mais distante permitida.",
       scope: "Marque o escopo api. Com read_api dá para ler, mas não comentar, aprovar nem fazer merge.", copy: "Crie, copie na hora, porque o site não mostra de novo, e cole acima.", test: "Clique em \"{button}\".",
     },
     classic: {
@@ -35,7 +35,7 @@ export default {
       approval: "Se a organização precisa aprovar, nada dela aparece até um administrador aprovar.", test: "Clique em \"{button}\".",
     },
     gitea: {
-      open: "Abra a página de aplicativos e entre como sempre, com o segundo fator. No Forgejo é igual.", name: "Na parte dos tokens, digite Hostdeck como nome de um novo.",
+      open: "Abra a página de aplicativos e entre como sempre, com o segundo fator. No Forgejo é igual.", name: "Na parte dos tokens, digite Portopus como nome de um novo.",
       scope: "Abra as permissões. Escolha leitura e escrita em repository e issue, e leitura em user, notification e organization.", access: "Se ele perguntar quais repositórios, escolha todos, e não só os públicos.",
       copy: "Gere, copie na hora, porque o site não mostra de novo, e cole acima. Ele não vence.", test: "Clique em \"{button}\".",
     },
@@ -74,7 +74,7 @@ export default {
   act: {
     approve: "Aprovar", unapprove: "Retirar minha aprovação", requestChanges: "Pedir mudanças", changesTitle: "Pedir mudanças", changesLabel: "O que precisa mudar", merge: "Fazer merge", mergeLater: "Merge quando estiver pronto", scheduled: "O merge será feito quando tudo estiver pronto.", cancelAutoMerge: "Cancelar merge automático",
     draft: "Marcar como rascunho", ready: "Marcar como pronto", close: "Fechar sem merge", closeTitle: "Fechar {number} sem merge?", closeBody: "Dá para reabrir depois.", reopen: "Reabrir", more: "Mais ações",
-    password: "Confirme a aprovação", passwordLabel: "Senha do site", passwordHint: "Este projeto pede a senha a cada aprovação. O Hostdeck não a guarda. Se a sua empresa entra com SAML, aprove no navegador.",
+    password: "Confirme a aprovação", passwordLabel: "Senha do site", passwordHint: "Este projeto pede a senha a cada aprovação. O Portopus não a guarda. Se a sua empresa entra com SAML, aprove no navegador.",
   },
   merge: {
     title: "Merge de {number}", into: "Para", approvals: "Aprovações", noApprovals: "Nenhuma", noPipeline: "Nenhuma", later: "Ainda falta: {why}. O serviço fará o merge sozinho quando isso for resolvido.", wait: "Esperar a pipeline passar",

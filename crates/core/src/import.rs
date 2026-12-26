@@ -41,7 +41,7 @@ pub struct ImportEntry {
     /// SSH servers along the way, from the nearest to the farthest.
     pub via: Vec<String>,
     pub password: ImportPassword,
-    /// Protocol, driver or kind of item Hostdeck does not support; the entry cannot be imported.
+    /// Protocol, driver or kind of item Portopus does not support; the entry cannot be imported.
     pub unsupported: Option<String>,
     /// Options present in the source with no equivalent here.
     pub ignored: Vec<String>,

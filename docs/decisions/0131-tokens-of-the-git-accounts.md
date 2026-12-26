@@ -1,6 +1,6 @@
 # 0131: Personal tokens for the git accounts, replaced only on request
 
-**Context.** The session of the site expires and asks for a second factor each time. OAuth would need Hostdeck registered in every
+**Context.** The session of the site expires and asks for a second factor each time. OAuth would need Portopus registered in every
 self-hosted server. A GitLab token expires, and can replace itself through the API; doing it revokes the old one everywhere, and
 trying to replace with one already revoked also revokes the new one.
 

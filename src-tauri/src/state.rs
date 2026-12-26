@@ -10,18 +10,18 @@ use crate::observe::Observe;
 use crate::pasted::PastedImages;
 use crate::resolve;
 use async_trait::async_trait;
-use hostdeck_api::{Api, ApiHosts, ApiOptions};
-use hostdeck_core::ssh::{ConnectionInfo, ConnectionState, LocalShell, SshChannels, SshDelegate};
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_db::{DbSession, QueryHandle};
-use hostdeck_desktop::DesktopSession;
-use hostdeck_http::HostDialer;
-use hostdeck_notes::Notes;
-use hostdeck_ssh::{LocalTunnel, SshConnection, SshManager, TerminalSession, detect_shells};
-use hostdeck_store::Store;
-use hostdeck_sync::oauth::OAuthClients;
-use hostdeck_sync::{Providers, SshConnector, SyncEngine, SyncOptions, SyncScheduler};
-use hostdeck_transfer::{
+use portopus_api::{Api, ApiHosts, ApiOptions};
+use portopus_core::ssh::{ConnectionInfo, ConnectionState, LocalShell, SshChannels, SshDelegate};
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_db::{DbSession, QueryHandle};
+use portopus_desktop::DesktopSession;
+use portopus_http::HostDialer;
+use portopus_notes::Notes;
+use portopus_ssh::{LocalTunnel, SshConnection, SshManager, TerminalSession, detect_shells};
+use portopus_store::Store;
+use portopus_sync::oauth::OAuthClients;
+use portopus_sync::{Providers, SshConnector, SyncEngine, SyncOptions, SyncScheduler};
+use portopus_transfer::{
     ExternalEditEvent, ExternalEditor, Files, FtpTarget, RemoteProvider, TransferManager,
     TransferOptions,
 };
@@ -77,7 +77,7 @@ impl Connector {
             // in use.
             if matches!(
                 open.info().state,
-                hostdeck_core::ssh::ConnectionState::Connected
+                portopus_core::ssh::ConnectionState::Connected
             ) {
                 return Ok(open);
             }
@@ -414,7 +414,7 @@ impl AppState {
 /// `oauth.json` in the data folder replaces the client IDs embedded at build time.
 fn oauth_clients(dir: &Path) -> OAuthClients {
     // In GitHub Actions, a secret that does not exist arrives as an empty variable.
-    let embedded = option_env!("HOSTDECK_OAUTH_CLIENTS")
+    let embedded = option_env!("PORTOPUS_OAUTH_CLIENTS")
         .filter(|json| !json.trim().is_empty())
         .unwrap_or("{}")
         .to_owned();

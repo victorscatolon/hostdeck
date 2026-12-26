@@ -1,6 +1,6 @@
 //! Names and paths. The server is not trusted: a name coming from it can never change the
 //! destination folder or gain a special meaning on the local system.
-use hostdeck_core::{Error, Result};
+use portopus_core::{Error, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Style {
@@ -155,7 +155,11 @@ impl Style {
 
 /// Partial or backup created by this crate.
 pub(crate) fn is_own_temp(name: &str) -> bool {
-    name.starts_with(".hostdeck-") && (name.ends_with(".part") || name.ends_with(".bak"))
+    // Before the app was renamed, the prefix was another.
+    let ours = [".portopus-", ".hostdeck-"]
+        .iter()
+        .any(|p| name.starts_with(p));
+    ours && (name.ends_with(".part") || name.ends_with(".bak"))
 }
 
 /// Name that may appear in an honest folder listing.
@@ -259,6 +263,12 @@ pub(crate) fn encode(name: &str) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn own_files_include_those_from_before_the_rename() {
+        assert!(is_own_temp(".portopus-1.part") && is_own_temp(".hostdeck-1.bak"));
+        assert!(!is_own_temp(".other-1.part") && !is_own_temp(".portopus-1.txt"));
+    }
 
     #[test]
     fn raw_bytes_round_trip() {

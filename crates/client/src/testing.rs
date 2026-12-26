@@ -1,8 +1,8 @@
 //! HTTP server with recorded answers and SSH channels without SSH.
 #![allow(clippy::unwrap_used)]
 use async_trait::async_trait;
-use hostdeck_core::ssh::{BoxStream, RemoteProcess, SshChannels};
-use hostdeck_core::{Error, Result};
+use portopus_core::ssh::{BoxStream, RemoteProcess, SshChannels};
+use portopus_core::{Error, Result};
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};

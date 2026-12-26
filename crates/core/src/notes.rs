@@ -527,7 +527,7 @@ pub struct ObsidianPreview {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum ObsidianConflict {
-    /// Keeps the one in Hostdeck.
+    /// Keeps the one in Portopus.
     #[default]
     Skip,
     /// The replaced text stays in the version history.

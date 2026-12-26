@@ -1,12 +1,12 @@
 //! Writing the chosen items.
 use crate::{CredentialDraft, Draft, HostDraft, Item, Login};
-use hostdeck_core::import::ImportSummary;
-use hostdeck_core::model::{
+use portopus_core::import::ImportSummary;
+use portopus_core::model::{
     AuthConfig, AuthMethodKind, Credential, CredentialField, DbConnection, DbDriver, Group,
     GroupScope, Host, Identity,
 };
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_store::Store;
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_store::Store;
 
 /// What already exists in the vault, to reuse and to warn about duplicates.
 pub struct Known {
@@ -171,7 +171,7 @@ impl Target<'_> {
         let mut fields = Vec::with_capacity(draft.fields.len());
         for (label, value) in draft.fields {
             fields.push(CredentialField {
-                id: hostdeck_core::new_id(),
+                id: portopus_core::new_id(),
                 label,
                 secret_id: self.secret(Some(value)).await?,
             });

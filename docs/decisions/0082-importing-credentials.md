@@ -3,7 +3,7 @@
 **Context.** People already keep secrets in `.env` files and in password managers. Bitwarden documents its export in code, and
 1Password in a page that leaves some codes out.
 
-**Decision.** `hostdeck-import` reads `.env`, Bitwarden's JSON (plain or protected by a password) and 1Password's `.1pux`. Folders
+**Decision.** `portopus-import` reads `.env`, Bitwarden's JSON (plain or protected by a password) and 1Password's `.1pux`. Folders
 and vaults become projects. Hidden fields and the notes of an item become extra secret fields, because recovery codes are often
 kept there; other fields go to the notes. The preview shows no value. A protected export is authenticated before it is
 decrypted, and its key derivation parameters are limited to the ones Bitwarden itself allows. The `.1pux` is read in memory, only

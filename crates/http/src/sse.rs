@@ -1,5 +1,5 @@
 //! Parser of `text/event-stream` (WHATWG HTML, 9.2.6).
-use hostdeck_core::api::ApiServerEvent;
+use portopus_core::api::ApiServerEvent;
 
 /// Of one event, so that a server cannot fill the memory.
 const MAX_EVENT: usize = 16 << 20;

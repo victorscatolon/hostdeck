@@ -1,12 +1,12 @@
 # 0146: News of the boards by comparing two readings
 
 **Context.** The user wants to know when somebody comments, mentions them or moves their cards. The tools offer webhooks, which need a
-public address, and Hostdeck has no server.
+public address, and Portopus has no server.
 
 **Decision.** While the vault is unlocked, the core reads the open cards of the user in each account, every minute with the page on
 screen and every three minutes otherwise. It compares them with the previous reading by the time each card changed, and reads the
 activity only of those that changed, 12 at most each time. The first reading gives no news. What the user did is never news. The mark of
-the previous reading stays in memory, so nothing about the cards is written to the disk, and what happened while Hostdeck was closed is
+the previous reading stays in memory, so nothing about the cards is written to the disk, and what happened while Portopus was closed is
 not announced.
 
 The title of a notification is ours. The title of a card was written by other people, so it follows the same preference as the other

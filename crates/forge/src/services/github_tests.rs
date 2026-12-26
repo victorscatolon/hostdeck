@@ -1,7 +1,7 @@
 //! Written from the schema and the REST reference of GitHub; names and texts are made up.
 use super::*;
 use crate::{AccountConfig, connect};
-use hostdeck_client::testing::Server;
+use portopus_client::testing::Server;
 use std::sync::Arc;
 
 pub(super) type Route = (&'static str, u16, String);

@@ -7,9 +7,9 @@ use crate::error::{DbResult, Fail};
 use crate::lexer::Flavor;
 use async_trait::async_trait;
 use futures::{StreamExt, TryStreamExt};
-use hostdeck_core::db::{CellKind, DbTarget, ResultColumn, Row};
-use hostdeck_core::model::{DbDriver, TlsMode};
-use hostdeck_core::{Error, ErrorCode, Secret};
+use portopus_core::db::{CellKind, DbTarget, ResultColumn, Row};
+use portopus_core::model::{DbDriver, TlsMode};
+use portopus_core::{Error, ErrorCode, Secret};
 use sqlx::mysql::{
     MySqlArguments, MySqlColumn, MySqlConnectOptions, MySqlConnection, MySqlRow, MySqlSslMode,
 };

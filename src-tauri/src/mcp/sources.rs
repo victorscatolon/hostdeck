@@ -6,13 +6,13 @@ use crate::observe::Observe;
 use crate::resolve::is_production;
 use crate::state::now_ms;
 use async_trait::async_trait;
-use hostdeck_core::mcp::{McpAccess, McpArea, McpConfig};
-use hostdeck_core::model::{DbConnection, DbDriver, Environment, Host};
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, Result};
-use hostdeck_observe::agent::{AgentBackend, AgentPermissions, AgentSource};
-use hostdeck_observe::source::{capabilities, database_capabilities, host_capabilities};
-use hostdeck_store::Store;
+use portopus_core::mcp::{McpAccess, McpArea, McpConfig};
+use portopus_core::model::{DbConnection, DbDriver, Environment, Host};
+use portopus_core::observe::*;
+use portopus_core::{Error, Result};
+use portopus_observe::agent::{AgentBackend, AgentPermissions, AgentSource};
+use portopus_observe::source::{capabilities, database_capabilities, host_capabilities};
+use portopus_store::Store;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -164,7 +164,7 @@ impl Inner {
         Ok(found.clone())
     }
 
-    /// The tools of `hostdeck_observe::agent`, which check the permission again.
+    /// The tools of `portopus_observe::agent`, which check the permission again.
     pub async fn query_sources(
         &self,
         call: &Call<'_>,

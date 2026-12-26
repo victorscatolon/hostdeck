@@ -1,11 +1,11 @@
 //! HTML of Azure DevOps to and from Markdown. It goes through the same tree as the text of Jira, so
 //! that what cannot be written back is found in the same way.
 use super::{Builder, from_markdown, kind, list, read, safe};
-use hostdeck_core::boards::CardText;
 use html5ever::tendril::StrTendril;
 use html5ever::tokenizer::{
     BufferQueue, Tag, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
 };
+use portopus_core::boards::CardText;
 use serde_json::{Value, json};
 use std::cell::RefCell;
 

@@ -1,7 +1,7 @@
 //! systemd units.
 use super::command::{Tool, read, script};
-use hostdeck_core::Result;
-use hostdeck_core::ssh::SshChannels;
+use portopus_core::Result;
+use portopus_core::ssh::SshChannels;
 
 pub(super) const UNITS: &str = script!(
     r#"command -v systemctl >/dev/null 2>&1 || exit 127

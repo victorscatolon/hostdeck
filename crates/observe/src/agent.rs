@@ -1,8 +1,8 @@
 //! Tools an AI agent can call to investigate: definitions, permissions, limits and masking. They only
 //! read. The server that offers them is in `crates/mcp`, and the log of the calls in `src-tauri`.
 use async_trait::async_trait;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::observe::*;
+use portopus_core::{Error, ErrorCode, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;

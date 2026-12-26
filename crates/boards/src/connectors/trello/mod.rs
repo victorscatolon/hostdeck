@@ -5,10 +5,10 @@ mod tests;
 use super::day;
 use crate::provider::{AccountConfig, Activity, BoardProvider, Found, MAX_FILE, NewFile, there};
 use async_trait::async_trait;
-use hostdeck_client::{Auth, Http, HttpOptions, Upload, segment};
-use hostdeck_core::boards::*;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use jiff::tz::TimeZone;
+use portopus_client::{Auth, Http, HttpOptions, Upload, segment};
+use portopus_core::boards::*;
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use serde_json::{Map, Value, json};
 use std::sync::{Mutex, PoisonError};
 

@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::notes::*;
-use hostdeck_core::{ErrorCode, Secret};
-use hostdeck_notes::Notes;
-use hostdeck_store::Store;
-use hostdeck_vault::KdfParams;
+use portopus_core::notes::*;
+use portopus_core::{ErrorCode, Secret};
+use portopus_notes::Notes;
+use portopus_store::Store;
+use portopus_vault::KdfParams;
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
 use tokio::sync::broadcast::Receiver;
@@ -491,7 +491,7 @@ impl Deck {
         let mut out = Vec::new();
         for meta in self.notes.tree(&self.book).await.unwrap().notes {
             let body = self.body(&meta.id).await;
-            let parsed = hostdeck_notes::parse::parse(meta.format, &body);
+            let parsed = portopus_notes::parse::parse(meta.format, &body);
             let paths: Vec<_> = parsed.links.into_iter().map(|l| l.path).collect();
             let items = self.items(&meta.id, &paths).await;
             out.push(Seen {
@@ -633,7 +633,7 @@ async fn every_link_leads_to_the_same_item_after_random_changes() {
                 let body = d.body(&old.id).await;
                 changed += u32::from(body != old.body);
                 let format = d.notes.get(&old.id).await.unwrap().meta.format;
-                let parsed = hostdeck_notes::parse::parse(format, &body);
+                let parsed = portopus_notes::parse::parse(format, &body);
                 let paths: Vec<_> = parsed.links.into_iter().map(|l| l.path).collect();
                 let now = d.items(&old.id, &paths).await;
                 let written: Vec<_> = old.links.iter().map(|(p, _)| p.clone()).collect();
@@ -956,7 +956,7 @@ async fn searches() {
 async fn tags_properties_and_entities() {
     let d = deck().await;
     let a = d
-        .add("A", "---\ntags: [Work/Web]\nstart: 2026-01-02\nn: 1\nmixed: 1\n---\n#work #x [h](hostdeck://host/0192-ab)")
+        .add("A", "---\ntags: [Work/Web]\nstart: 2026-01-02\nn: 1\nmixed: 1\n---\n#work #x [h](portopus://host/0192-ab)")
         .await;
     let b = d
         .add(
@@ -1266,7 +1266,7 @@ async fn many_links_on_a_property_line_are_fast() {
     assert_eq!(outgoing[0].count, 100_000);
 }
 
-/// `cargo test -p hostdeck-notes --release --test service -- --ignored --nocapture`
+/// `cargo test -p portopus-notes --release --test service -- --ignored --nocapture`
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "benchmark"]
 async fn benchmark_10k_notes() {
@@ -1295,7 +1295,7 @@ async fn benchmark_10k_notes() {
             }
             bytes += body.len();
             NoteRecord::Note(Note {
-                id: hostdeck_core::new_id(),
+                id: portopus_core::new_id(),
                 notebook_id: d.book.clone(),
                 name: format!("Note {i}"),
                 body,

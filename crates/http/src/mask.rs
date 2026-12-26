@@ -2,8 +2,8 @@
 use crate::address::encode_component;
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
-use hostdeck_core::api::ApiHeader;
-use hostdeck_core::{Error, Secret};
+use portopus_core::api::ApiHeader;
+use portopus_core::{Error, Secret};
 use zeroize::Zeroizing;
 
 pub(crate) const HIDDEN: &str = "***";

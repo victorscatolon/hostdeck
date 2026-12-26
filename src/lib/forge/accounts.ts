@@ -33,13 +33,13 @@ export function sendsInClear(a: ForgeAccount): boolean {
 export function tokenPage(kind: ForgeKind, address: string): string | null {
   if (urlProblem(address)) return null;
   const base = address.trim().replace(/\/+$/, "");
-  if (kind === "gitlab") return `${base}/-/user_settings/personal_access_tokens?name=Hostdeck&scopes=api`;
-  if (kind === "github") return `${base}/settings/tokens/new?description=Hostdeck&scopes=repo,read:org`;
+  if (kind === "gitlab") return `${base}/-/user_settings/personal_access_tokens?name=Portopus&scopes=api`;
+  if (kind === "github") return `${base}/settings/tokens/new?description=Portopus&scopes=repo,read:org`;
   return `${base}/user/settings/applications`;
 }
 
 /** With what the app uses already filled in. */
-const granularPage = (address: string) => `${address.trim().replace(/\/+$/, "")}/settings/personal-access-tokens/new?name=Hostdeck&contents=write&pull_requests=write&issues=write&actions=write&statuses=read`;
+const granularPage = (address: string) => `${address.trim().replace(/\/+$/, "")}/settings/personal-access-tokens/new?name=Portopus&contents=write&pull_requests=write&issues=write&actions=write&statuses=read`;
 
 export function tutorial(kind: ForgeKind, address: string): { ways: { id: string; label: string; steps: string[]; url: string | null }[]; problems: { when: string; then: string }[] } {
   const button = { button: t("observe.source.test") };

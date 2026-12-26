@@ -26,7 +26,7 @@ A line with a comment %%hidden here%% in the middle. A plain address: https://ex
 ## Links
 
 [[Welcome]], [[Welcome|with an alias]], [[Failover#Sequence]], [[Web servers#^pool-size]], [[#Text|in this note]], [[Does not exist]].
-[Markdown link](../Runbooks/Restart%20Nginx.md), [site](https://example.com), [web-02](hostdeck://host/h-web2).
+[Markdown link](../Runbooks/Restart%20Nginx.md), [site](https://example.com), [web-02](portopus://host/h-web2).
 
 `[[Not a link]]` and `#not-a-tag`.
 

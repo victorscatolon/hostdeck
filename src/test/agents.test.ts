@@ -21,19 +21,19 @@ beforeEach(() => {
 });
 
 describe("configuration of the programs", () => {
-  const program = "C:\\Program Files\\Hostdeck\\hostdeck.exe";
+  const program = "C:\\Program Files\\Portopus\\portopus.exe";
   const code = (id: string, system: "windows" | "linux" = "windows", p = program) =>
     clientsFor({ program: p, args: ["--mcp"] }, system).find((c) => c.id === id)!.steps.map((s) => s.code).filter((c) => c !== undefined);
 
   it("quotes the path for the shell and escapes it in JSON", () => {
-    expect(code("claudeCode")[0]).toBe(`claude mcp add --scope user --transport stdio hostdeck -- "${program}" --mcp`);
-    expect(code("claudeCode", "linux", "/opt/it's/hostdeck")[0]).toContain(`-- '/opt/it'\\''s/hostdeck' --mcp`);
-    expect(code("claudeCode", "linux", "/usr/bin/hostdeck")[0]).toContain("-- /usr/bin/hostdeck --mcp");
-    expect(JSON.parse(code("cursor")[1])).toEqual({ mcpServers: { hostdeck: { command: program, args: ["--mcp"] } } });
-    expect(JSON.parse(code("opencode")[1])).toEqual({ mcp: { servers: { hostdeck: { type: "local", command: [program, "--mcp"] } } } });
+    expect(code("claudeCode")[0]).toBe(`claude mcp add --scope user --transport stdio portopus -- "${program}" --mcp`);
+    expect(code("claudeCode", "linux", "/opt/it's/portopus")[0]).toContain(`-- '/opt/it'\\''s/portopus' --mcp`);
+    expect(code("claudeCode", "linux", "/usr/bin/portopus")[0]).toContain("-- /usr/bin/portopus --mcp");
+    expect(JSON.parse(code("cursor")[1])).toEqual({ mcpServers: { portopus: { command: program, args: ["--mcp"] } } });
+    expect(JSON.parse(code("opencode")[1])).toEqual({ mcp: { servers: { portopus: { type: "local", command: [program, "--mcp"] } } } });
   });
   it("writes the path as it is in TOML", () => {
-    expect(code("chatgpt")).toContain(`[mcp_servers.hostdeck]\ncommand = '${program}'\nargs = ['--mcp']\ntool_timeout_sec = 600`);
+    expect(code("chatgpt")).toContain(`[mcp_servers.portopus]\ncommand = '${program}'\nargs = ['--mcp']\ntool_timeout_sec = 600`);
   });
   it("shows the folders of each system", () => {
     expect(code("cursor")[0]).toBe("%USERPROFILE%\\.cursor\\mcp.json");

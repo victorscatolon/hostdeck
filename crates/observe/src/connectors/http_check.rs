@@ -5,9 +5,9 @@ use crate::http::{Answer, Auth, Http};
 use crate::source::unsupported;
 use crate::{SourceConfig, TelemetrySource};
 use async_trait::async_trait;
-use hostdeck_core::observe::*;
-use hostdeck_core::ssh::{BoxStream, SshChannels};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::observe::*;
+use portopus_core::ssh::{BoxStream, SshChannels};
+use portopus_core::{Error, ErrorCode, Result};
 use reqwest::Method;
 use reqwest::header::HeaderMap;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -554,7 +554,7 @@ mod tests {
             async fn open_tcp(&self, _: &str, _: u16) -> Result<BoxStream> {
                 self.open_subsystem("").await
             }
-            async fn exec(&self, _: &str) -> Result<hostdeck_core::ssh::RemoteProcess> {
+            async fn exec(&self, _: &str) -> Result<portopus_core::ssh::RemoteProcess> {
                 Err(Error::new(ErrorCode::Network, "the host is not connected"))
             }
         }

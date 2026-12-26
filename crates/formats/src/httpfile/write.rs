@@ -5,14 +5,14 @@ use crate::fill::{Tree, Values, auth_name, path_value};
 use crate::har::plain_auth;
 use crate::postman::names;
 use crate::{Document, OutFile, WriteOptions};
-use hostdeck_core::Result;
-use hostdeck_core::api::{
+use portopus_core::Result;
+use portopus_core::api::{
     ApiAuth, ApiAuthKind, ApiBodyMode, ApiConversionNote, ApiHttpVersion, ApiNoteCode, ApiParam,
     ApiRequest, ApiRequestKind, ApiVariable,
 };
 use serde_json::{Map, Value};
 
-const BOUNDARY: &str = "HostdeckBoundary";
+const BOUNDARY: &str = "PortopusBoundary";
 
 /// One file with every request, and the environments in the files both programs look for.
 pub fn write(
@@ -153,7 +153,7 @@ impl Writer<'_> {
     fn auth(&mut self, auth: &ApiAuth) -> (Vec<ApiParam>, Vec<ApiParam>) {
         let mut shown = auth.clone();
         for (k, v) in &mut shown.params {
-            if hostdeck_core::api::secret_auth_param(k) {
+            if portopus_core::api::secret_auth_param(k) {
                 v.value = secret_out(v, self.options, k, &mut self.notes);
             }
         }

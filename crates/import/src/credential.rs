@@ -1,8 +1,8 @@
 //! Credential being assembled, with what the password managers have in common.
-use hostdeck_core::Secret;
-use hostdeck_core::import::ImportPassword;
-use hostdeck_core::model::Credential;
-use hostdeck_vault::Totp;
+use portopus_core::Secret;
+use portopus_core::import::ImportPassword;
+use portopus_core::model::Credential;
+use portopus_vault::Totp;
 
 /// Codes of what stays behind, translated by the UI.
 pub const ATTACHMENTS: &str = "attachments";
@@ -68,7 +68,7 @@ impl CredentialDraft {
         }
     }
 
-    /// A key Hostdeck cannot generate codes from, such as Steam's, is kept as an extra field.
+    /// A key Portopus cannot generate codes from, such as Steam's, is kept as an extra field.
     pub fn totp(&mut self, label: &str, value: Option<Secret>) {
         let Some(value) = value else { return };
         if self.totp.is_none() && Totp::parse(&value).is_ok() {

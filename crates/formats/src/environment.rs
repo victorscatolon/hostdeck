@@ -4,8 +4,8 @@ use crate::assemble::{Assembly, list, text};
 use crate::common::{MAX_ITEMS, looks_like_secret, text_of};
 use crate::detect::Source;
 use crate::{Document, common::unsupported};
-use hostdeck_core::Result;
-use hostdeck_core::api::{ApiFormat, ApiValue, ApiVariable};
+use portopus_core::Result;
+use portopus_core::api::{ApiFormat, ApiValue, ApiVariable};
 use serde_json::{Map, Value};
 
 /// `.env`, `.env.local` and `prod.env`.

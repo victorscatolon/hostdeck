@@ -2,9 +2,9 @@
 use super::call::Call;
 use super::{Inner, text};
 use crate::state::now_ms;
-use hostdeck_core::mcp::McpConfig;
-use hostdeck_core::{ErrorCode, Result};
-use hostdeck_vault::Totp;
+use portopus_core::mcp::McpConfig;
+use portopus_core::{ErrorCode, Result};
+use portopus_vault::Totp;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

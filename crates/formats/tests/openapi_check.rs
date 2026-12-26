@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_formats::schema_check::check;
+use portopus_formats::schema_check::check;
 
 fn problems(spec: &str, op: &str, status: u16, media: &str, body: &str) -> Vec<String> {
     let text = std::fs::read_to_string(format!(

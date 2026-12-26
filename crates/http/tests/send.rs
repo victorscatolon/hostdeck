@@ -2,12 +2,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::ErrorCode;
-use hostdeck_core::Secret;
-use hostdeck_core::api::{
+use portopus_core::ErrorCode;
+use portopus_core::Secret;
+use portopus_core::api::{
     ApiAuthKind, ApiHttpVersion, ApiLanguage, ApiPhase, ApiResponse, ApiServerEvent,
 };
-use hostdeck_http::{Body, CookieJar, Engine, Observer, Part, PartContent};
+use portopus_http::{Body, CookieJar, Engine, Observer, Part, PartContent};
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -97,8 +97,8 @@ async fn an_address_may_go_as_typed() {
 #[tokio::test]
 async fn invalid_requests_fail_before_the_network() {
     let server = serve(|_| ok("")).await;
-    type Change = Box<dyn Fn(&mut hostdeck_http::Request)>;
-    fn change(f: impl Fn(&mut hostdeck_http::Request) + 'static) -> Change {
+    type Change = Box<dyn Fn(&mut portopus_http::Request)>;
+    fn change(f: impl Fn(&mut portopus_http::Request) + 'static) -> Change {
         Box::new(f)
     }
     for (change, code) in [
@@ -456,7 +456,7 @@ async fn time_limit_and_cancelling() {
             later.cancel();
         });
         let out = engine
-            .send(get(server.url(path)), &hostdeck_http::Quiet, &cancel)
+            .send(get(server.url(path)), &portopus_http::Quiet, &cancel)
             .await;
         assert!(started.elapsed() < Duration::from_secs(2));
         let failure = out.failure.unwrap();
@@ -587,7 +587,7 @@ async fn through_a_host() {
     let host = Arc::new(FakeHost::default());
     let mut r = get(format!("http://inside.test:{}/", server.port));
     r.options.route = through(&host);
-    r.options.proxy = hostdeck_http::Proxy::System;
+    r.options.proxy = portopus_http::Proxy::System;
     let engine = engine();
     let watcher = Watcher::default();
     let out = engine
@@ -610,7 +610,7 @@ async fn through_a_host() {
         Some(&(11, Some(11)))
     );
     // The connection of a host does not serve the direct route.
-    r.options.route = hostdeck_http::Route::Direct;
+    r.options.route = portopus_http::Route::Direct;
     let failure = send(&engine, r).await.failure.unwrap();
     assert_eq!(failure.phase, ApiPhase::Dns);
     let mut r = get("http://inside.test:1/");

@@ -1,9 +1,9 @@
 # Contributing
 
-Thanks for your interest in Hostdeck. The project has a single maintainer, so for anything larger than a small fix, open an
+Thanks for your interest in Portopus. The project has a single maintainer, so for anything larger than a small fix, open an
 issue first and agree on the direction before writing the code.
 
-- Bugs and ideas: use the [issue forms](https://github.com/victorscatolon/hostdeck/issues/new/choose). Never paste passwords,
+- Bugs and ideas: use the [issue forms](https://github.com/victorscatolon/portopus/issues/new/choose). Never paste passwords,
   keys or real hostnames.
 - Vulnerabilities: never in a public issue or pull request. See [SECURITY.md](SECURITY.md).
 - Behaviour: see the [code of conduct](CODE_OF_CONDUCT.md).
@@ -75,7 +75,7 @@ If you touched `ssh`, `desktop`, `transfer`, `db`, `sync`, `observe`, `container
 
 ```
 docker compose -f docker/compose.yml up -d --build
-cargo test --locked -p hostdeck-ssh -p hostdeck-desktop -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-observe -p hostdeck-containers -p hostdeck-forge -- --ignored
+cargo test --locked -p portopus-ssh -p portopus-desktop -p portopus-transfer -p portopus-db -p portopus-sync -p portopus-observe -p portopus-containers -p portopus-forge -- --ignored
 ```
 
 CI also runs `cargo audit`. For UI changes, two optional checks help: `pnpm check:bundle` after the build, and `pnpm smoke`

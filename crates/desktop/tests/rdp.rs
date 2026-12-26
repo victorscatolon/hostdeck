@@ -3,11 +3,11 @@
 // The helper functions stay outside `#[test]`, where clippy does not apply the exception for tests.
 #![allow(clippy::unwrap_used, clippy::panic)]
 use async_trait::async_trait;
-use hostdeck_core::desktop::{DesktopEvent, DesktopInput};
-use hostdeck_core::model::DesktopProtocol;
-use hostdeck_core::ssh::{AuthPrompt, BoxStream, HostKeyDecision, HostKeyInfo, SshDelegate};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_desktop::{DesktopOutput, DesktopReceiver, DesktopSession, DesktopTarget, open};
+use portopus_core::desktop::{DesktopEvent, DesktopInput};
+use portopus_core::model::DesktopProtocol;
+use portopus_core::ssh::{AuthPrompt, BoxStream, HostKeyDecision, HostKeyInfo, SshDelegate};
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_desktop::{DesktopOutput, DesktopReceiver, DesktopSession, DesktopTarget, open};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::TcpStream;

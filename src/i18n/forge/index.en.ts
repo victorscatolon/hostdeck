@@ -5,13 +5,13 @@ export default {
   account: {
     add: "Add account", edit: "Edit {name}", all: "All accounts", label: "Account", service: "Service", url: "Address", urlHint: "The one you open in the browser.",
     token: "Access token", network: "Network and certificate", routeHint: "For a server that only answers inside a network.", newToken: "New token",
-    deleteOf: "Delete {name}", deleteTitle: "Delete {name}?", deleteBody: "The token leaves Hostdeck, but keeps working until you revoke it on the site.",
+    deleteOf: "Delete {name}", deleteTitle: "Delete {name}?", deleteBody: "The token leaves Portopus, but keeps working until you revoke it on the site.",
     missing: "Account not found", missingBody: "It was deleted, or has not been synced to this computer yet.", missingScope: "Commenting, approving and merging: the token needs the {scope} scope.", missingOrg: "Seeing teams and organizations: the token needs the {scope} scope.", missingMentions: "Seeing mentions: the token needs the {scope} scope.",
   },
   notice: { review: "Your review was requested", pipelineFailed: "The pipeline failed", pipelinePassed: "The pipeline passed", comment: "New comment", mention: "You were mentioned", issue: "An issue for you", many: "{n} news in Git" },
-  notify: { title: "Notifications", reviews: "My review is requested", pipelines: "The pipeline of my pull request ends", comments: "Comments on my pull requests and mentions", hint: "Only while Hostdeck is open and unlocked. They may take up to 3 minutes." },
+  notify: { title: "Notifications", reviews: "My review is requested", pipelines: "The pipeline of my pull request ends", comments: "Comments on my pull requests and mentions", hint: "Only while Portopus is open and unlocked. They may take up to 3 minutes." },
   renew: {
-    open: "Renew", of: "Token of {name}", title: "Renew the token of {name}", until: "Valid until", hint: "Many servers accept at most one year.", go: "Renew token", body: "The server creates a new token and revokes the current one. Hostdeck saves the new one, and the page of the site is not needed.",
+    open: "Renew", of: "Token of {name}", title: "Renew the token of {name}", until: "Valid until", hint: "Many servers accept at most one year.", go: "Renew token", body: "The server creates a new token and revokes the current one. Portopus saves the new one, and the page of the site is not needed.",
     alone: "The other computers will need the new token", aloneBody: "The sync of passwords is off. After renewing, the account stops working on them until you type a new token there.", done: "Token renewed.", notSynced: "Token renewed, but only on this computer", notSyncedBody: "The other ones get it when the sync works again.",
     unsure: "It may have been renewed. If the account shows a refused token, create a new one on the site.", lostTitle: "The new token could not be saved", lost: "The token was replaced, but the new one could not be saved. Create another one on the site and type it in the account.",
   },
@@ -21,7 +21,7 @@ export default {
   },
   tutorial: {
     gitlab: {
-      open: "Open the token page and sign in as usual, with the second factor.", name: "Create a personal token named Hostdeck.", expiry: "Choose the latest expiry date allowed.",
+      open: "Open the token page and sign in as usual, with the second factor.", name: "Create a personal token named Portopus.", expiry: "Choose the latest expiry date allowed.",
       scope: "Select the api scope. With read_api you can read, but not comment, approve or merge.", copy: "Create it, copy it right away, since the site does not show it again, and paste it above.", test: "Select \"{button}\".",
     },
     classic: {
@@ -35,7 +35,7 @@ export default {
       approval: "If the organization has to approve it, nothing of it shows up until an administrator does.", test: "Select \"{button}\".",
     },
     gitea: {
-      open: "Open the page of applications and sign in as usual, with the second factor. In Forgejo it is the same.", name: "Under the tokens, type Hostdeck as the name of a new one.",
+      open: "Open the page of applications and sign in as usual, with the second factor. In Forgejo it is the same.", name: "Under the tokens, type Portopus as the name of a new one.",
       scope: "Open the permissions. Choose Read and write in repository and issue, and Read in user, notification and organization.", access: "If it asks which repositories, choose all, and not only the public ones.",
       copy: "Generate it, copy it right away, since the site does not show it again, and paste it above. It does not expire.", test: "Select \"{button}\".",
     },
@@ -74,7 +74,7 @@ export default {
   act: {
     approve: "Approve", unapprove: "Remove my approval", requestChanges: "Request changes", changesTitle: "Request changes", changesLabel: "What has to change", merge: "Merge", mergeLater: "Merge when ready", scheduled: "It will be merged once everything is ready.", cancelAutoMerge: "Cancel automatic merge",
     draft: "Mark as draft", ready: "Mark as ready", close: "Close without merging", closeTitle: "Close {number} without merging?", closeBody: "It can be reopened later.", reopen: "Reopen", more: "More actions",
-    password: "Confirm the approval", passwordLabel: "Password of the site", passwordHint: "This project asks for it on every approval. Hostdeck does not keep it. If your company signs in with SAML, approve in the browser.",
+    password: "Confirm the approval", passwordLabel: "Password of the site", passwordHint: "This project asks for it on every approval. Portopus does not keep it. If your company signs in with SAML, approve in the browser.",
   },
   merge: {
     title: "Merge {number}", into: "Into", approvals: "Approvals", noApprovals: "None", noPipeline: "None", later: "Still missing: {why}. The service will merge it by itself once that is solved.", wait: "Wait for the pipeline to pass",

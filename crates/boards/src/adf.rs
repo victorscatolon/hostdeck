@@ -1,7 +1,7 @@
 //! Atlassian Document Format, the rich text of Jira, to and from Markdown.
 pub mod html;
 
-use hostdeck_core::boards::CardText;
+use portopus_core::boards::CardText;
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use serde_json::{Map, Value, json};
 use time::OffsetDateTime;
@@ -514,7 +514,7 @@ impl Builder {
         if let Some(item) = self.open.last_mut() {
             *item = json!({
                 "type": "taskItem",
-                "attrs": { "localId": hostdeck_core::new_id(), "state": state },
+                "attrs": { "localId": portopus_core::new_id(), "state": state },
             });
         }
         let parent = self
@@ -524,7 +524,7 @@ impl Builder {
             .and_then(|i| self.open.get_mut(i));
         if let Some(parent) = parent.filter(|p| kind(p) == "bulletList") {
             parent["type"] = "taskList".into();
-            parent["attrs"] = json!({ "localId": hostdeck_core::new_id() });
+            parent["attrs"] = json!({ "localId": portopus_core::new_id() });
         }
     }
 

@@ -4,12 +4,12 @@ export default {
     none: "No board accounts", noneBody: "Connect Jira, Azure DevOps or Trello to see the boards, move cards and comment without opening the site.",
     list: "Your boards", noBoards: "No board chosen", noBoardsBody: "Choose which boards of your accounts stay here.", choose: "Choose boards", chooseOf: "Choose boards of {name}",
     accounts: "Accounts", accountsBody: "The token of each account stays in the vault.", boards: "no boards | {n} board | {n} boards",
-    favorite: "Mark {name} as favorite", unfavorite: "Remove {name} from favorites", menuOf: "Actions of {name}", hide: "Remove from the list", rename: "Rename in the list", renameLabel: "Name here in Hostdeck",
+    favorite: "Mark {name} as favorite", unfavorite: "Remove {name} from favorites", menuOf: "Actions of {name}", hide: "Remove from the list", rename: "Rename in the list", renameLabel: "Name here in Portopus",
     test: "Test", testOf: "Test {name}",
   },
   account: {
     new: "Add account", newOf: "New account: {name}", newBody: "Each account is a site or an organization. You can have several of the same tool.", edit: "Edit {name}", deleteOf: "Delete {name}",
-    deleteTitle: "Delete the account {name}?", deleteBody: "The token and the boards of this account leave Hostdeck. Nothing changes in the tool.", otherTool: "Choose another tool", test: "Test connection",
+    deleteTitle: "Delete the account {name}?", deleteBody: "The token and the boards of this account leave Portopus. Nothing changes in the tool.", otherTool: "Choose another tool", test: "Test connection",
     about: { jira: "Jira Cloud, with sprints and the workflow of each project", azureDevops: "Azure Boards, at dev.azure.com", trello: "The boards of the user who authorizes it" },
     url: { jira: "Site address", azureDevops: "Organization address" }, urlHint: { jira: "Such as yourcompany.atlassian.net.", azureDevops: "Such as dev.azure.com/yourcompany." },
     urlError: { jira: "Type the address of the Jira site, with https", azureDevops: "Type dev.azure.com/ and the name of the organization" },
@@ -18,16 +18,16 @@ export default {
       jira: {
         label: "API token",
         open: "Open the page of tokens and sign in with the same account you use in Jira.", create: "Click \"Create API token\", not the option with scopes.",
-        name: "Give it a name, such as Hostdeck, and choose when it expires. The maximum is one year.", copy: "Copy the token and paste it here: it is only shown once.",
+        name: "Give it a name, such as Portopus, and choose when it expires. The maximum is one year.", copy: "Copy the token and paste it here: it is only shown once.",
       },
       azureDevops: {
         label: "Personal token",
         open: "Fill in the address of the organization, open the page of tokens and click \"New Token\".", scopes: "In \"Scopes\", choose \"Custom defined\". Check \"Work Items: Read & write\" and \"Project and Team: Read\".",
-        name: "Give it a name, such as Hostdeck, and choose when it expires.", copy: "Click \"Create\", copy the token and paste it here: it is only shown once.",
+        name: "Give it a name, such as Portopus, and choose when it expires.", copy: "Click \"Create\", copy the token and paste it here: it is only shown once.",
       },
       trello: {
         label: "Authorization",
-        open: "Open the authorization page and sign in to Trello.", allow: "Check that the request is from Hostdeck and click \"Allow\".", copy: "Copy the code that appears and paste it here.",
+        open: "Open the authorization page and sign in to Trello.", allow: "Check that the request is from Portopus and click \"Allow\".", copy: "Copy the code that appears and paste it here.",
       },
     },
     problem: {
@@ -71,12 +71,12 @@ export default {
     none: "No cards assigned to you", noneBody: "Open cards from all your accounts appear here.", noMatch: "No card with this text.", truncated: "There are more cards than the ones shown: {names}.",
   },
   news: {
-    navCount: "Boards: {n} news", unread: "Unread", readAll: "Mark all as read", none: "No news", noneBody: "What other people do in your cards while Hostdeck is open appears here.", summary: "{n} news in Boards",
+    navCount: "Boards: {n} news", unread: "Unread", readAll: "Mark all as read", none: "No news", noneBody: "What other people do in your cards while Portopus is open appears here.", summary: "{n} news in Boards",
     title: { assigned: "Card assigned to you", mentioned: "You were mentioned", commented: "New comment in your card", moved: "Your card changed column", due: "Due soon" },
     kind: { assigned: "{name} assigned this card to you", mentioned: "{name} mentioned you", commented: "{name} commented", moved: "{name} moved it to {status}", due: "Due on {date}" },
   },
   settings: {
-    title: "Board settings", notices: "Notices", noticesBody: "Only what other people do, while Hostdeck is open and unlocked.", kind: { assigned: "Card assigned to me", mentioned: "Mentions", commented: "Comments in my cards", moved: "Column changes in my cards", due: "Due today or tomorrow" },
+    title: "Board settings", notices: "Notices", noticesBody: "Only what other people do, while Portopus is open and unlocked.", kind: { assigned: "Card assigned to me", mentioned: "Mentions", commented: "Comments in my cards", moved: "Column changes in my cards", due: "Due today or tomorrow" },
     accounts: "Accounts that send notices", branch: "Name of the branch of a card", branchHint: "Accepts {'{key}'}, {'{title}'} and {'{type}'}. Example: {example}", exampleTitle: "Pay with a gift card",
   },
   branch: {

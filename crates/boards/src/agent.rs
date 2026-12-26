@@ -1,8 +1,8 @@
 //! What the AI agents do in one board. A change is prepared first, with the text the user reads before
 //! allowing it, and only then sent. Names are accepted in place of ids.
 use crate::BoardProvider;
-use hostdeck_core::boards::*;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::boards::*;
+use portopus_core::{Error, ErrorCode, Result};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::fmt::Write;

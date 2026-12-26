@@ -615,7 +615,7 @@ export const newNoteAbout = safely(async (kind: "host" | "database", entity: { i
   const notebook = await ensureNotebook();
   if (!notebook) return;
   const label = entity.name.replace(/[\\[\]]/g, "\\$&");
-  const meta = await create(notebook.id, null, cleanName(entity.name) || t("notes.shell.untitled.markdown"), "markdown", `[${label}](hostdeck://${kind}/${entity.id})\n\n`);
+  const meta = await create(notebook.id, null, cleanName(entity.name) || t("notes.shell.untitled.markdown"), "markdown", `[${label}](portopus://${kind}/${entity.id})\n\n`);
   await openNote(meta.id, { newTab: true });
 });
 

@@ -2,7 +2,7 @@
 //! replaced, and revokes the new one too if someone tries to replace with the old one.
 use crate::service::{Forge, NewToken};
 use async_trait::async_trait;
-use hostdeck_core::{Error, Result, Secret};
+use portopus_core::{Error, Result, Secret};
 use std::sync::Arc;
 
 /// Where the token of the account lives.
@@ -52,9 +52,9 @@ pub async fn renew(home: &dyn TokenHome, expires_on: &str) -> Result<bool> {
 mod tests {
     use super::*;
     use crate::{AccountConfig, connect};
-    use hostdeck_client::testing::Server;
-    use hostdeck_core::ErrorCode;
-    use hostdeck_core::forge::ForgeAccount;
+    use portopus_client::testing::Server;
+    use portopus_core::ErrorCode;
+    use portopus_core::forge::ForgeAccount;
     use std::sync::Mutex;
 
     /// One of the computers of the user.

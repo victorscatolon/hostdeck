@@ -1,9 +1,9 @@
 use super::App;
 use super::observe::cancellable;
 use crate::forge::SavedToken;
-use hostdeck_core::forge::*;
-use hostdeck_core::{Result, Secret};
-use hostdeck_forge::{capabilities, renew};
+use portopus_core::forge::*;
+use portopus_core::{Result, Secret};
+use portopus_forge::{capabilities, renew};
 
 #[tauri::command]
 pub fn forge_capabilities(kind: ForgeKind) -> ForgeCapabilities {

@@ -1,8 +1,8 @@
 //! Reading can be cancelled. Writing cannot: the server may have already done it.
 use super::App;
-use hostdeck_boards::{MAX_FILE, NewFile, capabilities};
-use hostdeck_core::boards::*;
-use hostdeck_core::{Error, Result, Secret};
+use portopus_boards::{MAX_FILE, NewFile, capabilities};
+use portopus_core::boards::*;
+use portopus_core::{Error, Result, Secret};
 use std::collections::BTreeMap;
 use std::path::Path;
 use tauri::ipc::Response;
@@ -222,7 +222,7 @@ pub async fn board_attach(
     let bytes = tokio::fs::read(path).await?;
     let file = NewFile {
         name: &name,
-        mime: hostdeck_boards::mime(&name),
+        mime: portopus_boards::mime(&name),
         bytes: &bytes,
     };
     account.attach(&board_id, &card_id, file).await
@@ -275,7 +275,7 @@ pub async fn board_inbox(
 ) -> Result<BoardInbox> {
     read(&app, &op_id, async {
         let account = app.boards.account(&account_id).await?;
-        hostdeck_boards::news::inbox(&*account, mark).await
+        portopus_boards::news::inbox(&*account, mark).await
     })
     .await
 }
@@ -319,7 +319,7 @@ pub async fn board_locate(
 #[tauri::command]
 pub async fn board_branch(app: App<'_>, folder: String, name: String) -> Result<BranchStart> {
     app.require_unlocked()?;
-    hostdeck_boards::branch::start(Path::new(&folder), &name).await
+    portopus_boards::branch::start(Path::new(&folder), &name).await
 }
 
 #[tauri::command]

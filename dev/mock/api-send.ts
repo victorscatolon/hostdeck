@@ -61,7 +61,7 @@ export function filler(variables: ApiVisibleVariable[]) {
     });
   return { fill, unresolved };
 }
-const BODY_TYPE: Partial<Record<ApiBodyMode, string>> = { urlEncoded: "application/x-www-form-urlencoded", formData: "multipart/form-data; boundary=hostdeck", graphql: "application/json" };
+const BODY_TYPE: Partial<Record<ApiBodyMode, string>> = { urlEncoded: "application/x-www-form-urlencoded", formData: "multipart/form-data; boundary=portopus", graphql: "application/json" };
 
 /** Names of the tests in the scripts. Only the expected status is checked. */
 function runTests(source: string, status: number, elapsed: number): ApiTest[] {
@@ -98,7 +98,7 @@ export function send({ request: r, variables, scripts, allowed, viaHost, trusted
   const sentBody = r.body.mode === "raw" ? fill(r.body.raw) : r.body.mode === "urlEncoded" ? r.body.urlEncoded.map((p) => `${p.key}=${encodeURIComponent(fill(p.value))}`).join("&") : r.body.mode === "graphql" ? json({ query: r.body.graphqlQuery, variables: r.body.graphqlVariables }) : null;
   const headers: ApiHeader[] = [
     { name: "Host", value: host },
-    { name: "User-Agent", value: "Hostdeck/0.1.0" },
+    { name: "User-Agent", value: "Portopus/0.1.0" },
     ...r.headers.filter((h) => h.enabled && h.key).map((h) => ({ name: h.key, value: fill(h.value) })),
     ...(r.auth.kind === "none" ? [] : [{ name: "Authorization", value: "***" }]),
     ...(sentBody === null ? [] : [{ name: "Content-Type", value: BODY_TYPE[r.body.mode] ?? "application/json" }]),

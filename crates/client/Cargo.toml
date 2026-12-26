@@ -1,5 +1,5 @@
 [package]
-name = "hostdeck-client"
+name = "portopus-client"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,7 +13,7 @@ workspace = true
 testing = []
 
 [dependencies]
-hostdeck-core.workspace = true
+portopus-core.workspace = true
 async-trait.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

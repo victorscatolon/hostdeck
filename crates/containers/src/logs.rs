@@ -1,8 +1,8 @@
 //! Lines of the log of a container, from the bytes of the API.
 use crate::api::{Api, name};
 use crate::wire::millis;
-use hostdeck_core::Result;
-use hostdeck_core::containers::{ContainerLogLine, ContainerStream};
+use portopus_core::Result;
+use portopus_core::containers::{ContainerLogLine, ContainerStream};
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio::time::Instant;

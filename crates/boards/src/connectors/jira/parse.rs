@@ -1,5 +1,5 @@
 //! Answers of Jira into the common format.
-use hostdeck_core::boards::*;
+use portopus_core::boards::*;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::macros::format_description;

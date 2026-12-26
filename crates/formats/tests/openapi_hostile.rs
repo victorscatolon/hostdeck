@@ -1,7 +1,7 @@
 //! Broken and malicious input: an error or a partial result, but quickly and without a panic.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::api::ApiFormat;
-use hostdeck_formats::{Document, Input, ReadOptions, WriteOptions, read, schema_check, write};
+use portopus_core::api::ApiFormat;
+use portopus_formats::{Document, Input, ReadOptions, WriteOptions, read, schema_check, write};
 use serde_json::{Map, Value, json};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -250,7 +250,7 @@ fn mutations() {
                 for path in chunk {
                     let name = path.file_name().unwrap().to_string_lossy().into_owned();
                     let text = std::fs::read_to_string(path).unwrap();
-                    let value: Option<Value> = hostdeck_formats::yaml::parse(&text)
+                    let value: Option<Value> = portopus_formats::yaml::parse(&text)
                         .ok()
                         .filter(Value::is_object);
                     for i in 0..60 {

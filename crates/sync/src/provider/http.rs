@@ -1,4 +1,4 @@
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use reqwest::{Client, RequestBuilder, Response, StatusCode, header::RETRY_AFTER};
 use std::time::Duration;
 
@@ -14,7 +14,7 @@ pub(crate) fn client() -> Result<Client> {
     // Fails only if another provider was already installed in the process, and that one works too.
     let _ = rustls::crypto::ring::default_provider().install_default();
     Client::builder()
-        .user_agent("Hostdeck")
+        .user_agent("Portopus")
         .connect_timeout(Duration::from_secs(15))
         .read_timeout(Duration::from_secs(60))
         .build()

@@ -1,6 +1,6 @@
 {
-  "uid": "hostdeck-test",
-  "title": "Hostdeck test",
+  "uid": "portopus-test",
+  "title": "Portopus test",
   "tags": ["test"],
   "schemaVersion": 39,
   "time": { "from": "now-1h", "to": "now" },

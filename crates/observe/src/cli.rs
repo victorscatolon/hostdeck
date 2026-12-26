@@ -1,5 +1,5 @@
 //! Credentials of the cloud CLIs already installed. Fixed arguments, without a shell.
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::Stdio;
@@ -78,7 +78,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_missing_program_is_unsupported() {
-        let e = run("hostdeck-does-not-exist", &[]).await.unwrap_err();
+        let e = run("portopus-does-not-exist", &[]).await.unwrap_err();
         assert_eq!(e.code, ErrorCode::Unsupported);
     }
 }

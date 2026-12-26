@@ -1,6 +1,6 @@
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::observe::{Dashboard, ObserveSource, ServiceLink, Widget};
-use hostdeck_core::{ErrorCode, Result};
+use portopus_core::model::EntityKind;
+use portopus_core::observe::{Dashboard, ObserveSource, ServiceLink, Widget};
+use portopus_core::{ErrorCode, Result};
 
 use crate::Store;
 

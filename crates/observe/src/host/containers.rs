@@ -1,8 +1,8 @@
 //! Containers of docker, or of podman, whose JSON has other names.
 use super::command::{Tool, docker, read, sections};
 use super::history::now_ms;
-use hostdeck_core::Result;
-use hostdeck_core::ssh::SshChannels;
+use portopus_core::Result;
+use portopus_core::ssh::SshChannels;
 use serde_json::Value;
 
 /// With `full`, also the restarts and the use of CPU and memory, which takes a couple of seconds.

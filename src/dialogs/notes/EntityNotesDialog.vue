@@ -12,7 +12,7 @@ import { flushNoteDocs } from "@/lib/notes/doc";
 import { useSubmit } from "@/lib/use-form";
 import type { DialogMap } from "@/stores/ui";
 
-/** Notes with a `hostdeck://` link to a host or database. */
+/** Notes with a `portopus://` link to a host or database. */
 const props = defineProps<DialogMap["entityNotes"]>();
 const emit = defineEmits<{ close: [] }>();
 const { error, submit } = useSubmit();

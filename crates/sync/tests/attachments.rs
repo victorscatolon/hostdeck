@@ -5,10 +5,10 @@ mod common;
 
 use common::{Cloud, Device, Link, NOW, PASSWORD, assert_converged, place, pw};
 use futures::StreamExt;
-use hostdeck_core::notes::{Note, NoteFile, NoteRecord, Notebook};
-use hostdeck_core::sync::SyncPhase;
-use hostdeck_core::{ErrorCode, Result};
-use hostdeck_sync::{export_backup, import_backup};
+use portopus_core::notes::{Note, NoteFile, NoteRecord, Notebook};
+use portopus_core::sync::SyncPhase;
+use portopus_core::{ErrorCode, Result};
+use portopus_sync::{export_backup, import_backup};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -178,7 +178,7 @@ async fn records_do_not_wait_for_many_attachments() {
         "-b-",
         Box::new(move || {
             Box::pin(async move {
-                let host = hostdeck_core::model::Host {
+                let host = portopus_core::model::Host {
                     name: "meanwhile".into(),
                     ..Default::default()
                 };

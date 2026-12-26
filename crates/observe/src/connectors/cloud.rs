@@ -3,8 +3,8 @@
 use crate::http::{Answer, Auth, Http};
 use crate::{SourceConfig, cli};
 use async_trait::async_trait;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::observe::*;
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use reqwest::header::{HeaderMap, HeaderValue};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};

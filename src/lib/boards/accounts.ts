@@ -40,7 +40,7 @@ export const TRELLO_KEY_PAGE = "https://trello.com/power-ups/admin";
 export function tokenPage(tool: BoardTool, url: string, key = ""): string | null {
   if (tool === "jira") return "https://id.atlassian.com/manage-profile/security/api-tokens";
   if (tool === "trello") {
-    const query = new URLSearchParams({ key, name: "Hostdeck", scope: "read,write", expiration: "never", response_type: "token" });
+    const query = new URLSearchParams({ key, name: "Portopus", scope: "read,write", expiration: "never", response_type: "token" });
     return key ? `https://trello.com/1/authorize?${query}` : null;
   }
   const base = tidyUrl(tool, url);

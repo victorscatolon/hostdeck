@@ -4,7 +4,7 @@ use super::{Subject, find, flag, given, param};
 use crate::Auth;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 
 pub(super) async fn apply(auth: &Auth, to: &mut Subject<'_>, now: u64, nonce: &str) -> Result<()> {
     let hash = match param(auth, "algorithm").to_ascii_lowercase().as_str() {
@@ -80,7 +80,7 @@ pub(super) async fn apply(auth: &Auth, to: &mut Subject<'_>, now: u64, nonce: &s
 mod tests {
     use super::super::testing::{Sample, auth};
     use super::*;
-    use hostdeck_core::api::ApiAuthKind;
+    use portopus_core::api::ApiAuthKind;
 
     const PARAMS: [(&str, &str); 5] = [
         ("authId", "dh37fgj492je"),

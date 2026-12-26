@@ -1,6 +1,6 @@
-use hostdeck_core::Result;
-use hostdeck_core::boards::{BoardAccount, BoardLink};
-use hostdeck_core::model::EntityKind;
+use portopus_core::Result;
+use portopus_core::boards::{BoardAccount, BoardLink};
+use portopus_core::model::EntityKind;
 
 use crate::Store;
 

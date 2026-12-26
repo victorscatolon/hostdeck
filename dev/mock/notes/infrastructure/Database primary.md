@@ -9,8 +9,8 @@ since: 2023-08-01
 ---
 # Database primary
 
-PostgreSQL 17 on [db-primary](hostdeck://host/h-db1). The shop connects with the user `app`, and the connection is saved as
-[shop (primary)](hostdeck://database/d-shop).
+PostgreSQL 17 on [db-primary](portopus://host/h-db1). The shop connects with the user `app`, and the connection is saved as
+[shop (primary)](portopus://database/d-shop).
 
 > [!danger]- Things that already went wrong
 > - An `UPDATE` without `WHERE` on 2025-02-14.

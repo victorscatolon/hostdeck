@@ -1,5 +1,5 @@
 //! How the process started by an agent finds the running app.
-use hostdeck_core::Result;
+use portopus_core::Result;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::Path;

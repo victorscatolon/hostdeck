@@ -3,11 +3,11 @@
 use crate::disk;
 use crate::index::{ExampleRef, Shelf};
 use crate::secrets;
-use hostdeck_core::api::*;
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_formats::postman::v3::{self, Existing, Names};
-use hostdeck_store::ApiRecord;
+use portopus_core::api::*;
+use portopus_core::model::EntityKind;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_formats::postman::v3::{self, Existing, Names};
+use portopus_store::ApiRecord;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -231,14 +231,14 @@ pub fn load(root: &Path, local: &ApiLocal, before: Option<&Shelf>) -> Result<Loa
             };
             if !used.insert(id.clone()) {
                 // A new file where one that was moved used to be.
-                id = hostdeck_core::new_id();
+                id = portopus_core::new_id();
                 used.insert(id.clone());
                 link.ids.insert(path.clone(), id.clone());
             }
             ids.insert(given.clone(), id);
         }
     }
-    let rename = |doc: &mut hostdeck_formats::Document, ids: &HashMap<String, String>| {
+    let rename = |doc: &mut portopus_formats::Document, ids: &HashMap<String, String>| {
         let change = |id: &mut String| {
             if let Some(new) = ids.get(id) {
                 id.clone_from(new);
@@ -426,7 +426,7 @@ impl<'a> Writer<'a> {
     fn read(&self, path: &str) -> Result<Option<String>> {
         let full = self.at(path)?;
         match std::fs::metadata(&full) {
-            Ok(meta) if meta.len() > hostdeck_formats::MAX_FILE => {
+            Ok(meta) if meta.len() > portopus_formats::MAX_FILE => {
                 return Err(Error::invalid("the file is too large").with_detail("tooLarge"));
             }
             Ok(_) => {}

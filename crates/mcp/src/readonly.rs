@@ -1,6 +1,6 @@
 //! Commands an agent may run on a host it can only read. It is a short list on purpose: whatever is
 //! not known to only read is refused, and the user can give access to run anything.
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 
 /// Options and first arguments accepted by a program that could also change something. Long options
 /// have to be written in full: `getopt` accepts abbreviations, which would get past a list of
@@ -141,7 +141,7 @@ fn refused(why: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::ReadOnly,
         format!(
-            "this host is read-only for agents: {why}. Allowed are plain read commands ({}, sort, uniq, date, hostname, ss, journalctl, systemctl status, docker ps/logs), joined with | if needed. The user can allow any command in Hostdeck, on the AI agents page",
+            "this host is read-only for agents: {why}. Allowed are plain read commands ({}, sort, uniq, date, hostname, ss, journalctl, systemctl status, docker ps/logs), joined with | if needed. The user can allow any command in Portopus, on the AI agents page",
             FREE.join(", ")
         ),
     )

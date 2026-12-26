@@ -3,9 +3,9 @@
 pub mod certs;
 pub mod h2;
 pub mod proxy;
-use hostdeck_core::ssh::{BoxStream, RemoteProcess, SshChannels};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_http::{Engine, HostDialer, Options, Outcome, Proxy, Quiet, Request, Route};
+use portopus_core::ssh::{BoxStream, RemoteProcess, SshChannels};
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_http::{Engine, HostDialer, Options, Outcome, Proxy, Quiet, Request, Route};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -230,8 +230,8 @@ pub fn request(method: &str, url: impl Into<String>) -> Request {
 pub fn header(name: &str, value: &str) -> (String, String) {
     (name.to_owned(), value.to_owned())
 }
-pub fn auth(kind: hostdeck_core::api::ApiAuthKind, params: &[(&str, &str)]) -> hostdeck_http::Auth {
-    hostdeck_http::Auth {
+pub fn auth(kind: portopus_core::api::ApiAuthKind, params: &[(&str, &str)]) -> portopus_http::Auth {
+    portopus_http::Auth {
         kind,
         params: params
             .iter()

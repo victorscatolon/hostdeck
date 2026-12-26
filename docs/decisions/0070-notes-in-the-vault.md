@@ -1,6 +1,6 @@
 # 0070: Notes as encrypted records, with the index in memory
 
-**Context.** The notes module follows Obsidian, which keeps a folder of `.md` files. Everything else in Hostdeck is encrypted
+**Context.** The notes module follows Obsidian, which keeps a folder of `.md` files. Everything else in Portopus is encrypted
 and synced. Links, tags and search need an index, and an index on disk would expose the text.
 
 **Decision.** A note is a record of the vault holding the original text, byte for byte; Markdown, JSON Canvas and Bases differ

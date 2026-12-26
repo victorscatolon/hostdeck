@@ -15,7 +15,7 @@ target: string,
  */
 via: Array<string>, password: ImportPassword, 
 /**
- * Protocol, driver or kind of item Hostdeck does not support; the entry cannot be imported.
+ * Protocol, driver or kind of item Portopus does not support; the entry cannot be imported.
  */
 unsupported: string | null, 
 /**

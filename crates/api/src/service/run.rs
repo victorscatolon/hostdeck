@@ -4,8 +4,8 @@ use super::{Api, blocking};
 use crate::data::{self, Row};
 use crate::index::{Node, method};
 use crate::report::{self, Report};
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, Result};
+use portopus_core::api::*;
+use portopus_core::{Error, Result};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -142,7 +142,7 @@ impl Api {
         )
         .await?;
         let mut summary = ApiRunSummary {
-            id: hostdeck_core::new_id(),
+            id: portopus_core::new_id(),
             ..ApiRunSummary::default()
         };
         let mut steps: Vec<ApiRunStep> = Vec::new();
@@ -294,7 +294,7 @@ impl Api {
         match context {
             Ok(context) => {
                 let verb = method(&context.request).to_owned();
-                let sent = flight.send(context, turn, &hostdeck_http::Quiet).await;
+                let sent = flight.send(context, turn, &portopus_http::Quiet).await;
                 (sent.result, sent.next, verb)
             }
             Err(e) => {

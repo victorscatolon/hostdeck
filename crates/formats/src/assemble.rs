@@ -1,7 +1,7 @@
 //! Pieces shared by the readers: a document under construction, and tolerant access to JSON.
 use crate::Document;
 use crate::common::{content_type_of, new_id, shorten, text_of};
-use hostdeck_core::api::{
+use portopus_core::api::{
     ApiBodyMode, ApiCollection, ApiConversionNote, ApiEnvironment, ApiExample, ApiFolder,
     ApiFormat, ApiNoteCode, ApiNoteLevel, ApiParam, ApiRequest, ApiSpec, ApiValue, ApiVariable,
 };

@@ -68,7 +68,7 @@ export function placeThreads(file: PullFile, rows: PatchRow[], threads: PullThre
 }
 export const openThreadsOf = (file: PullFile, threads: PullThread[]) => threads.filter((x) => x.resolvable && !x.resolved && inFile(file, x.place)).length;
 
-const STORE = "hostdeck.git.viewed";
+const STORE = "portopus.git.viewed";
 const MAX_VIEWED = 3000;
 /** 53 bits of a text (cyrb53). Only marks what was seen: the name of the project never goes to the disk in the clear. */
 function digest(text: string): string {

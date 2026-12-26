@@ -4,12 +4,12 @@ export default {
     none: "Nenhuma conta de quadros", noneBody: "Conecte o Jira, o Azure DevOps ou o Trello para ver os quadros, mover cards e comentar sem abrir o site.",
     list: "Seus quadros", noBoards: "Nenhum quadro escolhido", noBoardsBody: "Escolha quais quadros das suas contas ficam aqui.", choose: "Escolher quadros", chooseOf: "Escolher quadros de {name}",
     accounts: "Contas", accountsBody: "O token de cada conta fica no cofre.", boards: "nenhum quadro | {n} quadro | {n} quadros",
-    favorite: "Marcar {name} como favorito", unfavorite: "Tirar {name} dos favoritos", menuOf: "Ações de {name}", hide: "Tirar da lista", rename: "Renomear na lista", renameLabel: "Nome aqui no Hostdeck",
+    favorite: "Marcar {name} como favorito", unfavorite: "Tirar {name} dos favoritos", menuOf: "Ações de {name}", hide: "Tirar da lista", rename: "Renomear na lista", renameLabel: "Nome aqui no Portopus",
     test: "Testar", testOf: "Testar {name}",
   },
   account: {
     new: "Adicionar conta", newOf: "Nova conta: {name}", newBody: "Cada conta é um site ou uma organização. Você pode ter várias da mesma ferramenta.", edit: "Editar {name}", deleteOf: "Excluir {name}",
-    deleteTitle: "Excluir a conta {name}?", deleteBody: "O token e os quadros desta conta saem do Hostdeck. Nada muda na ferramenta.", otherTool: "Escolher outra ferramenta", test: "Testar conexão",
+    deleteTitle: "Excluir a conta {name}?", deleteBody: "O token e os quadros desta conta saem do Portopus. Nada muda na ferramenta.", otherTool: "Escolher outra ferramenta", test: "Testar conexão",
     about: { jira: "Jira Cloud, com sprints e o fluxo de cada projeto", azureDevops: "Azure Boards, em dev.azure.com", trello: "Os quadros do usuário que autorizar" },
     url: { jira: "Endereço do site", azureDevops: "Endereço da organização" }, urlHint: { jira: "Como suaempresa.atlassian.net.", azureDevops: "Como dev.azure.com/suaempresa." },
     urlError: { jira: "Digite o endereço do site do Jira, com https", azureDevops: "Digite dev.azure.com/ e o nome da organização" },
@@ -18,16 +18,16 @@ export default {
       jira: {
         label: "Token de API",
         open: "Abra a página de tokens e entre com a mesma conta que você usa no Jira.", create: "Clique em \"Create API token\", não na opção com escopos.",
-        name: "Dê um nome, como Hostdeck, e escolha a validade. O máximo é um ano.", copy: "Copie o token e cole aqui: ele só aparece uma vez.",
+        name: "Dê um nome, como Portopus, e escolha a validade. O máximo é um ano.", copy: "Copie o token e cole aqui: ele só aparece uma vez.",
       },
       azureDevops: {
         label: "Token pessoal",
         open: "Preencha o endereço da organização, abra a página de tokens e clique em \"New Token\".", scopes: "Em \"Scopes\", escolha \"Custom defined\". Marque \"Work Items: Read & write\" e \"Project and Team: Read\".",
-        name: "Dê um nome, como Hostdeck, e escolha a validade.", copy: "Clique em \"Create\", copie o token e cole aqui: ele só aparece uma vez.",
+        name: "Dê um nome, como Portopus, e escolha a validade.", copy: "Clique em \"Create\", copie o token e cole aqui: ele só aparece uma vez.",
       },
       trello: {
         label: "Autorização",
-        open: "Abra a página de autorização e entre no Trello.", allow: "Confira que o pedido é do Hostdeck e clique em \"Allow\".", copy: "Copie o código que aparece e cole aqui.",
+        open: "Abra a página de autorização e entre no Trello.", allow: "Confira que o pedido é do Portopus e clique em \"Allow\".", copy: "Copie o código que aparece e cole aqui.",
       },
     },
     problem: {
@@ -71,12 +71,12 @@ export default {
     none: "Nenhum card atribuído a você", noneBody: "Os cards abertos de todas as suas contas aparecem aqui.", noMatch: "Nenhum card com este texto.", truncated: "Há mais cards do que os mostrados: {names}.",
   },
   news: {
-    navCount: "Quadros: {n} novidades", unread: "Não lida", readAll: "Marcar todas como lidas", none: "Nenhuma novidade", noneBody: "O que outras pessoas fizerem nos seus cards com o Hostdeck aberto aparece aqui.", summary: "{n} novidades em Quadros",
+    navCount: "Quadros: {n} novidades", unread: "Não lida", readAll: "Marcar todas como lidas", none: "Nenhuma novidade", noneBody: "O que outras pessoas fizerem nos seus cards com o Portopus aberto aparece aqui.", summary: "{n} novidades em Quadros",
     title: { assigned: "Card atribuído a você", mentioned: "Mencionaram você", commented: "Novo comentário no seu card", moved: "Seu card mudou de coluna", due: "Prazo chegando" },
     kind: { assigned: "{name} atribuiu este card a você", mentioned: "{name} mencionou você", commented: "{name} comentou", moved: "{name} moveu para {status}", due: "Vence em {date}" },
   },
   settings: {
-    title: "Configurações dos quadros", notices: "Avisos", noticesBody: "Só o que outras pessoas fazem, com o Hostdeck aberto e desbloqueado.", kind: { assigned: "Card atribuído a mim", mentioned: "Menções", commented: "Comentários nos meus cards", moved: "Mudança de coluna nos meus cards", due: "Prazo hoje ou amanhã" },
+    title: "Configurações dos quadros", notices: "Avisos", noticesBody: "Só o que outras pessoas fazem, com o Portopus aberto e desbloqueado.", kind: { assigned: "Card atribuído a mim", mentioned: "Menções", commented: "Comentários nos meus cards", moved: "Mudança de coluna nos meus cards", due: "Prazo hoje ou amanhã" },
     accounts: "Contas que avisam", branch: "Nome da branch de um card", branchHint: "Aceita {'{key}'}, {'{title}'} e {'{type}'}. Exemplo: {example}", exampleTitle: "Pagar com vale-presente",
   },
   branch: {

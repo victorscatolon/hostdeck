@@ -1,9 +1,9 @@
 //! Passes low-volume changes on to the UI and takes care of the background tasks.
 use crate::state::{AppState, lock, now_ms};
-use hostdeck_core::model::{EntityKind, Forward, Host, VaultState};
-use hostdeck_core::ssh::{ConnectionInfo, ConnectionState};
-use hostdeck_core::{Error, Result};
-use hostdeck_store::StoreEvent;
+use portopus_core::model::{EntityKind, Forward, Host, VaultState};
+use portopus_core::ssh::{ConnectionInfo, ConnectionState};
+use portopus_core::{Error, Result};
+use portopus_store::StoreEvent;
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
@@ -144,7 +144,7 @@ async fn notes(app: AppHandle) {
             Err(RecvError::Lagged(_)) => emit(
                 &app,
                 "notes:changed",
-                hostdeck_core::notes::NotesChanged::default(),
+                portopus_core::notes::NotesChanged::default(),
             ),
             Err(RecvError::Closed) => return,
         }
@@ -160,7 +160,7 @@ async fn api(app: AppHandle) {
             Err(RecvError::Lagged(_)) => emit(
                 &app,
                 "api:changed",
-                hostdeck_core::api::ApiChanged::default(),
+                portopus_core::api::ApiChanged::default(),
             ),
             Err(RecvError::Closed) => return,
         }
@@ -224,7 +224,7 @@ async fn detect_os(app: &AppHandle, host_id: &str) {
     if known(&host) {
         return;
     }
-    match hostdeck_ssh::detect_os(&connection, &CancellationToken::new()).await {
+    match portopus_ssh::detect_os(&connection, &CancellationToken::new()).await {
         Ok(Some(os)) => {
             // Read again: the host may have been edited in the meantime.
             let Ok(mut host) = state.store.get::<Host>(host_id).await else {

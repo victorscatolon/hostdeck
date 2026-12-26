@@ -1,14 +1,14 @@
-//! The recorded server of `hostdeck-client`, as a source.
-use hostdeck_core::Secret;
-use hostdeck_core::observe::{ObserveSource, SourceKind, SourceOptions};
+//! The recorded server of `portopus-client`, as a source.
+use portopus_core::Secret;
+use portopus_core::observe::{ObserveSource, SourceKind, SourceOptions};
 use std::ops::Deref;
 
-pub use hostdeck_client::testing::{DirectChannels, Request};
+pub use portopus_client::testing::{DirectChannels, Request};
 
-pub struct Server(hostdeck_client::testing::Server);
+pub struct Server(portopus_client::testing::Server);
 
 impl Deref for Server {
-    type Target = hostdeck_client::testing::Server;
+    type Target = portopus_client::testing::Server;
     fn deref(&self) -> &Self::Target {
         &self.0
     }
@@ -16,7 +16,7 @@ impl Deref for Server {
 
 impl Server {
     pub async fn start<const N: usize>(routes: [(&str, u16, &str); N]) -> Self {
-        Self(hostdeck_client::testing::Server::start(routes).await)
+        Self(portopus_client::testing::Server::start(routes).await)
     }
 
     /// Source of this kind pointing here, with the token `test-token`.

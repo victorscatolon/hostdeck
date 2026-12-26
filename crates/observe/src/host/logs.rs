@@ -2,9 +2,9 @@
 use super::command::{Tool, checked_name, docker, failure, read, script};
 use super::history::{is_live, now_ms};
 use super::text::{exception, is_continuation, meaning, normalize, plain};
-use hostdeck_core::observe::*;
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Error, Result};
+use portopus_core::observe::*;
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Error, Result};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use time::OffsetDateTime;
@@ -302,7 +302,7 @@ pub(super) mod tests {
     use super::super::command::line;
     use super::*;
     use crate::testing::DirectChannels;
-    use hostdeck_core::ErrorCode;
+    use portopus_core::ErrorCode;
 
     const LINES: &str = "\
 2026-12-24T10:00:00.100000000Z \u{1b}[32mINFO\u{1b}[0m started

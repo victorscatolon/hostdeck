@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::api::*;
-use hostdeck_script::*;
+use portopus_core::api::*;
+use portopus_script::*;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 

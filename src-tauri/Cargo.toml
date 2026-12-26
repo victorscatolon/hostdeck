@@ -1,40 +1,40 @@
 [package]
-name = "hostdeck"
+name = "portopus"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-default-run = "hostdeck"
+default-run = "portopus"
 
 [lints]
 workspace = true
 
 [lib]
-name = "hostdeck_app"
+name = "portopus_app"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
-hostdeck-core.workspace = true
-hostdeck-store = { workspace = true, features = ["keychain"] }
-hostdeck-vault.workspace = true
-hostdeck-ssh.workspace = true
-hostdeck-transfer.workspace = true
-hostdeck-db.workspace = true
-hostdeck-desktop.workspace = true
-hostdeck-sync.workspace = true
-hostdeck-import.workspace = true
-hostdeck-containers.workspace = true
-hostdeck-observe.workspace = true
-hostdeck-boards.workspace = true
-hostdeck-forge.workspace = true
-hostdeck-notes.workspace = true
-hostdeck-api.workspace = true
-hostdeck-http.workspace = true
-hostdeck-script.workspace = true
-hostdeck-mcp.workspace = true
+portopus-core.workspace = true
+portopus-store = { workspace = true, features = ["keychain"] }
+portopus-vault.workspace = true
+portopus-ssh.workspace = true
+portopus-transfer.workspace = true
+portopus-db.workspace = true
+portopus-desktop.workspace = true
+portopus-sync.workspace = true
+portopus-import.workspace = true
+portopus-containers.workspace = true
+portopus-observe.workspace = true
+portopus-boards.workspace = true
+portopus-forge.workspace = true
+portopus-notes.workspace = true
+portopus-api.workspace = true
+portopus-http.workspace = true
+portopus-script.workspace = true
+portopus-mcp.workspace = true
 arboard = { version = "3.7", default-features = false, features = ["image-data"] }
 async-trait.workspace = true
 # The one Tauri uses: the process of the agents finds the same data folder without starting it.
@@ -58,5 +58,5 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 notify-rust = "4.19"
 
 [dev-dependencies]
-hostdeck-client = { workspace = true, features = ["testing"] }
+portopus-client = { workspace = true, features = ["testing"] }
 tempfile = "3"

@@ -7,8 +7,8 @@ use crate::source::unsupported;
 use crate::{SourceConfig, TelemetrySource};
 use async_trait::async_trait;
 use futures::future::try_join_all;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, Result};
+use portopus_core::observe::*;
+use portopus_core::{Error, Result};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::collections::HashSet;
@@ -405,7 +405,7 @@ pub(crate) fn newest(mut lines: Vec<Stamped>, query: &ObserveQuery, limit: u32) 
 mod tests {
     use super::*;
     use crate::testing::{Request, Server};
-    use hostdeck_core::ErrorCode;
+    use portopus_core::ErrorCode;
 
     const RANGE: TimeRange = TimeRange {
         from_ms: 1_000_000,

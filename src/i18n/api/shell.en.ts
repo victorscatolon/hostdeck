@@ -46,7 +46,7 @@ export default {
     detach: "Bring back to the vault", detachTitle: "Bring {name} back to the vault?", detachBody: "The requests go to the vault and start syncing with your data. The files stay in the folder, no longer connected to it.", detached: "{name} is in the vault",
     create: "Keep in a folder", createTitle: "Keep {name} in a folder", created: "{name} is in the folder", missing: "Folder not found", linked: "Kept in a folder",
     folder: "Folder", folderHint: "New or empty. A folder inside a git repository is a good place.", move: "Move to the folder",
-    pointSource: "The collection becomes files in this folder, and changes made to them show up here.", pointGit: "Git carries it to your team and to your other computers. Hostdeck stops syncing it.", pointSecrets: "Secret values never go to the files: they stay in your vault.",
+    pointSource: "The collection becomes files in this folder, and changes made to them show up here.", pointGit: "Git carries it to your team and to your other computers. Portopus stops syncing it.", pointSecrets: "Secret values never go to the files: they stay in your vault.",
   },
   count: {
     requests: "{n} request | {n} requests", folders: "{n} folder | {n} folders", examples: "{n} example | {n} examples", variables: "{n} variable | {n} variables",
@@ -56,7 +56,7 @@ export default {
     title: "Import APIs", environments: "Import environments", environmentPlaceholder: "Paste the exported JSON or the lines of a .env file", body: "Nothing is saved until you check what was found.", source: "Where it comes from", from: { files: "Files", text: "Text or address" },
     pickFiles: "Choose files", pickFolder: "Choose folder", dropHint: "or drop them here", formats: "Reads {list}.", fileTypes: "API files", allFiles: "All files",
     textPlaceholder: "Paste a cURL command, JSON or YAML, or the address of a specification", download: "Download", read: "Read", urlHint: "The address is opened from this computer.", reading: "Reading",
-    nothing: "Nothing to import was found", nothingBody: "The content isn't in a format that Hostdeck knows.",
+    nothing: "Nothing to import was found", nothingBody: "The content isn't in a format that Portopus knows.",
     into: "Import into", newCollection: "A new collection", groupByPath: "Make folders from the address instead of the tags", externalRefs: "Download the other files the specification points to",
     run: "Import | Import | Import {n} items", done: "Imported {list}.", review: "Worth a look",
   },

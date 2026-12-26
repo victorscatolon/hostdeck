@@ -1,8 +1,8 @@
 #![allow(dead_code)]
 use async_trait::async_trait;
-use hostdeck_core::ssh::*;
-use hostdeck_core::{Error, Result, Secret, new_id};
-use hostdeck_ssh::*;
+use portopus_core::ssh::*;
+use portopus_core::{Error, Result, Secret, new_id};
+use portopus_ssh::*;
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

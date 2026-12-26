@@ -1,6 +1,6 @@
 //! Address of a request, kept as close to what was typed as the protocol allows.
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use percent_encoding::percent_decode_str;
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::net::IpAddr;

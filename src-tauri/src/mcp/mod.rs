@@ -20,15 +20,15 @@ use crate::state::{Connector, lock};
 use async_trait::async_trait;
 use call::Call;
 use databases::Databases;
-use hostdeck_api::Api;
-use hostdeck_core::mcp::*;
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_mcp::{Agent, Answer, Endpoint, Server, Tokens, Tools, new_token};
-use hostdeck_notes::Notes;
-use hostdeck_observe::agent::AgentTools;
-use hostdeck_store::Store;
-use hostdeck_transfer::{Files, TransferManager};
 use hosts::Shells;
+use portopus_api::Api;
+use portopus_core::mcp::*;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_mcp::{Agent, Answer, Endpoint, Server, Tokens, Tools, new_token};
+use portopus_notes::Notes;
+use portopus_observe::agent::AgentTools;
+use portopus_store::Store;
+use portopus_transfer::{Files, TransferManager};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use sources::Sources;
@@ -115,9 +115,9 @@ impl Mcp {
 
     pub async fn status(&self) -> Result<McpStatus> {
         let port = *lock(&self.0.port);
-        let mut args = vec![hostdeck_mcp::ARGUMENT.to_owned()];
+        let mut args = vec![portopus_mcp::ARGUMENT.to_owned()];
         // Otherwise the process would look for the app in the usual folder.
-        if std::env::var_os(crate::DATA_DIR).is_some() {
+        if crate::chosen_data_dir().is_some() {
             args.push(self.0.parts.dir.to_string_lossy().into_owned());
         }
         Ok(McpStatus {
@@ -324,7 +324,7 @@ impl Tools for Mcp {
         let result = result.map_err(|e| match e.code {
             ErrorCode::VaultLocked => Error::new(
                 e.code,
-                "Hostdeck is locked. Ask the user to unlock it and try again",
+                "Portopus is locked. Ask the user to unlock it and try again",
             ),
             _ => e,
         });

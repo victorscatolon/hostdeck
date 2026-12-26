@@ -1,7 +1,7 @@
 use super::App;
-use hostdeck_api::Events;
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, Result};
+use portopus_api::Events;
+use portopus_core::api::*;
+use portopus_core::{Error, Result};
 use serde_json::json;
 use std::path::Path;
 use tauri::ipc::{Channel, Response};
@@ -287,7 +287,7 @@ pub async fn api_oauth2_token(
             .map_err(|e| Error::internal(format!("could not open the browser: {e}")))
     };
     // The user types this code in the page that opens.
-    let on_code = |code: &hostdeck_http::oauth2::DeviceCode| {
+    let on_code = |code: &portopus_http::oauth2::DeviceCode| {
         let payload = json!({
             "opId": op_id,
             "userCode": code.user_code,

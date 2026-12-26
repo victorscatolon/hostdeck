@@ -5,9 +5,9 @@ use crate::driver::{Item, TableInfo, cell};
 use crate::error::{DbResult, Fail};
 use crate::lexer::{Flavor, Splitter};
 use crate::session::{Inner, Main};
-use hostdeck_core::db::{CellKind, CellValue, ResultColumn, Row, RowEdit, TableRef};
-use hostdeck_core::model::DbDriver;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::db::{CellKind, CellValue, ResultColumn, Row, RowEdit, TableRef};
+use portopus_core::model::DbDriver;
+use portopus_core::{Error, ErrorCode, Result};
 use tokio_util::sync::CancellationToken;
 
 /// One SQL per edit, in the order received.
@@ -105,7 +105,7 @@ pub(crate) fn statements(
         .collect()
 }
 
-const POINT: &str = "hostdeck_edit";
+const POINT: &str = "portopus_edit";
 
 /// Helper transaction: our own or, if the user already opened one, a savepoint inside it.
 pub(crate) struct Tx {
@@ -167,11 +167,11 @@ impl Tx {
             // Without strict mode, values that are too long would be truncated with a mere warning.
             DbDriver::Mysql => {
                 let r = main
-                    .exec("SET @hostdeck_sql_mode = @@SESSION.sql_mode")
+                    .exec("SET @portopus_sql_mode = @@SESSION.sql_mode")
                     .await;
                 match r {
                     Ok(_) => {
-                        tx.restore = Some("SET SESSION sql_mode = @hostdeck_sql_mode".to_owned());
+                        tx.restore = Some("SET SESSION sql_mode = @portopus_sql_mode".to_owned());
                         main.exec("SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',STRICT_ALL_TABLES')").await
                     }
                     e => e,

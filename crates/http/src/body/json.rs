@@ -1,6 +1,6 @@
 //! JSON as text: nothing goes through a number or a map, which would change it.
 use super::Out;
-use hostdeck_core::{Error, Result};
+use portopus_core::{Error, Result};
 use std::ops::Range;
 
 /// A filter keeps every value in memory.

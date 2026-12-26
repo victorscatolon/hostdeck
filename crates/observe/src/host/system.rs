@@ -1,7 +1,7 @@
 //! `/proc` and `df`.
 use super::command::{Tool, read, script, sections};
-use hostdeck_core::Result;
-use hostdeck_core::ssh::SshChannels;
+use portopus_core::Result;
+use portopus_core::ssh::SshChannels;
 use std::collections::HashMap;
 
 /// With `2` it samples the counters twice, for a rate without an earlier reading. `df` goes last and

@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::boards::{BoardAccount, BoardLink};
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::{ErrorCode, Secret};
-use hostdeck_store::Store;
-use hostdeck_vault::KdfParams;
+use portopus_core::boards::{BoardAccount, BoardLink};
+use portopus_core::model::EntityKind;
+use portopus_core::{ErrorCode, Secret};
+use portopus_store::Store;
+use portopus_vault::KdfParams;
 
 #[tokio::test]
 async fn deleting_an_account_takes_its_token_and_its_boards() {

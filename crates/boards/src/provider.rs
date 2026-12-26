@@ -2,8 +2,8 @@ use crate::connectors::azure::Azure;
 use crate::connectors::jira::Jira;
 use crate::connectors::trello::{self, Trello};
 use async_trait::async_trait;
-use hostdeck_core::boards::*;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::boards::*;
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use std::sync::Arc;
 
 /// A saved account with its token in hand.

@@ -1,11 +1,11 @@
 //! What the API client needs besides ordinary records: batches with their secrets, history and
 //! cookies.
-use hostdeck_core::api::{
+use portopus_core::api::{
     ApiCollection, ApiCookie, ApiEnvironment, ApiExample, ApiFolder, ApiHistoryEntry,
     ApiHistoryItem, ApiLocal, ApiRequest, ApiSpec,
 };
-use hostdeck_core::model::{Entity, EntityKind};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::model::{Entity, EntityKind};
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use sqlx::Row;
@@ -366,7 +366,7 @@ impl Store {
 
 /// Id of a secret that never leaves this device, even when the sync includes the secrets.
 pub fn local_secret_id() -> String {
-    format!("{LOCAL_SECRET}{}", hostdeck_core::new_id())
+    format!("{LOCAL_SECRET}{}", portopus_core::new_id())
 }
 
 pub fn is_local_secret(id: &str) -> bool {
@@ -376,7 +376,7 @@ pub fn is_local_secret(id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hostdeck_vault::KdfParams;
+    use portopus_vault::KdfParams;
 
     #[tokio::test]
     async fn history_is_limited_by_number_and_by_size() {

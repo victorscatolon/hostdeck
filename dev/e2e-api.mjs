@@ -2,7 +2,7 @@
  * End to end of the API client on the real app (WebView2 + core). Windows only. It has its own server; only the step through a
  * host needs the containers `ssh` and `webdav` of docker/compose.yml, and is skipped without them.
  *   pnpm tauri build --no-bundle --config dev/e2e-api.conf.json
- * Usage: node dev/e2e-api.mjs <path to hostdeck.exe>. SHOTS_DIR=folder keeps screenshots.
+ * Usage: node dev/e2e-api.mjs <path to portopus.exe>. SHOTS_DIR=folder keeps screenshots.
  * Uses disposable data folders; does not touch the data of the installed apps.
  */
 import assert from "node:assert/strict";
@@ -18,16 +18,16 @@ import { chromium } from "playwright-core";
 const exe = process.argv[2];
 assert(exe, "give the path to the executable");
 const CDP = "http://127.0.0.1:9380";
-const SSH_PORT = Number(process.env.HOSTDECK_TEST_SSH_PORT ?? 42022);
+const SSH_PORT = Number(process.env.PORTOPUS_TEST_SSH_PORT ?? 42022);
 const PASSWORD = "test master password";
-const dir = mkdtempSync(join(tmpdir(), "hostdeck-e2e-api-"));
+const dir = mkdtempSync(join(tmpdir(), "portopus-e2e-api-"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
 assert(!(await fetch(`${CDP}/json/version`).catch(() => null)), "the debugging port is in use by another program");
 
 async function launch(profile) {
   const child = spawn(exe, [], {
-    env: { ...process.env, HOSTDECK_DATA_DIR: join(dir, profile, "data"), WEBVIEW2_USER_DATA_FOLDER: join(dir, profile, "webview"), HOSTDECK_LOG: "warn" },
+    env: { ...process.env, PORTOPUS_DATA_DIR: join(dir, profile, "data"), WEBVIEW2_USER_DATA_FOLDER: join(dir, profile, "webview"), PORTOPUS_LOG: "warn" },
     stdio: ["ignore", "inherit", "inherit"],
   });
   const started = Date.now();
@@ -240,7 +240,7 @@ const steps = {
     const { response } = await send({ ...(await requestOf(ctx.id, "Leaves")), id: "", url: "{{base}}/page" });
     const before = seen.length;
     await ipc("api_preview_open", { responseId: response.id });
-    const preview = await eventually("window", () => app.browser.contexts().flatMap((c) => c.pages()).find((p) => p !== page && p.url().includes("hostdeck-preview")));
+    const preview = await eventually("window", () => app.browser.contexts().flatMap((c) => c.pages()).find((p) => p !== page && p.url().includes("portopus-preview")));
     await preview.locator("#t").waitFor();
     await sleep(800);
     assert.notEqual(await preview.title(), "ran");

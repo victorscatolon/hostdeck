@@ -5,11 +5,11 @@ use super::sources::id_of;
 use super::{CONFIG, Inner, text};
 use crate::state::now_ms;
 use futures::{FutureExt, StreamExt};
-use hostdeck_core::mcp::*;
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, Result};
-use hostdeck_observe::agent::mask_all;
+use portopus_core::mcp::*;
+use portopus_core::model::EntityKind;
+use portopus_core::observe::*;
+use portopus_core::{Error, Result};
+use portopus_observe::agent::mask_all;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -187,7 +187,7 @@ impl Inner {
             .ok_or_else(|| Error::invalid("the widget has no source"))?;
         if !Self::may_read(config, &source) {
             return Err(Error::new(
-                hostdeck_core::ErrorCode::PermissionDenied,
+                portopus_core::ErrorCode::PermissionDenied,
                 "the user has not allowed the source of this widget",
             ));
         }
@@ -412,7 +412,7 @@ impl Inner {
                 call.about(McpArea::Dashboards, &name, false);
                 if !config.new_dashboards {
                     return Err(call.denied(
-                        "the user has not allowed agents to create dashboards. It is on the AI agents page of Hostdeck",
+                        "the user has not allowed agents to create dashboards. It is on the AI agents page of Portopus",
                     ));
                 }
                 Dashboard {

@@ -1,8 +1,8 @@
 //! Answers of Azure DevOps into the common format.
 use super::super::day;
 use crate::adf::html;
-use hostdeck_core::boards::*;
 use jiff::tz::TimeZone;
+use portopus_core::boards::*;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 
@@ -295,7 +295,7 @@ impl Layout {
     /// For a card read without its board: only its type and its project are known.
     pub fn outside(project: &str, categories: HashMap<(String, String), StatusCategory>) -> Self {
         Self {
-            project: hostdeck_client::segment(project),
+            project: portopus_client::segment(project),
             project_name: project.to_owned(),
             categories,
             ..Self::default()

@@ -26,7 +26,7 @@ const fail = (code: string) => ({ code, message: "x", detail: null });
 
 describe("git accounts", () => {
   it("open the token page of the server of the account", () => {
-    expect(tokenPage("gitlab", " https://git.example/base/ ")).toBe("https://git.example/base/-/user_settings/personal_access_tokens?name=Hostdeck&scopes=api");
+    expect(tokenPage("gitlab", " https://git.example/base/ ")).toBe("https://git.example/base/-/user_settings/personal_access_tokens?name=Portopus&scopes=api");
     expect(tokenPage("gitlab", "git.example")).toBeNull();
   });
   it("explain both tokens of GitHub, without a page while the address is wrong", () => {

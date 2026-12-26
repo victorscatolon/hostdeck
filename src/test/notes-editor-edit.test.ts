@@ -85,10 +85,12 @@ describe("editing commands", () => {
 
 describe("links", () => {
   it("never lets another scheme out", () => {
-    for (const url of ["javascript:alert(1)", "file:///c:/x", "\\\\server\\share", "//evil.example", "JaVaScRiPt:x", "data:text/html,x", "hostdeck://run/x"]) expect(classifyUrl(url).type).toBe("blocked");
+    for (const url of ["javascript:alert(1)", "file:///c:/x", "\\\\server\\share", "//evil.example", "JaVaScRiPt:x", "data:text/html,x", "portopus://run/x"]) expect(classifyUrl(url).type).toBe("blocked");
     expect(classifyUrl("mailto:a@b.example").type).toBe("external");
     expect(classifyUrl("www.a.example")).toEqual({ type: "external", url: "https://www.a.example" });
-    expect(classifyUrl("hostdeck://host/a%20b")).toEqual({ type: "entity", kind: "host", id: "a b" });
+    expect(classifyUrl("portopus://host/a%20b")).toEqual({ type: "entity", kind: "host", id: "a b" });
+    // Written before the app was renamed.
+    expect(classifyUrl("hostdeck://host/a")).toEqual({ type: "entity", kind: "host", id: "a" });
     expect(classifyUrl("my%20note.md#A%20part")).toEqual({ type: "note", target: "my note.md#A part" });
   });
   it("reads targets and sizes", () => {

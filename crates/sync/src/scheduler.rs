@@ -1,6 +1,6 @@
-use hostdeck_core::model::{EntityKind, VaultState};
-use hostdeck_core::{Error, ErrorCode};
-use hostdeck_store::StoreEvent;
+use portopus_core::model::{EntityKind, VaultState};
+use portopus_core::{Error, ErrorCode};
+use portopus_store::StoreEvent;
 use std::time::Duration;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;

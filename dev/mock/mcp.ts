@@ -41,7 +41,7 @@ export function mcpMock({ params, emit, fail }: Context) {
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const commands: Record<string, (a: any) => unknown> = {
-    mcp_status: () => ({ running, port: config.port, program: "C:\\Program Files\\Hostdeck\\hostdeck.exe", args: ["--mcp"], pending: [...pending] }),
+    mcp_status: () => ({ running, port: config.port, program: "C:\\Program Files\\Portopus\\portopus.exe", args: ["--mcp"], pending: [...pending] }),
     mcp_config_get: () => structuredClone(config),
     mcp_config_set: ({ value }: { value: McpConfig }) => void (config = JSON.parse(JSON.stringify(value)) as McpConfig),
     mcp_start: () => {

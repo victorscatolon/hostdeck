@@ -1,7 +1,7 @@
 //! The way of a card through a workflow that only tells the next steps of where the card is.
 use async_trait::async_trait;
-use hostdeck_core::boards::*;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::boards::*;
+use portopus_core::{Error, ErrorCode, Result};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap, HashSet};
 

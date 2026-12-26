@@ -15,10 +15,10 @@ pub use onedrive::OneDrive;
 pub use sftp::Sftp;
 
 use async_trait::async_trait;
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::sync::{OAuthService, SyncProviderConfig};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_store::Store;
+use portopus_core::ssh::SshChannels;
+use portopus_core::sync::{OAuthService, SyncProviderConfig};
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_store::Store;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 

@@ -1,11 +1,11 @@
 //! Accounts of boards ready to use. Only in memory, and forgotten when the vault locks.
 use crate::resolve::secret;
 use crate::state::lock;
-use hostdeck_boards::{AccountConfig, BoardProvider, connect};
-use hostdeck_core::boards::BoardAccount;
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_store::Store;
+use portopus_boards::{AccountConfig, BoardProvider, connect};
+use portopus_core::boards::BoardAccount;
+use portopus_core::model::EntityKind;
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_store::Store;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 

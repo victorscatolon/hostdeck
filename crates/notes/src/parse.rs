@@ -3,13 +3,15 @@
 //! Markdown comes from `pulldown-cmark`; `#tags`, `^block-ids` and `%%comments%%` are ours. The
 //! frontend has another parser, and both are tested against `tests/fixtures` (ADR 0072).
 use crate::frontmatter::{self, Value};
-use hostdeck_core::notes::NoteFormat;
+use portopus_core::notes::NoteFormat;
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
 use std::panic::catch_unwind;
 
-const SCHEME: &str = "hostdeck://";
+const SCHEME: &str = "portopus://";
+/// Scheme of the links written before the app was renamed.
+const OLD_SCHEME: &str = "hostdeck://";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkStyle {
@@ -92,7 +94,7 @@ pub struct Parsed {
     pub sections: Vec<Range<usize>>,
     /// Where names are not mentions: properties, code, formulas, comments, HTML and links.
     pub ignored: Vec<Range<usize>>,
-    /// `kind/id` of `hostdeck://` links.
+    /// `kind/id` of `portopus://` links.
     pub entities: Vec<String>,
     /// Text of a canvas, taken out of its JSON. The ranges above refer to it.
     pub text: Option<String>,
@@ -200,8 +202,10 @@ fn wikilinks(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
 fn collect_links(value: &Value, links: &mut HashSet<String>, entities: &mut Vec<String>) {
     let mut text = |t: &str| {
         links.extend(wikilinks(t).map(|r| t[r].trim().to_owned()));
-        for (i, _) in t.match_indices(SCHEME) {
-            entities.extend(entity(&t[i..]));
+        for scheme in [SCHEME, OLD_SCHEME] {
+            for (i, _) in t.match_indices(scheme) {
+                entities.extend(entity(&t[i..]));
+            }
         }
     };
     match value {
@@ -681,12 +685,13 @@ fn is_external(dest: &str) -> bool {
                 .all(|b| b.is_ascii_alphanumeric() || b"+.-".contains(&b))
 }
 
-/// `kind/id` of a `hostdeck://kind/id` link.
+/// `kind/id` of a `portopus://kind/id` link.
 pub(crate) fn entity(url: &str) -> Option<String> {
-    let rest = url
-        .get(..SCHEME.len())
-        .filter(|s| s.eq_ignore_ascii_case(SCHEME))
-        .and_then(|_| url.get(SCHEME.len()..))?;
+    let rest = [SCHEME, OLD_SCHEME].iter().find_map(|scheme| {
+        url.get(..scheme.len())
+            .filter(|s| s.eq_ignore_ascii_case(scheme))
+            .and_then(|_| url.get(scheme.len()..))
+    })?;
     let (kind, id) = rest.split_once('/')?;
     let end = id
         .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
@@ -817,5 +822,21 @@ impl Lines {
     /// Starts at 1.
     fn of(&self, offset: usize) -> u32 {
         self.0.partition_point(|i| *i < offset) as u32 + 1
+    }
+}
+
+#[cfg(test)]
+mod rename_tests {
+    use super::*;
+
+    #[test]
+    fn reads_what_was_written_before_the_rename() {
+        for scheme in ["portopus", "hostdeck", "HostDeck"] {
+            assert_eq!(
+                entity(&format!("{scheme}://host/a-1")).as_deref(),
+                Some("host/a-1")
+            );
+        }
+        assert_eq!(entity("other://host/a-1"), None);
     }
 }

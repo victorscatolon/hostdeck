@@ -6,9 +6,9 @@ use crate::build;
 use crate::vars::Resolver;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_http::stream::{self, GrpcCall, Outgoing};
+use portopus_core::api::*;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_http::stream::{self, GrpcCall, Outgoing};
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
@@ -103,7 +103,7 @@ impl Api {
                 Ready::WebSocket(Box::new(request))
             }
         };
-        let id = hostdeck_core::new_id();
+        let id = portopus_core::new_id();
         let talk = Talk {
             outgoing,
             cancel: end.clone(),
@@ -234,5 +234,5 @@ impl Api {
 
 enum Ready {
     Grpc(Box<GrpcCall>),
-    WebSocket(Box<hostdeck_http::Request>),
+    WebSocket(Box<portopus_http::Request>),
 }

@@ -1,7 +1,7 @@
 //! "Copy as code": the request, already resolved, in several languages.
 use crate::common::unsupported;
-use hostdeck_core::api::ApiCodeTarget;
-use hostdeck_core::{Error, Result};
+use portopus_core::api::ApiCodeTarget;
+use portopus_core::{Error, Result};
 use std::fmt::Write;
 
 mod compiled;

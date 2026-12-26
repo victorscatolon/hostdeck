@@ -1,7 +1,7 @@
 //! What the writers need to know about a document: its tree, the authentication in effect and the
 //! values of the variables.
 use crate::Document;
-use hostdeck_core::api::{ApiAuth, ApiAuthKind, ApiExample, ApiFolder, ApiRequest};
+use portopus_core::api::{ApiAuth, ApiAuthKind, ApiExample, ApiFolder, ApiRequest};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 

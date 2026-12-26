@@ -1,7 +1,7 @@
 //! Against recorded answers, written from the documentation of Atlassian.
 use super::*;
-use hostdeck_client::testing::{Request, Server};
-use hostdeck_core::Secret;
+use portopus_client::testing::{Request, Server};
+use portopus_core::Secret;
 
 const FIELDS: &str = r#"[
   {"id":"customfield_10021","name":"Flagged","schema":{"type":"array","items":"option","custom":"com.atlassian.jira.plugin.system.customfieldtypes:multicheckboxes"}},

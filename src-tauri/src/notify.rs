@@ -108,9 +108,9 @@ fn identify(app: &AppHandle, _: &mut Notification) {
 #[cfg(all(unix, not(target_os = "macos")))]
 fn identify(_: &AppHandle, notification: &mut Notification) {
     notification
-        .appname("Hostdeck")
+        .appname("Portopus")
         .auto_icon()
-        .action("default", "Hostdeck");
+        .action("default", "Portopus");
 }
 
 #[cfg(test)]

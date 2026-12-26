@@ -2,14 +2,14 @@
 use super::call::Call;
 use super::{Inner, cut, text};
 use crate::state::lock;
-use hostdeck_core::files::*;
-use hostdeck_core::mcp::*;
-use hostdeck_core::model::Host;
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_mcp::readonly;
-use hostdeck_mcp::shell::{Kept, Output, Shell, quote};
-use hostdeck_ssh::{ExecOptions, SshConnection, exec_collect};
-use hostdeck_transfer::TransferManager;
+use portopus_core::files::*;
+use portopus_core::mcp::*;
+use portopus_core::model::Host;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_mcp::readonly;
+use portopus_mcp::shell::{Kept, Output, Shell, quote};
+use portopus_ssh::{ExecOptions, SshConnection, exec_collect};
+use portopus_transfer::TransferManager;
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashMap;
@@ -225,7 +225,7 @@ impl Inner {
             Some(os) => os == "windows",
             // It is only saved a moment after the first connection.
             None => {
-                let found = hostdeck_ssh::detect_os(&connection, &cancel).await?;
+                let found = portopus_ssh::detect_os(&connection, &cancel).await?;
                 found.as_deref() == Some("windows")
             }
         };
@@ -471,7 +471,7 @@ impl Inner {
     fn local(&self, call: &Call<'_>, config: &McpConfig, path: &str) -> Result<PathBuf> {
         let Some(folder) = &config.local_folder else {
             return Err(call.denied(
-                "the user has not chosen a local folder for the transfers. It is on the AI agents page of Hostdeck",
+                "the user has not chosen a local folder for the transfers. It is on the AI agents page of Portopus",
             ));
         };
         inside(Path::new(folder), path).map_err(|e| match e.code {

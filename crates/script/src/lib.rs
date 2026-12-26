@@ -11,10 +11,10 @@ pub use child::child_main;
 pub use host::{Limits, ScriptHost, Session};
 
 use async_trait::async_trait;
-use hostdeck_core::api::{
+use portopus_core::api::{
     ApiCookie, ApiHeader, ApiLog, ApiScope, ApiScriptError, ApiScriptStage, ApiTest,
 };
-use hostdeck_core::{Result, Secret};
+use portopus_core::{Result, Secret};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 

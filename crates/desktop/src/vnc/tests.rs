@@ -2,10 +2,10 @@ use super::*;
 use crate::DesktopOutput;
 use async_trait::async_trait;
 use flate2::{Compress, Compression, FlushCompress};
-use hostdeck_core::desktop::DesktopInput;
-use hostdeck_core::model::DesktopProtocol;
-use hostdeck_core::ssh::{AuthPrompt, HostKeyDecision, HostKeyInfo};
-use hostdeck_core::{ErrorCode, Secret};
+use portopus_core::desktop::DesktopInput;
+use portopus_core::model::DesktopProtocol;
+use portopus_core::ssh::{AuthPrompt, HostKeyDecision, HostKeyInfo};
+use portopus_core::{ErrorCode, Secret};
 use tokio::io::DuplexStream;
 
 /// Answers with the texts given and remembers what was asked.

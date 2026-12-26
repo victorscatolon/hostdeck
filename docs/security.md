@@ -60,7 +60,7 @@ Details: [ADR 0010](decisions/0010-key-hierarchy.md).
   and the sync configuration.
 - `secret_copy` copies without passing through the WebView, asks the system to leave the value out of the clipboard history
   and clears it after 30 seconds by default, and on exit, if it is still there.
-- Error messages and logs are written without secrets. Logs go only to stderr, at `warn` level unless `HOSTDECK_LOG` says
+- Error messages and logs are written without secrets. Logs go only to stderr, at `warn` level unless `PORTOPUS_LOG` says
   otherwise; `russh` stays at `warn` because its debug output includes signature data.
 - Dump and restore never put a password in the arguments of a process ([ADR 0048](decisions/0048-dump-and-restore.md)).
 

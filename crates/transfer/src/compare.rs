@@ -5,10 +5,10 @@ use crate::names::{is_own_temp, local_name, windows_name};
 use crate::plan::{Seed, same_time};
 use crate::queue::TransferManager;
 use futures::stream::{FuturesUnordered, StreamExt};
-use hostdeck_core::files::{
+use portopus_core::files::{
     FileEntry, FileKind, FileRef, FolderAction, FolderChange, SyncDirection,
 };
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use std::collections::{BTreeMap, HashSet};
 use tokio_util::sync::CancellationToken;
 

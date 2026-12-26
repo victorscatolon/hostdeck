@@ -2,9 +2,9 @@
 use super::access::find;
 use super::call::Call;
 use super::{Inner, cut, text};
-use hostdeck_core::mcp::*;
-use hostdeck_core::notes::{NoteFormat, NoteMeta};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::mcp::*;
+use portopus_core::notes::{NoteFormat, NoteMeta};
+use portopus_core::{Error, ErrorCode, Result};
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashMap;

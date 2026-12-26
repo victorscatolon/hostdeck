@@ -45,7 +45,7 @@ watch([form, secret], () => (tested.value = null), { deep: true });
 
 const asksUrl = computed(() => form.tool !== "trello");
 const asksEmail = computed(() => form.tool === "jira");
-/** Trello identifies the app by a key. The one of Hostdeck is used unless the user has their own. */
+/** Trello identifies the app by a key. The one of Portopus is used unless the user has their own. */
 const boards = useBoards();
 void boards.loadCapabilities().catch(ui.fail);
 const appKey = computed(() => boards.can("trello").appKey);

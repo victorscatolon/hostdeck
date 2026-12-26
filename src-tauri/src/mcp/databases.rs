@@ -3,12 +3,12 @@ use super::call::Call;
 use super::{Inner, cut, text};
 use crate::resolve::db_target;
 use crate::state::{lock, now_ms};
-use hostdeck_core::db::{Danger, QueryEvent, QueryHistoryItem, TableRef};
-use hostdeck_core::mcp::*;
-use hostdeck_core::model::DbConnection;
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_db::{DbSession, ExecuteRequest};
-use hostdeck_ssh::LocalTunnel;
+use portopus_core::db::{Danger, QueryEvent, QueryHistoryItem, TableRef};
+use portopus_core::mcp::*;
+use portopus_core::model::DbConnection;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_db::{DbSession, ExecuteRequest};
+use portopus_ssh::LocalTunnel;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -123,7 +123,7 @@ impl Inner {
                 let cancel = CancellationToken::new();
                 let (target, tunnel) =
                     db_target(&self.parts.connector, &record, None, &cancel).await?;
-                let session = hostdeck_db::open(target).await.map_err(|e| {
+                let session = portopus_db::open(target).await.map_err(|e| {
                     match tunnel.as_ref().and_then(|t| t.last_error()) {
                         Some(cause) => e.with_detail(cause),
                         None => e,
@@ -219,7 +219,7 @@ impl Inner {
         call.detail(&a.sql);
         if write && db.read_only {
             return Err(call.denied(format!(
-                "the connection {} is read-only in Hostdeck",
+                "the connection {} is read-only in Portopus",
                 db.name
             )));
         }

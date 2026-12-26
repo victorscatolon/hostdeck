@@ -3,7 +3,6 @@ use crate::protocol::{self, Agent, Headers, PARSE_ERROR, Reply, Tools};
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use bytes::Bytes;
-use hostdeck_core::{Error, ErrorCode, Result};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
 use hyper::header::{
@@ -12,6 +11,7 @@ use hyper::header::{
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::{TokioIo, TokioTimer};
+use portopus_core::{Error, ErrorCode, Result};
 use serde_json::Value;
 use std::convert::Infallible;
 use std::net::Ipv4Addr;
@@ -23,7 +23,7 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 pub(crate) const PATH: &str = "/mcp";
 /// Session and name of the agent, sent by the bridge.
-pub(crate) const AGENT: &str = "hostdeck-agent";
+pub(crate) const AGENT: &str = "portopus-agent";
 const MAX_BODY: usize = 8 * 1024 * 1024;
 const MAX_CONNECTIONS: usize = 64;
 const HEADER_TIMEOUT: Duration = Duration::from_secs(15);
@@ -347,7 +347,7 @@ mod tests {
             let server = start(Arc::new(Slow(gone.clone()))).await;
             let port = server.port();
             let headers = format!(
-                "Host: localhost:{port}\r\nAuthorization: Bearer bridge-token\r\nHostdeck-Agent: s1 me\r\n"
+                "Host: localhost:{port}\r\nAuthorization: Bearer bridge-token\r\nPortopus-Agent: s1 me\r\n"
             );
             let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
             stream

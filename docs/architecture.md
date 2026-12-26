@@ -1,6 +1,6 @@
 # Architecture
 
-Hostdeck is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the system WebView. The central record is the
+Portopus is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the system WebView. The central record is the
 **host**: terminal, files, tunnels and databases all start from a saved host and reuse its connection when they can.
 
 ## Principles
@@ -155,7 +155,7 @@ sessions or transfers. See [security.md](security.md#limitations).
 1. Implement it in the crate it belongs to, with tests there. Types that cross the boundary go in `crates/core`, with
    `#[derive(TS)]` and `#[ts(export)]`.
 2. Add the wrapper in `src-tauri/src/commands/<area>.rs` and register it in `handler()`, in `commands/mod.rs`.
-3. Run `cargo test -p hostdeck-core` to regenerate the types, and add the function to `src/ipc/commands.ts`.
+3. Run `cargo test -p portopus-core` to regenerate the types, and add the function to `src/ipc/commands.ts`.
 4. Answer it in the simulator, `dev/mock/ipc.ts`. Unknown commands fail there with `unsupported`.
 5. Put any new text in both `src/i18n/en.ts` and `src/i18n/pt-BR.ts`.
 

@@ -1,7 +1,7 @@
 use super::EXTRA;
 use crate::assemble::{object, scalar, text};
 use crate::common::Notes;
-use hostdeck_core::api::{ApiAuth, ApiAuthKind, ApiNoteCode, ApiValue};
+use portopus_core::api::{ApiAuth, ApiAuthKind, ApiNoteCode, ApiValue};
 use serde_json::{Map, Value, json};
 
 /// Names there, and here.
@@ -194,7 +194,7 @@ pub fn write(
     notes: &mut Notes,
 ) -> Option<Value> {
     let mut get = |name: &str| match auth.params.get(name) {
-        Some(v) if hostdeck_core::api::secret_auth_param(name) => secret(name, v),
+        Some(v) if portopus_core::api::secret_auth_param(name) => secret(name, v),
         Some(v) => v.value.clone(),
         None => String::new(),
     };

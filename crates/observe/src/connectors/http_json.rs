@@ -3,8 +3,8 @@ use crate::http::{Auth, Http};
 use crate::source::unsupported;
 use crate::{SourceConfig, TelemetrySource};
 use async_trait::async_trait;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, Result};
+use portopus_core::observe::*;
+use portopus_core::{Error, Result};
 use serde_json::Value;
 use url::Url;
 
@@ -198,7 +198,7 @@ impl TelemetrySource for HttpJson {
 mod tests {
     use super::*;
     use crate::testing::Server;
-    use hostdeck_core::{ErrorCode, Secret};
+    use portopus_core::{ErrorCode, Secret};
 
     const RANGE: TimeRange = TimeRange {
         from_ms: 1_000,

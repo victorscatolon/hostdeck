@@ -1,14 +1,14 @@
 //! Two people on a real Gitea and a real Forgejo. Start them with
-//! `docker compose -f docker/compose.yml up -d gitea forgejo`. `HOSTDECK_TEST_GITEA` is the address of
+//! `docker compose -f docker/compose.yml up -d gitea forgejo`. `PORTOPUS_TEST_GITEA` is the address of
 //! another one, to try an older version.
 #![allow(clippy::unwrap_used, clippy::panic)]
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use hostdeck_client::{Auth, Http, HttpOptions};
-use hostdeck_core::forge::*;
-use hostdeck_core::{ErrorCode, Result, Secret};
-use hostdeck_forge::{AccountConfig, Forge, connect};
 use http::Method;
+use portopus_client::{Auth, Http, HttpOptions};
+use portopus_core::forge::*;
+use portopus_core::{ErrorCode, Result, Secret};
+use portopus_forge::{AccountConfig, Forge, connect};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,7 +25,7 @@ const SCOPES: [&str; 5] = [
 ];
 
 fn servers() -> Vec<String> {
-    match std::env::var("HOSTDECK_TEST_GITEA") {
+    match std::env::var("PORTOPUS_TEST_GITEA") {
         Ok(address) => vec![address],
         Err(_) => vec![
             "http://127.0.0.1:43080".into(),
@@ -49,7 +49,7 @@ struct World {
 
 impl World {
     async fn new(address: &str) -> Self {
-        let id = hostdeck_core::new_id().replace('-', "");
+        let id = portopus_core::new_id().replace('-', "");
         let id = &id[id.len() - 12..];
         let admin = http(
             address,
@@ -149,7 +149,7 @@ impl World {
 }
 
 fn encoded(path: &str) -> String {
-    let parts: Vec<_> = path.split('/').map(hostdeck_client::segment).collect();
+    let parts: Vec<_> = path.split('/').map(portopus_client::segment).collect();
     parts.join("/")
 }
 

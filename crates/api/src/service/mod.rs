@@ -19,10 +19,10 @@ use crate::index::{Changes, Fetched, Index, Shelf};
 use crate::report::Report;
 use crate::responses::Responses;
 use crate::secrets::{self, Owner, Settler};
-use hostdeck_core::api::*;
-use hostdeck_core::model::{Entity, EntityKind, VaultState};
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_store::{ApiRecord, ApiWrite, Store, StoreEvent};
+use portopus_core::api::*;
+use portopus_core::model::{Entity, EntityKind, VaultState};
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_store::{ApiRecord, ApiWrite, Store, StoreEvent};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard, Weak};
 use std::time::Duration;
@@ -43,11 +43,11 @@ type RecordId = (EntityKind, String);
 
 /// Opens the SSH hosts that requests go through.
 pub trait ApiHosts: Send + Sync {
-    fn dialer(&self, host_id: &str) -> Arc<dyn hostdeck_http::HostDialer>;
+    fn dialer(&self, host_id: &str) -> Arc<dyn portopus_http::HostDialer>;
 }
 
 pub struct ApiOptions {
-    /// Executable that runs the scripts: see `hostdeck_script::ScriptHost::new`.
+    /// Executable that runs the scripts: see `portopus_script::ScriptHost::new`.
     pub script_program: std::path::PathBuf,
     pub hosts: Arc<dyn ApiHosts>,
     /// How often the linked folders are looked at.
@@ -86,10 +86,10 @@ pub(crate) struct Inner {
     write: tokio::sync::Mutex<()>,
     /// Ends what is going on when the vault is locked.
     open: RwLock<CancellationToken>,
-    engine: hostdeck_http::Engine,
-    scripts: hostdeck_script::ScriptHost,
+    engine: portopus_http::Engine,
+    scripts: portopus_script::ScriptHost,
     responses: Mutex<Responses>,
-    jars: Mutex<HashMap<String, Arc<hostdeck_http::CookieJar>>>,
+    jars: Mutex<HashMap<String, Arc<portopus_http::CookieJar>>>,
     checker: Mutex<Option<kept::SpecChecker>>,
     reports: Mutex<VecDeque<Arc<Report>>>,
     /// Linked collections, as their files were read.
@@ -448,8 +448,8 @@ impl Api {
         let events = store.subscribe();
         let inner = Arc::new(Inner {
             store,
-            engine: hostdeck_http::Engine::new()?,
-            scripts: hostdeck_script::ScriptHost::new(options.script_program.clone()),
+            engine: portopus_http::Engine::new()?,
+            scripts: portopus_script::ScriptHost::new(options.script_program.clone()),
             responses: Mutex::default(),
             jars: Mutex::default(),
             checker: Mutex::default(),

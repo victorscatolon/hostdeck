@@ -1,6 +1,6 @@
 //! Content of the attachments, in encrypted chunks, and what the sync needs to know about it.
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_vault::Vault;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_vault::Vault;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use sqlx::sqlite::SqliteRow;
@@ -497,7 +497,7 @@ impl BlobWriter {
             .map_err(db)?;
         for id in &expected.files {
             w.event(StoreEvent::Changed {
-                kind: hostdeck_core::model::EntityKind::NoteFile,
+                kind: portopus_core::model::EntityKind::NoteFile,
                 id: id.clone(),
                 remote: true,
             });

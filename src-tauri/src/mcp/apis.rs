@@ -2,12 +2,12 @@
 use super::access::find;
 use super::call::Call;
 use super::{Inner, cut, text};
-use hostdeck_api::Events;
-use hostdeck_core::api::*;
-use hostdeck_core::mcp::*;
-use hostdeck_core::model::Environment;
-use hostdeck_core::{Error, Result};
-use hostdeck_observe::agent::mask;
+use portopus_api::Events;
+use portopus_core::api::*;
+use portopus_core::mcp::*;
+use portopus_core::model::Environment;
+use portopus_core::{Error, Result};
+use portopus_observe::agent::mask;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -176,7 +176,7 @@ impl Inner {
         let request = self.api_request(&collection.id, &a.request).await?;
         if request.kind != ApiRequestKind::Http {
             return Err(Error::new(
-                hostdeck_core::ErrorCode::Unsupported,
+                portopus_core::ErrorCode::Unsupported,
                 "only HTTP requests can be sent by agents",
             ));
         }

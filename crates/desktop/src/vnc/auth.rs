@@ -2,10 +2,10 @@
 use super::{STEP, closed, limited, lost, printable};
 use crate::DesktopTarget;
 use aes::cipher::{BlockCipherEncrypt, KeyInit};
-use hostdeck_core::ssh::{AuthPrompt, AuthPromptField, SshDelegate};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use md5::{Digest, Md5};
 use num_bigint::BigUint;
+use portopus_core::ssh::{AuthPrompt, AuthPromptField, SshDelegate};
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 

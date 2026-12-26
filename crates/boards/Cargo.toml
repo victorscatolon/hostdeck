@@ -1,5 +1,5 @@
 [package]
-name = "hostdeck-boards"
+name = "portopus-boards"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,8 @@ publish = false
 workspace = true
 
 [dependencies]
-hostdeck-core.workspace = true
-hostdeck-client.workspace = true
+portopus-core.workspace = true
+portopus-client.workspace = true
 async-trait.workspace = true
 futures.workspace = true
 serde.workspace = true
@@ -23,5 +23,5 @@ pulldown-cmark = { version = "0.13", default-features = false }
 time = { version = "0.3", default-features = false, features = ["std", "formatting", "parsing", "macros"] }
 
 [dev-dependencies]
-hostdeck-client = { workspace = true, features = ["testing"] }
+portopus-client = { workspace = true, features = ["testing"] }
 tempfile = "3"

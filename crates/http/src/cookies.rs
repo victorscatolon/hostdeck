@@ -1,7 +1,7 @@
 //! Cookies of a collection, with the rules of RFC 6265 and its successor (6265bis).
 use crate::address::Target;
-use hostdeck_core::api::ApiCookie;
-use hostdeck_core::{Error, Result};
+use portopus_core::api::ApiCookie;
+use portopus_core::{Error, Result};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 const MAX_COOKIES: usize = 3000;

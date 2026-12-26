@@ -810,7 +810,7 @@ const flows = {
     await p.keyboard.press("Control+V");
     const [write] = await until(p, "terminal_write");
     assert.equal((await args(p, "terminal_send_files"))[0].hostId, "h-web1");
-    assert.equal(write.data, "'/home/deck/.cache/hostdeck/inbox/1f2e3d4c-shot one.png'");
+    assert.equal(write.data, "'/home/deck/.cache/portopus/inbox/1f2e3d4c-shot one.png'");
   },
   async "terminal: a program with bracketed paste takes several lines and Shift+Enter"(p) {
     await terminal(p);
@@ -989,11 +989,11 @@ const flows = {
   },
   async "terminals: a closed tab comes back, and tabs can go to the side"(p) {
     await local(p);
-    await closeTab(p, "hostdeck");
+    await closeTab(p, "portopus");
     await until(p, "terminal_close");
     await p.keyboard.press("Control+Shift+Z");
     const again = (await until(p, "terminal_open", 2))[1];
-    assert.equal(again.source.cwd, "C:\\Users\\alex\\hostdeck");
+    assert.equal(again.source.cwd, "C:\\Users\\alex\\portopus");
     await p.keyboard.press("Control+Comma");
     await p.getByRole("switch", { name: "Tabs on the side" }).click();
     await p.waitForTimeout(400);
@@ -1937,7 +1937,7 @@ const flows = {
   async "agents: install in each program, with the token only when asked"(p) {
     await rail(p, "AI agents");
     await p.getByRole("tab", { name: "Install" }).click();
-    await p.getByText('claude mcp add --scope user --transport stdio hostdeck -- "C:\\Program Files\\Hostdeck\\hostdeck.exe" --mcp').waitFor();
+    await p.getByText('claude mcp add --scope user --transport stdio portopus -- "C:\\Program Files\\Portopus\\portopus.exe" --mcp').waitFor();
     for (const name of ["Claude", "ChatGPT / Codex", "ChatGPT in the browser", "Cursor", "Antigravity", "OpenCode", "VS Code (Copilot)", "Another program"]) {
       await p.getByRole("button", { name, exact: true }).click();
       await p.getByRole("heading", { name, exact: true }).waitFor();

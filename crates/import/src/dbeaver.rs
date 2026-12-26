@@ -2,9 +2,9 @@
 //! in `credentials-config*.json`, alongside.
 use crate::{DbDraft, Draft, Item, Login, database_label, filled, read_file};
 use aes::cipher::{BlockModeDecrypt, KeyIvInit, block_padding::Pkcs7};
-use hostdeck_core::import::ImportPassword;
-use hostdeck_core::model::{DbConnection, DbDriver, Environment, TlsMode};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::import::ImportPassword;
+use portopus_core::model::{DbConnection, DbDriver, Environment, TlsMode};
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};

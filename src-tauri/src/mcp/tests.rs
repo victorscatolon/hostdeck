@@ -1,14 +1,14 @@
 //! The tools over the real core, without a window: whoever approves is the test.
 use super::*;
 use crate::state::AppState;
-use hostdeck_client::testing::Server as Web;
-use hostdeck_core::Secret;
-use hostdeck_core::api::{ApiCollection, ApiRequest};
-use hostdeck_core::boards::{BoardAccount, BoardLink};
-use hostdeck_core::model::*;
-use hostdeck_core::notes::Notebook;
-use hostdeck_core::observe::*;
-use hostdeck_vault::KdfParams;
+use portopus_client::testing::Server as Web;
+use portopus_core::Secret;
+use portopus_core::api::{ApiCollection, ApiRequest};
+use portopus_core::boards::{BoardAccount, BoardLink};
+use portopus_core::model::*;
+use portopus_core::notes::Notebook;
+use portopus_core::observe::*;
+use portopus_vault::KdfParams;
 use serde_json::json;
 use std::time::Duration;
 use tempfile::TempDir;
@@ -660,7 +660,7 @@ async fn hosts_and_sources_for_real() {
     .await;
 
     b.grant(McpArea::Hosts, &host.id, McpAccess::Write).await;
-    let dir = format!("/tmp/mcp-{}", hostdeck_core::new_id());
+    let dir = format!("/tmp/mcp-{}", portopus_core::new_id());
     let (answer, _) = b
         .asked(
             "run_command",

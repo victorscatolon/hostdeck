@@ -7,9 +7,9 @@ use crate::service::{ForgeWork, stage_state};
 use crate::value::{count, flag, list, some_text, text, time};
 use async_trait::async_trait;
 use futures::{StreamExt, TryStreamExt, stream};
-use hostdeck_core::forge::*;
-use hostdeck_core::{Error, ErrorCode, Result};
 use http::Method;
+use portopus_core::forge::*;
+use portopus_core::{Error, ErrorCode, Result};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
@@ -53,7 +53,7 @@ impl Gitea {
     async fn labels_of(&self, project: &str) -> Result<Vec<Value>> {
         let own = format!("{}/labels", repo(project)?);
         let owner = project.split('/').next().unwrap_or_default();
-        let shared = format!("orgs/{}/labels", hostdeck_client::segment(owner));
+        let shared = format!("orgs/{}/labels", portopus_client::segment(owner));
         let (own, shared) = futures::try_join!(self.pages(&own, &[], LOOKED), async {
             match self.pages(&shared, &[], LOOKED).await {
                 // Of a person, or out of the reach of the token.

@@ -2,10 +2,10 @@
 //! latency and drops.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use async_trait::async_trait;
-use hostdeck_core::files::*;
-use hostdeck_core::ssh::{BoxStream, RemoteProcess, SshChannels, SshDelegate};
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_transfer::{Files, FtpTarget, RemoteProvider, TransferManager, TransferOptions};
+use portopus_core::files::*;
+use portopus_core::ssh::{BoxStream, RemoteProcess, SshChannels, SshDelegate};
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_transfer::{Files, FtpTarget, RemoteProvider, TransferManager, TransferOptions};
 use russh::ChannelMsg;
 use russh::client::{self, Handle};
 use sha2::{Digest, Sha256};
@@ -18,9 +18,9 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-/// `HOSTDECK_TEST_SSH` changes the address; see docs/decisions/0034.
+/// `PORTOPUS_TEST_SSH` changes the address; see docs/decisions/0034.
 fn server() -> String {
-    std::env::var("HOSTDECK_TEST_SSH").unwrap_or_else(|_| "127.0.0.1:42022".to_owned())
+    std::env::var("PORTOPUS_TEST_SSH").unwrap_or_else(|_| "127.0.0.1:42022".to_owned())
 }
 pub const NEVER: fn() -> CancellationToken = CancellationToken::new;
 
@@ -300,7 +300,7 @@ impl Env {
             provider,
             proxy,
             local: tempfile::tempdir().unwrap(),
-            remote: format!("/home/deck/t-{}", hostdeck_core::new_id()),
+            remote: format!("/home/deck/t-{}", portopus_core::new_id()),
         };
         env.sh(&format!("mkdir '{}'", env.remote)).await;
         env

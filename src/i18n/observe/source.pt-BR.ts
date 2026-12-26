@@ -1,6 +1,6 @@
 export default {
-  missing: "Fonte não encontrada", list: "Fontes", new: "Adicionar fonte", newOf: "Nova fonte: {name}", newBody: "Escolha a ferramenta a consultar. Hosts e bancos que já estão no Hostdeck não precisam de fonte.",
-  body: "Ferramentas fora do Hostdeck, só consultadas e nunca alteradas. Os hosts e bancos que já estão aqui podem ser usados nos widgets sem adicionar nada.",
+  missing: "Fonte não encontrada", list: "Fontes", new: "Adicionar fonte", newOf: "Nova fonte: {name}", newBody: "Escolha a ferramenta a consultar. Hosts e bancos que já estão no Portopus não precisam de fonte.",
+  body: "Ferramentas fora do Portopus, só consultadas e nunca alteradas. Os hosts e bancos que já estão aqui podem ser usados nos widgets sem adicionar nada.",
   none: "Nenhuma fonte externa", noneBody: "Adicione Grafana, Prometheus, New Relic, uma nuvem ou uma verificação HTTP simples.",
   edit: "Editar {name}", deleteOf: "Excluir {name}", deleteTitle: "Excluir a fonte {name}?", deleteBody: "Nenhum widget usa esta fonte. O token salvo vai junto.", deleteUsed: "Estes widgets usam a fonte e vão pedir outra:",
   usedBy: "sem uso | {n} widget | {n} widgets", via: "via {name}", host: "Host SSH", database: "Banco de dados",

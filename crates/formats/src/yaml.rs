@@ -3,7 +3,7 @@
 //! The reader is built on the events of `saphyr-parser`, as in the notes, because it needs three
 //! things the serde libraries do not give together: limits on what aliases copy, only the booleans
 //! of YAML 1.2 (`no` is text) and repeated keys refused.
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use saphyr_parser::{Event, Marker, Parser, ScalarStyle, Tag};
 use serde_json::{Map, Number, Value};
 use std::borrow::Cow;

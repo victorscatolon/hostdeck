@@ -1,6 +1,6 @@
 //! `{{ _.name }}` and `{% tag %}` of Insomnia.
 use crate::common::Notes;
-use hostdeck_core::api::ApiNoteCode;
+use portopus_core::api::ApiNoteCode;
 
 /// Converts what has an equivalent; the rest stays as it was, with a note.
 pub(super) fn convert(text: &str, notes: &mut Notes) -> String {

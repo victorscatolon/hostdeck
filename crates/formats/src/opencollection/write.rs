@@ -6,8 +6,8 @@ use crate::common::{
 use crate::fill::Tree;
 use crate::postman::names::{Names, safe};
 use crate::{Document, OutFile, WriteOptions, yaml};
-use hostdeck_core::Result;
-use hostdeck_core::api::{
+use portopus_core::Result;
+use portopus_core::api::{
     ApiAuth, ApiAuthKind, ApiBodyMode, ApiConversionNote, ApiEnvironment, ApiExtra, ApiFolder,
     ApiHttpVersion, ApiLanguage, ApiNoteCode, ApiParam, ApiRequest, ApiRequestKind, ApiScripts,
     ApiSettings, ApiVariable,

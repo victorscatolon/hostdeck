@@ -1,4 +1,4 @@
-use hostdeck_core::{Error, Result};
+use portopus_core::{Error, Result};
 
 /// Quotes an argument for POSIX shells: nothing inside it is interpreted.
 pub fn shell_quote(value: &str) -> String {

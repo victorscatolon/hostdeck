@@ -1,8 +1,8 @@
 //! What other people did in the cards of the owner of the token, by comparing two readings.
 use crate::provider::{Activity, BoardProvider, Found};
 use futures::StreamExt;
-use hostdeck_core::boards::*;
-use hostdeck_core::{ErrorCode, Result};
+use portopus_core::boards::*;
+use portopus_core::{ErrorCode, Result};
 use std::collections::{BTreeMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 

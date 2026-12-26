@@ -1,8 +1,8 @@
 //! OAuth 2.0 with PKCE in the system browser and loopback redirect (RFC 8252).
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use futures::future::BoxFuture;
-use hostdeck_core::sync::OAuthService;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::sync::OAuthService;
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use reqwest::{Client, StatusCode, Url};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -324,15 +324,15 @@ async fn serve(mut stream: TcpStream, state: &Secret) -> Option<Result<Secret>> 
     let (status, text) = match &result {
         Some(Ok(_)) => (
             "200 OK",
-            "Authorization complete. You can return to Hostdeck.",
+            "Authorization complete. You can return to Portopus.",
         ),
         Some(Err(_)) => (
             "200 OK",
-            "Authorization denied. You can return to Hostdeck.",
+            "Authorization denied. You can return to Portopus.",
         ),
         None => ("404 Not Found", "Not found"),
     };
-    let body = format!("<!doctype html><title>Hostdeck</title><p>{text}</p>");
+    let body = format!("<!doctype html><title>Portopus</title><p>{text}</p>");
     let answer = format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\
          Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n{body}",

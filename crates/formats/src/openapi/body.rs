@@ -4,7 +4,7 @@ use super::schema::{Direction, Sampler};
 use super::xml;
 use crate::assemble::{essence, fields, is_json, list, pretty, scalar, text};
 use crate::common::{content_type_of, language_of};
-use hostdeck_core::api::{ApiBody, ApiBodyMode, ApiFormField, ApiLanguage, ApiParam};
+use portopus_core::api::{ApiBody, ApiBodyMode, ApiFormField, ApiLanguage, ApiParam};
 use serde_json::Value;
 
 pub(super) struct Body {

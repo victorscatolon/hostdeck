@@ -4,7 +4,7 @@ use super::{
 };
 use crate::session::lock;
 use bytes::{Bytes, BytesMut};
-use hostdeck_core::ssh::{BoxStream, TerminalEvent, TerminalSize};
+use portopus_core::ssh::{BoxStream, TerminalEvent, TerminalSize};
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, ReadHalf, WriteHalf};
 use tokio::sync::{mpsc, watch};

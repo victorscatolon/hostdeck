@@ -1,15 +1,15 @@
 # Loaded as .zshenv. Gives ZDOTDIR back at once, so that zsh reads the user's files by itself. Nothing is written to them.
-if [[ -n "$HOSTDECK_ZDOTDIR" ]]; then
-  export ZDOTDIR=$HOSTDECK_ZDOTDIR
+if [[ -n "$PORTOPUS_ZDOTDIR" ]]; then
+  export ZDOTDIR=$PORTOPUS_ZDOTDIR
 else
   unset ZDOTDIR
 fi
-unset HOSTDECK_ZDOTDIR
+unset PORTOPUS_ZDOTDIR
 [[ -r "${ZDOTDIR:-$HOME}/.zshenv" ]] && source "${ZDOTDIR:-$HOME}/.zshenv"
 
-if [[ -o interactive && -n "$HOSTDECK_MARK" ]]; then
-  typeset -g __hd_mark=$HOSTDECK_MARK __hd_ran= __hd_code=0
-  unset HOSTDECK_MARK
+if [[ -o interactive && -n "$PORTOPUS_MARK" ]]; then
+  typeset -g __hd_mark=$PORTOPUS_MARK __hd_ran= __hd_code=0
+  unset PORTOPUS_MARK
   __hd_osc() { builtin printf '\e]633;%s;%s\a' "$__hd_mark" "$1" }
   # The first to see the exit code and the last to touch the prompt, also after a .zshrc that replaces the list.
   __hd_hook() { precmd_functions=(__hd_first ${${precmd_functions:#__hd_first}:#__hd_last} __hd_last) }

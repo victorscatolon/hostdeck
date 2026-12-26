@@ -5,8 +5,8 @@
 //! - there are no variables, and `id()`, `lang()` and the `namespace` axis are not supported.
 use super::markup::{Kind, Tree};
 use super::{Budget, Out};
-use hostdeck_core::api::ApiLanguage;
-use hostdeck_core::{Error, Result};
+use portopus_core::api::ApiLanguage;
+use portopus_core::{Error, Result};
 
 const MAX_DEPTH: usize = 64;
 

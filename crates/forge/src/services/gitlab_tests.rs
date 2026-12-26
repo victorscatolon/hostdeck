@@ -1,8 +1,8 @@
 //! The shape of the answers was taken from public projects of gitlab.com; names and texts are made up.
 use super::*;
 use crate::{AccountConfig, connect, health};
-use hostdeck_client::testing::Server;
-use hostdeck_core::Secret;
+use portopus_client::testing::Server;
+use portopus_core::Secret;
 use std::sync::Arc;
 
 const USER: &str = r#"{"id":7,"username":"ana","name":"Ana Lima","avatar_url":null}"#;

@@ -1,7 +1,7 @@
 /**
  * Divides the output of a terminal into blocks, one per command.
  *
- * The shells opened by Hostdeck send `OSC 633 ; <mark> ; <kind> ; <data>`, where `mark` is a random value that only this
+ * The shells opened by Portopus send `OSC 633 ; <mark> ; <kind> ; <data>`, where `mark` is a random value that only this
  * terminal knows: output that imitates the marks is ignored. `OSC 633` is the one Windows keeps in order with the text around
  * it. Other shells may send the common `OSC 133`, which anyone can write, so `trusted` is false for them.
  */

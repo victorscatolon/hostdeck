@@ -1,6 +1,6 @@
 //! What the `sync` crate needs from the database: outbox, cursors, remote merge and its own state.
-use hostdeck_core::Result;
-use hostdeck_core::model::EntityKind;
+use portopus_core::Result;
+use portopus_core::model::EntityKind;
 use serde::{Serialize, de::DeserializeOwned};
 use sqlx::Row;
 use std::collections::{BTreeMap, HashMap};
