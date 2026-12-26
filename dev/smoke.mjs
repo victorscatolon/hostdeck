@@ -1726,7 +1726,7 @@ const flows = {
     await p.getByText(/^Merged ·/).waitFor();
   },
   async "boards: a card moves through the workflow, one stops for a field and a new one is created"(p) {
-    await rail(p, "Boards");
+    await rail(p, /^Boards/);
     await p.getByRole("button", { name: /^Shop team/ }).click();
     const tile = (key) => p.locator(`[data-card="${key}"]`);
     const column = (name) => p.getByRole("region", { name, exact: true });
