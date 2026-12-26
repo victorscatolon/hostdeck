@@ -1,5 +1,5 @@
 //! New Relic through NerdGraph, its GraphQL API. Only queries, never mutations.
-use crate::http::{Auth, Http, HttpOptions};
+use crate::http::{Auth, Http};
 use crate::source::unsupported;
 use crate::{SourceConfig, TelemetrySource};
 use async_trait::async_trait;
@@ -93,7 +93,7 @@ impl NewRelic {
                 ));
             }
         };
-        let http = Http::new(HttpOptions::from_config(&config, base, auth))?;
+        let http = Http::new(config.http_options(base, auth))?;
         let issues_http = http
             .clone()
             .with_header("nerd-graph-unsafe-experimental-opt-in", "AiIssues")?;

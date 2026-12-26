@@ -1,7 +1,7 @@
 //! An address checked from this computer, or from a host: up or down, how long it takes and how many
 //! days the certificate still has.
 use crate::host::history::{History, now_ms};
-use crate::http::{Answer, Auth, Http, HttpOptions};
+use crate::http::{Answer, Auth, Http};
 use crate::source::unsupported;
 use crate::{SourceConfig, TelemetrySource};
 use async_trait::async_trait;
@@ -99,7 +99,7 @@ impl HttpCheck {
         root.set_fragment(None);
         let auth = Auth::from_source(&config.source.username, config.secret.clone());
         Ok(Self {
-            http: Http::new(HttpOptions::from_config(&config, root, auth))?,
+            http: Http::new(config.http_options(root, auth))?,
             url,
             channels: config.channels,
             needs_get: AtomicBool::new(false),

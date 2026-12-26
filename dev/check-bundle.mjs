@@ -15,7 +15,7 @@ const code = files.filter((f) => /\.(js|css|html)$/.test(f.name));
 const problems = [];
 for (const f of code) {
   // Marks that only exist in dev/mock.
-  for (const mark of ["__mock", "shop.example.com", "K7QF-2M9D", "october-report", "Larkspur rollout", "a-shop", "TEA-250"]) if (text(f).includes(mark)) problems.push(`${f.name}: contains the simulator (${mark})`);
+  for (const mark of ["__mock", "shop.example.com", "K7QF-2M9D", "october-report", "Larkspur rollout", "a-shop", "TEA-250", "Lindqvist", "Search is slow on mobile"]) if (text(f).includes(mark)) problems.push(`${f.name}: contains the simulator (${mark})`);
   if (/\bnew Function\s*\(|(?<![\w$.])eval\s*\(/.test(text(f))) problems.push(`${f.name}: uses eval`);
   if (/(?<![)\w$])[\w$.]+\.(toString|valueOf|constructor|hasOwnProperty)=(?![=>])/.test(text(f).replaceAll(/configurable:!0\}\)\.\w+=/g, ""))) problems.push(`${f.name}: assignment that breaks with freezePrototype`);
   if (f.name.endsWith(".css") && /url\(\s*["']?(https?:)?\/\//.test(text(f))) problems.push(`${f.name}: remote resource`);

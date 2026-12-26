@@ -1700,6 +1700,163 @@ const flows = {
     await closeTab(p, "monitoring desktop");
     await until(p, "desktop_close", closed + 1);
   },
+  async "git: from the inbox, a conversation is answered and resolved, and a pull is approved and merged"(p) {
+    const actions = async (n) => (await until(p, "forge_act", n)).map((a) => a.action);
+    const button = (name) => p.getByRole("button", { name, exact: true });
+    await rail(p, /^Git/);
+    await p.getByRole("button", { name: /Cache the product search/ }).click();
+    await p.getByRole("textbox", { name: "Write a reply" }).fill("It does now");
+    await button("Reply").click();
+    await p.getByText("It does now", { exact: true }).waitFor();
+    await button("Resolve").click();
+    await button("Reopen conversation").or(p.getByRole("button", { name: /search\/cache\.ts:42.*Resolved/ })).first().waitFor();
+    await button("Approve").click();
+    await p.getByText("Ready to merge", { exact: true }).waitFor();
+    await button("Merge").click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByText("platform/storefront").waitFor();
+    await shot(p, "git-merge");
+    assert.equal((await actions(3)).length, 3, "merged before the confirmation");
+    await dialog.getByRole("button", { name: "Merge now" }).click();
+    const sent = await actions(4);
+    const headSha = "418".repeat(10);
+    assert.deepEqual(sent.map((a) => a.type), ["reply", "resolve", "approve", "merge"]);
+    assert.equal(sent[2].headSha, headSha);
+    assert.deepEqual(sent[3], { type: "merge", headSha, squash: false, removeBranch: true, whenReady: false });
+    await p.getByText(/^Merged ·/).waitFor();
+  },
+  async "git: a comment on a line of the changes stays under it"(p) {
+    await rail(p, /^Git/);
+    await p.getByRole("button", { name: /Split the checkout form/ }).click();
+    await p.getByText(/^Changes/).click();
+    await p.getByText("0 of 3 viewed").waitFor();
+    // The box opens with the focus.
+    await p.getByRole("button", { name: "Comment on line 41" }).click();
+    await p.keyboard.type("What if the clock changes?");
+    await shot(p, "git-diff");
+    await p.setViewportSize({ width: 800, height: 600 });
+    await shot(p, "git-diff-small");
+    await p.keyboard.press("Control+Enter");
+    const [{ action }] = await until(p, "forge_act");
+    assert.deepEqual([action.type, action.oldLine, action.newLine, action.headSha], ["commentLine", null, 41, "409".repeat(10)]);
+    await p.locator('[data-line="+41"]').getByText("What if the clock changes?").waitFor();
+    assert.equal(await p.getByRole("textbox", { name: "Comment on line 41" }).count(), 0);
+  },
+  async "git: a token about to end is renewed until a chosen day"(p) {
+    await rail(p, /^Git/);
+    await p.getByRole("button", { name: "Renew", exact: true }).click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByLabel("Valid until").fill("2099-01-31");
+    await shot(p, "git-renew");
+    await dialog.getByRole("button", { name: "Renew token" }).click();
+    const [sent] = await until(p, "forge_renew_token");
+    assert.deepEqual([sent.accountId, sent.expiresOn], ["forge-1", "2099-01-31"]);
+    await p.getByText("Token renewed").first().waitFor();
+  },
+  async "git: a new account explains how to get the token of each service"(p) {
+    await rail(p, /^Git/);
+    await p.getByRole("button", { name: "Add account", exact: true }).first().click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("combobox", { name: "Service" }).click();
+    await p.getByRole("option", { name: "Gitea / Forgejo" }).click();
+    const page = dialog.getByRole("button", { name: "Open token page" });
+    assert.ok(await page.isDisabled());
+    await dialog.getByLabel("Address").fill("https://git.example.com");
+    assert.ok(await page.isEnabled());
+    await dialog.getByText(/Read and write in repository and issue/).waitFor();
+    await shot(p, "git-account-gitea");
+  },
+  async "git: in a project, a branch becomes a pull request and an issue is closed"(p) {
+    const button = (name) => p.getByRole("button", { name, exact: true });
+    await rail(p, /^Git/);
+    await p.getByRole("tab", { name: "Projects", exact: true }).click();
+    await p.getByRole("button", { name: /platform\/storefront/ }).click();
+    await p.getByRole("tab", { name: "Branches", exact: true }).click();
+    await shot(p, "git-project");
+    await button("New pull request from feature/88-gift-cards").click();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Into the branch: main" }).waitFor();
+    await dialog.getByRole("button", { name: /^Reviewers:/ }).click();
+    await p.getByRole("option", { name: "Carlos Menezes" }).click();
+    await p.keyboard.press("Escape");
+    await shot(p, "git-new-pull");
+    await dialog.getByRole("button", { name: "Create pull request" }).click();
+    const [{ pull }] = await until(p, "forge_create_pull");
+    assert.deepEqual([pull.sourceBranch, pull.targetBranch, pull.title, pull.reviewers], ["feature/88-gift-cards", "main", "Gift cards", ["2"]]);
+    await p.getByRole("heading", { name: /^Gift cards/ }).waitFor();
+    await rail(p, /^Git/);
+    await p.getByRole("tab", { name: /^Inbox/ }).click();
+    await p.getByRole("button", { name: /Search is slow on mobile/ }).click();
+    await p.getByText("four seconds").waitFor();
+    await shot(p, "git-issue");
+    await button("Close issue").click();
+    await button("Reopen issue").waitFor();
+    const [{ action }] = await until(p, "forge_act_on_issue");
+    assert.deepEqual(action, { type: "setOpen", open: false });
+  },
+  async "boards: a card moves through the workflow, one stops for a field and a new one is created"(p) {
+    await rail(p, /^Boards/);
+    await p.getByRole("button", { name: /^Shop team/ }).click();
+    const tile = (key) => p.locator(`[data-card="${key}"]`);
+    const column = (name) => p.getByRole("region", { name, exact: true });
+    await tile("SHOP-38").focus();
+    await p.keyboard.press("Alt+ArrowRight");
+    await until(p, "board_move");
+    await column("Test").locator('[data-card="SHOP-38"]').waitFor();
+    await p.getByText("In progress → Review → Test").waitFor();
+    // The last column is still within reach with the card open.
+    await tile("SHOP-35").click();
+    const panel = p.getByRole("region", { name: "SHOP-35" });
+    await panel.waitFor();
+    const last = column("Done");
+    await last.scrollIntoViewIfNeeded();
+    const [from, to, side] = [await tile("SHOP-35").boundingBox(), await last.boundingBox(), await panel.boundingBox()];
+    assert.ok(to.x + to.width <= side.x + 1, "the panel covers the last column");
+    await p.mouse.move(from.x + 20, from.y + 10);
+    await p.mouse.down();
+    await p.mouse.move(to.x + 60, to.y + 120, { steps: 6 });
+    await p.mouse.up();
+    const dialog = p.getByRole("dialog");
+    await dialog.getByText("To go through Done, the tool asks for:").waitFor();
+    await shot(p, "board-stop");
+    await dialog.getByRole("combobox").click();
+    await p.getByRole("option", { name: "Fixed" }).click();
+    await dialog.getByRole("button", { name: "Continue" }).click();
+    await last.locator('[data-card="SHOP-35"]').waitFor();
+    await p.getByRole("button", { name: "Close card" }).click();
+    await p.getByRole("button", { name: "New card in Test" }).click();
+    await dialog.getByLabel("Title").fill("Try the gift message");
+    await dialog.getByRole("button", { name: "Create card" }).click();
+    const [{ card }] = await until(p, "board_card_create");
+    assert.equal(card.sprintId, "s10");
+    await column("Test").getByText("Try the gift message").waitFor();
+  },
+  async "boards: a card is dragged to another lane"(p) {
+    await rail(p, /^Boards/);
+    await p.getByRole("button", { name: /^Stock/ }).click();
+    const lane = (id) => p.locator(`[data-column="Work"] [data-lane="${id}"]`);
+    const tile = p.locator('[data-card="202"]');
+    await lane("ln0").locator('[data-card="202"]').waitFor();
+    const [from, to] = [await tile.boundingBox(), await lane("ln1").boundingBox()];
+    await p.mouse.move(from.x + 20, from.y + 10);
+    await p.mouse.down();
+    await p.mouse.move(to.x + 60, to.y + to.height / 2, { steps: 6 });
+    await p.mouse.up();
+    const [{ request }] = await until(p, "board_move");
+    assert.equal(request.cardId, "202");
+    assert.deepEqual([request.target.columnId, request.target.laneId], ["Work", "ln1"]);
+    await lane("ln1").locator('[data-card="202"]').waitFor();
+  },
+  async "boards: a card opens in its own tab, from my cards and from the search"(p) {
+    await rail(p, /^Boards/);
+    await p.getByText("My cards", { exact: true }).click();
+    await p.getByText("Move the order history to the new API").first().click();
+    await p.getByRole("button", { name: "Flag as impediment" }).waitFor();
+    await p.keyboard.press("Control+K");
+    await p.keyboard.type("SHOP-41");
+    await p.getByRole("option", { name: /SHOP-41 · / }).click();
+    await p.getByRole("button", { name: "Start a branch" }).waitFor();
+  },
   async "observe: from the name of an application to its error, trace and logs"(p) {
     await p.keyboard.press("Control+K");
     await p.keyboard.type("middleware-core");
@@ -1726,6 +1883,73 @@ const flows = {
     await p.getByRole("button", { name: "Resize Orders today" }).press("ArrowDown");
     const saved = (await until(p, "entity_save", before + 1)).slice(before).filter((s) => s.kind === "widget");
     assert.ok(saved.some((s) => s.value.title === "Orders today" && s.value.place.h === 3));
+  },
+  async "agents: allow items, ask about production and start"(p) {
+    await rail(p, "AI agents");
+    await p.getByText("Nothing is allowed yet").waitFor();
+    const access = (name) => p.getByRole("radiogroup", { name: `Access to ${name}` });
+    await access("gitea").getByRole("radio", { name: "Write" }).click();
+    let saved = (await until(p, "mcp_config_set")).at(-1).value;
+    assert.equal(Object.values(saved.grants.hosts)[0], "write");
+    // Production asks first, and giving up changes nothing.
+    await access("web-01").getByRole("radio", { name: "Write" }).click();
+    await p.getByRole("dialog").getByText("web-01").waitFor();
+    await p.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    assert.equal((await args(p, "mcp_config_set")).length, 1);
+    await access("web-01").getByRole("radio", { name: "Read" }).click();
+    saved = (await until(p, "mcp_config_set", 2)).at(-1).value;
+    assert.deepEqual(Object.values(saved.grants.hosts).sort(), ["read", "write"]);
+    await p.getByRole("tab", { name: /^Keys/ }).click();
+    assert.equal(await p.getByRole("radio", { name: "Write" }).count(), 0);
+    await p.getByRole("button", { name: "Start", exact: true }).click();
+    await p.getByText("On, at 127.0.0.1:47613").waitFor();
+    await p.getByRole("button", { name: "Stop", exact: true }).click();
+    await p.getByText("Off", { exact: true }).waitFor();
+  },
+  async "agents: a change waits for the answer and stays in the log"(p) {
+    await p.goto(`${BASE}?agents`);
+    await rail(p, "AI agents");
+    await p.getByText("SELECT id, status, total").waitFor();
+    await p.evaluate(() => {
+      globalThis.__mock.mcp.ask({});
+      globalThis.__mock.mcp.ask({ tool: "delete_file", action: "delete", detail: "/var/www/old", destructive: true });
+    });
+    const dialog = p.getByRole("dialog");
+    await dialog.getByText("systemctl restart php8.3-fpm").waitFor();
+    await dialog.getByText("1 more waiting").waitFor();
+    // Neither Esc nor Enter allows anything by accident.
+    await p.keyboard.press("Escape");
+    assert.equal((await args(p, "mcp_answer")).length, 0);
+    await shot(p, "agents-request");
+    await dialog.getByRole("button", { name: "Allow", exact: true }).click();
+    await dialog.getByText("/var/www/old").waitFor();
+    assert.equal(await dialog.getByRole("button", { name: /Always allow/ }).count(), 0);
+    assert.equal(await p.evaluate(() => document.activeElement.textContent.trim()), "Don't allow");
+    await p.keyboard.press("Enter");
+    await dialog.waitFor({ state: "detached" });
+    assert.deepEqual((await args(p, "mcp_answer")).map((a) => a.answer), ["allow", "deny"]);
+    await p.getByLabel("Filter the activity").fill("var/www/old");
+    const row = p.locator("[data-test=agent-log] li");
+    await row.getByText("Not allowed").waitFor();
+    await row.getByRole("button").click();
+    await row.getByText("delete_file").waitFor();
+  },
+  async "agents: install in each program, with the token only when asked"(p) {
+    await rail(p, "AI agents");
+    await p.getByRole("tab", { name: "Install" }).click();
+    await p.getByText('claude mcp add --scope user --transport stdio portopus -- "C:\\Program Files\\Portopus\\portopus.exe" --mcp').waitFor();
+    for (const name of ["Claude", "ChatGPT / Codex", "ChatGPT in the browser", "Cursor", "Antigravity", "OpenCode", "VS Code (Copilot)", "Another program"]) {
+      await p.getByRole("button", { name, exact: true }).click();
+      await p.getByRole("heading", { name, exact: true }).waitFor();
+    }
+    assert.equal((await args(p, "mcp_token")).length, 0);
+    await p.getByRole("button", { name: "Show the token" }).click();
+    await p.getByText(/^Bearer /).waitFor();
+    await p.getByRole("tab", { name: "Options" }).click();
+    await p.getByLabel("Port", { exact: true }).fill("80");
+    await p.getByText("Use a port from 1024 to 65535.").waitFor();
+    await p.getByRole("button", { name: "Choose folder" }).click();
+    assert.equal((await until(p, "mcp_config_set")).at(-1).value.localFolder, "C:\\Users\\alex\\Sync");
   },
   async "containers: filter, stop, start and what fails"(p) {
     await containers(p);

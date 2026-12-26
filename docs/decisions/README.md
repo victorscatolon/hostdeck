@@ -141,6 +141,44 @@ and limits are those of the moment of the decision.
 | [0123](0123-vnc.md) | Our own VNC client |
 | [0124](0124-rdp.md) | RDP with IronRDP |
 
+## Accounts of other tools
+
+| ADR | Decision |
+|---|---|
+| [0125](0125-one-http-client-for-accounts.md) | One HTTP client for the accounts of other tools |
+| [0126](0126-system-notifications.md) | System notifications |
+
+## Git services
+
+| ADR | Decision |
+|---|---|
+| [0130](0130-one-contract-for-the-git-services.md) | One contract for the git services |
+| [0131](0131-tokens-of-the-git-accounts.md) | Personal tokens, replaced only on request |
+| [0132](0132-acting-on-a-pull.md) | An action is sent once, with the commit on the screen |
+| [0133](0133-projects-issues-and-creating.md) | Projects, issues and creating pull requests |
+| [0134](0134-news-of-the-git-accounts.md) | What the git accounts announce is worked out from the inbox |
+| [0135](0135-gitea-by-what-each-server-has.md) | Gitea and Forgejo by what each server has |
+
+## Boards
+
+| ADR | Decision |
+|---|---|
+| [0140](0140-boards-of-other-tools.md) | One contract for the boards of other tools |
+| [0141](0141-the-way-through-a-workflow.md) | Finding the way through a Jira workflow |
+| [0142](0142-rich-text-of-jira.md) | Rich text of Jira as Markdown, only when nothing is lost |
+| [0143](0143-boards-of-azure-devops.md) | Boards of Azure DevOps, where a move is a single change |
+| [0144](0144-lists-of-a-card-change-by-difference.md) | Labels and people of a card change by difference |
+| [0145](0145-files-and-people-in-a-card.md) | Files and mentions of a card go through the core |
+| [0146](0146-news-of-the-boards.md) | News of the boards by comparing two readings |
+| [0147](0147-boards-for-the-agents.md) | The AI agents work in one saved board at a time |
+
+## AI agents
+
+| ADR | Decision |
+|---|---|
+| [0150](0150-mcp-server-in-the-app.md) | An MCP server inside the app |
+| [0151](0151-permissions-of-the-agents.md) | Permissions of the AI agents |
+
 ## Adding one
 
 Write a record when a choice is hard to reverse, surprises whoever reads the code, or rules out an obvious alternative. A

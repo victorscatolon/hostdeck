@@ -1,4 +1,5 @@
 use crate::connectors as c;
+use crate::http::{Auth, HttpOptions};
 use async_trait::async_trait;
 use portopus_core::observe::*;
 use portopus_core::ssh::SshChannels;
@@ -12,6 +13,18 @@ pub struct SourceConfig {
     pub secret: Option<Secret>,
     /// Present when the requests go through an SSH host.
     pub channels: Option<Arc<dyn SshChannels>>,
+}
+
+impl SourceConfig {
+    /// Address, route and certificates of the source.
+    pub(crate) fn http_options(&self, base: impl Into<String>, auth: Auth) -> HttpOptions {
+        HttpOptions {
+            channels: self.channels.clone(),
+            ca_cert_path: self.source.ca_cert_path.clone(),
+            allow_plain_http: self.source.allow_plain_http,
+            ..HttpOptions::new(base, auth)
+        }
+    }
 }
 
 /// What a connector does. Dropping a future cancels the request. What a source does not offer keeps

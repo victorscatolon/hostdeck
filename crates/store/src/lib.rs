@@ -5,11 +5,13 @@
 mod api;
 mod backup;
 mod blobs;
+mod boards;
 mod change;
 mod command_history;
 mod conflicts;
 mod credentials;
 mod entities;
+mod forge;
 mod history;
 mod known_hosts;
 mod notes;

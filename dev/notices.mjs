@@ -23,6 +23,7 @@ const UPSTREAM = [
   [/^ts-rs(-macros)?$/, "ts-rs.txt"],
   [/^alloc-stdlib$/, "alloc-stdlib.txt"],
   [/^clipboard-win$/, "clipboard-win.txt"],
+  [/^mac-notification-sys$/, "mac-notification-sys.txt"],
   [/^delegate$/, "delegate.txt"],
   [/^libappindicator-sys$/, "libappindicator.txt"],
   [/^selectors$/, "mpl-2.0.txt"],

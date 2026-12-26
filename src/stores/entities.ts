@@ -21,6 +21,9 @@ const KINDS: readonly EditableKind[] = [
   "serviceLink",
   "remoteDesktop",
   "terminalConnection",
+  "boardAccount",
+  "boardLink",
+  "forgeAccount",
 ];
 type Lists = { [K in EditableKind]: EntityMap[K][] };
 
@@ -46,6 +49,9 @@ export const useEntities = defineStore("entities", () => {
     serviceLink: [],
     remoteDesktop: [],
     terminalConnection: [],
+    boardAccount: [],
+    boardLink: [],
+    forgeAccount: [],
   });
   const loaded = ref(false);
 

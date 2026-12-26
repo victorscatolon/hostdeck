@@ -49,6 +49,12 @@ describe("saved workspace", () => {
     const root = leaf({ kind: "credentials" });
     expect(leaves(parseLayout(toJson({ version: 1, active: 0, tabs: [{ root }] }))!.tabs[0].root)[0].pane).toEqual({ kind: "credentials" });
   });
+  it("restores the tab of a card, and not one that does not say which", () => {
+    const pane = { kind: "card" as const, accountId: "a", boardId: "7", cardId: "ABC-1", title: "Pay" };
+    const back = (p: unknown) => parseLayout({ version: 1, active: 0, tabs: [{ root: { type: "leaf", pane: p } }] })?.tabs.map((x) => leaves(x.root)[0].pane) ?? [];
+    expect(back(pane)).toEqual([pane]);
+    expect(back({ ...pane, cardId: 3 })).toEqual([]);
+  });
   it("discards only what is invalid", () => {
     const bad = { type: "split", dir: "row", sizes: ["x"], children: [{ type: "leaf", pane: { kind: "nothing" } }, { type: "leaf", pane: { kind: "terminal", source: { type: "ssh", hostId: "h" } } }] };
     const parsed = parseLayout({ version: 1, active: 9, tabs: [{ root: bad }, null, { root: { type: "leaf", pane: { kind: "editor", file: {} } } }] });

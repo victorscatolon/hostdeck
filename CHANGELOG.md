@@ -7,6 +7,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Hostdeck is now **Portopus**, from *port* and *octopus*, with a new logo and a site: [portopus.dev](https://portopus.dev).
 
+### Added
+
+- **Git:** a page for the pull requests, issues and pipelines of GitLab, GitHub, Gitea and Forgejo, with several accounts, also on a
+  server of your own and through an SSH host. It starts with what waits for you: reviews, answers, mentions and failed pipelines.
+  Read the changes, comment on a line, answer and resolve, approve, ask for changes, merge now or when the checks pass, follow
+  the pipeline with its logs and run a failed job again. Open pull requests and issues without leaving the app.
+- **Boards:** Jira, Azure DevOps and Trello side by side. Drag cards between columns, and the app takes the steps the workflow
+  requires, asking for the fields on the way and before going through a status that means done. Create and edit cards, comment with
+  mentions, handle attachments, subtasks and checklists, and see the history. "My cards" joins what is yours in every account,
+  Ctrl+K finds cards, and a card can start its branch in a local repository.
+- **Notices:** the app tells about review requests, mentions, comments, pipelines, cards and due dates while it is open. Each kind and
+  each account can be turned off.
+- **Tokens:** each service has its steps to create the token and a test of the connection, and the app warns before a token
+  expires. A GitLab token can be renewed in the app.
+- **AI agents:** an MCP server, off by default, with a page of its own. Claude, Claude Code, ChatGPT, Codex, Cursor, Antigravity,
+  OpenCode and others can run commands and handle files on the hosts, query databases, read keys, read and write notes, send API
+  requests, build dashboards, read and change cards in the boards and search logs and errors in the monitoring sources. You
+  choose, item by item, what they may read or change; changes wait for your approval, and the page shows what each agent does. It
+  has the steps to install in each program.
+
 ### Changed
 
 - **Name and icon:** the app, the installers and the repository have the new name. The vault, the sync, the preferences and the

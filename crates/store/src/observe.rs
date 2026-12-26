@@ -30,7 +30,7 @@ impl Store {
         self.delete_with(EntityKind::Dashboard, id, related).await
     }
 
-    async fn delete_with(
+    pub(crate) async fn delete_with(
         &self,
         kind: EntityKind,
         id: &str,

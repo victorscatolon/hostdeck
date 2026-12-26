@@ -45,7 +45,7 @@ docs: explain the test services
 
 | Scope | Part |
 |---|---|
-| `core`, `vault`, `store`, `ssh`, `transfer`, `db`, `sync`, `import`, `observe`, `containers` | the crate of the same name in `crates/` |
+| `core`, `vault`, `store`, `ssh`, `transfer`, `db`, `sync`, `import`, `observe`, `containers`, `mcp` | the crate of the same name in `crates/` |
 | `app` | `src-tauri` |
 | `ui` | `src` |
 | `dev` | `dev` and `docker`: simulator, browser tests, test services |
@@ -71,11 +71,11 @@ cargo test --workspace --locked
 Run `pnpm build` before the Rust commands: the app crate needs the `dist` folder. The Rust tests also regenerate the
 TypeScript types in `src/ipc/bindings`; commit them if they changed.
 
-If you touched `ssh`, `desktop`, `transfer`, `db`, `sync`, `observe` or `containers`, also run the integration tests, which need Docker:
+If you touched `ssh`, `desktop`, `transfer`, `db`, `sync`, `observe`, `containers` or `forge`, also run the integration tests, which need Docker:
 
 ```
 docker compose -f docker/compose.yml up -d --build
-cargo test --locked -p portopus-ssh -p portopus-desktop -p portopus-transfer -p portopus-db -p portopus-sync -p portopus-observe -p portopus-containers -- --ignored
+cargo test --locked -p portopus-ssh -p portopus-desktop -p portopus-transfer -p portopus-db -p portopus-sync -p portopus-observe -p portopus-containers -p portopus-forge -- --ignored
 ```
 
 CI also runs `cargo audit`. For UI changes, two optional checks help: `pnpm check:bundle` after the build, and `pnpm smoke`

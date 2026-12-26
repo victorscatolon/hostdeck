@@ -9,7 +9,7 @@ use std::future::Future;
 use tokio_util::sync::CancellationToken;
 
 /// Runs until it ends or `op_cancel` is called.
-async fn cancellable<T>(
+pub(super) async fn cancellable<T>(
     app: &App<'_>,
     op_id: &str,
     work: impl AsyncFnOnce(CancellationToken) -> Result<T>,

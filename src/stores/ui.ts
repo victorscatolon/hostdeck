@@ -4,6 +4,14 @@ import { t } from "@/i18n";
 import type { ApiCollection } from "@/ipc/bindings/ApiCollection";
 import type { ApiFolder } from "@/ipc/bindings/ApiFolder";
 import type { AppError } from "@/ipc/bindings/AppError";
+import type { Board } from "@/ipc/bindings/Board";
+import type { BoardAccount } from "@/ipc/bindings/BoardAccount";
+import type { BoardColumn } from "@/ipc/bindings/BoardColumn";
+import type { BoardLink } from "@/ipc/bindings/BoardLink";
+import type { CardSummary } from "@/ipc/bindings/CardSummary";
+import type { CreateResult } from "@/ipc/bindings/CreateResult";
+import type { MoveRequest } from "@/ipc/bindings/MoveRequest";
+import type { MoveStop } from "@/ipc/bindings/MoveStop";
 import type { Credential } from "@/ipc/bindings/Credential";
 import type { Danger } from "@/ipc/bindings/Danger";
 import type { Dashboard } from "@/ipc/bindings/Dashboard";
@@ -14,6 +22,10 @@ import type { Group } from "@/ipc/bindings/Group";
 import type { Host } from "@/ipc/bindings/Host";
 import type { Identity } from "@/ipc/bindings/Identity";
 import type { Notebook } from "@/ipc/bindings/Notebook";
+import type { ForgeAccount } from "@/ipc/bindings/ForgeAccount";
+import type { ForgeKind } from "@/ipc/bindings/ForgeKind";
+import type { PullAction } from "@/ipc/bindings/PullAction";
+import type { PullDetail } from "@/ipc/bindings/PullDetail";
 import type { ObserveSource } from "@/ipc/bindings/ObserveSource";
 import type { RemoteDesktop } from "@/ipc/bindings/RemoteDesktop";
 import type { Snippet } from "@/ipc/bindings/Snippet";
@@ -105,8 +117,24 @@ export interface DialogMap {
   observeSource: { value?: ObserveSource };
   /** Without `dashboardId`, the dialog asks for the dashboard. */
   observeWidget: { value: Widget; minutes?: number };
+  forgeAccount: { value?: ForgeAccount };
+  forgeRenew: { account: ForgeAccount };
+  /** Without `project`, the dialog asks for it. */
+  forgePullNew: { account: ForgeAccount; project?: string; branch?: string };
+  forgeIssueNew: { account: ForgeAccount; project?: string };
+  forgeMerge: { kind: ForgeKind; detail: PullDetail; autoMerge: boolean; resolve: (action: PullAction | null) => void };
   dashboardNew: Record<string, never>;
   dashboardEdit: { value: Dashboard };
+  /** Without `value`, the tool is chosen first. */
+  boardAccount: { value?: BoardAccount };
+  /** Which boards of the account stay at hand. */
+  boardPick: { accountId: string };
+  /** A move that stopped on the way. `onMoved` gets `null` when the card has to be read again. */
+  boardSettings: Record<string, never>;
+  boardBranch: { accountId: string; boardId: string; card: CardSummary };
+  boardMove: { link: BoardLink; card: CardSummary; request: MoveRequest; stop: MoveStop; columns: BoardColumn[]; onMoved: (card: CardSummary | null) => void };
+  /** `sprintId` is the one on the screen, if any. */
+  boardCardNew: { link: BoardLink; board: Board; columnId?: string; sprintId: string | null; onCreated: (result: CreateResult, request: MoveRequest) => void };
 }
 export type DialogName = keyof DialogMap;
 export interface OpenDialog<K extends DialogName = DialogName> {

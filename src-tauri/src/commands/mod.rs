@@ -1,12 +1,15 @@
 //! Commands called by the UI. The contract is in `src/ipc/commands.ts`.
 mod api;
+mod boards;
 mod containers;
 mod credentials;
 mod db;
 mod desktop;
 mod entities;
 mod files;
+mod forge;
 mod import;
+mod mcp;
 mod notes;
 mod observe;
 mod ssh;
@@ -37,6 +40,17 @@ fn updates_enabled(app: App<'_>) -> bool {
 #[tauri::command]
 fn global_shortcut_set(handle: tauri::AppHandle, combo: String) -> Result<()> {
     crate::global_shortcut::set(&handle, &combo)
+}
+
+#[tauri::command]
+fn notification_show(
+    app: App<'_>,
+    handle: tauri::AppHandle,
+    notice: crate::notify::Notice,
+) -> Result<()> {
+    app.require_unlocked()?;
+    crate::notify::show(&handle, notice);
+    Ok(())
 }
 
 /// On Windows the updater ends the process without `RunEvent::Exit`, so the core closes before it.
@@ -134,6 +148,7 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         entities::session_get,
         entities::session_set,
         global_shortcut_set,
+        notification_show,
         import::import_preview,
         import::import_run,
         ssh::ssh_config_preview,
@@ -331,6 +346,64 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         observe::observe_host_summary,
         observe::dashboard_export,
         observe::dashboard_import,
+        boards::board_capabilities,
+        boards::board_test,
+        boards::board_list,
+        boards::board_open,
+        boards::board_cards,
+        boards::board_card,
+        boards::board_move_plan,
+        boards::board_move,
+        boards::board_card_edit,
+        boards::board_comment,
+        boards::board_checklist,
+        boards::board_child_add,
+        boards::board_history,
+        boards::board_attach,
+        boards::board_attachment_read,
+        boards::board_attachment_save,
+        boards::board_inbox,
+        boards::board_find,
+        boards::board_locate,
+        boards::board_branch,
+        boards::board_card_types,
+        boards::board_new_card_fields,
+        boards::board_card_create,
+        boards::board_people,
+        boards::board_labels,
+        boards::board_priorities,
+        forge::forge_capabilities,
+        forge::forge_test,
+        forge::forge_inbox,
+        forge::forge_pulls,
+        forge::forge_pull,
+        forge::forge_threads,
+        forge::forge_diff,
+        forge::forge_pipeline,
+        forge::forge_job_log,
+        mcp::mcp_status,
+        mcp::mcp_config_get,
+        mcp::mcp_config_set,
+        mcp::mcp_start,
+        mcp::mcp_stop,
+        mcp::mcp_token,
+        mcp::mcp_activity,
+        mcp::mcp_activity_clear,
+        mcp::mcp_answer,
+        forge::forge_act,
+        forge::forge_run_job,
+        forge::forge_projects,
+        forge::forge_project,
+        forge::forge_branches,
+        forge::forge_people,
+        forge::forge_pipelines,
+        forge::forge_create_pull,
+        forge::forge_issues,
+        forge::forge_issue,
+        forge::forge_issue_threads,
+        forge::forge_act_on_issue,
+        forge::forge_create_issue,
+        forge::forge_renew_token,
         sync::sync_status,
         sync::sync_configure,
         sync::sync_join,

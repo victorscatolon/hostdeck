@@ -32,12 +32,16 @@ portopus-desktop = { path = "crates/desktop" }
 portopus-sync = { path = "crates/sync" }
 portopus-import = { path = "crates/import" }
 portopus-observe = { path = "crates/observe" }
+portopus-client = { path = "crates/client" }
+portopus-forge = { path = "crates/forge" }
 portopus-containers = { path = "crates/containers" }
 portopus-notes = { path = "crates/notes" }
 portopus-http = { path = "crates/http" }
 portopus-script = { path = "crates/script" }
 portopus-formats = { path = "crates/formats" }
 portopus-api = { path = "crates/api" }
+portopus-boards = { path = "crates/boards" }
+portopus-mcp = { path = "crates/mcp" }
 async-trait = "0.1"
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }

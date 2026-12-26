@@ -1,7 +1,7 @@
 //! Prometheus and what speaks its API: Mimir, Thanos, VictoriaMetrics. Also the parsers and the
 //! escaping that Loki, Grafana and Google Cloud share with it.
 use super::alertmanager::{self, filter_alerts};
-use crate::http::{Answer, Auth, Http, HttpOptions};
+use crate::http::{Answer, Auth, Http};
 use crate::source::unsupported;
 use crate::{SourceConfig, TelemetrySource};
 use async_trait::async_trait;
@@ -116,7 +116,7 @@ impl TelemetrySource for Prometheus {
 /// Client with the usual authentication of the self-hosted tools.
 pub(crate) fn open(config: &SourceConfig) -> Result<Http> {
     let auth = Auth::from_source(&config.source.username, config.secret.clone());
-    Http::new(HttpOptions::from_config(config, &config.source.url, auth))
+    Http::new(config.http_options(&config.source.url, auth))
 }
 
 pub(crate) async fn get(http: &Http, path: &str, query: &[(&str, &str)]) -> Result<Value> {

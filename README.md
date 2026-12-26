@@ -15,7 +15,7 @@ The name joins *port* and *octopus*: one app with an arm for each thing you do o
 **[Download the latest version](https://github.com/victorscatolon/portopus/releases/latest)** ·
 [All releases](https://github.com/victorscatolon/portopus/releases) · [Changelog](CHANGELOG.md)
 
-![A tour of the modules: hosts, terminal, files, databases, containers, APIs, dashboards, remote access, keys and notes](docs/screenshots/tour.gif)
+![A tour of the modules: hosts, terminal, files, databases, containers, APIs, dashboards, AI agents, remote access, keys and notes](docs/screenshots/tour.gif)
 
 ## Download
 
@@ -39,6 +39,8 @@ The installers do not have a Windows or Apple certificate yet, so the system war
 > **Status:** early versions. Google Drive, Dropbox and OneDrive have only been tested against a local server, not with real
 > accounts.
 > New Relic, SigNoz, Google Cloud, Azure and AWS have only been tested with recorded answers, not with real accounts.
+> Jira, Azure DevOps and Trello have only been tested with recorded answers, not with real accounts.
+> Of the AI agents, only Claude Code has been tried; the steps for the others come from their documentation.
 
 ## Modules
 
@@ -51,8 +53,14 @@ The installers do not have a Windows or Apple certificate yet, so the system war
   scripts and can send a request from inside a host. Collections can live in a git folder.
 - **Dashboards:** Grafana, Prometheus, New Relic, SigNoz, the clouds, the hosts and the databases on one screen, and a path from
   an error to its trace, its logs and the server.
+- **Git:** pull requests, conversations, changes, pipelines and issues of GitLab, GitHub, Gitea and Forgejo in one place, starting with
+  what waits for you. You approve, answer and merge without opening the site.
+- **Boards:** Jira, Azure DevOps and Trello, with several accounts side by side. Move cards through the workflow, create, edit and
+  comment, see your cards from every account, get news and start the branch of a card.
 - **Notes:** Markdown with links, backlinks, search, graph, canvas and bases, compatible with Obsidian vaults. Shell and SQL
   blocks run on your hosts and databases.
+- **AI agents:** an MCP server for Claude, ChatGPT, Cursor and others to use your hosts, databases, notes, APIs, dashboards and
+  boards. You choose what they may read or change, approve the changes and see everything they do.
 - **Keys:** tokens, API keys and passwords by project, with search, one-time codes and a password generator.
 - **Containers:** Docker and Podman on this computer, in WSL and on the hosts: start, stop, logs, terminal, CPU and
   memory, images, volumes and networks.
@@ -78,6 +86,7 @@ The images use sample data. The rest are in [docs/screenshots](docs/screenshots)
 | **Databases**<br>[![Databases](docs/screenshots/database-dark.png)](docs/screenshots/database-dark.png) | **APIs**<br>[![APIs](docs/screenshots/api-dark.png)](docs/screenshots/api-dark.png) |
 | **Dashboards**<br>[![Dashboards](docs/screenshots/dashboard-dark.png)](docs/screenshots/dashboard-dark.png) | **Notes**<br>[![Notes](docs/screenshots/notes-dark.png)](docs/screenshots/notes-dark.png) |
 | **Keys**<br>[![Keys](docs/screenshots/keys-dark.png)](docs/screenshots/keys-dark.png) | **Containers**<br>[![Containers](docs/screenshots/containers.png)](docs/screenshots/containers.png) |
+| **AI agents**<br>[![AI agents](docs/screenshots/agents-dark.png)](docs/screenshots/agents-dark.png) | **Approval of a change**<br>[![Approval of a change](docs/screenshots/agents-request.png)](docs/screenshots/agents-request.png) |
 
 ## Development
 
@@ -126,6 +135,8 @@ On Windows with Docker inside WSL, the SSH port may hang under heavy traffic: se
 | `crates/notes` | notes: index, links, search, graph, bases |
 | `crates/containers` | Docker and Podman |
 | `crates/observe` | dashboards, connectors for observability tools, host metrics |
+| `crates/boards` | boards of Jira, Azure DevOps and Trello |
+| `crates/mcp` | server for the AI agents |
 | `crates/import` | importing from WinSCP, DBeaver and Obsidian |
 | `src-tauri` | commands, events and lifecycle; a thin layer |
 | `src` | Vue UI; `src/ipc/commands.ts` is the contract |

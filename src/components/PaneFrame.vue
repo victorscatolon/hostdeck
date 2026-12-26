@@ -37,18 +37,25 @@ const VIEWS: Record<PaneKind, Component> = {
   tunnels: defineAsyncComponent(() => import("@/views/TunnelsView.vue")),
   containers: defineAsyncComponent(() => import("@/views/ContainersView.vue")),
   snippets: defineAsyncComponent(() => import("@/views/SnippetsView.vue")),
+  git: defineAsyncComponent(() => import("@/views/forge/GitView.vue")),
+  pull: defineAsyncComponent(() => import("@/views/forge/PullPane.vue")),
+  issue: defineAsyncComponent(() => import("@/views/forge/IssuePane.vue")),
   dashboards: defineAsyncComponent(() => import("@/views/observe/DashboardsView.vue")),
   dashboard: defineAsyncComponent(() => import("@/views/observe/DashboardPane.vue")),
+  boards: defineAsyncComponent(() => import("@/views/boards/BoardsView.vue")),
+  board: defineAsyncComponent(() => import("@/views/boards/BoardPane.vue")),
+  card: defineAsyncComponent(() => import("@/views/boards/CardPane.vue")),
   explore: defineAsyncComponent(() => import("@/views/observe/ExplorePane.vue")),
   service: defineAsyncComponent(() => import("@/views/observe/ServicePane.vue")),
   credentials: defineAsyncComponent(() => import("@/views/CredentialsView.vue")),
   identities: defineAsyncComponent(() => import("@/views/IdentitiesView.vue")),
+  agents: defineAsyncComponent(() => import("@/views/AgentsView.vue")),
   sync: defineAsyncComponent(() => import("@/views/SyncView.vue")),
   settings: defineAsyncComponent(() => import("@/views/SettingsView.vue")),
 };
 const vault = useVault();
 /** These show content of the vault; `NotePane` takes care of the texts. */
-const shown = computed(() => vault.ready || !["noteGraph", "noteFile", "apis", "api", "apiRun", "containers", "dashboard", "explore", "service"].includes(props.leaf.pane.kind));
+const shown = computed(() => vault.ready || !["noteGraph", "noteFile", "apis", "api", "apiRun", "containers", "agents", "dashboard", "board", "card", "explore", "service", "git", "pull", "issue"].includes(props.leaf.pane.kind));
 const isDeck = computed(() => props.leaf.pane.kind === "deck");
 </script>
 <template>

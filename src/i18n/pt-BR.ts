@@ -1,7 +1,11 @@
+import accounts from "./accounts/index.pt-BR";
+import agents from "./agents/index.pt-BR";
 import api from "./api/index.pt-BR";
 import remote from "./desktop/forms.pt-BR";
 import desktopPane from "./desktop/pane.pt-BR";
+import forge from "./forge/index.pt-BR";
 import notes from "./notes/index.pt-BR";
+import boards from "./boards/index.pt-BR";
 import observe from "./observe/index.pt-BR";
 /** Arroba e barra vertical são sintaxe do vue-i18n: escreva {'@'} e {'|'}. */
 export default {
@@ -13,10 +17,15 @@ export default {
     name: "Nome", optional: "opcional", removeItem: "Remover {name}", retry: "Tentar de novo", save: "Salvar",
     selectAll: "Selecionar tudo", tags: "Tags", unfavorite: "Tirar dos favoritos",
   },
-  nav: { label: "Navegação", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Túneis", containers: "Containers", snippets: "Snippets", dashboards: "Painéis", credentials: "Chaves", identities: "Identidades", sync: "Sincronização", settings: "Preferências" },
+  nav: { git: "Git", label: "Navegação", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Túneis", containers: "Containers", snippets: "Snippets", dashboards: "Painéis", boards: "Quadros", credentials: "Chaves", identities: "Identidades", agents: "Agentes de IA", sync: "Sincronização", settings: "Preferências" },
+  accounts,
+  notices: { open: "Abrir", system: "Notificações do sistema", systemHint: "Novidades do Git e dos quadros, com o Portopus aberto, desbloqueado e fora de vista.", titles: "Mostrar títulos nas notificações", titlesHint: "Eles podem aparecer na tela bloqueada. Desligado, aparece só o projeto ou a chave." },
   notes,
   api,
+  agents,
+  boards,
   observe,
+  forge,
   desktop: { pane: desktopPane },
   remote,
   actions: {
@@ -169,7 +178,7 @@ export default {
   tabs: { label: "Abas", new: "Nova aba", close: "Fechar aba", closeNamed: "Fechar {name}", closeOthers: "Fechar as outras abas", closePane: "Fechar painel", splitRight: "Dividir para a direita", splitDown: "Dividir para baixo", resize: "Redimensionar painéis", done: "Um comando terminou", failed: "Um comando falhou" },
   palette: {
     placeholder: "Buscar hosts, bancos, APIs, chaves, aplicações e ações", nothing: "Nada para “{text}”.",
-    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota", desktop: "área de trabalho remota", connection: "terminal", collection: "API", request: "requisição", dashboard: "painel", application: "aplicação", container: "container", unit: "serviço", resource: "recurso" },
+    type: { host: "host", database: "banco", credential: "chave", snippet: "snippet", query: "query salva", workspace: "workspace", action: "ação", note: "nota", desktop: "área de trabalho remota", connection: "terminal", collection: "API", request: "requisição", dashboard: "painel", application: "aplicação", container: "container", unit: "serviço", resource: "recurso", board: "quadro", card: "card" },
   },
   workspaces: {
     title: "Workspaces", body: "Guarde o conjunto de abas e painéis abertos para voltar a ele depois.", saveCurrent: "Salvar abas atuais", namePlaceholder: "Nome do workspace", nothingOpen: "Abra um terminal, arquivos ou banco para ter o que salvar.",

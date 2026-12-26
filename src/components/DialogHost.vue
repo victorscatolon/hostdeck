@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, type Component } from "vue";
+import type { McpAnswer } from "@/ipc/bindings/McpAnswer";
 import { useConnections } from "@/stores/connections";
+import { useMcp } from "@/stores/mcp";
 import { useUi, type DialogName } from "@/stores/ui";
+import AgentRequestDialog from "@/dialogs/AgentRequestDialog.vue";
 import AuthPromptDialog from "@/dialogs/AuthPromptDialog.vue";
 import ConfirmDialog from "@/dialogs/ConfirmDialog.vue";
 import DangerDialog from "@/dialogs/DangerDialog.vue";
@@ -10,6 +13,8 @@ import PromptDialog from "@/dialogs/PromptDialog.vue";
 
 const ui = useUi();
 const connections = useConnections();
+const mcp = useMcp();
+const answer = (value: McpAnswer) => mcp.question && void mcp.answer(mcp.question.id, value).catch(ui.fail);
 const question = computed(() => connections.questions[0]);
 
 const DIALOGS: Record<DialogName, Component> = {
@@ -47,8 +52,19 @@ const DIALOGS: Record<DialogName, Component> = {
   apiScripts: defineAsyncComponent(() => import("@/components/api/request/ScriptsDialog.vue")),
   apiLink: defineAsyncComponent(() => import("@/dialogs/api/LinkDialog.vue")),
   notebook: defineAsyncComponent(() => import("@/dialogs/notes/NotebookDialog.vue")),
+  forgeMerge: defineAsyncComponent(() => import("@/dialogs/forge/MergeDialog.vue")),
+  forgeRenew: defineAsyncComponent(() => import("@/dialogs/forge/RenewDialog.vue")),
+  forgePullNew: defineAsyncComponent(() => import("@/dialogs/forge/NewPullDialog.vue")),
+  forgeIssueNew: defineAsyncComponent(() => import("@/dialogs/forge/NewIssueDialog.vue")),
+  forgeAccount: defineAsyncComponent(() => import("@/dialogs/forge/AccountDialog.vue")),
   observeSource: defineAsyncComponent(() => import("@/dialogs/observe/SourceDialog.vue")),
   observeWidget: defineAsyncComponent(() => import("@/dialogs/observe/WidgetDialog.vue")),
+  boardAccount: defineAsyncComponent(() => import("@/dialogs/boards/AccountDialog.vue")),
+  boardPick: defineAsyncComponent(() => import("@/dialogs/boards/PickBoardsDialog.vue")),
+  boardSettings: defineAsyncComponent(() => import("@/dialogs/boards/SettingsDialog.vue")),
+  boardBranch: defineAsyncComponent(() => import("@/dialogs/boards/BranchDialog.vue")),
+  boardMove: defineAsyncComponent(() => import("@/dialogs/boards/MoveDialog.vue")),
+  boardCardNew: defineAsyncComponent(() => import("@/dialogs/boards/NewCardDialog.vue")),
   dashboardNew: defineAsyncComponent(() => import("@/dialogs/observe/NewDashboardDialog.vue")),
   dashboardEdit: defineAsyncComponent(() => import("@/dialogs/observe/DashboardDialog.vue")),
 };
@@ -59,4 +75,6 @@ const DIALOGS: Record<DialogName, Component> = {
     <HostKeyDialog v-if="question.type === 'hostKey'" :key="question.requestId" :info="question.info" @answer="connections.answerKey(question.requestId, $event)" />
     <AuthPromptDialog v-else :key="question.requestId" :prompt="question.prompt" @answer="connections.answerPrompt(question.requestId, $event)" />
   </template>
+  <!-- After the ones above: allowing something may be what makes a host ask for its key. -->
+  <AgentRequestDialog v-else-if="mcp.question" :key="mcp.question.id" :request="mcp.question" :more="(mcp.status?.pending.length ?? 1) - 1" @answer="answer" />
 </template>

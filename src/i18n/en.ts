@@ -1,7 +1,11 @@
+import accounts from "./accounts/index.en";
+import agents from "./agents/index.en";
 import api from "./api/index.en";
 import remote from "./desktop/forms.en";
 import desktopPane from "./desktop/pane.en";
+import forge from "./forge/index.en";
 import notes from "./notes/index.en";
+import boards from "./boards/index.en";
 import observe from "./observe/index.en";
 import type { Messages } from "./index";
 
@@ -14,10 +18,15 @@ export default {
     name: "Name", optional: "optional", removeItem: "Remove {name}", retry: "Try again", save: "Save",
     selectAll: "Select all", tags: "Tags", unfavorite: "Remove from favorites",
   },
-  nav: { label: "Navigation", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Tunnels", containers: "Containers", snippets: "Snippets", dashboards: "Dashboards", credentials: "Keys", identities: "Identities", sync: "Sync", settings: "Preferences" },
+  nav: { git: "Git", label: "Navigation", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Tunnels", containers: "Containers", snippets: "Snippets", dashboards: "Dashboards", boards: "Boards", credentials: "Keys", identities: "Identities", agents: "AI agents", sync: "Sync", settings: "Preferences" },
+  accounts,
+  notices: { open: "Open", system: "System notifications", systemHint: "News from Git and boards, while Portopus is open, unlocked and out of sight.", titles: "Show titles in notifications", titlesHint: "They may appear on a locked screen. Turned off, only the project or the key is shown." },
   notes,
   api,
+  agents,
+  boards,
   observe,
+  forge,
   desktop: { pane: desktopPane },
   remote,
   actions: {
@@ -170,7 +179,7 @@ export default {
   tabs: { label: "Tabs", new: "New tab", close: "Close tab", closeNamed: "Close {name}", closeOthers: "Close other tabs", closePane: "Close pane", splitRight: "Split right", splitDown: "Split down", resize: "Resize panes", done: "A command finished", failed: "A command failed" },
   palette: {
     placeholder: "Search hosts, databases, APIs, keys, applications and actions", nothing: "Nothing for “{text}”.",
-    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note", desktop: "remote desktop", connection: "terminal", collection: "API", request: "request", dashboard: "dashboard", application: "application", container: "container", unit: "service", resource: "resource" },
+    type: { host: "host", database: "database", credential: "key", snippet: "snippet", query: "saved query", workspace: "workspace", action: "action", note: "note", desktop: "remote desktop", connection: "terminal", collection: "API", request: "request", dashboard: "dashboard", application: "application", container: "container", unit: "service", resource: "resource", board: "board", card: "card" },
   },
   workspaces: {
     title: "Workspaces", body: "Keep the current set of tabs and panes to come back to later.", saveCurrent: "Save current tabs", namePlaceholder: "Workspace name", nothingOpen: "Open a terminal, files or a database to have something to save.",

@@ -47,7 +47,7 @@ They run against real servers in containers:
 
 ```
 docker compose -f docker/compose.yml up -d --build
-cargo test -p portopus-ssh -p portopus-desktop -p portopus-transfer -p portopus-db -p portopus-sync -p portopus-api -p portopus-observe -p portopus-containers -- --ignored
+cargo test -p portopus-ssh -p portopus-desktop -p portopus-transfer -p portopus-db -p portopus-sync -p portopus-api -p portopus-observe -p portopus-containers -p portopus-forge -p portopus -- --ignored
 docker compose -f docker/compose.yml down
 ```
 
@@ -78,6 +78,8 @@ All ports are on 127.0.0.1:
 | Alertmanager | 49093 | none |
 | Loki | 43100 | none; the tests send the logs |
 | Grafana | 43000 | `admin` / `portopus-test`; the test creates a Viewer token |
+| Gitea 1.26 | 43080 | `deck` / `deck-test`, administrator; the tests create the people, the tokens and the projects |
+| Forgejo 11 | 43081 | the same |
 | WebDAV | 48080 | `deck` / `deck-test` |
 | Podman 5.8 | none | `docker exec` into the service, which runs containers of its own; the tests also use the Docker that runs Compose, on Windows the one in WSL |
 
@@ -93,6 +95,8 @@ These credentials and the key only serve the local test containers.
 | `PORTOPUS_TEST_SSH` | SSH `address:port`, in `portopus-transfer` and `portopus-api` |
 | `PORTOPUS_TEST_FTP` | FTP address, in `portopus-transfer`, with the same ports |
 | `PORTOPUS_TEST_WSL` | Distribution with Docker, in `portopus-containers` on Windows (default: `Ubuntu-24.04`) |
+| `PORTOPUS_GITEA_IMAGE` | Image of the `gitea` service in Compose, such as `gitea/gitea:1.21.11-rootless`, the oldest that works |
+| `PORTOPUS_TEST_GITEA` | Address of the only server that `portopus-forge` tries, instead of those two |
 | `PORTOPUS_SEEDS` | Number of simulations in the sync convergence test (default: 40), which needs no Docker |
 
 - The dump test also uses `mysqldump`, `mysql`, `pg_dump` and `psql` from the computer, if installed. `pg_dump` cannot be older
@@ -155,6 +159,9 @@ with a Viewer token, Loki, a real database, the palette, exporting and locking. 
 
 `dev/e2e-containers.mjs` does the same for the containers, also with that executable. It uses the Docker of a WSL distribution and
 an SSH host it creates there, with Docker and Podman inside, and acts only on what it creates.
+
+`dev/e2e-mcp.mjs` does the same for the AI agents, also with that executable and the services `ssh`, `postgres` and `prometheus`. An
+agent of its own connects through `portopus --mcp`.
 
 `dev/e2e-notes.mjs` does the same for the notes and needs no service. It imports a small vault that it creates, edits, locks,
 syncs two devices through a folder and restores a backup:
