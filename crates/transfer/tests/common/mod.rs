@@ -232,8 +232,8 @@ impl Killer {
     pub async fn fire(self) {
         let script = r#"for d in /proc/[0-9]*; do
             read -r name < $d/comm; case $name in vsftpd|proftpd) ;; *) continue;; esac
-            while read -r key value; do [ "$key" = PPid: ] && break; done < $d/status
-            read -r parent < /proc/$value/comm
+            # A failed read must not leave the previous parent: it would kill whoever accepts them.
+            parent=; read -r _ _ _ ppid _ < $d/stat && read -r parent < /proc/$ppid/comm
             [ "$parent" = "$name" ] && kill -9 ${d#/proc/}
         done 2>/dev/null; true"#;
         docker_sh(self.0, script).await;

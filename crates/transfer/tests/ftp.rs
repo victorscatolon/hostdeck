@@ -406,7 +406,19 @@ async fn folders(server: Server) {
     env.finish().await;
 }
 
+/// On a busy machine the drop may arrive after the last byte. There is no interruption to test then,
+/// and it starts over with new connections.
 async fn interrupted(server: Server) {
+    for _ in 0..5 {
+        if interrupted_in_the_middle(server).await {
+            return;
+        }
+    }
+    panic!("the transfer always ended before the drop");
+}
+
+/// `false` if a transfer ended before the drop.
+async fn interrupted_in_the_middle(server: Server) -> bool {
     let env = env(server).await;
     let data = random(160 * MB, 4);
     env.put("new", &data);
@@ -417,12 +429,16 @@ async fn interrupted(server: Server) {
         env.until(id, |t| t.done_bytes > half).await;
         killer.fire().await;
         let info = env.settled(id).await;
+        if info.state == TransferState::Done {
+            return false;
+        }
         assert_eq!(info.state, TransferState::Failed, "{info:?}");
         assert_eq!(
             info.error.clone().unwrap().code,
             ErrorCode::Network,
             "{info:?}"
         );
+        true
     };
     let resumed = async |id: &str| {
         let first = env
@@ -436,7 +452,11 @@ async fn interrupted(server: Server) {
 
     let killer = env.killer().await;
     let id = env.start(env.l("new"), env.r("target"), OverwritePolicy::Overwrite);
-    drop_at(&id, killer).await;
+    if !drop_at(&id, killer).await {
+        assert_eq!(env.remote_sha("target").await, sha(&data));
+        env.finish().await;
+        return false;
+    }
     let kept = env.sh(&format!("cat '{}/target'", env.remote)).await;
     assert_eq!(kept, "original");
     env.manager.retry(&id).unwrap();
@@ -445,7 +465,11 @@ async fn interrupted(server: Server) {
 
     let killer = env.killer().await;
     let id = env.start(env.r("target"), env.l("back"), OverwritePolicy::Ask);
-    drop_at(&id, killer).await;
+    if !drop_at(&id, killer).await {
+        assert!(env.get("back") == data);
+        env.finish().await;
+        return false;
+    }
     assert!(!env.path("back").exists());
     let id = env.start(env.r("target"), env.l("back"), OverwritePolicy::Resume);
     resumed(&id).await;
@@ -465,6 +489,7 @@ async fn interrupted(server: Server) {
     let kept = env.sh(&format!("cat '{}/target'", env.remote)).await;
     assert_eq!(kept, "original");
     env.finish().await;
+    true
 }
 
 async fn sync(server: Server) {
