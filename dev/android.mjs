@@ -71,7 +71,7 @@ function environment() {
     env[`CFLAGS_${name}`] = env[`CXXFLAGS_${name}`] = `--target=${triple}${API}`
     env[`CARGO_TARGET_${name.toUpperCase()}_LINKER`] = join(tools, `bin/${triple}${API}-clang${cmd}`)
     // A libclang that is not the one of the NDK does not find the headers of the compiler.
-    env[`BINDGEN_EXTRA_CLANG_ARGS_${name}`] = `--sysroot=${slashes(join(tools, "sysroot"))} -isystem ${slashes(headers)}`
+    env[`BINDGEN_EXTRA_CLANG_ARGS_${name}`] = `--target=${triple}${API} --sysroot=${slashes(join(tools, "sysroot"))} -isystem ${slashes(headers)}`
   }
   return env
 }
