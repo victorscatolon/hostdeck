@@ -1,0 +1,115 @@
+import type { ForgeAccount } from "@/ipc/bindings/ForgeAccount";
+import type { ForgeCapabilities } from "@/ipc/bindings/ForgeCapabilities";
+import type { ForgeInbox } from "@/ipc/bindings/ForgeInbox";
+import type { ForgeTest } from "@/ipc/bindings/ForgeTest";
+import type { ForgeUser } from "@/ipc/bindings/ForgeUser";
+import type { JobLog } from "@/ipc/bindings/JobLog";
+import type { Pipeline } from "@/ipc/bindings/Pipeline";
+import type { PipelineRef } from "@/ipc/bindings/PipelineRef";
+import type { PullDetail } from "@/ipc/bindings/PullDetail";
+import type { PullFilter } from "@/ipc/bindings/PullFilter";
+import type { PullPage } from "@/ipc/bindings/PullPage";
+import type { PullRef } from "@/ipc/bindings/PullRef";
+import type { PullSummary } from "@/ipc/bindings/PullSummary";
+import type { PullThread } from "@/ipc/bindings/PullThread";
+import type { RunState } from "@/ipc/bindings/RunState";
+
+const HOUR = 3_600_000;
+const user = (username: string, name: string): ForgeUser => ({ username, name, avatarUrl: null });
+const ME = user("ana", "Ana Lima");
+const CARLOS = user("carlos", "Carlos Menezes");
+const FERNANDA = user("fernanda", "Fernanda Rocha");
+
+export const forgeAccounts = (): ForgeAccount[] => [
+  {
+    id: "forge-1", name: "Larkspur", kind: "gitlab", url: "https://git.larkspur.example", hostId: null, secretId: "forge-token", caCertPath: null,
+    allowPlainHttp: false, color: null, tokenExpiresOn: null, notifyReviews: true, notifyPipelines: true, notifyComments: true,
+  },
+];
+
+function pull(number: number, title: string, hoursAgo: number, change: Partial<PullSummary>): PullSummary {
+  const project = "platform/storefront";
+  return {
+    reference: { project, number }, title, url: `https://git.larkspur.example/${project}/-/merge_requests/${number}`, state: "open", draft: false,
+    author: ME, createdAt: Date.now() - (hoursAgo + 20) * HOUR, updatedAt: Date.now() - hoursAgo * HOUR, sourceBranch: `feature/${number}`,
+    targetBranch: "main", headSha: `${number}`.repeat(10).slice(0, 40), labels: [], reviewers: [{ user: CARLOS, state: "pending" }],
+    pipeline: "success", conflicts: false, approved: false, mergeable: false, comments: 0, openThreads: 0, myReview: null, outdatedReview: false,
+    waitingReply: false, ...change,
+  };
+}
+const asked = { author: CARLOS, reviewers: [{ user: ME, state: "pending" as const }], myReview: "pending" as const };
+const PULLS: PullSummary[] = [
+  pull(418, "Cache the product search", 1, { ...asked, comments: 3, openThreads: 1, labels: [{ name: "backend", color: "#428bca" }] }),
+  pull(415, "Upgrade the payment client", 5, { ...asked, author: FERNANDA, pipeline: "running" }),
+  pull(412, "Retry failed webhooks", 2, { pipeline: "failed", comments: 2 }),
+  pull(409, "Split the checkout form", 8, { waitingReply: true, comments: 5, openThreads: 2 }),
+  pull(401, "Remove the old coupon rules", 26, { approved: true, mergeable: true, reviewers: [{ user: CARLOS, state: "approved" }] }),
+  pull(398, "Try a new image format", 70, { draft: true, pipeline: null }),
+];
+const GROUPS: [number, ForgeInbox["items"][number]["group"]][] = [[418, "review"], [415, "review"], [412, "problem"], [409, "reply"], [401, "ready"]];
+const byNumber = (n: number) => PULLS.find((p) => p.reference.number === n);
+
+const STAGES: [string, [string, RunState][]][] = [
+  ["build", [["compile", "success"], ["assets", "success"]]],
+  ["test", [["unit", "success"], ["integration", "failed"]]],
+  ["deploy", [["staging", "manual"]]],
+];
+
+/** Git accounts with sample data. Nothing is asked to a real service. */
+export function forgeMock(fail: (code: "notFound", message: string) => never) {
+  const find = (ref: PullRef) => byNumber(ref.number) ?? fail("notFound", "pull not found");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const commands: Record<string, (a: any) => unknown> = {
+    forge_capabilities: (): ForgeCapabilities => ({ requestChanges: true, autoMerge: true, resolveThreads: true, manualJobs: true, rotateToken: true }),
+    forge_test: (): ForgeTest => ({ user: ME, version: "18.2.0-ee", tokenExpiresOn: null, scopes: ["api"], missingScopes: [] }),
+    forge_inbox: (): ForgeInbox => ({
+      items: GROUPS.flatMap(([number, group]) => {
+        const found = byNumber(number);
+        return found ? [{ group, pull: found }] : [];
+      }),
+      mentions: [{
+        id: "m1", target: "issue", project: "platform/storefront", number: 77, title: "Search is slow on mobile",
+        url: "https://git.larkspur.example/platform/storefront/-/issues/77", author: FERNANDA, createdAt: Date.now() - 3 * HOUR,
+      }],
+      mentionsError: null,
+    }),
+    forge_pulls: ({ filter }: { filter: PullFilter }): PullPage => ({
+      items: PULLS.filter((p) => filter.state === p.state && p.title.toLowerCase().includes(filter.text.toLowerCase())
+        && (filter.role === "any" || (filter.role === "reviewer" ? p.myReview !== null : p.author === ME))),
+      next: null,
+    }),
+    forge_pull: ({ pull: ref }: { pull: PullRef }): PullDetail => {
+      const summary = find(ref);
+      return {
+        summary, body: "## What changes\n\nShorter answers for the most common searches.\n\n- [x] Tests\n- [ ] Release note", assignees: [summary.author],
+        approvedBy: summary.approved ? [CARLOS] : [], approvalsRequired: 1, approvalsLeft: summary.approved ? 0 : 1, iApproved: false,
+        canApprove: summary.author !== ME, canMerge: true, passwordToApprove: false, blockers: summary.approved ? [] : ["approvals"],
+        pipeline: summary.pipeline && { project: "12", id: String(ref.number * 10) }, squash: false, removeBranch: true, autoMerge: false, changedFiles: 4,
+      };
+    },
+    forge_threads: ({ pull: ref }: { pull: PullRef }): PullThread[] => {
+      const { openThreads, createdAt } = find(ref);
+      return [
+        { id: "t0", resolvable: false, resolved: false, place: null, comments: [{ id: "c0", author: CARLOS, body: "added 2 commits", createdAt, edited: false, system: true }] },
+        {
+          id: "t1", resolvable: true, resolved: openThreads === 0, place: { path: "src/search/cache.ts", oldLine: null, newLine: 42 },
+          comments: [{ id: "c1", author: FERNANDA, body: "Should this expire with the price list?", createdAt: createdAt + HOUR, edited: false, system: false }],
+        },
+      ];
+    },
+    forge_pipeline: ({ pipeline: reference }: { pipeline: PipelineRef }): Pipeline => {
+      const state = byNumber(Number(reference.id) / 10)?.pipeline ?? "success";
+      return {
+        reference, state, branch: "feature", sha: "4f2a91c", url: "https://git.larkspur.example/pipelines/1", createdAt: Date.now() - HOUR, durationSecs: 312,
+        stages: STAGES.map(([name, jobs], s) => {
+          const real = jobs.map(([job, own], j) => ({
+            id: `${s}${j}`, name: job, state: own === "failed" ? state : own, allowFailure: false, url: "", startedAt: Date.now() - HOUR, durationSecs: 40 + 35 * j, child: null,
+          }));
+          return { name, state: real.at(-1)?.state ?? "success", jobs: real };
+        }),
+      };
+    },
+    forge_job_log: (): JobLog => ({ text: "$ pnpm test\n\n 212 passed\n 1 failed\n\nExpected 200, received 504\nERROR: Job failed: exit code 1\n", truncated: false }),
+  };
+  return commands;
+}

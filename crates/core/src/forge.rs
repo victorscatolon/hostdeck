@@ -1,5 +1,6 @@
 //! Git services (GitLab, GitHub, Gitea): saved accounts and the format every service answers in.
 //! "Pull" is a pull request or a merge request. Times are in milliseconds since 1970.
+use crate::Error;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -92,6 +93,7 @@ pub struct ForgeCapabilities {
 pub struct ForgeUser {
     pub username: String,
     pub name: String,
+    /// Only when it is in the server of the account: another one would learn who uses it.
     pub avatar_url: Option<String>,
 }
 
@@ -438,4 +440,6 @@ pub struct ForgeMention {
 pub struct ForgeInbox {
     pub items: Vec<AttentionItem>,
     pub mentions: Vec<ForgeMention>,
+    /// Why the mentions are missing, when only they failed.
+    pub mentions_error: Option<Error>,
 }

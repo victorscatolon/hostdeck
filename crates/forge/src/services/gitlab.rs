@@ -113,7 +113,7 @@ impl Gitlab {
         if holder.is_null() {
             return Err(match owner {
                 Owner::Project(path) => Error::not_found(path),
-                Owner::Me(_) => Error::new(ErrorCode::AuthFailed, "the token was not accepted"),
+                Owner::Me(..) => Error::new(ErrorCode::AuthFailed, "the token was not accepted"),
             });
         }
         let me = self.me().await?;
@@ -170,7 +170,10 @@ impl Gitlab {
             username: text(v, "username"),
             name: text(v, "name"),
             // GraphQL gives the path alone.
-            avatar_url: avatar.and_then(|a| Some(self.http.base().join(&a).ok()?.into())),
+            avatar_url: avatar
+                .and_then(|a| self.http.base().join(&a).ok())
+                .filter(|a| a.origin() == self.http.base().origin())
+                .map(Into::into),
         }
     }
 
@@ -326,7 +329,7 @@ impl Gitlab {
         let mut filter = PullFilter::default();
         let mut out = Vec::new();
         for _ in 0..MY_PAGES {
-            let page = self.page(&filter, &Owner::Me(field)).await?;
+            let page = self.page(&filter, &Owner::Me(field, None)).await?;
             out.extend(page.items);
             filter.cursor = page.next;
             if filter.cursor.is_none() {
@@ -339,15 +342,15 @@ impl Gitlab {
 
 /// Whose merge requests a query lists.
 enum Owner<'a> {
-    /// Field of `currentUser`.
-    Me(&'static str),
+    /// Field of `currentUser`, and the only project to bring.
+    Me(&'static str, Option<&'a str>),
     Project(&'a str),
 }
 
 impl Owner<'_> {
     fn project(&self) -> Option<&str> {
         match self {
-            Self::Me(_) => None,
+            Self::Me(_, project) => *project,
             Self::Project(path) => Some(path),
         }
     }
@@ -358,9 +361,20 @@ const REVIEWED_AT: &str = "query($path: ID!, $iid: String!) { project(fullPath: 
 
 /// `old` leaves out what servers of some years ago do not have.
 fn query(owner: &Owner, old: bool) -> String {
-    let (declared, holder, field) = match owner {
-        Owner::Me(field) => ("", "currentUser", *field),
-        Owner::Project(_) => ("$path: ID!, ", "project(fullPath: $path)", "mergeRequests"),
+    let (declared, holder, field, only) = match owner {
+        Owner::Me(field, None) => ("", "currentUser", *field, ""),
+        Owner::Me(field, Some(_)) => (
+            "$path: String, ",
+            "currentUser",
+            *field,
+            "projectPath: $path, ",
+        ),
+        Owner::Project(_) => (
+            "$path: ID!, ",
+            "project(fullPath: $path)",
+            "mergeRequests",
+            "",
+        ),
     };
     let review = if old {
         "approved reviewed"
@@ -369,7 +383,7 @@ fn query(owner: &Owner, old: bool) -> String {
     };
     format!(
         "query({declared}$state: MergeRequestState, $text: String, $after: String) {{ holder: {holder} {{ \
-         pulls: {field}(state: $state, search: $text, first: {PAGE}, after: $after, sort: UPDATED_DESC) {{ \
+         pulls: {field}({only}state: $state, search: $text, first: {PAGE}, after: $after, sort: UPDATED_DESC) {{ \
          pageInfo {{ hasNextPage endCursor }} nodes {{ iid title webUrl state draft createdAt updatedAt \
          sourceBranch targetBranch diffHeadSha conflicts approved mergeable userNotesCount \
          resolvableDiscussionsCount resolvedDiscussionsCount targetProject {{ fullPath }} \
@@ -569,16 +583,12 @@ impl Forge for Gitlab {
             (PullRole::Any, None) => self.everything(filter).await,
             (PullRole::Any, Some(project)) => self.page(filter, &Owner::Project(project)).await,
             (role, project) => {
-                let owner = Owner::Me(match role {
+                let field = match role {
                     PullRole::Reviewer => "reviewRequestedMergeRequests",
                     PullRole::Assignee => "assignedMergeRequests",
                     PullRole::Author | PullRole::Any => "authoredMergeRequests",
-                });
-                let mut page = self.page(filter, &owner).await?;
-                if let Some(project) = project {
-                    page.items.retain(|p| p.reference.project == project);
-                }
-                Ok(page)
+                };
+                self.page(filter, &Owner::Me(field, project)).await
             }
         }
     }

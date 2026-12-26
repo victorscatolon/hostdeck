@@ -3,6 +3,7 @@ use crate::boards::Boards;
 use crate::clipboard::SecretClipboard;
 use crate::containers::Containers;
 use crate::delegate::Delegate;
+use crate::forge::Forges;
 use crate::observe::Observe;
 use crate::pasted::PastedImages;
 use crate::resolve;
@@ -188,6 +189,7 @@ pub struct AppState {
     pub connector: Arc<Connector>,
     pub observe: Observe,
     pub boards: Boards,
+    pub forges: Forges,
     pub containers: Arc<Containers>,
     pub files: Files,
     pub transfers: TransferManager,
@@ -263,6 +265,7 @@ impl AppState {
             api,
             previews: Previews::default(),
             observe: Observe::new(connector.clone()),
+            forges: Forges::new(connector.clone()),
             containers: Containers::new(connector.clone(), dir.join("containers.json")),
             connector,
             files,

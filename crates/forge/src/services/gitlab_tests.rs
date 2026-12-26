@@ -383,12 +383,65 @@ async fn a_site_below_a_path_keeps_the_path_out_of_the_project() {
     assert_eq!(page.next, None);
 }
 
+#[tokio::test]
+async fn the_project_is_filtered_by_the_server_and_not_after_the_page() {
+    let (server, forge) = open(vec![ok("POST /api/graphql", page(vec![], None))]).await;
+    let filter = PullFilter {
+        project: Some("group/app".into()),
+        ..PullFilter::default()
+    };
+    forge.pulls(&filter).await.unwrap();
+    let body = &server.requests()[0].body;
+    assert!(body.contains("projectPath: $path") && body.contains(r#""path":"group/app""#));
+}
+
+#[tokio::test]
+async fn without_mentions_the_inbox_still_comes_but_not_with_a_refused_token() {
+    let routes = |status| {
+        vec![
+            ok(
+                "POST /api/graphql | reviewRequested",
+                page(vec![node("12", "UNREVIEWED", 0)], None),
+            ),
+            ok("POST /api/graphql", page(vec![], None)),
+            ("GET /api/v4/todos", status, "{}".to_owned()),
+        ]
+    };
+    let (_server, forge) = open(routes(403)).await;
+    let inbox = forge.inbox().await.unwrap();
+    assert_eq!(inbox.items.len(), 1);
+    assert_eq!(
+        inbox.mentions_error.unwrap().code,
+        ErrorCode::PermissionDenied
+    );
+    for status in [401, 503] {
+        let (_server, forge) = open(routes(status)).await;
+        assert!(forge.inbox().await.is_err());
+    }
+}
+
+#[tokio::test]
+async fn an_avatar_of_another_server_is_left_out() {
+    let mut item = node("12", "UNREVIEWED", 0);
+    item["author"]["avatarUrl"] = "https://secure.gravatar.com/avatar/1".into();
+    let (_server, forge) = open(vec![ok("POST /api/graphql", page(vec![item], None))]).await;
+    let page = forge.pulls(&PullFilter::default()).await.unwrap();
+    assert_eq!(page.items[0].author.avatar_url, None);
+}
+
 /// Prints the queries, to check them by hand against the schema of a real server.
 #[test]
 #[ignore = "only prints"]
 fn print_queries() {
     for old in [false, true] {
-        println!("Q {}", query(&Owner::Me("authoredMergeRequests"), old));
+        println!(
+            "Q {}",
+            query(&Owner::Me("authoredMergeRequests", None), old)
+        );
+        println!(
+            "Q {}",
+            query(&Owner::Me("authoredMergeRequests", Some("p")), old)
+        );
         println!("Q {}", query(&Owner::Project("p"), old));
     }
     println!("Q {REVIEWED_AT}");

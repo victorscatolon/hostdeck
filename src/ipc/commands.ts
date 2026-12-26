@@ -173,6 +173,19 @@ import type { TotpCode } from "./bindings/TotpCode";
 import type { TransferInfo } from "./bindings/TransferInfo";
 import type { TransferRequest } from "./bindings/TransferRequest";
 import type { X11Status } from "./bindings/X11Status";
+import type { ForgeAccount } from "./bindings/ForgeAccount";
+import type { ForgeCapabilities } from "./bindings/ForgeCapabilities";
+import type { ForgeInbox } from "./bindings/ForgeInbox";
+import type { ForgeKind } from "./bindings/ForgeKind";
+import type { ForgeTest } from "./bindings/ForgeTest";
+import type { JobLog } from "./bindings/JobLog";
+import type { Pipeline } from "./bindings/Pipeline";
+import type { PipelineRef } from "./bindings/PipelineRef";
+import type { PullDetail } from "./bindings/PullDetail";
+import type { PullFilter } from "./bindings/PullFilter";
+import type { PullPage } from "./bindings/PullPage";
+import type { PullRef } from "./bindings/PullRef";
+import type { PullThread } from "./bindings/PullThread";
 import type { VaultStatus } from "./bindings/VaultStatus";
 import type { Workspace } from "./bindings/Workspace";
 
@@ -195,6 +208,7 @@ export interface EntityMap {
   terminalConnection: TerminalConnection;
   boardAccount: BoardAccount;
   boardLink: BoardLink;
+  forgeAccount: ForgeAccount;
 }
 export type EditableKind = keyof EntityMap;
 
@@ -688,6 +702,23 @@ export const updatesEnabled = () => invoke<boolean>("updates_enabled");
 /** Closes the core when the installer is going to end the process. True if it closed: only a restart is left. */
 export const updatePrepare = () => invoke<boolean>("update_prepare");
 export const updateRestart = () => invoke<void>("update_restart");
+
+// Git accounts. `connect: false`, of the automatic refresh, never opens an SSH connection.
+export const forgeCapabilities = (kind: ForgeKind) => invoke<ForgeCapabilities>("forge_capabilities", { kind });
+/** `account` may not have been saved yet; `token` replaces the saved one. */
+export const forgeTest = (account: ForgeAccount, token: string | null, opId: string) => invoke<ForgeTest>("forge_test", { account, token, opId });
+export const forgeInbox = (accountId: string, connect: boolean, opId: string) => invoke<ForgeInbox>("forge_inbox", { accountId, connect, opId });
+export const forgePulls = (accountId: string, filter: PullFilter, connect: boolean, opId: string) =>
+  invoke<PullPage>("forge_pulls", { accountId, filter, connect, opId });
+export const forgePull = (accountId: string, pull: PullRef, connect: boolean, opId: string) =>
+  invoke<PullDetail>("forge_pull", { accountId, pull, connect, opId });
+export const forgeThreads = (accountId: string, pull: PullRef, connect: boolean, opId: string) =>
+  invoke<PullThread[]>("forge_threads", { accountId, pull, connect, opId });
+export const forgePipeline = (accountId: string, pipeline: PipelineRef, connect: boolean, opId: string) =>
+  invoke<Pipeline>("forge_pipeline", { accountId, pipeline, connect, opId });
+/** `project` is the one of the pipeline. */
+export const forgeJobLog = (accountId: string, project: string, job: string, connect: boolean, opId: string) =>
+  invoke<JobLog>("forge_job_log", { accountId, project, job, connect, opId });
 
 // Observability. Those with `opId` are cancelled with `opCancel`.
 export const observeCapabilities = () => invoke<AllCapabilities>("observe_capabilities");
