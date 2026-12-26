@@ -3,9 +3,9 @@
 mod tests;
 
 use super::day;
-use crate::provider::{AccountConfig, BoardProvider};
+use crate::provider::{AccountConfig, BoardProvider, MAX_FILE, NewFile};
 use async_trait::async_trait;
-use hostdeck_client::{Auth, Http, HttpOptions, segment};
+use hostdeck_client::{Auth, Http, HttpOptions, Upload, segment};
 use hostdeck_core::boards::*;
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use jiff::tz::TimeZone;
@@ -49,6 +49,10 @@ fn user(value: &Value) -> BoardUser {
             .filter(|name| !name.is_empty())
             .unwrap_or_else(|| text(&value["username"])),
         avatar_url: None,
+        mention: value["username"]
+            .as_str()
+            .map(|name| format!("@{name}"))
+            .unwrap_or_default(),
     }
 }
 
@@ -124,6 +128,120 @@ fn comment(value: &Value, me: &str) -> CardComment {
         created_ms: value["date"].as_str().and_then(day::millis),
         edited: value["data"]["dateLastEdited"].is_string(),
     }
+}
+
+fn checklists(value: &Value) -> Vec<Checklist> {
+    let pos = |v: &Value| v["pos"].as_f64().unwrap_or_default();
+    let sorted = |value: &Value| {
+        let mut items: Vec<_> = list(value).cloned().collect();
+        items.sort_by(|a, b| pos(a).total_cmp(&pos(b)));
+        items
+    };
+    sorted(value)
+        .iter()
+        .map(|c| Checklist {
+            id: text(&c["id"]),
+            name: text(&c["name"]),
+            items: sorted(&c["checkItems"])
+                .iter()
+                .map(|item| ChecklistItem {
+                    id: text(&item["id"]),
+                    name: text(&item["name"]),
+                    done: item["state"] == "complete",
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+fn attachment(value: &Value) -> CardAttachment {
+    let is_file = value["isUpload"] == true;
+    CardAttachment {
+        id: text(&value["id"]),
+        name: text(&value["name"]),
+        mime: text(&value["mimeType"]),
+        size: value["bytes"].as_u64(),
+        created_ms: value["date"].as_str().and_then(day::millis),
+        link: (!is_file).then(|| text(&value["url"])),
+    }
+}
+
+/// `None` for what says nothing, such as a card that only changed its position.
+fn event(value: &Value) -> Option<CardEvent> {
+    let data = &value["data"];
+    let change = |kind, from: &Value, to: &Value| CardFieldChange {
+        kind,
+        name: String::new(),
+        from: text(from),
+        to: text(to),
+    };
+    let none = &Value::Null;
+    let member = &data["member"]["name"];
+    let changes = match value["type"].as_str()? {
+        "createCard" | "copyCard" | "convertToCardFromCheckItem" => {
+            vec![change(CardEventKind::Created, none, &data["list"]["name"])]
+        }
+        "addMemberToCard" => vec![change(CardEventKind::Assignee, none, member)],
+        "removeMemberFromCard" => vec![change(CardEventKind::Assignee, member, none)],
+        "addAttachmentToCard" => {
+            vec![change(
+                CardEventKind::Attachment,
+                none,
+                &data["attachment"]["name"],
+            )]
+        }
+        "deleteAttachmentFromCard" => {
+            vec![change(
+                CardEventKind::Attachment,
+                &data["attachment"]["name"],
+                none,
+            )]
+        }
+        "addChecklistToCard" => {
+            vec![change(
+                CardEventKind::Checklist,
+                none,
+                &data["checklist"]["name"],
+            )]
+        }
+        "updateCheckItemStateOnCard" => {
+            let item = &data["checkItem"];
+            let done = item["state"] == "complete";
+            let (from, to) = if done {
+                (none, &item["name"])
+            } else {
+                (&item["name"], none)
+            };
+            vec![change(CardEventKind::Checklist, from, to)]
+        }
+        "updateCard" => data["old"]
+            .as_object()?
+            .iter()
+            .filter_map(|(field, old)| {
+                let new = &data["card"][field];
+                let day =
+                    |v: &Value| json!(v.as_str().and_then(|v| day::of(v, TimeZone::system())));
+                Some(match field.as_str() {
+                    "idList" => change(
+                        CardEventKind::Status,
+                        &data["listBefore"]["name"],
+                        &data["listAfter"]["name"],
+                    ),
+                    "name" => change(CardEventKind::Title, old, new),
+                    "desc" => change(CardEventKind::Description, none, none),
+                    "due" => change(CardEventKind::Due, &day(old), &day(new)),
+                    _ => return None,
+                })
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    (!changes.is_empty()).then(|| CardEvent {
+        id: text(&value["id"]),
+        author: user(&value["memberCreator"]),
+        at_ms: value["date"].as_str().and_then(day::millis),
+        changes,
+    })
 }
 
 /// The first eight digits of an id are the moment it was created.
@@ -403,8 +521,16 @@ impl BoardProvider for Trello {
     async fn card(&self, board_id: &str, card_id: &str) -> Result<Card> {
         let path = format!("1/cards/{}/actions", segment(card_id));
         let query = [("filter", "commentCard")];
-        let (found, comments, lists, me) = futures::try_join!(
+        let inside = [
+            ("fields", "id"),
+            ("checklists", "all"),
+            ("attachments", "true"),
+            ("attachment_fields", "name,mimeType,bytes,date,isUpload,url"),
+        ];
+        let whole = format!("1/cards/{}", segment(card_id));
+        let (found, inside, comments, lists, me) = futures::try_join!(
             self.read(card_id, ",desc"),
+            self.get(&whole, &inside),
             self.get(&path, &query),
             self.statuses(board_id),
             self.my_id()
@@ -422,7 +548,94 @@ impl BoardProvider for Trello {
             reporter: None,
             more_comments: comments.len() >= COMMENTS,
             comments,
+            checklists: checklists(&inside["checklists"]),
+            children: Vec::new(),
+            attachments: list(&inside["attachments"]).map(attachment).collect(),
         })
+    }
+
+    async fn checklist(&self, card_id: &str, change: &ChecklistChange) -> Result<Vec<Checklist>> {
+        match change {
+            ChecklistChange::Create { name } => {
+                let body = json!({ "idCard": card_id, "name": name });
+                self.post("1/checklists", &body).await?;
+            }
+            ChecklistChange::Add { checklist_id, name } => {
+                let path = format!("1/checklists/{}/checkItems", segment(checklist_id));
+                self.post(&path, &json!({ "name": name })).await?;
+            }
+            ChecklistChange::Check { item_id, done } => {
+                let path = format!(
+                    "1/cards/{}/checkItem/{}",
+                    segment(card_id),
+                    segment(item_id)
+                );
+                let state = if *done { "complete" } else { "incomplete" };
+                self.put(&path, &json!({ "state": state })).await?;
+            }
+            ChecklistChange::Remove {
+                checklist_id,
+                item_id,
+            } => {
+                let path = format!(
+                    "1/checklists/{}/checkItems/{}",
+                    segment(checklist_id),
+                    segment(item_id)
+                );
+                self.delete(&path).await?;
+            }
+        }
+        let path = format!("1/cards/{}/checklists", segment(card_id));
+        Ok(checklists(&self.get(&path, &[]).await?))
+    }
+
+    async fn history(&self, _board_id: &str, card_id: &str) -> Result<CardHistory> {
+        let path = format!("1/cards/{}/actions", segment(card_id));
+        let types = "createCard,copyCard,convertToCardFromCheckItem,updateCard,addMemberToCard,removeMemberFromCard,addAttachmentToCard,deleteAttachmentFromCard,addChecklistToCard,updateCheckItemStateOnCard";
+        let query = [("filter", types), ("limit", "100")];
+        let found = self.get(&path, &query).await?;
+        Ok(CardHistory {
+            events: list(&found).filter_map(event).collect(),
+            more: list(&found).count() >= 100,
+        })
+    }
+
+    async fn attach(
+        &self,
+        _board_id: &str,
+        card_id: &str,
+        file: NewFile<'_>,
+    ) -> Result<CardAttachment> {
+        let path = format!("1/cards/{}/attachments", segment(card_id));
+        let upload = Upload {
+            field: "file",
+            file_name: file.name,
+            content_type: file.mime,
+            bytes: file.bytes,
+        };
+        let sent = self
+            .http
+            .upload(&path, &[("name", file.name)], upload)
+            .await;
+        Ok(attachment(&self.told(sent).await?))
+    }
+
+    async fn attachment(
+        &self,
+        _board_id: &str,
+        card_id: &str,
+        attachment_id: &str,
+    ) -> Result<Vec<u8>> {
+        let path = format!(
+            "1/cards/{}/attachments/{}",
+            segment(card_id),
+            segment(attachment_id)
+        );
+        let found = self.get(&path, &[("fields", "fileName,name")]).await?;
+        let name = found["fileName"].as_str().or(found["name"].as_str());
+        let path = format!("{path}/download/{}", segment(name.unwrap_or("file")));
+        let file = self.http.download(&path, &[], MAX_FILE).await;
+        Ok(self.told(file).await?.body.to_vec())
     }
 
     async fn plan(&self, _board_id: &str, _request: &MoveRequest) -> Result<MovePlan> {

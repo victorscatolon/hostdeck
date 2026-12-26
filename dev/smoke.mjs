@@ -1807,6 +1807,22 @@ const flows = {
     assert.equal(card.sprintId, "s10");
     await column("Test").getByText("Try the gift message").waitFor();
   },
+  async "boards: a card is dragged to another lane"(p) {
+    await rail(p, /^Boards/);
+    await p.getByRole("button", { name: /^Stock/ }).click();
+    const lane = (id) => p.locator(`[data-column="Work"] [data-lane="${id}"]`);
+    const tile = p.locator('[data-card="202"]');
+    await lane("ln0").locator('[data-card="202"]').waitFor();
+    const [from, to] = [await tile.boundingBox(), await lane("ln1").boundingBox()];
+    await p.mouse.move(from.x + 20, from.y + 10);
+    await p.mouse.down();
+    await p.mouse.move(to.x + 60, to.y + to.height / 2, { steps: 6 });
+    await p.mouse.up();
+    const [{ request }] = await until(p, "board_move");
+    assert.equal(request.cardId, "202");
+    assert.deepEqual([request.target.columnId, request.target.laneId], ["Work", "ln1"]);
+    await lane("ln1").locator('[data-card="202"]').waitFor();
+  },
   async "observe: from the name of an application to its error, trace and logs"(p) {
     await p.keyboard.press("Control+K");
     await p.keyboard.type("middleware-core");

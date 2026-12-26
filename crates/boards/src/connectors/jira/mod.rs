@@ -3,12 +3,12 @@ mod parse;
 #[cfg(test)]
 mod tests;
 
-use crate::provider::{AccountConfig, BoardProvider};
+use crate::provider::{AccountConfig, BoardProvider, MAX_FILE, NewFile};
 use crate::workflow::{Walker, Workflow, walk};
 use crate::{adf, workflow};
 use async_trait::async_trait;
 use futures::StreamExt;
-use hostdeck_client::{Auth, Http, HttpOptions, segment};
+use hostdeck_client::{Auth, Http, HttpOptions, Upload, segment};
 use hostdeck_core::boards::*;
 use hostdeck_core::{Error, ErrorCode, Result};
 use parse::{FieldIds, list, text};
@@ -64,7 +64,9 @@ impl Jira {
             username: account.username.trim().to_owned(),
             password: config.token.clone(),
         };
-        let http = Http::new(HttpOptions::new(account.url.trim(), auth))?;
+        let http = Http::new(HttpOptions::new(account.url.trim(), auth))?
+            // Without it, Jira refuses a file, as if it had come from a form of another site.
+            .with_header("x-atlassian-token", "no-check")?;
         // Tokens with scopes only work at this address, which has no pages.
         let gateway = http.base().host_str() == Some("api.atlassian.com");
         let site = http.base().origin().ascii_serialization();
@@ -543,7 +545,11 @@ impl BoardProvider for Jira {
         let path = format!("{}/comment", issue(card_id));
         let newest = [("orderBy", "-created"), ("maxResults", COMMENTS)];
         let (issue, comments) = futures::try_join!(
-            self.issue(card_id, &ids, ",description,reporter,created"),
+            self.issue(
+                card_id,
+                &ids,
+                ",description,reporter,created,subtasks,attachment"
+            ),
             self.http.get(&path, &newest)
         )?;
         let fields = &issue["fields"];
@@ -558,6 +564,11 @@ impl BoardProvider for Jira {
             created_ms: parse::moment(&fields["created"]),
             more_comments: comments["total"].as_u64() > u64::try_from(found.len()).ok(),
             comments: found,
+            checklists: Vec::new(),
+            children: list(&fields["subtasks"])
+                .map(|s| parse::child(s, self.site.as_deref()))
+                .collect(),
+            attachments: list(&fields["attachment"]).map(parse::attachment).collect(),
         })
     }
 
@@ -614,6 +625,91 @@ impl BoardProvider for Jira {
         let path = format!("{}/comment", issue(card_id));
         let body = json!({ "body": adf::from_markdown(markdown) });
         Ok(parse::comment(&self.http.post(&path, &body).await?, &me))
+    }
+
+    async fn add_child(&self, _board_id: &str, card_id: &str, title: &str) -> Result<CardChild> {
+        let parent = self
+            .http
+            .get(&issue(card_id), &[("fields", "project")])
+            .await?;
+        let project = text(&parent["fields"]["project"]["id"]);
+        let path = format!(
+            "rest/api/3/issue/createmeta/{}/issuetypes",
+            segment(&project)
+        );
+        let types = self.paged(&path, &[], "issueTypes").await?;
+        let subtask = types.iter().find(|t| t["subtask"] == true);
+        let subtask = subtask.ok_or_else(|| {
+            Error::new(ErrorCode::Unsupported, "the project does not have subtasks")
+        })?;
+        let body = json!({ "fields": {
+            "project": { "id": project },
+            "parent": { "id": text(&parent["id"]) },
+            "issuetype": { "id": subtask["id"] },
+            "summary": title,
+        } });
+        let made = self.http.post("rest/api/3/issue", &body).await?;
+        let id = text(&made["id"]);
+        let query = [("fields", "summary,status")];
+        // It exists, whatever happens to this reading.
+        let read = self.http.get(&issue(&id), &query).await;
+        let read = read.unwrap_or_else(
+            |_| json!({ "id": id, "key": made["key"], "fields": { "summary": title } }),
+        );
+        Ok(parse::child(&read, self.site.as_deref()))
+    }
+
+    async fn history(&self, _board_id: &str, card_id: &str) -> Result<CardHistory> {
+        // From the oldest to the newest, and only the end matters here.
+        let path = format!("{}/changelog", issue(card_id));
+        let size = PAGE.to_string();
+        let mut page = self.http.get(&path, &[("maxResults", &size)]).await?;
+        let shown = u64::try_from(PAGE).unwrap_or_default();
+        let total = page["total"].as_u64().unwrap_or_default();
+        if total > shown {
+            let start = (total - shown).to_string();
+            let query = [("startAt", start.as_str()), ("maxResults", &size)];
+            page = self.http.get(&path, &query).await?;
+        }
+        let mut events: Vec<_> = list(&page["values"]).map(parse::event).collect();
+        events.retain(|e| !e.changes.is_empty());
+        events.reverse();
+        Ok(CardHistory {
+            events,
+            more: total > shown,
+        })
+    }
+
+    async fn attach(
+        &self,
+        _board_id: &str,
+        card_id: &str,
+        file: NewFile<'_>,
+    ) -> Result<CardAttachment> {
+        let path = format!("{}/attachments", issue(card_id));
+        let upload = Upload {
+            field: "file",
+            file_name: file.name,
+            content_type: file.mime,
+            bytes: file.bytes,
+        };
+        let sent = self.http.upload(&path, &[], upload).await?;
+        Ok(parse::attachment(&sent[0]))
+    }
+
+    async fn attachment(
+        &self,
+        _board_id: &str,
+        _card_id: &str,
+        attachment_id: &str,
+    ) -> Result<Vec<u8>> {
+        let path = format!("rest/api/3/attachment/content/{}", segment(attachment_id));
+        Ok(self
+            .http
+            .download(&path, &[], MAX_FILE)
+            .await?
+            .body
+            .to_vec())
     }
 
     async fn card_types(&self, board_id: &str) -> Result<Vec<CardTypeInfo>> {

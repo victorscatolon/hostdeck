@@ -46,9 +46,15 @@ pub fn user(value: &Value) -> Option<BoardUser> {
     let id = ["uniqueName", "id"]
         .iter()
         .find_map(|key| value[key].as_str().filter(|id| !id.is_empty()))?;
+    let name = text(&value["displayName"]);
     Some(BoardUser {
         id: id.to_lowercase(),
-        name: text(&value["displayName"]),
+        // A comment only takes the id, and not the e-mail.
+        mention: value["id"]
+            .as_str()
+            .map(|id| crate::adf::mention(id, &name))
+            .unwrap_or_default(),
+        name,
         avatar_url: None,
     })
 }
@@ -100,6 +106,8 @@ pub struct Layout {
     lane_field: String,
     /// Types of card of the board, with the one of the tool first.
     pub types: Vec<String>,
+    /// Type of the cards that are part of the ones of this board.
+    pub child_type: Option<String>,
     categories: HashMap<(String, String), StatusCategory>,
     pub order_field: Option<String>,
     pub iterations: Vec<Iteration>,
@@ -222,6 +230,18 @@ impl Layout {
         if let Some(first) = first {
             types.sort_by_key(|name| *name != first);
         }
+        let of_level = |level: &Value| text(&level["defaultWorkItemType"]["name"]);
+        // From the largest to the smallest.
+        let mut portfolio: Vec<_> = list(&backlog["portfolioBacklogs"]).collect();
+        portfolio.sort_by_key(|level| std::cmp::Reverse(level["rank"].as_i64()));
+        let all = portfolio
+            .into_iter()
+            .chain([&backlog["requirementBacklog"], &backlog["taskBacklog"]])
+            .map(of_level);
+        let child_type = all
+            .skip_while(|name| !types.contains(name))
+            .nth(1)
+            .filter(|name| !name.is_empty());
         let categories = list(&backlog["workItemTypeMappedStates"])
             .flat_map(|of| {
                 let card_type = text(&of["workItemTypeName"]);
@@ -255,6 +275,7 @@ impl Layout {
             done_field: field("doneField"),
             lane_field: field("rowField"),
             types,
+            child_type,
             categories,
             order_field: Some(text(&backlog["backlogFields"]["typeFields"]["Order"]))
                 .filter(|name| !name.is_empty()),
@@ -454,6 +475,117 @@ pub fn comment(value: &Value, me: &str) -> CardComment {
         created_ms: moment("createdDate"),
         edited: value["version"].as_u64().is_some_and(|v| v > 1),
     }
+}
+
+/// Ids of the cards that are part of this one.
+pub fn children(item: &Value) -> Vec<u64> {
+    list(&item["relations"])
+        .filter(|r| r["rel"] == "System.LinkTypes.Hierarchy-Forward")
+        .filter_map(|r| r["url"].as_str()?.rsplit('/').next()?.parse().ok())
+        .collect()
+}
+
+pub fn attachments(item: &Value) -> Vec<CardAttachment> {
+    list(&item["relations"])
+        .filter(|r| r["rel"] == "AttachedFile")
+        .map(|r| {
+            let attributes = &r["attributes"];
+            let address = r["url"].as_str().unwrap_or_default();
+            let last = address.rsplit('/').next().unwrap_or_default();
+            CardAttachment {
+                id: last.split('?').next().unwrap_or(last).to_owned(),
+                name: text(&attributes["name"]),
+                mime: String::new(),
+                size: attributes["resourceSize"].as_u64(),
+                created_ms: attributes["resourceCreatedDate"]
+                    .as_str()
+                    .and_then(day::millis),
+                link: None,
+            }
+        })
+        .collect()
+}
+
+pub fn event(update: &Value) -> Option<CardEvent> {
+    let fields = &update["fields"];
+    let shown = |value: &Value| match value {
+        Value::Object(_) => text(&value["displayName"]),
+        value => text(value),
+    };
+    let day = |value: &Value| {
+        let day = value.as_str().and_then(|v| day::of(v, TimeZone::system()));
+        day.unwrap_or_default()
+    };
+    // The last name of the path is the sprint.
+    let last = |value: &Value| {
+        let path = text(value);
+        path.rsplit('\\').next().unwrap_or_default().to_owned()
+    };
+    let known = [
+        (STATE, CardEventKind::Status),
+        (TITLE, CardEventKind::Title),
+        (DESCRIPTION, CardEventKind::Description),
+        (STEPS, CardEventKind::Description),
+        (ASSIGNED, CardEventKind::Assignee),
+        (TAGS, CardEventKind::Labels),
+        (PRIORITY, CardEventKind::Priority),
+        (DUE[0], CardEventKind::Due),
+        (DUE[1], CardEventKind::Due),
+        (ITERATION, CardEventKind::Sprint),
+    ];
+    let created = update["rev"] == 1;
+    let mut changes = Vec::new();
+    if created {
+        changes.push(CardFieldChange {
+            kind: CardEventKind::Created,
+            to: text(&fields[STATE]["newValue"]),
+            ..CardFieldChange::default()
+        });
+    }
+    for (name, kind) in known.into_iter().filter(|_| !created) {
+        let Some(change) = fields[name].as_object() else {
+            continue;
+        };
+        let value = |key: &str| {
+            let value = change.get(key).unwrap_or(&Value::Null);
+            match kind {
+                CardEventKind::Description => String::new(),
+                CardEventKind::Due => day(value),
+                CardEventKind::Sprint => last(value),
+                _ => shown(value),
+            }
+        };
+        changes.push(CardFieldChange {
+            kind,
+            name: name.to_owned(),
+            from: value("oldValue"),
+            to: value("newValue"),
+        });
+    }
+    let files = [("added", false), ("removed", true)];
+    for (key, gone) in files {
+        for file in list(&update["relations"][key]).filter(|r| r["rel"] == "AttachedFile") {
+            let name = text(&file["attributes"]["name"]);
+            let (from, to) = if gone {
+                (name, String::new())
+            } else {
+                (String::new(), name)
+            };
+            changes.push(CardFieldChange {
+                kind: CardEventKind::Attachment,
+                name: String::new(),
+                from,
+                to,
+            });
+        }
+    }
+    (!changes.is_empty()).then(|| CardEvent {
+        id: text(&update["id"]),
+        author: user(&update["revisedBy"]).unwrap_or_default(),
+        // `revisedDate` is when this version stopped being the last one.
+        at_ms: fields[CHANGED]["newValue"].as_str().and_then(day::millis),
+        changes,
+    })
 }
 
 /// `of_type` is the field as the type of card uses it, and `general` as the organization has it.

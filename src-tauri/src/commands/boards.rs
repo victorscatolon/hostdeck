@@ -1,9 +1,11 @@
 //! Reading can be cancelled. Writing cannot: the server may have already done it.
 use super::App;
-use hostdeck_boards::capabilities;
+use hostdeck_boards::{MAX_FILE, NewFile, capabilities};
 use hostdeck_core::boards::*;
 use hostdeck_core::{Error, Result, Secret};
 use std::collections::BTreeMap;
+use std::path::Path;
+use tauri::ipc::Response;
 
 async fn read<T>(app: &App<'_>, op_id: &str, work: impl Future<Output = Result<T>>) -> Result<T> {
     let op = app.begin(op_id);
@@ -148,6 +150,119 @@ pub async fn board_comment(
     }
     let account = app.boards.account(&account_id).await?;
     account.comment(&card_id, &markdown).await
+}
+
+#[tauri::command]
+pub async fn board_checklist(
+    app: App<'_>,
+    account_id: String,
+    card_id: String,
+    change: ChecklistChange,
+) -> Result<Vec<Checklist>> {
+    let account = app.boards.account(&account_id).await?;
+    account.checklist(&card_id, &change).await
+}
+
+#[tauri::command]
+pub async fn board_child_add(
+    app: App<'_>,
+    account_id: String,
+    board_id: String,
+    card_id: String,
+    title: String,
+) -> Result<CardChild> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Err(Error::invalid("the card has no title"));
+    }
+    let account = app.boards.account(&account_id).await?;
+    account.add_child(&board_id, &card_id, title).await
+}
+
+#[tauri::command]
+pub async fn board_history(
+    app: App<'_>,
+    account_id: String,
+    board_id: String,
+    card_id: String,
+    op_id: String,
+) -> Result<CardHistory> {
+    read(&app, &op_id, async {
+        app.boards
+            .account(&account_id)
+            .await?
+            .history(&board_id, &card_id)
+            .await
+    })
+    .await
+}
+
+/// Sends a file of the disk.
+#[tauri::command]
+pub async fn board_attach(
+    app: App<'_>,
+    account_id: String,
+    board_id: String,
+    card_id: String,
+    path: String,
+) -> Result<CardAttachment> {
+    let account = app.boards.account(&account_id).await?;
+    let path = Path::new(&path);
+    let name = path
+        .file_name()
+        .ok_or_else(|| Error::invalid("the path is not of a file"))?
+        .to_string_lossy();
+    let info = tokio::fs::metadata(path).await?;
+    if !info.is_file() || info.len() > MAX_FILE as u64 {
+        return Err(Error::invalid(format!(
+            "only files up to {} MB can be attached",
+            MAX_FILE / 1024 / 1024
+        )));
+    }
+    let bytes = tokio::fs::read(path).await?;
+    let file = NewFile {
+        name: &name,
+        mime: hostdeck_boards::mime(&name),
+        bytes: &bytes,
+    };
+    account.attach(&board_id, &card_id, file).await
+}
+
+#[tauri::command]
+pub async fn board_attachment_read(
+    app: App<'_>,
+    account_id: String,
+    board_id: String,
+    card_id: String,
+    attachment_id: String,
+    op_id: String,
+) -> Result<Response> {
+    let bytes = read(&app, &op_id, async {
+        app.boards
+            .account(&account_id)
+            .await?
+            .attachment(&board_id, &card_id, &attachment_id)
+            .await
+    })
+    .await?;
+    Ok(Response::new(bytes))
+}
+
+/// Writes the file where the user chose.
+#[tauri::command]
+pub async fn board_attachment_save(
+    app: App<'_>,
+    account_id: String,
+    board_id: String,
+    card_id: String,
+    attachment_id: String,
+    path: String,
+) -> Result<()> {
+    let account = app.boards.account(&account_id).await?;
+    let bytes = account
+        .attachment(&board_id, &card_id, &attachment_id)
+        .await?;
+    Ok(tokio::fs::write(path, bytes).await?)
 }
 
 #[tauri::command]

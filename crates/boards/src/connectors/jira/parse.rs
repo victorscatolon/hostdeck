@@ -33,9 +33,12 @@ pub fn moment(value: &Value) -> Option<u64> {
 }
 
 pub fn user(value: &Value) -> Option<BoardUser> {
+    let id = some_text(&value["accountId"])?;
+    let name = text(&value["displayName"]);
     Some(BoardUser {
-        id: some_text(&value["accountId"])?,
-        name: text(&value["displayName"]),
+        mention: crate::adf::mention(&id, &name),
+        id,
+        name,
         avatar_url: some_text(&value["avatarUrls"]["48x48"]),
     })
 }
@@ -190,6 +193,71 @@ pub fn comment(value: &Value, me: &str) -> CardComment {
         text: crate::adf::read(&value["body"]),
         created_ms: moment(&value["created"]),
         edited: value["updated"] != value["created"],
+    }
+}
+
+pub fn child(issue: &Value, site: Option<&str>) -> CardChild {
+    let key = text(&issue["key"]);
+    CardChild {
+        id: text(&issue["id"]),
+        url: site.map(|site| format!("{site}/browse/{key}")),
+        title: text(&issue["fields"]["summary"]),
+        status: status(&issue["fields"]["status"]),
+        key,
+    }
+}
+
+pub fn attachment(value: &Value) -> CardAttachment {
+    CardAttachment {
+        id: text(&value["id"]),
+        name: text(&value["filename"]),
+        mime: text(&value["mimeType"]),
+        size: value["size"].as_u64(),
+        created_ms: moment(&value["created"]),
+        link: None,
+    }
+}
+
+pub fn event(value: &Value) -> CardEvent {
+    let changes = list(&value["items"]).filter(|item| {
+        // The position of the card changes all the time and says nothing.
+        item["field"] != "Rank" && item["field"] != "RemoteIssueLink"
+    });
+    CardEvent {
+        id: text(&value["id"]),
+        author: user(&value["author"]).unwrap_or_default(),
+        at_ms: moment(&value["created"]),
+        changes: changes
+            .map(|item| {
+                let kind = match item["field"].as_str().unwrap_or_default() {
+                    "status" => CardEventKind::Status,
+                    "summary" => CardEventKind::Title,
+                    "description" => CardEventKind::Description,
+                    "assignee" => CardEventKind::Assignee,
+                    "labels" => CardEventKind::Labels,
+                    "priority" => CardEventKind::Priority,
+                    "duedate" => CardEventKind::Due,
+                    "Sprint" => CardEventKind::Sprint,
+                    "Parent" | "IssueParentAssociation" => CardEventKind::Parent,
+                    "Attachment" => CardEventKind::Attachment,
+                    _ => CardEventKind::Other,
+                };
+                // The description comes in the old format of Jira, and can be long.
+                let shown = |key: &str| {
+                    if kind == CardEventKind::Description {
+                        String::new()
+                    } else {
+                        text(&item[key])
+                    }
+                };
+                CardFieldChange {
+                    kind,
+                    name: text(&item["field"]),
+                    from: shown("fromString"),
+                    to: shown("toString"),
+                }
+            })
+            .collect(),
     }
 }
 

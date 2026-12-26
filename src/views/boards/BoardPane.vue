@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ArrowRight, Copy, EllipsisVertical, ExternalLink, Flag, Link, PanelRightOpen, Plus, RefreshCw, SquareKanban, Star } from "@lucide/vue";
+import { ArrowRight, CalendarRange, Copy, EllipsisVertical, ExternalLink, Flag, Link, PanelRightOpen, Plus, RefreshCw, SquareKanban, Star } from "@lucide/vue";
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toRef, useTemplateRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import CardPanel from "@/components/boards/CardPanel.vue";
@@ -59,6 +59,8 @@ const people = computed(() => [
   ...distinct(ctx.cards.flatMap((c) => c.assignees)),
 ]);
 const labels = computed(() => [{ value: "", label: t("boards.board.anyLabel") }, ...distinct(ctx.cards.flatMap((c) => c.labels).map((l) => ({ id: l.id, name: l.name || l.color || l.id })))]);
+
+const types = computed(() => [{ value: "", label: t("boards.board.anyType") }, ...distinct(ctx.cards.flatMap((c) => c.cardType ?? []))]);
 
 // Scope
 const scopeKey = computed(() => (ctx.scope.type === "sprint" ? ctx.scope.sprintId : ctx.scope.type === "board" ? "" : "\u0001backlog"));
@@ -189,6 +191,12 @@ async function openCard(id: string | null) {
 const open = (url: string | null | undefined) => url && void openUrl(url).catch(ui.fail);
 const copy = (text: string) => void copyText(text).then(() => ui.ok(t("boards.card.copied")), ui.fail);
 const flagText = (c: CardSummary) => t(can.value.flag === "native" ? (c.flagged ? "boards.card.unflag" : "boards.card.flag") : c.flagged ? "boards.card.unflagLabel" : "boards.card.flagLabel");
+const sprintsOf = (c: CardSummary): MenuItem[] => {
+  const sprints = ctx.board?.sprints ?? [];
+  if (!can.value.sprints || !sprints.length) return [];
+  const to = (id: string | null, name: string): MenuItem => ({ label: t("boards.card.toSprint", { name }), icon: CalendarRange, disabled: ctx.busy.has(c.id), run: () => void ctx.edit(c, { type: "sprint", id }).catch(ui.fail) });
+  return [{ separator: true }, ...sprints.filter((s) => s.id !== c.sprintId).map((s) => to(s.id, s.name)), ...(c.sprintId === null ? [] : [to(null, t("boards.board.backlog"))])];
+};
 const menuOf = (c: CardSummary): MenuItem[] => {
   const busy = ctx.busy.has(c.id);
   return [
@@ -196,6 +204,7 @@ const menuOf = (c: CardSummary): MenuItem[] => {
     { label: flagText(c), icon: Flag, disabled: busy, run: () => void ctx.edit(c, { type: "flag", on: !c.flagged }).catch(ui.fail) },
     { separator: true },
     ...destinations(ctx.board!, c).map((d) => ({ label: t("boards.card.moveTo", { name: d.status && d.status !== d.column ? `${d.column} · ${d.status}` : d.column }), icon: ArrowRight, disabled: busy, run: () => void ctx.move(c.id, targetOf(d.columnId, { statusId: d.statusId })) })),
+    ...sprintsOf(c),
     { separator: true },
     ...(c.key ? [{ label: t("boards.card.copyKey", { key: c.key }), icon: Copy, run: () => copy(c.key) }] : []),
     ...(c.url ? [{ label: t("boards.card.copyLink"), icon: Link, run: () => copy(c.url!) }, { label: t("boards.board.open"), icon: ExternalLink, run: () => open(c.url) }] : []),
@@ -218,6 +227,12 @@ function newCard(columnId?: string) {
     },
   });
 }
+/** N, with the focus on the board: the card starts in the column of the focus. */
+function shortcut(e: KeyboardEvent) {
+  if (e.key.toLowerCase() !== "n" || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  e.preventDefault();
+  newCard((e.target as HTMLElement).closest<HTMLElement>("[data-column]")?.dataset.column || undefined);
+}
 const menu = computed<MenuItem[]>(() => [
   ...(ctx.board?.info.url ? [{ label: t("boards.board.open"), icon: ExternalLink, run: () => open(ctx.board!.info.url) }] : []),
   { label: t(link.value?.favorite ? "boards.page.unfavorite" : "boards.page.favorite", { name: link.value?.name ?? "" }), icon: Star, run: () => ctx.remember({ favorite: !link.value!.favorite }) },
@@ -238,6 +253,7 @@ onBeforeUnmount(unregister);
         <UiSelect v-if="can.sprints && ctx.board?.sprints.length" class="w-auto! min-w-32 max-w-56" :model-value="scopeKey" :options="scopes" :label="t('boards.board.scope')" @update:model-value="chooseScope" />
         <UiSelect v-model="filter.who" class="w-auto! min-w-28 max-w-48" :options="people" :label="t('boards.board.who')" />
         <UiSelect v-if="labels.length > 1" v-model="filter.label" class="w-auto! min-w-28 max-w-48" :options="labels" :label="t('boards.board.label')" />
+        <UiSelect v-if="types.length > 2 || filter.type" v-model="filter.type" class="w-auto! min-w-28 max-w-48" :options="types" :label="t('boards.newCard.type')" />
         <IconButton :icon="Flag" :size="14" :aria-pressed="filter.flagged" :label="t('boards.board.flagged')" @click="filter.flagged = !filter.flagged" />
         <template v-if="isFiltering(filter)">
           <span role="status" class="text-xs tabular-nums text-muted">{{ t("boards.board.filtered", { shown: shown.length, total: ctx.cards.length }) }}</span>
@@ -258,7 +274,7 @@ onBeforeUnmount(unregister);
         <div v-if="ctx.error && ctx.readAt === null" class="min-w-0 flex-1 overflow-y-auto"><UiError :error="ctx.error" @retry="ctx.refresh()" /></div>
         <p v-else-if="ctx.readAt === null" role="status" class="flex flex-1 items-center justify-center gap-2 text-muted"><UiSpinner />{{ t("common.loading") }}</p>
         <UiEmpty v-else-if="!columns.length" fill class="flex-1" :icon="SquareKanban" :title="t('boards.board.noColumns')" :body="t('boards.board.noColumnsBody')" />
-        <div v-else ref="strip" class="flex min-w-0 flex-1 gap-2 overflow-x-auto p-2 outline-none" tabindex="-1">
+        <div v-else ref="strip" class="flex min-w-0 flex-1 gap-2 overflow-x-auto p-2 outline-none" tabindex="-1" @keydown="shortcut">
           <p class="sr-only">{{ t("boards.board.hint") }}</p>
           <section v-for="c in columns" :key="c.id" :data-column="c.id" class="flex w-[272px] shrink-0 flex-col rounded-md border bg-panel" :class="marks(c) ? 'border-accent' : 'border-line'" :aria-label="c.name">
             <header class="flex h-9 shrink-0 items-center gap-2 pl-3 pr-1">
@@ -285,7 +301,7 @@ onBeforeUnmount(unregister);
           </section>
         </div>
         <aside v-if="opened" class="absolute inset-0 z-10 bg-bg @3xl:static @3xl:w-[420px] @3xl:shrink-0 @3xl:border-l @3xl:border-line" @keydown.esc="openCard(null)">
-          <CardPanel :key="opened.id" ref="panel" :ctx="ctx" :summary="opened" :can="can" :fixed-labels="account?.tool === 'trello'" @close="openCard(null)" />
+          <CardPanel :key="opened.id" ref="panel" :ctx="ctx" :summary="opened" :can="can" :fixed-labels="account?.tool === 'trello'" @close="openCard(null)" @open="openCard" />
         </aside>
       </div>
       <p class="sr-only" aria-live="polite">{{ spoken }}</p>

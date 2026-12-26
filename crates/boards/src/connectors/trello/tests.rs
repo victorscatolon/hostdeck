@@ -277,3 +277,81 @@ async fn who_only_looks_is_not_told_that_the_token_is_wrong() {
     let e = trello(&server).edit("b1", "c", &change).await.unwrap_err();
     assert_eq!(e.code, ErrorCode::AuthFailed);
 }
+
+#[tokio::test]
+async fn checklists_files_and_history() {
+    let lists = r#"[{"id":"k2","name":"Later","pos":2,"checkItems":[]},{"id":"k1","name":"Before","pos":1,"checkItems":[
+      {"id":"i2","name":"Boxes","state":"incomplete","pos":2},{"id":"i1","name":"Tape","state":"complete","pos":1}]}]"#;
+    let actions = r#"[
+      {"id":"a3","type":"updateCard","date":"2026-01-03T00:00:00.000Z","memberCreator":{"id":"u1","fullName":"Ana","username":"ana"},"data":{"old":{"idList":"l1"},"card":{"idList":"l2"},"listBefore":{"name":"To do"},"listAfter":{"name":"Doing"}}},
+      {"id":"a2","type":"updateCard","date":"2026-01-02T00:00:00.000Z","data":{"old":{"pos":1},"card":{"pos":2}}},
+      {"id":"a1","type":"createCard","date":"2026-01-01T00:00:00.000Z","data":{"list":{"name":"To do"}}}]"#;
+    let file = r#"{"id":"f1","name":"Plan","fileName":"plan 1.pdf","isUpload":true,"mimeType":"application/pdf","bytes":4}"#;
+    let server = Server::start([
+        ("GET /1/cards/c/checklists", 200, lists),
+        ("GET /1/cards/c/actions?", 200, actions),
+        (
+            "GET /1/cards/c/attachments/f1/download/plan%201.pdf",
+            200,
+            "data",
+        ),
+        ("GET /1/cards/c/attachments/f1?", 200, file),
+        ("POST /1/cards/c/attachments?name=plan+1.pdf", 200, file),
+        ("PUT /1/cards/c/checkItem/i2", 200, "{}"),
+        ("POST /1/checklists/k1/checkItems", 200, "{}"),
+        ("DELETE /1/checklists/k1/checkItems/i1", 200, "{}"),
+    ])
+    .await;
+    let trello = trello(&server);
+    let check = ChecklistChange::Check {
+        item_id: "i2".into(),
+        done: true,
+    };
+    let found = trello.checklist("c", &check).await.unwrap();
+    assert_eq!(
+        (
+            found[0].name.as_str(),
+            found[0].items[0].name.as_str(),
+            found[0].items[0].done
+        ),
+        ("Before", "Tape", true)
+    );
+    assert_eq!(
+        bodies(&server, "PUT", "/1/cards/c/checkItem/i2"),
+        [json!({ "state": "complete" })]
+    );
+    let add = ChecklistChange::Add {
+        checklist_id: "k1".into(),
+        name: "Rope".into(),
+    };
+    trello.checklist("c", &add).await.unwrap();
+    let remove = ChecklistChange::Remove {
+        checklist_id: "k1".into(),
+        item_id: "i1".into(),
+    };
+    trello.checklist("c", &remove).await.unwrap();
+
+    assert_eq!(trello.attachment("b1", "c", "f1").await.unwrap(), b"data");
+    let new = NewFile {
+        name: "plan 1.pdf",
+        mime: "application/pdf",
+        bytes: b"data",
+    };
+    let sent = trello.attach("b1", "c", new).await.unwrap();
+    assert_eq!((sent.name.as_str(), sent.link), ("Plan", None));
+
+    let history = trello.history("b1", "c").await.unwrap();
+    let kinds: Vec<_> = history
+        .events
+        .iter()
+        .map(|e| (e.id.as_str(), e.changes[0].kind, e.changes[0].to.as_str()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("a3", CardEventKind::Status, "Doing"),
+            ("a1", CardEventKind::Created, "To do")
+        ]
+    );
+    assert_eq!(history.events[0].author.mention, "@ana");
+}

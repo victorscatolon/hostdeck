@@ -413,3 +413,149 @@ async fn a_question_to_the_user_keeps_the_workflow_already_read() {
     let kept = lock(&jira.workflows).values().any(|w| w.knows("1"));
     assert!(kept);
 }
+
+#[tokio::test]
+async fn a_team_managed_board_with_sprints_only_shows_the_active_one() {
+    let config = CONFIG.replace("\"scrum\"", "\"simple\"");
+    let sprints = r#"{"isLast":true,"values":[{"id":37,"state":"active","name":"Sprint 2"},{"id":38,"state":"future","name":"Sprint 3"}]}"#;
+    let server = Server::start([
+        FIELD,
+        ("GET /rest/agile/1.0/board/7/configuration", 200, &config),
+        STATUS,
+        ("GET /rest/agile/1.0/board/7/sprint", 200, sprints),
+        (
+            "GET /rest/software/1.0/board/7/issue?",
+            200,
+            r#"{"issues":[],"isLast":true}"#,
+        ),
+    ])
+    .await;
+    let jira = jira(&server);
+    assert!(jira.board("7").await.unwrap().active_only);
+    jira.cards("7", &CardScope::Board).await.unwrap();
+    let requests = server.requests();
+    let asked = &requests.last().unwrap().target;
+    assert!(asked.contains("jql=sprint+in+openSprints%28%29"), "{asked}");
+
+    let server = Server::start([
+        ("GET /rest/agile/1.0/board/7/configuration", 200, &config),
+        STATUS,
+        (
+            "GET /rest/agile/1.0/board/7/sprint",
+            200,
+            r#"{"isLast":true,"values":[]}"#,
+        ),
+    ])
+    .await;
+    assert!(!self::jira(&server).board("7").await.unwrap().active_only);
+}
+
+#[tokio::test]
+async fn files_subtasks_and_history() {
+    let whole = CARD.replace(
+        "\"description\":null",
+        r#""description":null,"subtasks":[{"id":"11","key":"AB-2","fields":{"summary":"Measure","status":{"id":"4","name":"Test","statusCategory":{"key":"done"}}}}],
+        "attachment":[{"id":"900","filename":"a.png","mimeType":"image/png","size":4,"created":"2026-01-01T00:00:00.000+0000"}]"#,
+    );
+    let change = |id: u32, items: &str| {
+        format!(
+            r#"{{"id":"{id}","author":{{"accountId":"u1","displayName":"Ana"}},"created":"2026-01-01T00:00:00.000+0000","items":[{items}]}}"#
+        )
+    };
+    let status = change(
+        2,
+        r#"{"field":"status","from":"1","fromString":"To Do","to":"2","toString":"Doing"},{"field":"Rank","toString":"Ranked higher"}"#,
+    );
+    let rank = change(3, r#"{"field":"Rank","toString":"Ranked higher"}"#);
+    let last = format!(
+        r#"{{"total":230,"values":[{},{status},{rank}]}}"#,
+        change(
+            1,
+            r#"{"field":"Team size","fromString":null,"toString":"3"}"#
+        )
+    );
+    let server = Server::start([
+        MYSELF,
+        FIELD,
+        LAYOUT,
+        STATUS,
+        (
+            "GET /rest/api/3/issue/10/comment",
+            200,
+            r#"{"comments":[],"total":0}"#,
+        ),
+        (
+            "GET /rest/api/3/issue/10/changelog?startAt=130&",
+            200,
+            &last,
+        ),
+        (
+            "GET /rest/api/3/issue/10/changelog?",
+            200,
+            r#"{"total":230,"values":[]}"#,
+        ),
+        (
+            "GET /rest/api/3/issue/createmeta/100/issuetypes",
+            200,
+            r#"{"total":2,"issueTypes":[{"id":"3","subtask":false},{"id":"9","subtask":true}]}"#,
+        ),
+        ("GET /rest/api/3/issue/10", 200, &whole),
+        (
+            "POST /rest/api/3/issue/10/attachments",
+            200,
+            r#"[{"id":"901","filename":"b.txt","mimeType":"text/plain","size":2}]"#,
+        ),
+        ("POST /rest/api/3/issue", 201, r#"{"id":"12","key":"AB-3"}"#),
+        ("GET /rest/api/3/attachment/content/900", 200, "data"),
+    ])
+    .await;
+    let jira = jira(&server);
+    let card = jira.card("7", "10").await.unwrap();
+    assert_eq!(
+        (
+            card.children[0].key.as_str(),
+            card.children[0].status.category
+        ),
+        ("AB-2", StatusCategory::Done)
+    );
+    assert_eq!(
+        (card.attachments[0].mime.as_str(), card.attachments[0].size),
+        ("image/png", Some(4))
+    );
+    assert_eq!(jira.attachment("7", "10", "900").await.unwrap(), b"data");
+    let file = NewFile {
+        name: "b.txt",
+        mime: "text/plain",
+        bytes: b"hi",
+    };
+    assert_eq!(jira.attach("7", "10", file).await.unwrap().id, "901");
+    let requests = server.requests();
+    let sent = requests
+        .iter()
+        .find(|r| r.target.ends_with("/attachments"))
+        .unwrap();
+    assert_eq!(sent.header("x-atlassian-token"), Some("no-check"));
+
+    // It cannot be read back here, and is still a card.
+    let child = jira.add_child("7", "10", "Measure again").await.unwrap();
+    assert_eq!(
+        (child.key.as_str(), child.title.as_str()),
+        ("AB-3", "Measure again")
+    );
+
+    let history = jira.history("7", "10").await.unwrap();
+    assert!(history.more);
+    let kinds: Vec<_> = history
+        .events
+        .iter()
+        .map(|e| (e.id.as_str(), e.changes[0].kind, e.changes.len()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("2", CardEventKind::Status, 1),
+            ("1", CardEventKind::Other, 1)
+        ]
+    );
+    assert_eq!(history.events[0].changes[0].to, "Doing");
+}

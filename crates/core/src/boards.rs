@@ -97,6 +97,8 @@ pub struct BoardUser {
     pub id: String,
     pub name: String,
     pub avatar_url: Option<String>,
+    /// What to write in a comment to call this person. Empty when it is not possible.
+    pub mention: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -285,6 +287,129 @@ pub struct CardComment {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
+pub struct ChecklistItem {
+    pub id: String,
+    pub name: String,
+    pub done: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Checklist {
+    pub id: String,
+    pub name: String,
+    pub items: Vec<ChecklistItem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "type"
+)]
+#[ts(export)]
+pub enum ChecklistChange {
+    Create {
+        name: String,
+    },
+    Add {
+        checklist_id: String,
+        name: String,
+    },
+    Check {
+        item_id: String,
+        done: bool,
+    },
+    Remove {
+        checklist_id: String,
+        item_id: String,
+    },
+}
+
+/// Card that is part of another.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct CardChild {
+    pub id: String,
+    pub key: String,
+    pub title: String,
+    pub status: CardStatus,
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct CardAttachment {
+    pub id: String,
+    pub name: String,
+    /// Empty when the tool does not say.
+    pub mime: String,
+    pub size: Option<u64>,
+    pub created_ms: Option<u64>,
+    /// Only for an address someone attached: there is no file in the tool.
+    pub link: Option<String>,
+}
+
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS,
+)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CardEventKind {
+    Created,
+    Status,
+    Title,
+    Description,
+    Assignee,
+    Labels,
+    Priority,
+    Due,
+    Sprint,
+    Parent,
+    Attachment,
+    Checklist,
+    /// Told by the name of the field in the tool.
+    #[default]
+    Other,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct CardFieldChange {
+    pub kind: CardEventKind,
+    /// Name of the field in the tool.
+    pub name: String,
+    pub from: String,
+    pub to: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct CardEvent {
+    pub id: String,
+    pub author: BoardUser,
+    pub at_ms: Option<u64>,
+    pub changes: Vec<CardFieldChange>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct CardHistory {
+    /// Newest first.
+    pub events: Vec<CardEvent>,
+    /// There are older ones, which were not read.
+    pub more: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
 pub struct Card {
     pub summary: CardSummary,
     pub description: CardText,
@@ -293,6 +418,9 @@ pub struct Card {
     /// Oldest first.
     pub comments: Vec<CardComment>,
     pub more_comments: bool,
+    pub checklists: Vec<Checklist>,
+    pub children: Vec<CardChild>,
+    pub attachments: Vec<CardAttachment>,
 }
 
 /// One edit at a time, so that two people editing different fields do not get in each other's way.
