@@ -16,7 +16,8 @@ const pull = computed(() => props.detail.summary);
 const later = props.detail.blockers.length > 0;
 const running = !later && props.autoMerge && isMoving(pull.value.pipeline);
 const wait = ref(later || running);
-const squash = ref(props.detail.squash);
+const { squashRule } = props.detail;
+const squash = ref(squashRule === "always" || (squashRule === "optional" && props.detail.squash));
 const removeBranch = ref(props.detail.removeBranch);
 
 let answered = false;
@@ -41,7 +42,7 @@ function answer(go: boolean) {
       <p v-if="later" class="rounded-md bg-hover px-3 py-2">{{ t("forge.merge.later", { why: detail.blockers.map((b) => t(`forge.blocker.${b}`)).join(", ") }) }}</p>
       <div class="flex flex-col items-start gap-2">
         <UiCheck v-if="running" v-model="wait" :label="t('forge.merge.wait')" />
-        <UiCheck v-model="squash" :label="t('forge.merge.squash')" />
+        <UiCheck v-if="squashRule !== 'never'" v-model="squash" :disabled="squashRule === 'always'" :label="t(squashRule === 'always' ? 'forge.merge.squashAlways' : 'forge.merge.squash')" />
         <!-- GitHub only deletes it now, or always, by a setting of the repository. -->
         <UiCheck v-if="!wait || kind !== 'github'" v-model="removeBranch" :label="t('forge.merge.removeBranch', { branch: pull.sourceBranch })" />
       </div>

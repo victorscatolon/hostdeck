@@ -188,6 +188,7 @@ import type { Pipeline } from "./bindings/Pipeline";
 import type { PipelineRef } from "./bindings/PipelineRef";
 import type { PullAction } from "./bindings/PullAction";
 import type { PullDetail } from "./bindings/PullDetail";
+import type { PullDiff } from "./bindings/PullDiff";
 import type { PullFilter } from "./bindings/PullFilter";
 import type { PullPage } from "./bindings/PullPage";
 import type { PullRef } from "./bindings/PullRef";
@@ -724,6 +725,8 @@ export const forgePull = (accountId: string, pull: PullRef, connect: boolean, op
   invoke<PullDetail>("forge_pull", { accountId, pull, connect, opId });
 export const forgeThreads = (accountId: string, pull: PullRef, connect: boolean, opId: string) =>
   invoke<PullThread[]>("forge_threads", { accountId, pull, connect, opId });
+export const forgeDiff = (accountId: string, pull: PullRef, connect: boolean, opId: string) =>
+  invoke<PullDiff>("forge_diff", { accountId, pull, connect, opId });
 export const forgePipeline = (accountId: string, pipeline: PipelineRef, connect: boolean, opId: string) =>
   invoke<Pipeline>("forge_pipeline", { accountId, pipeline, connect, opId });
 /** `project` is the one of the pipeline. */

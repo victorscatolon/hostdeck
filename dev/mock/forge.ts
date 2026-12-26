@@ -9,6 +9,7 @@ import type { Pipeline } from "@/ipc/bindings/Pipeline";
 import type { PipelineRef } from "@/ipc/bindings/PipelineRef";
 import type { PullAction } from "@/ipc/bindings/PullAction";
 import type { PullDetail } from "@/ipc/bindings/PullDetail";
+import type { PullDiff } from "@/ipc/bindings/PullDiff";
 import type { PullFilter } from "@/ipc/bindings/PullFilter";
 import type { PullPage } from "@/ipc/bindings/PullPage";
 import type { PullRef } from "@/ipc/bindings/PullRef";
@@ -63,6 +64,20 @@ export function forgeMock(fail: (code: "notFound", message: string) => never) {
   const said = new Map<number, PullThread[]>();
   const done = new Map<number, Partial<PullDetail>>();
   const jobStates = new Map<string, RunState>();
+  const threadsOf = (ref: PullRef): PullThread[] => {
+      const { openThreads, createdAt } = find(ref);
+      const kept = said.get(ref.number);
+      if (kept) return kept;
+      const first: PullThread[] = [
+        { id: "t0", resolvable: false, resolved: false, canReply: true, place: null, comments: [{ id: "c0", author: CARLOS, body: "added 2 commits", createdAt, edited: false, system: true }] },
+        {
+          id: "t1", resolvable: true, resolved: openThreads === 0, canReply: true, place: { path: "src/search/cache.ts", oldLine: null, newLine: 42 },
+          comments: [{ id: "c1", author: FERNANDA, body: "Should this expire with the price list?", createdAt: createdAt + HOUR, edited: false, system: false }],
+        },
+      ];
+      said.set(ref.number, first);
+      return first;
+    };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const commands: Record<string, (a: any) => unknown> = {
     forge_capabilities: (): ForgeCapabilities => ({ requestChanges: true, autoMerge: true, resolveThreads: true, manualJobs: true, cancelJobs: true, rotateToken: true }),
@@ -89,30 +104,27 @@ export function forgeMock(fail: (code: "notFound", message: string) => never) {
         summary, body: "## What changes\n\nShorter answers for the most common searches.\n\n- [x] Tests\n- [ ] Release note", assignees: [summary.author],
         approvedBy: summary.approved ? [CARLOS] : [], approvalsRequired: 1, approvalsLeft: summary.approved ? 0 : 1, iApproved: false,
         canApprove: summary.author !== ME, canMerge: true, passwordToApprove: false, blockers: summary.approved ? [] : ["approvals"],
-        pipeline: summary.pipeline && { project: "12", id: String(ref.number * 10) }, squash: false, removeBranch: true, autoMerge: false, changedFiles: 4, ...done.get(ref.number),
+        pipeline: summary.pipeline && { project: "12", id: String(ref.number * 10) }, squash: false, squashRule: "optional", removeBranch: true, autoMerge: false, changedFiles: 4, ...done.get(ref.number),
       };
     },
-    forge_threads: ({ pull: ref }: { pull: PullRef }): PullThread[] => {
-      const { openThreads, createdAt } = find(ref);
-      const kept = said.get(ref.number);
-      if (kept) return kept;
-      const first: PullThread[] = [
-        { id: "t0", resolvable: false, resolved: false, canReply: true, place: null, comments: [{ id: "c0", author: CARLOS, body: "added 2 commits", createdAt, edited: false, system: true }] },
-        {
-          id: "t1", resolvable: true, resolved: openThreads === 0, canReply: true, place: { path: "src/search/cache.ts", oldLine: null, newLine: 42 },
-          comments: [{ id: "c1", author: FERNANDA, body: "Should this expire with the price list?", createdAt: createdAt + HOUR, edited: false, system: false }],
-        },
-      ];
-      said.set(ref.number, first);
-      return first;
-    },
+    // A copy, as what comes from the core.
+    forge_threads: ({ pull: ref }: { pull: PullRef }) => structuredClone(threadsOf(ref)),
+    forge_diff: ({ pull: ref }: { pull: PullRef }): PullDiff => ({
+      baseSha: "base", startSha: "base", headSha: find(ref).headSha, truncated: false,
+      files: [
+        { path: "src/search/cache.ts", oldPath: "src/search/cache.ts", change: "modified", additions: 3, deletions: 1, patch: "@@ -39,5 +39,7 @@ export class Cache {\n   get(key: string) {\n-    return this.items.get(key);\n+    const found = this.items.get(key);\n+    if (found && found.until < Date.now()) this.items.delete(key);\n+    return found?.value;\n   }\n \n   clear() {\n" },
+        { path: "src/search/index.ts", oldPath: "src/search.ts", change: "renamed", additions: 0, deletions: 0, patch: "" },
+        { path: "public/search.png", oldPath: "public/search.png", change: "added", additions: 0, deletions: 0, patch: null },
+      ],
+    }),
     forge_act: ({ pull: ref, action }: { pull: PullRef; action: PullAction }): null => {
       const summary = find(ref);
-      const threads = commands.forge_threads({ pull: ref }) as PullThread[];
+      const threads = threadsOf(ref);
       const comment = (body: string) => ({ id: `c${Date.now()}`, author: ME, body, createdAt: Date.now(), edited: false, system: false });
       const change = (more: Partial<PullDetail>) => done.set(ref.number, { ...done.get(ref.number), ...more });
       const thread = "thread" in action ? (threads.find((t) => t.id === action.thread) ?? fail("notFound", "thread not found")) : null;
-      if (action.type === "comment") threads.push({ id: `t${Date.now()}`, resolvable: false, resolved: false, canReply: true, place: null, comments: [comment(action.body)] });
+      if (action.type === "commentLine") threads.push({ id: `t${Date.now()}`, resolvable: true, resolved: false, canReply: true, place: { path: action.path, oldLine: action.oldLine, newLine: action.newLine }, comments: [comment(action.body)] });
+      else if (action.type === "comment") threads.push({ id: `t${Date.now()}`, resolvable: false, resolved: false, canReply: true, place: null, comments: [comment(action.body)] });
       else if (action.type === "reply") thread?.comments.push(comment(action.body));
       else if (action.type === "resolve") Object.assign(thread ?? {}, { resolved: action.resolved });
       else if (action.type === "approve") change({ iApproved: true, approvedBy: [ME], approvalsLeft: 0, blockers: [] });

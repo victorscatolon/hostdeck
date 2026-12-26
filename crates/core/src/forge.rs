@@ -260,6 +260,17 @@ pub struct PullPage {
     pub next: Option<String>,
 }
 
+/// Whether the commits are joined into one, by a rule of the project.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum SquashRule {
+    #[default]
+    Optional,
+    Always,
+    Never,
+}
+
 /// Why it cannot be merged yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -299,6 +310,7 @@ pub struct PullDetail {
     pub blockers: Vec<MergeBlocker>,
     pub pipeline: Option<PipelineRef>,
     pub squash: bool,
+    pub squash_rule: SquashRule,
     pub remove_branch: bool,
     pub auto_merge: bool,
     pub changed_files: Option<u32>,
@@ -382,6 +394,45 @@ pub struct Pipeline {
     pub stages: Vec<PipelineStage>,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum FileChange {
+    #[default]
+    Modified,
+    Added,
+    Removed,
+    Renamed,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct PullFile {
+    pub path: String,
+    /// The same as `path` unless it was renamed.
+    pub old_path: String,
+    pub change: FileChange,
+    pub additions: u32,
+    pub deletions: u32,
+    /// Unified, without the names of the files. `None`: not text, or too big for the service to send.
+    pub patch: Option<String>,
+}
+
+/// The changes of a pull, and the commits they are between.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct PullDiff {
+    pub files: Vec<PullFile>,
+    pub base_sha: String,
+    /// The same as `base_sha` where the service does not tell them apart.
+    pub start_sha: String,
+    pub head_sha: String,
+    /// There are more files.
+    pub truncated: bool,
+}
+
 /// What the user does to a pull. The commit is the one that was on the screen: with another one there,
 /// the service must refuse.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -394,6 +445,18 @@ pub struct Pipeline {
 pub enum PullAction {
     Comment {
         body: String,
+    },
+    /// Starts a conversation in the changes. The commits and the paths come from the `PullDiff`.
+    CommentLine {
+        body: String,
+        path: String,
+        old_path: String,
+        /// Both in a line that did not change.
+        old_line: Option<u32>,
+        new_line: Option<u32>,
+        base_sha: String,
+        start_sha: String,
+        head_sha: String,
     },
     Reply {
         thread: String,

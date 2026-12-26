@@ -7,6 +7,7 @@ import ActionError from "./ActionError.vue";
 /** The text only leaves the box after the service accepts it. */
 const text = defineModel<string>({ required: true });
 const props = defineProps<{ label: string; button: string; send: (body: string) => Promise<void> }>();
+const emit = defineEmits<{ sent: [] }>();
 const { t } = useI18n();
 const { busy, error, submit } = useSubmit();
 const go = () => {
@@ -14,6 +15,7 @@ const go = () => {
   void submit(async () => {
     await props.send(text.value);
     text.value = "";
+    emit("sent");
   });
 };
 </script>

@@ -44,13 +44,14 @@ fn node() -> Value {
         "comments": {"totalCount": 3}, "author": {"login": "carlos", "name": "Carlos"},
         "repository": {"nameWithOwner": "shop/web", "viewerPermission": "WRITE", "isArchived": false,
             "viewerDefaultMergeMethod": "SQUASH", "deleteBranchOnMerge": false,
-            "mergeCommitAllowed": false, "rebaseMergeAllowed": true},
+            "squashMergeAllowed": true, "mergeCommitAllowed": false, "rebaseMergeAllowed": true},
         "labels": {"nodes": [{"name": "backend", "color": "428bca"}]},
         "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]},
         "reviewRequests": {"nodes": []},
         "latestReviews": {"nodes": [{"state": "APPROVED", "author": {"login": "ana", "name": "Ana"}},
             {"state": "COMMENTED", "author": {"login": "carlos"}}]},
-        "viewerLatestReview": {"id": "R_1", "state": "APPROVED", "commit": {"oid": "abc"}},
+        "latestOpinionatedReviews": {"nodes": [{"id": "R_1", "state": "APPROVED", "author": {"login": "ana", "name": "Ana"}, "commit": {"oid": "abc"}}]},
+        "viewerLatestReview": {"state": "APPROVED", "commit": {"oid": "abc"}},
         "reviewThreads": {"nodes": [{"isResolved": false, "comments": {"nodes": [{"author": {"login": "carlos"}}]}}]},
         "body": "Text", "changedFiles": 4, "assignees": {"nodes": []}, "autoMergeRequest": null,
         "baseRef": {"refUpdateRule": {"requiredApprovingReviewCount": 1}}
@@ -341,4 +342,89 @@ async fn a_job_runs_again_but_is_not_canceled_alone() {
         forge.job_log("shop/web", "check:5").await.unwrap(),
         JobLog::default()
     );
+}
+
+#[tokio::test]
+async fn a_comment_on_a_removed_line_goes_to_the_old_side() {
+    let answer = json!({"data": {"repository": {"pullRequest": node()}}});
+    let (server, forge) = open(GRAPHQL, 200, answer).await;
+    let action = PullAction::CommentLine {
+        body: "Why?".into(),
+        path: "a.rs".into(),
+        old_path: "a.rs".into(),
+        old_line: Some(3),
+        new_line: None,
+        base_sha: "b".into(),
+        start_sha: "b".into(),
+        head_sha: "h".into(),
+    };
+    forge.act(&target(), &action, None).await.unwrap();
+    let body: Value = serde_json::from_str(&server.requests()[1].body).unwrap();
+    assert_eq!(
+        body["variables"]["input"],
+        json!({"pullRequestId": "PR_1", "event": "COMMENT", "commitOID": "h",
+            "threads": [{"path": "a.rs", "line": 3, "side": "LEFT", "body": "Why?"}]})
+    );
+}
+
+#[test]
+fn a_file_without_a_patch_is_not_the_same_as_one_only_renamed() {
+    let moved =
+        json!({"filename": "b.rs", "previous_filename": "a.rs", "status": "renamed", "changes": 0});
+    let moved = file(&moved);
+    assert_eq!(
+        (moved.old_path.as_str(), moved.patch.as_deref()),
+        ("a.rs", Some(""))
+    );
+    let picture = file(&json!({"filename": "a.png", "status": "modified", "changes": 0}));
+    assert_eq!((picture.old_path.as_str(), picture.patch), ("a.png", None));
+}
+
+/// Ana approves, and then answers in the code.
+fn answered() -> Value {
+    let mut v = node();
+    v["latestReviews"]["nodes"][0]["state"] = "COMMENTED".into();
+    v["viewerLatestReview"]["state"] = "COMMENTED".into();
+    v
+}
+
+#[test]
+fn an_answer_after_an_approval_does_not_take_it_back() {
+    let pull = summary(&answered(), "ana");
+    assert_eq!(pull.my_review, Some(ReviewState::Approved));
+    assert!(pull.approved && !pull.outdated_review);
+    assert_eq!(pull.reviewers.len(), 1);
+
+    // Dismissed: only the comment is left.
+    let mut v = answered();
+    v["latestOpinionatedReviews"]["nodes"][0]["state"] = "DISMISSED".into();
+    let pull = summary(&v, "ana");
+    assert_eq!(pull.my_review, Some(ReviewState::Commented));
+    assert!(!pull.approved && pull.reviewers[0].state == ReviewState::Commented);
+}
+
+#[tokio::test]
+async fn taking_an_approval_back_dismisses_the_approval_and_not_the_answer() {
+    let answer =
+        json!({"data": {"viewer": {"login": "ana"}, "repository": {"pullRequest": answered()}}});
+    let (server, forge) = open(GRAPHQL, 200, answer).await;
+    forge
+        .act(&target(), &PullAction::Unapprove, None)
+        .await
+        .unwrap();
+    let last = server.requests().pop().unwrap();
+    let body: Value = serde_json::from_str(&last.body).unwrap();
+    assert_eq!(body["variables"]["input"]["pullRequestReviewId"], "R_1");
+}
+
+#[test]
+fn the_squash_is_only_a_choice_when_the_repository_gives_one() {
+    let rule = |squash: bool, merge: bool, rebase: bool| {
+        squash_rule(
+            &json!({"squashMergeAllowed": squash, "mergeCommitAllowed": merge, "rebaseMergeAllowed": rebase}),
+        )
+    };
+    assert_eq!(rule(true, false, false), SquashRule::Always);
+    assert_eq!(rule(false, true, false), SquashRule::Never);
+    assert_eq!(rule(true, false, true), SquashRule::Optional);
 }

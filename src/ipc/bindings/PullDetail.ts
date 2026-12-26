@@ -3,6 +3,7 @@ import type { ForgeUser } from "./ForgeUser";
 import type { MergeBlocker } from "./MergeBlocker";
 import type { PipelineRef } from "./PipelineRef";
 import type { PullSummary } from "./PullSummary";
+import type { SquashRule } from "./SquashRule";
 
 export type PullDetail = { summary: PullSummary, 
 /**
@@ -12,4 +13,4 @@ body: string, assignees: Array<ForgeUser>, approvedBy: Array<ForgeUser>, approva
 /**
  * The project asks for the password of the user on each approval.
  */
-passwordToApprove: boolean, blockers: Array<MergeBlocker>, pipeline: PipelineRef | null, squash: boolean, removeBranch: boolean, autoMerge: boolean, changedFiles: number | null, };
+passwordToApprove: boolean, blockers: Array<MergeBlocker>, pipeline: PipelineRef | null, squash: boolean, squashRule: SquashRule, removeBranch: boolean, autoMerge: boolean, changedFiles: number | null, };

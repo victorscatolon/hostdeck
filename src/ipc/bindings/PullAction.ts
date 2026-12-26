@@ -4,7 +4,11 @@
  * What the user does to a pull. The commit is the one that was on the screen: with another one there,
  * the service must refuse.
  */
-export type PullAction = { "type": "comment", body: string, } | { "type": "reply", thread: string, body: string, } | { "type": "resolve", thread: string, resolved: boolean, } | { "type": "approve", headSha: string, } | { "type": "unapprove" } | { "type": "requestChanges", body: string, } | { "type": "merge", headSha: string, squash: boolean, removeBranch: boolean, 
+export type PullAction = { "type": "comment", body: string, } | { "type": "commentLine", body: string, path: string, oldPath: string, 
+/**
+ * Both in a line that did not change.
+ */
+oldLine: number | null, newLine: number | null, baseSha: string, startSha: string, headSha: string, } | { "type": "reply", thread: string, body: string, } | { "type": "resolve", thread: string, resolved: boolean, } | { "type": "approve", headSha: string, } | { "type": "unapprove" } | { "type": "requestChanges", body: string, } | { "type": "merge", headSha: string, squash: boolean, removeBranch: boolean, 
 /**
  * Merges by itself once everything the project asks for is there, instead of now.
  */

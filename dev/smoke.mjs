@@ -1725,6 +1725,23 @@ const flows = {
     assert.deepEqual(sent[3], { type: "merge", headSha, squash: false, removeBranch: true, whenReady: false });
     await p.getByText(/^Merged ·/).waitFor();
   },
+  async "git: a comment on a line of the changes stays under it"(p) {
+    await rail(p, /^Git/);
+    await p.getByRole("button", { name: /Split the checkout form/ }).click();
+    await p.getByText(/^Changes/).click();
+    await p.getByText("0 of 3 viewed").waitFor();
+    // The box opens with the focus.
+    await p.getByRole("button", { name: "Comment on line 41" }).click();
+    await p.keyboard.type("What if the clock changes?");
+    await shot(p, "git-diff");
+    await p.setViewportSize({ width: 800, height: 600 });
+    await shot(p, "git-diff-small");
+    await p.keyboard.press("Control+Enter");
+    const [{ action }] = await until(p, "forge_act");
+    assert.deepEqual([action.type, action.oldLine, action.newLine, action.headSha], ["commentLine", null, 41, "409".repeat(10)]);
+    await p.locator('[data-line="+41"]').getByText("What if the clock changes?").waitFor();
+    assert.equal(await p.getByRole("textbox", { name: "Comment on line 41" }).count(), 0);
+  },
   async "boards: a card moves through the workflow, one stops for a field and a new one is created"(p) {
     await rail(p, /^Boards/);
     await p.getByRole("button", { name: /^Shop team/ }).click();

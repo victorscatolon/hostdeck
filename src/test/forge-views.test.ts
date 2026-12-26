@@ -8,6 +8,8 @@ import { forgeAccounts, forgeMock } from "../../dev/mock/forge";
 import AccountDialog from "@/dialogs/forge/AccountDialog.vue";
 import MergeDialog from "@/dialogs/forge/MergeDialog.vue";
 import { i18n } from "@/i18n";
+import type { PullDiff } from "@/ipc/bindings/PullDiff";
+import type { PullDetail } from "@/ipc/bindings/PullDetail";
 import { useEntities } from "@/stores/entities";
 import { useTabs } from "@/stores/tabs";
 import { useUi } from "@/stores/ui";
@@ -194,6 +196,65 @@ describe("acting on a pull", () => {
     button("Approve").click();
     await until(() => expect(sent("forge_act")[0].password).toBe("secret"));
   });
+  it("comments on a line of the changes and shows it there", async () => {
+    localStorage.clear();
+    await start(409);
+    button("Changes").click();
+    await until(() => button("Comment on line 41"));
+    // The conversation that was already there, under its line.
+    expect(document.querySelector('[data-line="+42"]')?.textContent).toContain("Should this expire");
+    button("Comment on removed line 40").click();
+    await until(() => expect(box("Comment on removed line 40")).toBeTruthy());
+    type(box("Comment on removed line 40"), "Keep it");
+    await nextTick();
+    document.querySelector<HTMLElement>('[data-line="-40"] button[type=submit]')!.click();
+    await until(() => expect(document.querySelector('[data-line="-40"]')?.textContent).toContain("Keep it"));
+    expect(actions()).toEqual([{ type: "commentLine", body: "Keep it", path: "src/search/cache.ts", oldPath: "src/search/cache.ts", oldLine: 40, newLine: null, baseSha: "base", startSha: "base", headSha: expect.stringMatching(/^409/) as string }]);
+    expect(document.querySelector('textarea[aria-label="Comment on removed line 40"]')).toBeNull();
+  });
+  it("shows a draft apart when its line changes, instead of moving it to other code", async () => {
+    localStorage.clear();
+    const make = forgeMock((() => undefined) as never).forge_diff;
+    const diff = make({ pull: { project: "platform/storefront", number: 409 } }) as PullDiff;
+    let now = { ...diff, headSha: "old" };
+    handlers.forge_diff = () => now;
+    await start(409);
+    button("Changes").click();
+    await until(() => button("Comment on line 41"));
+    button("Comment on line 41").click();
+    await until(() => expect(box("Comment on line 41")).toBeTruthy());
+    type(box("Comment on line 41"), "Why now?");
+    now = { ...diff, files: diff.files.map((f) => ({ ...f, patch: f.patch?.replace("found.until < Date.now()", "found.stale") ?? null })) };
+    [...document.querySelectorAll<HTMLElement>("[role=status] button")].find((b) => b.textContent === "Refresh")!.click();
+    await until(() => expect(text()).toContain("These comments were not sent"));
+    expect(text()).toContain("Why now?");
+    expect(box("Comment on line 41")).toBeNull();
+    button("Discard").click();
+    await until(() => expect(text()).not.toContain("Why now?"));
+    expect(actions()).toHaveLength(0);
+  });
+  it("is one stop of Tab in the lines, and the arrows walk", async () => {
+    localStorage.clear();
+    await start(409);
+    button("Changes").click();
+    await until(() => button("Comment on line 41"));
+    const stops = () => [...document.querySelectorAll<HTMLElement>("[data-row]")].filter((b) => b.tabIndex === 0);
+    expect(stops()).toHaveLength(1);
+    stops()[0].focus();
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    await nextTick();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Comment on removed line 40");
+    expect(stops()).toEqual([document.activeElement]);
+  });
+  it("goes to the next file once one was viewed", async () => {
+    localStorage.clear();
+    await start(409);
+    button("Changes").click();
+    await until(() => expect(text()).toContain("0 of 3 viewed"));
+    document.querySelector<HTMLElement>("header button[role=checkbox]")!.click();
+    await until(() => expect(text()).toContain("1 of 3 viewed"));
+    expect(text()).toContain("Only the name changed.");
+  });
   it("offers only what the service can do", async () => {
     handlers.forge_capabilities = () => ({ requestChanges: true, autoMerge: false, resolveThreads: false, manualJobs: false, cancelJobs: false, rotateToken: false });
     await start(409);
@@ -232,6 +293,20 @@ describe("acting on a pull", () => {
     button("Run again").click();
     await until(() => expect(sent("forge_run_job")).toHaveLength(1));
     expect(confirm).toHaveBeenCalledTimes(1);
+  });
+  it("does not offer a squash that the project decides", async () => {
+    const detail = forgeMock((() => undefined) as never).forge_pull({ pull: { project: "platform/storefront", number: 412 } }) as PullDetail;
+    const resolve = vi.fn();
+    const one = show(MergeDialog, { kind: "github", autoMerge: true, resolve, detail: { ...detail, blockers: [], squashRule: "always" } });
+    await until(() => expect(text()).toContain("as the project requires"));
+    button("Merge now").click();
+    expect(resolve.mock.calls[0][0]).toMatchObject({ squash: true });
+    one.unmount();
+    show(MergeDialog, { kind: "github", autoMerge: true, resolve, detail: { ...detail, blockers: [], squash: true, squashRule: "never" } });
+    await until(() => expect(text()).toContain("Merge now"));
+    expect(text()).not.toContain("squash");
+    button("Merge now").click();
+    expect(resolve.mock.calls[1][0]).toMatchObject({ squash: false });
   });
   it("starts a manual job only after the confirmation", async () => {
     const confirm = vi.spyOn(useUi(), "confirm").mockResolvedValueOnce(false).mockResolvedValueOnce(true);

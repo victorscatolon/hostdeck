@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ExternalLink, RefreshCw } from "@lucide/vue";
-import { computed, onBeforeUnmount, reactive, ref, useTemplateRef } from "vue";
+import { computed, onBeforeUnmount, ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import SegmentedTabs from "@/components/api/fields/SegmentedTabs.vue";
 import AccountState from "@/components/forge/AccountState.vue";
 import CommentBox from "@/components/forge/CommentBox.vue";
+import DiffView from "@/components/forge/DiffView.vue";
 import PipelineView from "@/components/forge/PipelineView.vue";
 import PullActions from "@/components/forge/PullActions.vue";
 import RunMark from "@/components/forge/RunMark.vue";
@@ -53,23 +54,24 @@ async function act(action: PullAction, password?: string) {
 const able = ref<ForgeCapabilities | null>(null);
 if (account.value) forgeCapabilities(account.value.kind).then((c) => (able.value = c), () => undefined);
 /** Texts being written: by thread, and the new comment in "". */
-const drafts = reactive<Record<string, string>>({});
-const comment = computed({ get: () => drafts[""] ?? "", set: (v: string) => (drafts[""] = v) });
+const drafts = ref<Record<string, string>>({});
+const comment = computed({ get: () => drafts.value[""] ?? "", set: (v: string) => (drafts.value[""] = v) });
 const ui = useUi();
-const mayLeave = async () => !Object.values(drafts).some((d) => d.trim()) || (await ui.confirm({ title: t("forge.detail.discard"), confirmLabel: t("forge.detail.discardConfirm"), danger: true }));
+const mayLeave = async () => !Object.values(drafts.value).some((d) => d.trim()) || (await ui.confirm({ title: t("forge.detail.discard"), confirmLabel: t("forge.detail.discardConfirm"), danger: true }));
 
 const windowVisible = useDocumentVisible();
 const shown = computed(() => props.visible && windowVisible.value);
 useRefreshClock(computed(() => (isMoving(detail.value?.summary.pipeline) ? 15 : 60)), shown, () => void load(true));
 
 const pull = computed(() => detail.value?.summary);
-type View = "talk" | "pipeline";
+type View = "talk" | "changes" | "pipeline";
 const view = ref<View>("talk");
 const views = computed(() => [
   { id: "talk" as const, label: t("forge.detail.talk"), mark: pull.value?.comments },
+  { id: "changes" as const, label: t("forge.detail.changes"), mark: detail.value?.changedFiles ?? undefined },
   ...(detail.value?.pipeline ? [{ id: "pipeline" as const, label: t("forge.detail.pipeline") }] : []),
 ]);
-const current = computed({ get: () => (detail.value?.pipeline ? view.value : "talk"), set: (v: View) => (view.value = v) });
+const current = computed({ get: () => (view.value === "pipeline" && !detail.value?.pipeline ? "talk" : view.value), set: (v: View) => (view.value = v) });
 /** Also what the service wrote by itself, such as "added 2 commits". */
 const history = ref(false);
 const threads = computed(() => (data.value?.threads ?? []).filter((x) => history.value || x.comments.some((c) => !c.system)));
@@ -109,6 +111,7 @@ onBeforeUnmount(unregister);
         <ul class="mt-4 border-t border-line pt-2"><ThreadView v-for="x in threads" :key="x.id" v-model:draft="drafts[x.id]" :thread="x" :can-resolve="!!able?.resolveThreads" :act="act" /></ul>
         <CommentBox v-model="comment" class="mt-3" :label="t('forge.thread.newComment')" :button="t('forge.thread.comment')" :send="(body) => act({ type: 'comment', body })" />
       </div>
+      <div v-else-if="current === 'changes'" class="min-h-0 flex-1"><DiffView v-model:drafts="drafts" :account-id="account.id" :pull="pull.reference" :url="pull.url" :head-sha="pull.headSha" :threads="data?.threads ?? []" :can-resolve="!!able?.resolveThreads" :act="act" /></div>
       <div v-else-if="detail.pipeline" class="min-h-0 flex-1"><PipelineView :account-id="account.id" :able="able" :pipeline="detail.pipeline" :visible="shown" @changed="load()" /></div>
     </template>
   </div>
