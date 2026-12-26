@@ -669,3 +669,36 @@ async fn tells_the_news_since_the_mark() {
         ]
     );
 }
+
+#[tokio::test]
+async fn a_card_is_only_of_the_boards_that_have_it() {
+    let server = Server::start([
+        (
+            "GET /rest/software/1.0/board/7/issue?",
+            200,
+            r#"{"issues":[{"id":"10"}]}"#,
+        ),
+        (
+            "GET /rest/software/1.0/board/8/issue?",
+            200,
+            r#"{"issues":[]}"#,
+        ),
+        (
+            "GET /rest/software/1.0/board/9/issue?",
+            400,
+            r#"{"errorMessages":["no such issue"]}"#,
+        ),
+        ("GET /rest/software/1.0/board/5/issue?", 401, "{}"),
+    ])
+    .await;
+    let jira = jira(&server);
+    assert!(jira.holds("7", "AB-1").await.unwrap());
+    assert!(jira.holds("7", "10").await.unwrap());
+    assert!(!jira.holds("8", "AB-1").await.unwrap());
+    assert!(!jira.holds("9", "AB-1").await.unwrap());
+    // What is not an id never becomes part of the query.
+    let before = server.requests().len();
+    assert!(!jira.holds("7", "\" OR key != \"").await.unwrap());
+    assert_eq!(server.requests().len(), before);
+    assert!(jira.holds("5", "AB-1").await.is_err());
+}

@@ -200,7 +200,7 @@ pub struct AppState {
     pub previews: Previews,
     pub connector: Arc<Connector>,
     pub observe: Arc<Observe>,
-    pub boards: Boards,
+    pub boards: Arc<Boards>,
     pub forges: Forges,
     /// Server for the AI agents.
     pub mcp: Mcp,
@@ -265,19 +265,21 @@ impl AppState {
         };
         let api = Api::start(store.clone(), options)?;
         let observe = Arc::new(Observe::new(connector.clone()));
+        let boards = Arc::new(Boards::new(store.clone()));
         let mcp = Mcp::new(crate::mcp::Parts {
             store: store.clone(),
             notes: notes.clone(),
             api: api.clone(),
             connector: connector.clone(),
             observe: observe.clone(),
+            boards: boards.clone(),
             files: files.clone(),
             transfers: transfers.clone(),
             dir: dir.clone(),
             emit,
         });
         Ok(Self {
-            boards: Boards::new(store.clone()),
+            boards,
             store,
             notes,
             api,

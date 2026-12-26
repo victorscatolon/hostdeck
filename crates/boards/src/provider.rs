@@ -38,6 +38,14 @@ pub struct Found {
     pub truncated: bool,
 }
 
+/// What a tool answers about a card that is not there, or whose id is not one.
+pub(crate) fn there(result: Result<bool>) -> Result<bool> {
+    match result {
+        Err(e) if matches!(e.code, ErrorCode::NotFound | ErrorCode::InvalidInput) => Ok(false),
+        other => other,
+    }
+}
+
 fn unsupported() -> Error {
     Error::new(ErrorCode::Unsupported, "this tool does not have it")
 }
@@ -116,6 +124,9 @@ pub trait BoardProvider: Send + Sync {
     async fn mentions(&self) -> Result<Vec<FoundCard>>;
 
     async fn activity(&self, card: &FoundCard) -> Result<Activity>;
+
+    /// Whether the card is on the board. What cannot be found is not.
+    async fn holds(&self, board_id: &str, card_id: &str) -> Result<bool>;
 
     /// A board where the card can be read, one of `preferred` if possible.
     async fn locate(&self, card_id: &str, preferred: &[String]) -> Result<String>;

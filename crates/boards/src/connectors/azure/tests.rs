@@ -717,3 +717,21 @@ async fn a_card_found_opens_in_a_board_of_its_team() {
     );
     assert_eq!(azure.locate("13", &[ID.into()]).await.unwrap(), ID);
 }
+
+#[tokio::test]
+async fn a_card_is_only_of_the_boards_of_its_team() {
+    let area = |name: &str| {
+        let fields = format!(r#""fields":{{"System.AreaPath":"{name}","#);
+        ITEM.replacen(r#""fields":{"#, &fields, 1)
+    };
+    let (ours, theirs) = (area(r"Shop\\O'Neil\\Web"), area(r"Shop\\Other"));
+    let server = server!(
+        ("GET /p1/_apis/wit/workitems/12?", 200, &ours),
+        ("GET /p1/_apis/wit/workitems/13?", 200, &theirs),
+    );
+    let azure = azure(&server);
+    assert!(azure.holds(ID, "12").await.unwrap());
+    assert!(!azure.holds(ID, "13").await.unwrap());
+    assert!(!azure.holds(ID, "14").await.unwrap());
+    assert!(!azure.holds(ID, "../12").await.unwrap());
+}

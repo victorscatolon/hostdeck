@@ -13,6 +13,7 @@ hostdeck-core.workspace = true
 hostdeck-client.workspace = true
 async-trait.workspace = true
 futures.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 http = "1"
 jiff = "1"

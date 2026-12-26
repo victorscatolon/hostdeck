@@ -6,7 +6,7 @@ mod tests;
 
 use super::day;
 use crate::adf::html;
-use crate::provider::{AccountConfig, Activity, BoardProvider, Found, MAX_FILE, NewFile};
+use crate::provider::{AccountConfig, Activity, BoardProvider, Found, MAX_FILE, NewFile, there};
 use async_trait::async_trait;
 use futures::StreamExt;
 use hostdeck_client::{Answer, Auth, Http, HttpOptions, segment};
@@ -1265,6 +1265,15 @@ impl BoardProvider for Azure {
             events: history.events,
             comments,
         })
+    }
+
+    async fn holds(&self, board_id: &str, card_id: &str) -> Result<bool> {
+        if card_id.is_empty() || !card_id.chars().all(|c| c.is_ascii_digit()) {
+            return Ok(false);
+        }
+        let layout = self.layout(board_id).await?;
+        let item = self.item(&layout.project, card_id).await;
+        there(item.map(|i| layout.is_of_team(&i["fields"])))
     }
 
     async fn locate(&self, card_id: &str, preferred: &[String]) -> Result<String> {

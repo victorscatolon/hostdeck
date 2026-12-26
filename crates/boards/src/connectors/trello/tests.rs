@@ -400,3 +400,12 @@ async fn finds_cards_of_any_board() {
     );
     assert_eq!(trello.locate("c9", &[]).await.unwrap(), "b2");
 }
+
+#[tokio::test]
+async fn a_card_is_only_of_its_board() {
+    let server = Server::start([("GET /1/cards/c1?", 200, r#"{"id":"c1","idBoard":"b1"}"#)]).await;
+    let trello = trello(&server);
+    assert!(trello.holds("b1", "c1").await.unwrap());
+    assert!(!trello.holds("b2", "c1").await.unwrap());
+    assert!(!trello.holds("b1", "nope").await.unwrap());
+}

@@ -168,6 +168,7 @@ and limits are those of the moment of the decision.
 | [0144](0144-lists-of-a-card-change-by-difference.md) | Labels and people of a card change by difference |
 | [0145](0145-files-and-people-in-a-card.md) | Files and mentions of a card go through the core |
 | [0146](0146-news-of-the-boards.md) | News of the boards by comparing two readings |
+| [0147](0147-boards-for-the-agents.md) | The AI agents work in one saved board at a time |
 
 ## AI agents
 

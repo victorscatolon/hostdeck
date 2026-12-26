@@ -1,8 +1,10 @@
 //! The tools over the real core, without a window: whoever approves is the test.
 use super::*;
 use crate::state::AppState;
+use hostdeck_client::testing::Server as Web;
 use hostdeck_core::Secret;
 use hostdeck_core::api::{ApiCollection, ApiRequest};
+use hostdeck_core::boards::{BoardAccount, BoardLink};
 use hostdeck_core::model::*;
 use hostdeck_core::notes::Notebook;
 use hostdeck_core::observe::*;
@@ -472,6 +474,84 @@ async fn dashboards_are_built_changed_and_deleted() {
         .await;
     assert!(!answer.is_error, "{}", answer.text);
     assert!(b.app.store.list::<Widget>().await.unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cards_are_read_and_changed_only_in_the_boards_allowed() {
+    let issue = r#"{"id":"10","key":"AB-1","fields":{"summary":"Pay by card","status":{"id":"1","name":"To do"}}}"#;
+    let comment = r#"{"id":"3","author":{"accountId":"u1","displayName":"Ana"},"body":{"type":"doc","version":1,"content":[]}}"#;
+    let web = Web::start([
+        ("GET /rest/api/3/myself", 200, r#"{"accountId":"u1","displayName":"Ana"}"#),
+        ("GET /rest/api/3/field", 200, "[]"),
+        ("GET /rest/api/3/status", 200, r#"[{"id":"1","name":"To do","statusCategory":{"key":"new"}}]"#),
+        (
+            "GET /rest/agile/1.0/board/7/configuration",
+            200,
+            r#"{"id":7,"name":"Shop","type":"kanban","columnConfig":{"columns":[{"name":"To do","statuses":[{"id":"1"}]}]}}"#,
+        ),
+        // As Jira answers for a board without sprints.
+        ("GET /rest/agile/1.0/board/7/sprint?", 400, "{}"),
+        ("GET /rest/software/1.0/board/7/issue?jql=issue+%3D+%22AB-1%22", 200, r#"{"issues":[{"id":"10"}]}"#),
+        ("GET /rest/software/1.0/board/7/issue?jql=issue+%3D+%22ZZ-9%22", 200, r#"{"issues":[]}"#),
+        ("GET /rest/api/3/issue/AB-1/comment", 200, r#"{"total":0,"comments":[]}"#),
+        ("GET /rest/api/3/issue/AB-1", 200, issue),
+        ("POST /rest/api/3/issue/10/comment", 201, comment),
+    ])
+    .await;
+    let mut b = Bench::new().await;
+    let store = b.app.store.clone();
+    let token = store
+        .secret_set(None, &Secret::new("jira-token"))
+        .await
+        .unwrap();
+    let account = BoardAccount {
+        name: "Work".into(),
+        url: web.url(),
+        username: "ana@example.com".into(),
+        secret_id: Some(token),
+        ..BoardAccount::default()
+    };
+    let account = store.save(&account).await.unwrap();
+    let board = |name: &str, id: &str| BoardLink {
+        name: name.into(),
+        account_id: account.id.clone(),
+        board_id: id.into(),
+        ..BoardLink::default()
+    };
+    let shop = store.save(&board("Shop", "7")).await.unwrap();
+    store.save(&board("Private", "8")).await.unwrap();
+    let card = json!({ "board": "Shop", "card": "AB-1", "text": "Done, see the log" });
+    b.error("read_card", card.clone()).await;
+
+    b.grant(McpArea::Boards, &shop.id, McpAccess::Read).await;
+    let list = b.json("list_access", json!({})).await;
+    assert_eq!(list["boards"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        (&list["boards"][0]["name"], &list["boards"][0]["account"]),
+        (&json!("Shop"), &json!("Work"))
+    );
+    let read = b.json("read_card", card.clone()).await;
+    assert_eq!(read["title"], "Pay by card");
+    b.error("read_board", json!({ "board": "Private" })).await;
+    b.error("comment_card", card.clone()).await;
+    assert_eq!(b.last().outcome, McpOutcome::Denied);
+
+    b.grant(McpArea::Boards, &shop.id, McpAccess::Write).await;
+    // The account sees this card, but it is not on the board.
+    let other = json!({ "board": "Shop", "card": "ZZ-9", "text": "hi" });
+    assert!(
+        b.error("comment_card", other)
+            .await
+            .contains("on this board")
+    );
+    let writes = || web.requests().iter().filter(|r| r.method == "POST").count();
+    let (answer, request) = b.asked("comment_card", card.clone(), McpAnswer::Deny).await;
+    assert!(answer.is_error);
+    assert_eq!(request.detail, "AB-1 Pay by card\n\nDone, see the log");
+    assert_eq!(writes(), 0);
+    let (answer, _) = b.asked("comment_card", card, McpAnswer::Allow).await;
+    assert!(!answer.is_error, "{}", answer.text);
+    assert_eq!(writes(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]
