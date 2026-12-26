@@ -289,6 +289,7 @@ export function install() {
     },
     preferences_get: () => ({ ...prefs }),
     preferences_set: (a) => void (prefs = a.value),
+    notification_show: () => undefined,
     keymap_get: () => ({ ...keymap }),
     keymap_set: (a) => void (keymap = a.value),
 

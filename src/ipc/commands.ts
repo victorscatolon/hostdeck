@@ -192,6 +192,8 @@ export interface AppEvents {
   "api:device-code": { opId: string; userCode: string; verificationUrl: string; expiresAt: number };
   /** The whole list, whenever an engine appears, goes away or changes state. */
   "containers:engines": ContainerEngineInfo[];
+  /** `target` of the notification that was clicked. */
+  "notification:opened": string;
   /** File open in an external editor: uploaded, or changed on the server in the meantime. */
   "files:external-edit": { file: FileRef; status: "uploaded" | "remoteChanged" | "failed"; message: string | null };
 }
@@ -246,6 +248,8 @@ export const sessionGet = () => invoke<JsonValue>("session_get");
 export const sessionSet = (value: JsonValue) => invoke<void>("session_set", { value });
 /** Combination that brings the window to the front from any program. Empty turns it off. */
 export const globalShortcutSet = (combo: string) => invoke<void>("global_shortcut_set", { combo });
+/** Notification of the system. Use `announce`, which follows the preferences. */
+export const notificationShow = (notice: { title: string; body: string; target: string }) => invoke<void>("notification_show", { notice });
 
 // SSH
 export const sshConfigPreview = (path: string | null) => invoke<SshConfigEntry[]>("ssh_config_preview", { path });

@@ -145,6 +145,7 @@ and limits are those of the moment of the decision.
 | ADR | Decision |
 |---|---|
 | [0125](0125-one-http-client-for-accounts.md) | One HTTP client for the accounts of other tools |
+| [0126](0126-system-notifications.md) | System notifications |
 
 ## Adding one
 

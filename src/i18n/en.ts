@@ -1,3 +1,4 @@
+import accounts from "./accounts/index.en";
 import api from "./api/index.en";
 import remote from "./desktop/forms.en";
 import desktopPane from "./desktop/pane.en";
@@ -15,6 +16,8 @@ export default {
     selectAll: "Select all", tags: "Tags", unfavorite: "Remove from favorites",
   },
   nav: { label: "Navigation", deck: "Deck", terminals: "Terminal", apis: "APIs", tunnels: "Tunnels", containers: "Containers", snippets: "Snippets", dashboards: "Dashboards", credentials: "Keys", identities: "Identities", sync: "Sync", settings: "Preferences" },
+  accounts,
+  notices: { open: "Open", system: "System notifications", systemHint: "News from Git and boards, while Hostdeck is open, unlocked and out of sight.", titles: "Show titles in notifications", titlesHint: "They may appear on a locked screen. Turned off, only the project or the key is shown." },
   notes,
   api,
   observe,

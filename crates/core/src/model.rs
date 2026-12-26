@@ -796,6 +796,10 @@ pub struct Preferences {
     pub deck_metrics: bool,
     /// Looks for a new version when the app opens and once a day.
     pub check_updates: bool,
+    /// Notifications of the system for Git and boards, with Hostdeck out of sight.
+    pub system_notifications: bool,
+    /// Shows the title of the item in them, which may appear on a locked screen.
+    pub notification_titles: bool,
 }
 
 impl Default for Preferences {
@@ -828,6 +832,8 @@ impl Default for Preferences {
             query_page_size: 500,
             deck_metrics: true,
             check_updates: true,
+            system_notifications: true,
+            notification_titles: false,
         }
     }
 }

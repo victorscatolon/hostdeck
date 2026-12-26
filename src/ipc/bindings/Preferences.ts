@@ -49,4 +49,12 @@ deckMetrics: boolean,
 /**
  * Looks for a new version when the app opens and once a day.
  */
-checkUpdates: boolean, };
+checkUpdates: boolean, 
+/**
+ * Notifications of the system for Git and boards, with Hostdeck out of sight.
+ */
+systemNotifications: boolean, 
+/**
+ * Shows the title of the item in them, which may appear on a locked screen.
+ */
+notificationTitles: boolean, };

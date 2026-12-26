@@ -6,6 +6,7 @@ import { globalShortcutSet } from "./ipc/commands";
 import { displayCombo } from "./lib/combo";
 import { toAppError } from "./lib/errors";
 import { bindCoreEvents } from "./lib/events";
+import { openWaiting } from "./lib/notifications";
 import { mayLeaveApp } from "./lib/notes/actions";
 import { lockNoteDocs, unlockNoteDocs } from "./lib/notes/doc";
 import { forgetNotes } from "./lib/notes/lock";
@@ -58,6 +59,7 @@ async function start() {
     await restoreSession().catch(ui.fail);
     followSession();
   }
+  openWaiting();
   void useContainers().start();
   void useTerminals().loadShells().catch(() => undefined);
   // After the preferences, which may turn the check off.

@@ -8,6 +8,7 @@ mod events;
 mod external;
 mod global_shortcut;
 mod local;
+mod notify;
 mod observe;
 mod pasted;
 mod relaunch;

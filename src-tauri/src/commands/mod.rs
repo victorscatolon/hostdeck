@@ -39,6 +39,17 @@ fn global_shortcut_set(handle: tauri::AppHandle, combo: String) -> Result<()> {
     crate::global_shortcut::set(&handle, &combo)
 }
 
+#[tauri::command]
+fn notification_show(
+    app: App<'_>,
+    handle: tauri::AppHandle,
+    notice: crate::notify::Notice,
+) -> Result<()> {
+    app.require_unlocked()?;
+    crate::notify::show(&handle, notice);
+    Ok(())
+}
+
 /// On Windows the updater ends the process without `RunEvent::Exit`, so the core closes before it.
 /// The other systems replace the files and restart, which goes through the normal exit.
 #[tauri::command]
@@ -134,6 +145,7 @@ fn commands() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         entities::session_get,
         entities::session_set,
         global_shortcut_set,
+        notification_show,
         import::import_preview,
         import::import_run,
         ssh::ssh_config_preview,

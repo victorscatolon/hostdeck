@@ -18,7 +18,7 @@ const IDLE_CHECK: Duration = Duration::from_secs(20);
 const FORWARD_STATS: Duration = Duration::from_secs(2);
 const DETECT_DELAY: Duration = Duration::from_millis(1500);
 
-fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
+pub(crate) fn emit(app: &AppHandle, event: &str, payload: impl serde::Serialize + Clone) {
     if let Err(e) = app.emit(event, payload) {
         tracing::warn!("event {event} was not delivered: {e}");
     }

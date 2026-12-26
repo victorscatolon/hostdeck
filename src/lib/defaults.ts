@@ -173,6 +173,8 @@ export const defaultPreferences = (): Preferences => ({
   queryPageSize: 500,
   deckMetrics: true,
   checkUpdates: true,
+  systemNotifications: true,
+  notificationTitles: false,
 });
 
 export const TAG_COLORS = ["slate", "blue", "cyan", "green", "olive", "pink", "indigo"] as const;
