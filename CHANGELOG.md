@@ -17,6 +17,10 @@ Hostdeck is now **Portopus**, from *port* and *octopus*, with a new logo and a s
   requires, asking for the fields on the way and before going through a status that means done. Create and edit cards, comment with
   mentions, handle attachments, subtasks and checklists, and see the history. "My cards" joins what is yours in every account,
   Ctrl+K finds cards, and a card can start its branch in a local repository.
+- **Android:** an APK with the same vault, hosts, terminal, files, databases, Git, boards, dashboards, API client, notes and remote
+  screens, and the same sync. It has a bar with the keys a phone lacks, opens the vault with a fingerprint or a face, and keeps
+  connections and transfers going with the app away. Local and serial terminals, X11, the MCP server and external editors are
+  only on the computer.
 - **Notices:** the app tells about review requests, mentions, comments, pipelines, cards and due dates while it is open. Each kind and
   each account can be turned off.
 - **Tokens:** each service has its steps to create the token and a test of the connection, and the app warns before a token
