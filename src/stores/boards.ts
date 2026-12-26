@@ -8,7 +8,7 @@ import { newId } from "@/lib/layout";
 import { useEntities } from "./entities";
 import { useVault } from "./vault";
 
-const NONE: BoardCapabilities = { flag: "label", sprints: false, lanes: false, cardTypes: false, priorities: false, manyAssignees: false, checklists: false, subtasks: false };
+const NONE: BoardCapabilities = { flag: "label", sprints: false, lanes: false, cardTypes: false, priorities: false, manyAssignees: false, checklists: false, subtasks: false, appKey: null };
 
 /** What is shared by the boards that are open. The cards stay with each pane. */
 export const useBoards = defineStore("boards", () => {

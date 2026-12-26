@@ -1,4 +1,5 @@
 use crate::connectors::jira::Jira;
+use crate::connectors::trello::{self, Trello};
 use async_trait::async_trait;
 use hostdeck_core::boards::*;
 use hostdeck_core::{Error, ErrorCode, Result, Secret};
@@ -9,12 +10,15 @@ use std::sync::Arc;
 pub struct AccountConfig {
     pub account: BoardAccount,
     pub token: Secret,
+    /// Name of the label that marks a blocked card, when it has to be created in the tool.
+    pub blocked_label: String,
 }
 
 pub fn connect(config: AccountConfig) -> Result<Arc<dyn BoardProvider>> {
     match config.account.tool {
         BoardTool::Jira => Ok(Arc::new(Jira::new(&config)?)),
-        BoardTool::AzureDevops | BoardTool::Trello => Err(Error::new(
+        BoardTool::Trello => Ok(Arc::new(Trello::new(&config)?)),
+        BoardTool::AzureDevops => Err(Error::new(
             ErrorCode::Unsupported,
             "this tool is not available yet",
         )),
@@ -42,15 +46,9 @@ pub trait BoardProvider: Send + Sync {
     /// An error means that nothing changed. What happens after the first step is in the result.
     async fn move_card(&self, board_id: &str, request: &MoveRequest) -> Result<MoveResult>;
 
-    /// `revision` is the one of the card on the screen; a newer one in the tool is `RemoteChanged`
-    /// where the tool can tell.
-    async fn edit(
-        &self,
-        board_id: &str,
-        card_id: &str,
-        revision: Option<&str>,
-        change: &CardChange,
-    ) -> Result<CardSummary>;
+    /// Only what is in `change` is sent, so that it does not undo what someone else has just changed.
+    async fn edit(&self, board_id: &str, card_id: &str, change: &CardChange)
+    -> Result<CardSummary>;
 
     async fn comment(&self, card_id: &str, markdown: &str) -> Result<CardComment>;
 
@@ -97,6 +95,7 @@ pub fn capabilities(tool: BoardTool) -> BoardCapabilities {
         BoardTool::Trello => BoardCapabilities {
             many_assignees: true,
             checklists: true,
+            app_key: trello::app_key().map(str::to_owned),
             ..label
         },
     }

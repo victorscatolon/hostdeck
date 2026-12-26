@@ -34,9 +34,15 @@ export function tidyUrl(tool: BoardTool, typed: string): string | null {
   return url.hostname === "dev.azure.com" && path[0] ? `${url.origin}/${path[0]}` : null;
 }
 
-/** Page where the token is created. `null` while something typed is missing. */
-export function tokenPage(tool: BoardTool, url: string): string | null {
+/** Page where the user finds an API key of their own. */
+export const TRELLO_KEY_PAGE = "https://trello.com/power-ups/admin";
+/** Page where the token is created. `null` while something typed is missing. `key` is the one of Trello. */
+export function tokenPage(tool: BoardTool, url: string, key = ""): string | null {
   if (tool === "jira") return "https://id.atlassian.com/manage-profile/security/api-tokens";
+  if (tool === "trello") {
+    const query = new URLSearchParams({ key, name: "Hostdeck", scope: "read,write", expiration: "never", response_type: "token" });
+    return key ? `https://trello.com/1/authorize?${query}` : null;
+  }
   const base = tidyUrl(tool, url);
   return tool === "azureDevops" && base ? `${base}/_usersSettings/tokens` : null;
 }

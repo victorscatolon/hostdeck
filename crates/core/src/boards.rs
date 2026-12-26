@@ -85,6 +85,8 @@ pub struct BoardCapabilities {
     pub many_assignees: bool,
     pub checklists: bool,
     pub subtasks: bool,
+    /// Key of the app in tools that identify it. Without one, the user needs a key of their own.
+    pub app_key: Option<String>,
 }
 
 /// Who the token belongs to.
@@ -244,8 +246,6 @@ pub struct CardSummary {
     pub sprint_id: Option<String>,
     pub parent: Option<NamedItem>,
     pub updated_ms: Option<u64>,
-    /// Sent back on editing, in tools that refuse to overwrite a newer version.
-    pub revision: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
@@ -305,8 +305,10 @@ pub enum CardChange {
     Title {
         value: String,
     },
+    /// `before` is the text the user started from: if it is no longer the one in the tool, nothing is saved.
     Description {
         markdown: String,
+        before: String,
     },
     Assignees {
         ids: Vec<String>,

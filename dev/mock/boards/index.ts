@@ -35,10 +35,10 @@ export const boardEntities = (): { boardAccount: BoardAccount[]; boardLink: Boar
   ],
 });
 
-const LABELLED: BoardCapabilities = { flag: "label", sprints: false, lanes: false, cardTypes: false, priorities: false, manyAssignees: true, checklists: true, subtasks: false };
+const LABELLED: BoardCapabilities = { flag: "label", sprints: false, lanes: false, cardTypes: false, priorities: false, manyAssignees: true, checklists: true, subtasks: false, appKey: "simulator-key" };
 const CAPABILITIES: Record<BoardTool, BoardCapabilities> = {
-  jira: { flag: "native", sprints: true, lanes: false, cardTypes: true, priorities: true, manyAssignees: false, checklists: false, subtasks: true },
-  azureDevops: { ...LABELLED, sprints: true, lanes: true, cardTypes: true, priorities: true, manyAssignees: false, checklists: false, subtasks: true },
+  jira: { flag: "native", sprints: true, lanes: false, cardTypes: true, priorities: true, manyAssignees: false, checklists: false, subtasks: true, appKey: null },
+  azureDevops: { ...LABELLED, sprints: true, lanes: true, cardTypes: true, priorities: true, manyAssignees: false, checklists: false, subtasks: true, appKey: null },
   trello: LABELLED,
 };
 const person = (id: string, name: string): BoardUser => ({ id, name, avatarUrl: null });
@@ -80,7 +80,7 @@ const BOARDS: Record<string, Board> = { "7": JIRA, t1: TRELLO };
 const day = (n: number) => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
 const card = (key: string, title: string, at: CardStatus, patch: Partial<CardSummary> = {}): CardSummary => ({
   id: key, key, title, url: `https://shop.example.com/browse/${key}`, cardType: { id: "3", name: "Task" }, columnId: columnOf(JIRA, at.id), laneId: null, status: at, assignees: [], labels: [],
-  priority: { id: "2", name: "Medium" }, due: null, flagged: false, sprintId: "s10", parent: null, updatedMs: Date.now() - DAY, revision: "1", ...patch,
+  priority: { id: "2", name: "Medium" }, due: null, flagged: false, sprintId: "s10", parent: null, updatedMs: Date.now() - DAY, ...patch,
 });
 const columnOf = (board: Board, statusId: string) => board.columns.find((c) => c.statuses.some((s) => s.id === statusId))?.id ?? null;
 const pack = (id: string, title: string, at: CardStatus, patch: Partial<CardSummary> = {}) => card(id, title, at, { key: "", columnId: at.id, cardType: null, priority: null, sprintId: null, url: "https://trello.example.com/c/1", ...patch });
@@ -108,7 +108,7 @@ export function boardsMock({ fail }: Context): Record<string, (args: never) => u
 
   const find = (boardId: string, id: string) => cards[boardId].find((c) => c.id === id) ?? fail("notFound", "card");
   const put = (boardId: string, id: string, patch: Partial<CardSummary>) => {
-    const now = { ...find(boardId, id), ...patch, updatedMs: Date.now(), revision: String(Date.now()) };
+    const now = { ...find(boardId, id), ...patch, updatedMs: Date.now() };
     cards[boardId] = cards[boardId].map((c) => (c.id === id ? now : c));
     return now;
   };

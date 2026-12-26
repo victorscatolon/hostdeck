@@ -16,8 +16,4 @@ columnId: string | null, laneId: string | null, status: CardStatus, assignees: A
 /**
  * `YYYY-MM-DD`.
  */
-due: string | null, flagged: boolean, sprintId: string | null, parent: NamedItem | null, updatedMs: number | null, 
-/**
- * Sent back on editing, in tools that refuse to overwrite a newer version.
- */
-revision: string | null, };
+due: string | null, flagged: boolean, sprintId: string | null, parent: NamedItem | null, updatedMs: number | null, };

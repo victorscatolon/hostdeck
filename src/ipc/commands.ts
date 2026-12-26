@@ -787,8 +787,8 @@ export const boardMovePlan = (accountId: string, boardId: string, request: MoveR
   invoke<MovePlan>("board_move_plan", { accountId, boardId, request, opId });
 /** A rejection means that nothing changed. The card may stop on the way: see `stop`. */
 export const boardMove = (accountId: string, boardId: string, request: MoveRequest) => invoke<MoveResult>("board_move", { accountId, boardId, request });
-export const boardCardEdit = (accountId: string, boardId: string, cardId: string, revision: string | null, change: CardChange) =>
-  invoke<CardSummary>("board_card_edit", { accountId, boardId, cardId, revision, change });
+export const boardCardEdit = (accountId: string, boardId: string, cardId: string, change: CardChange) =>
+  invoke<CardSummary>("board_card_edit", { accountId, boardId, cardId, change });
 export const boardComment = (accountId: string, cardId: string, markdown: string) => invoke<CardComment>("board_comment", { accountId, cardId, markdown });
 export const boardCardTypes = (accountId: string, boardId: string, opId: string) => invoke<CardTypeInfo[]>("board_card_types", { accountId, boardId, opId });
 /** Required fields beyond the title. */

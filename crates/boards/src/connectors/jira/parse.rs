@@ -153,7 +153,6 @@ pub fn card(issue: &Value, ids: &FieldIds, site: Option<&str>) -> CardSummary {
             name: text(&fields["parent"]["fields"]["summary"]),
         }),
         updated_ms: moment(&fields["updated"]),
-        revision: some_text(&fields["updated"]),
         key,
     }
 }

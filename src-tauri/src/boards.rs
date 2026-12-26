@@ -76,7 +76,13 @@ impl Boards {
         };
         let token =
             token.ok_or_else(|| Error::new(ErrorCode::AuthFailed, "the account has no token"))?;
-        connect(AccountConfig { account, token })
+        // The label is for the whole team, but whoever creates it chooses the language.
+        let portuguese = self.store.preferences().await?.locale.starts_with("pt");
+        connect(AccountConfig {
+            account,
+            token,
+            blocked_label: if portuguese { "Bloqueado" } else { "Blocked" }.into(),
+        })
     }
 
     pub async fn account(&self, id: &str) -> Result<Arc<dyn BoardProvider>> {
