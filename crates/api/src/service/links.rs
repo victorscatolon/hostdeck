@@ -4,10 +4,10 @@ use super::{Api, Edit, Inner, blocking};
 use crate::folder::{self, Folder, Loaded, Writer, secret_key};
 use crate::index::{ASK, Changes, Node, Shelf};
 use crate::secrets::{self, Owner, Settler};
-use hostdeck_core::api::*;
-use hostdeck_core::model::EntityKind;
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_store::{ApiRecord, ApiWrite};
+use portopus_core::api::*;
+use portopus_core::model::EntityKind;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_store::{ApiRecord, ApiWrite};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
@@ -683,7 +683,7 @@ impl Api {
             return self.collection(&id).await;
         }
         self.must_have_collection(path).await?;
-        let id = hostdeck_core::new_id();
+        let id = portopus_core::new_id();
         let local = ApiLocal {
             id: id.clone(),
             link_path: Some(path_text(path)),
@@ -743,7 +743,7 @@ impl Api {
                 .chain(shelf.requests.keys())
                 .chain(shelf.examples.keys());
             for id in all.filter(|id| index.is_known(id)) {
-                ids.insert(id.clone(), hostdeck_core::new_id());
+                ids.insert(id.clone(), portopus_core::new_id());
             }
             Ok(())
         })

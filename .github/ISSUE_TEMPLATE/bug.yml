@@ -7,7 +7,7 @@ body:
       value: |
         **This issue is public.** Do not paste passwords, private keys, tokens, recovery kits, real hostnames, IP addresses or user names. Replace them with made-up values such as `web-01.example.com`, and check screenshots and logs too.
 
-        Security problems go through a [private report](https://github.com/victorscatolon/hostdeck/security/advisories/new), not here.
+        Security problems go through a [private report](https://github.com/victorscatolon/portopus/security/advisories/new), not here.
   - type: textarea
     id: what
     attributes:
@@ -41,7 +41,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Hostdeck version
+      label: Portopus version
       description: The version, or the commit if you built it yourself.
     validations: { required: true }
   - type: dropdown
@@ -60,7 +60,7 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Start the app with `HOSTDECK_LOG=info` to log to stderr. Remove anything private before pasting.
+      description: Start the app with `PORTOPUS_LOG=info` to log to stderr. Remove anything private before pasting.
       render: text
   - type: checkboxes
     id: checks

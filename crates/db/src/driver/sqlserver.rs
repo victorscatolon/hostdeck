@@ -8,9 +8,9 @@ use crate::error::{DbResult, Fail};
 use crate::lexer::Flavor;
 use async_trait::async_trait;
 use futures::StreamExt;
-use hostdeck_core::db::{CellKind, DbTarget, ResultColumn};
-use hostdeck_core::model::{DbDriver, TlsMode};
-use hostdeck_core::{Error, ErrorCode, Secret};
+use portopus_core::db::{CellKind, DbTarget, ResultColumn};
+use portopus_core::model::{DbDriver, TlsMode};
+use portopus_core::{Error, ErrorCode, Secret};
 use std::time::Duration;
 use tiberius::{
     AuthMethod, Client, Column, ColumnData, ColumnType, Config, EncryptionLevel, QueryItem,
@@ -405,7 +405,7 @@ impl Driver for Sqlserver {
             let mut config = Config::new();
             config.host(&address.0);
             config.port(address.1);
-            config.application_name("Hostdeck");
+            config.application_name("Portopus");
             // The user decides when a slow query has gone too far.
             config.command_timeout(None);
             config.authentication(AuthMethod::sql_server(

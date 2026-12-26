@@ -1,8 +1,8 @@
 use super::{App, blocking};
 use crate::external::open_in_editor;
 use crate::state::lock;
-use hostdeck_core::Result;
-use hostdeck_core::files::*;
+use portopus_core::Result;
+use portopus_core::files::*;
 use std::path::PathBuf;
 use tauri::ipc::Channel;
 use tokio_util::sync::CancellationToken;
@@ -99,7 +99,7 @@ pub async fn folder_compare(
     op_id: String,
 ) -> Result<Vec<FolderChange>> {
     let op = app.begin(&op_id);
-    hostdeck_transfer::folder_compare(&app.files, &source, &target, direction, &op.cancel).await
+    portopus_transfer::folder_compare(&app.files, &source, &target, direction, &op.cancel).await
 }
 
 #[tauri::command]
@@ -110,7 +110,7 @@ pub async fn folder_apply(
     changes: Vec<FolderChange>,
 ) -> Result<FolderOutcome> {
     let cancel = CancellationToken::new();
-    let done = hostdeck_transfer::folder_apply(
+    let done = portopus_transfer::folder_apply(
         &app.transfers,
         &app.files,
         &source,

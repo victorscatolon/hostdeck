@@ -1,5 +1,5 @@
 [package]
-name = "hostdeck-notes"
+name = "portopus-notes"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,8 @@ publish = false
 workspace = true
 
 [dependencies]
-hostdeck-core.workspace = true
-hostdeck-store.workspace = true
+portopus-core.workspace = true
+portopus-store.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 tokio.workspace = true
@@ -21,5 +21,5 @@ regex = "1"
 saphyr-parser = "0.4"
 
 [dev-dependencies]
-hostdeck-vault.workspace = true
+portopus-vault.workspace = true
 tempfile = "3"

@@ -20,7 +20,7 @@ use tauri::{Manager, RunEvent, WindowEvent};
 
 pub fn run() {
     init_log();
-    hostdeck_db::install_crypto();
+    portopus_db::install_crypto();
     let context = tauri::generate_context!();
     let updates = context.config().plugins.0.contains_key("updater");
     let mut builder = tauri::Builder::default()
@@ -84,9 +84,10 @@ fn window_flags() -> tauri_plugin_window_state::StateFlags {
     tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE
 }
 
-/// `HOSTDECK_DATA_DIR` isolates the data in tests and portable installations.
+/// `PORTOPUS_DATA_DIR` isolates the data in tests and portable installations. The name it had before
+/// still works: ignoring it would open an empty vault.
 fn data_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
-    match std::env::var_os("HOSTDECK_DATA_DIR") {
+    match std::env::var_os("PORTOPUS_DATA_DIR").or_else(|| std::env::var_os("HOSTDECK_DATA_DIR")) {
         Some(dir) => Ok(dir.into()),
         None => app.path().app_data_dir(),
     }
@@ -95,8 +96,8 @@ fn data_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
 fn init_log() {
     use tracing_subscriber::EnvFilter;
     // russh logs signature data at debug level, and the RDP libraries log the password and what was
-    // copied: the limit holds even with HOSTDECK_LOG.
-    let filter = EnvFilter::try_from_env("HOSTDECK_LOG").unwrap_or_else(|_| EnvFilter::new("warn"));
+    // copied: the limit holds even with PORTOPUS_LOG.
+    let filter = EnvFilter::try_from_env("PORTOPUS_LOG").unwrap_or_else(|_| EnvFilter::new("warn"));
     let filter = [
         "russh=warn",
         "russh_sftp=warn",

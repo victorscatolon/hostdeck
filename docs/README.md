@@ -1,6 +1,6 @@
 # Documentation
 
-Start with the [project README](../README.md) for what Hostdeck does, and [CONTRIBUTING.md](../CONTRIBUTING.md) for
+Start with the [project README](../README.md) for what Portopus does, and [CONTRIBUTING.md](../CONTRIBUTING.md) for
 branches, commits and pull requests.
 
 | Document | Content |

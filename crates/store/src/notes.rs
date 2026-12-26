@@ -1,10 +1,10 @@
 //! What the notes need besides ordinary records: batches, text saved against a revision, local
 //! versions and their own rules for concurrent edits.
-use hostdeck_core::model::Entity;
-use hostdeck_core::notes::{
+use portopus_core::model::Entity;
+use portopus_core::notes::{
     Note, NoteFile, NoteFolder, NoteRecord, NoteSaved, NoteVersion, Notebook,
 };
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use sqlx::Row;
@@ -30,7 +30,7 @@ pub fn note_revision(body: &str) -> String {
     hex(&Sha256::digest(body.as_bytes())[..16])
 }
 
-fn version_text(vault: &hostdeck_vault::Vault, id: &str, data: &[u8]) -> Result<String> {
+fn version_text(vault: &portopus_vault::Vault, id: &str, data: &[u8]) -> Result<String> {
     String::from_utf8(vault.open(VERSION_AAD, id, data)?.to_vec())
         .map_err(|_| Error::new(ErrorCode::Corrupted, "stored version is not text"))
 }
@@ -87,7 +87,7 @@ impl Writer<'_> {
         {
             return Ok(());
         }
-        let id = hostdeck_core::new_id();
+        let id = portopus_core::new_id();
         let data = self.vault.seal(VERSION_AAD, &id, body.as_bytes())?;
         sqlx::query("INSERT INTO note_versions (id, note, at, size, data) VALUES (?, ?, ?, ?, ?)")
             .bind(id)
@@ -380,9 +380,9 @@ impl Store {
             return Err(Error::invalid("the attachment is too large"));
         }
         if file.id.is_empty() {
-            file.id = hostdeck_core::new_id();
+            file.id = portopus_core::new_id();
         }
-        file.content_id = hostdeck_core::new_id().replace('-', "");
+        file.content_id = portopus_core::new_id().replace('-', "");
         file.size = data.len() as u64;
         file.sha256 = hex(&Sha256::digest(data));
         let mut w = self.writer().await?;

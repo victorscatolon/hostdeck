@@ -1,4 +1,4 @@
-//! Hostdeck databases: sessions, streaming execution, introspection, editing, export, import and
+//! Portopus databases: sessions, streaming execution, introspection, editing, export, import and
 //! dump. The Tauri layer only uses what is re-exported here.
 mod analyze;
 mod command;

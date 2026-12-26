@@ -7,10 +7,10 @@ use crate::index::{Shelf, method};
 use crate::responses::Kept;
 use crate::secrets::{MASKED, Mask};
 use crate::vars::{Content, Resolver, Variables};
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_http::{Body, ClientCert, CookieJar, Observer, Proxy, Route};
-use hostdeck_script::{
+use portopus_core::api::*;
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_http::{Body, ClientCert, CookieJar, Observer, Proxy, Route};
+use portopus_script::{
     Limits, ScriptBody, ScriptInfo, ScriptRequest, ScriptResponse, ScriptRun, ScriptVariable,
     Session, VariableChange,
 };
@@ -136,8 +136,8 @@ pub(super) fn body_files(body: &Body) -> Vec<String> {
         Body::File(path) => vec![text(path)],
         Body::Form(parts) => {
             let files = parts.iter().filter_map(|p| match &p.content {
-                hostdeck_http::PartContent::File(path) => Some(text(path)),
-                hostdeck_http::PartContent::Text(_) => None,
+                portopus_http::PartContent::File(path) => Some(text(path)),
+                portopus_http::PartContent::Text(_) => None,
             });
             files.collect()
         }
@@ -418,7 +418,7 @@ impl Flight {
         &self,
         context: &Context,
         vars: &mut Resolver<'_>,
-    ) -> Result<hostdeck_http::Options> {
+    ) -> Result<portopus_http::Options> {
         let collection = &context.collection;
         let host = match self.host_id.as_deref() {
             Some(id) => Some(id),
@@ -447,7 +447,7 @@ impl Flight {
                 passphrase: (!passphrase.is_empty()).then_some(passphrase),
             });
         }
-        Ok(hostdeck_http::Options {
+        Ok(portopus_http::Options {
             route,
             proxy: match proxy.as_str() {
                 "" => Proxy::System,
@@ -469,7 +469,7 @@ impl Flight {
         request: &ApiRequest,
         auth: &ApiAuth,
         vars: &mut Resolver<'_>,
-    ) -> Result<hostdeck_http::Request> {
+    ) -> Result<portopus_http::Request> {
         let encoded = context.settings.encode_url.unwrap_or(true);
         let auth = self.api.fresh_token(self, context, auth, vars).await?;
         let mut ready = build::request(vars, request, &auth, encoded).await?;
@@ -661,7 +661,7 @@ impl Flight {
         let Some(mut response) = outcome.response else {
             return;
         };
-        response.id = hostdeck_core::new_id();
+        response.id = portopus_core::new_id();
         if out.result.failure.is_none() {
             let test = self
                 .api
@@ -740,7 +740,7 @@ impl Flight {
             iteration: 0,
             iterations: 1,
         };
-        let sent = Box::pin(nested.send(context, turn, &hostdeck_http::Quiet)).await;
+        let sent = Box::pin(nested.send(context, turn, &portopus_http::Quiet)).await;
         self.requests
             .store(nested.requests.load(Ordering::Relaxed), Ordering::Relaxed);
         self.hide(lock(&nested.secrets).iter().cloned());
@@ -836,7 +836,7 @@ impl Api {
             let error = result.failure.as_ref().and_then(|f| f.error.as_ref());
             Ok(ApiHistoryEntry {
                 item: ApiHistoryItem {
-                    id: hostdeck_core::new_id(),
+                    id: portopus_core::new_id(),
                     collection_id: request.collection_id.clone(),
                     request_id: Some(request.id.clone()).filter(|id| !id.is_empty()),
                     name: request.name.clone(),

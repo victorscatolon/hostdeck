@@ -1,4 +1,4 @@
-//! Hostdeck SSH connections: per-host pool, authentication, terminal, exec, tunnels and reading
+//! Portopus SSH connections: per-host pool, authentication, terminal, exec, tunnels and reading
 //! `~/.ssh/config`. No UI dependency.
 mod auth;
 mod channel;

@@ -3,9 +3,9 @@ use super::{
     run_once,
 };
 use bytes::Bytes;
-use hostdeck_core::model::{SerialFlow, SerialParity};
-use hostdeck_core::ssh::{SerialPort as PortInfo, TerminalEvent, TerminalSize};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::model::{SerialFlow, SerialParity};
+use portopus_core::ssh::{SerialPort as PortInfo, TerminalEvent, TerminalSize};
+use portopus_core::{Error, ErrorCode, Result};
 use serial2_tokio::{CharSize, FlowControl, Parity, SerialPort, Settings, StopBits};
 use std::io::ErrorKind;
 use std::path::Path;
@@ -221,8 +221,8 @@ mod tests {
     #[tokio::test]
     async fn talks_over_a_port() {
         use super::super::TerminalOutput;
-        use hostdeck_core::ssh::ConnectionState;
         use portable_pty::{PtySize, native_pty_system};
+        use portopus_core::ssh::ConnectionState;
         use std::io::{Read, Write};
 
         let pair = native_pty_system().openpty(PtySize::default()).unwrap();

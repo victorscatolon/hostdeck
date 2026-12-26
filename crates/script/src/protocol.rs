@@ -3,8 +3,8 @@
 use crate::{CookieOp, ScriptInfo, ScriptRequest, ScriptResponse};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use hostdeck_core::api::{ApiCookie, ApiLog, ApiScope, ApiScriptStage, ApiTest};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::api::{ApiCookie, ApiLog, ApiScope, ApiScriptStage, ApiTest};
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 use std::io::{Read, Write};

@@ -1,9 +1,9 @@
 //! Variables: who hides whom, and `{{name}}` in the texts of a request.
 use crate::secrets::MASKED;
-use hostdeck_core::api::*;
-use hostdeck_core::model::Credential;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_store::Store;
+use portopus_core::api::*;
+use portopus_core::model::Credential;
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_store::Store;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -246,7 +246,7 @@ impl Variables {
             }
         }
         out.extend(
-            hostdeck_script::dynamic::NAMES
+            portopus_script::dynamic::NAMES
                 .iter()
                 .map(|name| ApiVisibleVariable {
                     key: (*name).to_owned(),
@@ -326,7 +326,7 @@ impl<'a> Resolver<'a> {
 
     async fn credential(
         &self,
-        reference: &hostdeck_core::model::CredentialRef,
+        reference: &portopus_core::model::CredentialRef,
     ) -> Result<Option<Secret>> {
         let credential: Credential = match self.store.get(&reference.credential_id).await {
             Ok(c) => c,
@@ -399,7 +399,7 @@ impl<'a> Resolver<'a> {
                 let typed = text.get(start + 2..end - 2).unwrap_or_default();
                 let name = typed.trim();
                 let value = if name.starts_with('$') {
-                    hostdeck_script::dynamic::value(name).map(|v| (Secret::new(v), false))
+                    portopus_script::dynamic::value(name).map(|v| (Secret::new(v), false))
                 } else {
                     match self.known.get(name) {
                         Some(value) => value.clone(),

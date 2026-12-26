@@ -1,8 +1,8 @@
 //! TLS of an RDP connection. As in FTPS, the certificate is judged after the handshake and before
 //! any credential, so that a self-signed one (the default on Windows) can be approved by the user.
 use crate::DesktopTarget;
-use hostdeck_core::ssh::{BoxStream, HostKeyDecision, HostKeyInfo, SshDelegate};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::ssh::{BoxStream, HostKeyDecision, HostKeyInfo, SshDelegate};
+use portopus_core::{Error, ErrorCode, Result};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use tokio_rustls::TlsConnector;

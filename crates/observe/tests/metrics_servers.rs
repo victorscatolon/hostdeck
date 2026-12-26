@@ -1,10 +1,10 @@
 //! Prometheus, Alertmanager, Loki and Grafana for real. Start them with
 //! `docker compose -f docker/compose.yml up -d prometheus alertmanager loki grafana`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::observe::*;
-use hostdeck_core::{ErrorCode, Secret};
-use hostdeck_observe::http::{Auth, Http, HttpOptions};
-use hostdeck_observe::{SourceConfig, TelemetrySource, connect};
+use portopus_core::observe::*;
+use portopus_core::{ErrorCode, Secret};
+use portopus_observe::http::{Auth, Http, HttpOptions};
+use portopus_observe::{SourceConfig, TelemetrySource, connect};
 use reqwest::Method;
 use serde_json::{Value, json};
 use std::future::Future;
@@ -263,7 +263,7 @@ async fn loki() {
 async fn grafana_with_a_viewer_token() {
     let admin = Auth::Basic {
         username: "admin".into(),
-        password: Secret::new("hostdeck-test"),
+        password: Secret::new("portopus-test"),
     };
     let admin = api(GRAFANA, admin);
     let name = format!("viewer-{}", now_ms());
@@ -312,12 +312,12 @@ async fn grafana_with_a_viewer_token() {
     check_logs(source.as_ref(), &service, "loki").await;
 
     let dashboards = source.resources("").await.unwrap();
-    let dashboard = dashboards.iter().find(|d| d.id == "hostdeck-test").unwrap();
+    let dashboard = dashboards.iter().find(|d| d.id == "portopus-test").unwrap();
     assert_eq!(
         (dashboard.kind, dashboard.detail.as_str()),
-        (ResourceKind::Dashboard, "Hostdeck")
+        (ResourceKind::Dashboard, "Portopus")
     );
-    let page = format!("{GRAFANA}/d/hostdeck-test/hostdeck-test");
+    let page = format!("{GRAFANA}/d/portopus-test/portopus-test");
     assert_eq!(dashboard.url.as_deref(), Some(page.as_str()));
     let firing = alert(source.as_ref(), "GrafanaAlwaysFiring").await;
     assert_eq!(firing.severity, Severity::Critical);

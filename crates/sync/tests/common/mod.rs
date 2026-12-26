@@ -1,12 +1,12 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use async_trait::async_trait;
-use hostdeck_core::model::Host;
-use hostdeck_core::notes::{Note, NoteFile, NoteRecord};
-use hostdeck_core::sync::SyncProviderConfig;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_store::Store;
-use hostdeck_sync::{ProviderFactory, SyncEngine, SyncOptions, SyncProvider};
-use hostdeck_vault::KdfParams;
+use portopus_core::model::Host;
+use portopus_core::notes::{Note, NoteFile, NoteRecord};
+use portopus_core::sync::SyncProviderConfig;
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_store::Store;
+use portopus_sync::{ProviderFactory, SyncEngine, SyncOptions, SyncProvider};
+use portopus_vault::KdfParams;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -334,7 +334,7 @@ impl Device {
         );
     }
 
-    pub async fn sync(&self) -> Result<hostdeck_sync::SyncReport> {
+    pub async fn sync(&self) -> Result<portopus_sync::SyncReport> {
         let token = CancellationToken::new();
         *self.link.crash.lock().unwrap() = token.clone();
         self.engine.sync_once(&token).await

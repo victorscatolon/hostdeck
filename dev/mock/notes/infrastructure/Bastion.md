@@ -8,7 +8,7 @@ since: 2022-05-30
 ---
 # Bastion
 
-The only machine reachable from outside: [bastion](hostdeck://host/h-bastion). Everything else goes through it as a jump host.
+The only machine reachable from outside: [bastion](portopus://host/h-bastion). Everything else goes through it as a jump host.
 
 - Keys only, no passwords[^1]
 - One key per person, removed on the day the person leaves

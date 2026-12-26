@@ -5,11 +5,11 @@ use argon2::{Algorithm, Argon2, Params, Version};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
-use hostdeck_core::import::{ImportPassword, ImportPreview, ImportSource, ImportSummary};
-use hostdeck_core::model::{Credential, CredentialKind, Group, GroupScope};
-use hostdeck_core::{ErrorCode, Result, Secret};
-use hostdeck_store::Store;
-use hostdeck_vault::KdfParams;
+use portopus_core::import::{ImportPassword, ImportPreview, ImportSource, ImportSummary};
+use portopus_core::model::{Credential, CredentialKind, Group, GroupScope};
+use portopus_core::{ErrorCode, Result, Secret};
+use portopus_store::Store;
+use portopus_vault::KdfParams;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::io::Write;
@@ -46,7 +46,7 @@ impl Bench {
         project: Option<&str>,
     ) -> Result<ImportPreview> {
         let password = password.map(Secret::new);
-        hostdeck_import::preview(
+        portopus_import::preview(
             &self.store,
             source,
             Some(path.to_path_buf()),
@@ -73,7 +73,7 @@ impl Bench {
             .collect();
         let password = password.map(Secret::new);
         let path = Some(path.to_path_buf());
-        hostdeck_import::run(&self.store, source, path, password, &ids, project).await
+        portopus_import::run(&self.store, source, path, password, &ids, project).await
     }
 
     async fn credential(&self, name: &str) -> Credential {

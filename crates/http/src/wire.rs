@@ -1,7 +1,7 @@
 //! `hyper` lowercases the headers and groups the repeated ones. This layer below it puts the head of
 //! an HTTP/1.1 request on the wire exactly as written, and keeps the one of the response as it came.
-use hostdeck_core::api::ApiHeader;
-use hostdeck_core::ssh::BoxStream;
+use portopus_core::api::ApiHeader;
+use portopus_core::ssh::BoxStream;
 use std::io;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

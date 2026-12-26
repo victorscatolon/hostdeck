@@ -14,8 +14,8 @@ const cache = new Map();
 
 /** Module of ours or library, for the code that comes with the app. */
 function internal(name) {
-  if (name === "hostdeck:native") return native;
-  if (name === "hostdeck:host") return host;
+  if (name === "portopus:native") return native;
+  if (name === "portopus:host") return host;
   let module = cache.get(name);
   if (!module) {
     module = { exports: {} };

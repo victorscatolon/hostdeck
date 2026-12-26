@@ -4,7 +4,7 @@ import type { SourceKind } from "./SourceKind";
 import type { SourceOptions } from "./SourceOptions";
 
 /**
- * A tool outside Hostdeck that is queried, never written to.
+ * A tool outside Portopus that is queried, never written to.
  */
 export type ObserveSource = { id: string, name: string, kind: SourceKind, url: string, 
 /**

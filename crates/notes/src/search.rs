@@ -2,7 +2,7 @@
 use crate::frontmatter::Value;
 use crate::index::NoteData;
 use crate::parse::Heading;
-use hostdeck_core::{Error, Result};
+use portopus_core::{Error, Result};
 use regex::{Regex, RegexBuilder};
 use std::collections::BTreeMap;
 use std::ops::Range;

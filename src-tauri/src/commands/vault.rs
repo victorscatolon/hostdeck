@@ -1,6 +1,6 @@
 use super::App;
-use hostdeck_core::model::VaultStatus;
-use hostdeck_core::{Result, Secret};
+use portopus_core::model::VaultStatus;
+use portopus_core::{Result, Secret};
 
 #[tauri::command]
 pub async fn vault_status(app: App<'_>) -> Result<VaultStatus> {

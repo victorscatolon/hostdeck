@@ -32,9 +32,9 @@ pub use notes::{NOTE_FILE_LIMIT, note_revision};
 pub use sync_config::SavedSyncConfig;
 pub use sync_state::OutboxBatch;
 
-use hostdeck_core::model::{EntityKind, VaultState};
-use hostdeck_core::{Clock, Error, ErrorCode, Hlc, Result};
-use hostdeck_vault::Vault;
+use portopus_core::model::{EntityKind, VaultState};
+use portopus_core::{Clock, Error, ErrorCode, Hlc, Result};
+use portopus_vault::Vault;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{Row, SqlitePool};
 use std::path::Path;
@@ -108,7 +108,7 @@ impl Store {
 
         let now: TimeSource = Arc::new(now);
         sqlx::query("INSERT OR IGNORE INTO meta (key, value) VALUES ('device_id', ?)")
-            .bind(hostdeck_core::new_id())
+            .bind(portopus_core::new_id())
             .execute(&pool)
             .await
             .map_err(db)?;
@@ -155,7 +155,7 @@ impl Store {
     /// authors with the same id would break the clock order.
     pub async fn reset_device_id(&self) -> Result<String> {
         let _guard = self.0.write.lock().await;
-        let id = hostdeck_core::new_id();
+        let id = portopus_core::new_id();
         sqlx::query("UPDATE meta SET value = ? WHERE key = 'device_id'")
             .bind(&id)
             .execute(&self.0.pool)

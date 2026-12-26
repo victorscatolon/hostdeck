@@ -19,17 +19,17 @@ function signer() {
 }
 
 const BUILT = [
-  "installers-Windows/nsis/Hostdeck_1.2.0_x64-setup.exe",
-  "installers-macOS/dmg/Hostdeck_1.2.0_universal.dmg",
-  "installers-macOS/macos/Hostdeck.app.tar.gz",
-  "installers-Linux/appimage/Hostdeck_1.2.0_amd64.AppImage",
-  "installers-Linux/deb/Hostdeck_1.2.0_amd64.deb",
-  "installers-Linux/rpm/Hostdeck-1.2.0-1.x86_64.rpm",
+  "installers-Windows/nsis/Portopus_1.2.0_x64-setup.exe",
+  "installers-macOS/dmg/Portopus_1.2.0_universal.dmg",
+  "installers-macOS/macos/Portopus.app.tar.gz",
+  "installers-Linux/appimage/Portopus_1.2.0_amd64.AppImage",
+  "installers-Linux/deb/Portopus_1.2.0_amd64.deb",
+  "installers-Linux/rpm/Portopus-1.2.0-1.x86_64.rpm",
 ];
 let dir = "";
 const { key, sign: signature } = signer();
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "hostdeck-release-"));
+  dir = mkdtempSync(join(tmpdir(), "portopus-release-"));
   for (const path of BUILT) {
     const file = join(dir, "in", path);
     mkdirSync(join(file, ".."), { recursive: true });
@@ -51,7 +51,7 @@ describe("release files", () => {
       expect(url).toContain("/releases/download/v1.2.0/");
       expect(out).toContain(url.split("/").at(-1));
     }
-    expect(out).toEqual(expect.arrayContaining(["Hostdeck-windows-x64-setup.exe", "Hostdeck-macos-universal.dmg", "Hostdeck-linux-x64.AppImage"]));
+    expect(out).toEqual(expect.arrayContaining(["Portopus-windows-x64-setup.exe", "Portopus-macos-universal.dmg", "Portopus-linux-x64.AppImage"]));
   });
   it("refuses a missing file, another version and a signature from another key", () => {
     expect(() => run("1.3.0")).toThrow("is not version 1.3.0");

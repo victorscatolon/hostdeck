@@ -1,7 +1,7 @@
 //! Requests that go through an SSH host.
 use super::*;
-use hostdeck_core::ssh::*;
-use hostdeck_ssh::SshManager;
+use portopus_core::ssh::*;
+use portopus_ssh::SshManager;
 
 struct Trusts;
 #[async_trait]
@@ -25,7 +25,7 @@ struct Hosts(SshManager);
 #[async_trait]
 impl HostDialer for Hosts {
     async fn channels(&self, cancel: &CancellationToken) -> Result<Arc<dyn SshChannels>> {
-        let server = std::env::var("HOSTDECK_TEST_SSH");
+        let server = std::env::var("PORTOPUS_TEST_SSH");
         let server = server.unwrap_or_else(|_| "127.0.0.1:42022".to_owned());
         let (address, port) = server.rsplit_once(':').unwrap();
         let target = SshTarget {

@@ -1,6 +1,6 @@
 use crate::assemble::{flag, object, scalar, text};
 use crate::common::Notes;
-use hostdeck_core::api::{ApiAuth, ApiAuthKind, ApiNoteCode, ApiValue};
+use portopus_core::api::{ApiAuth, ApiAuthKind, ApiNoteCode, ApiValue};
 use serde_json::Value;
 
 /// An empty authentication is inherited.

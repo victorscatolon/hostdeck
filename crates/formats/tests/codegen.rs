@@ -1,6 +1,6 @@
 //! What the generated code sends. The ignored test runs it for real and says what it left out:
 //!
-//! `HOSTDECK_CODEGEN=folder cargo test -p hostdeck-formats --test codegen -- --ignored --nocapture`
+//! `PORTOPUS_CODEGEN=folder cargo test -p portopus-formats --test codegen -- --ignored --nocapture`
 //!
 //! In the folder:
 //! - `py`: venv with requests, httpx and httpie; `js`: axios; `dart`: http and http_parser; `php`: guzzle
@@ -8,11 +8,11 @@
 //! - `kotlin/kotlinc`: the compiler; `kotlin/lib`: `okhttp-jvm` and `okio-jvm`
 //! - `swift/usr`: the toolchain for the Linux in use
 //!
-//! Other variables: `ONLY=go,rust` chooses targets; `HOSTDECK_PHP` is the program; `HOSTDECK_WSL` is the
-//! WSL distribution where curl, wget, Swift and the containers run; with `HOSTDECK_DOCKER=1`, Go, Ruby
-//! and Rust run in containers called `hostdeck-codegen-*`.
+//! Other variables: `ONLY=go,rust` chooses targets; `PORTOPUS_PHP` is the program; `PORTOPUS_WSL` is the
+//! WSL distribution where curl, wget, Swift and the containers run; with `PORTOPUS_DOCKER=1`, Go, Ruby
+//! and Rust run in containers called `portopus-codegen-*`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_formats::codegen::{
+use portopus_formats::codegen::{
     CodeBody, CodePart, CodePartContent, CodeRequest, generate, targets,
 };
 use std::io::{BufRead, BufReader, Read, Write};
@@ -610,8 +610,8 @@ fn command(target: &str, code: &str, tools: &Path, url: &str) -> Option<(Command
     } else {
         "python"
     });
-    let php = std::env::var("HOSTDECK_PHP").unwrap_or_else(|_| "php".into());
-    let wsl = std::env::var("HOSTDECK_WSL").ok();
+    let php = std::env::var("PORTOPUS_PHP").unwrap_or_else(|_| "php".into());
+    let wsl = std::env::var("PORTOPUS_WSL").ok();
     let inside = |path: &str| path.replace('\\', "/").replace("C:/", "/mnt/c/");
     // A script in Linux: here or inside WSL.
     let linux = |script: &str| {
@@ -642,9 +642,9 @@ fn command(target: &str, code: &str, tools: &Path, url: &str) -> Option<(Command
     };
     // The folder has the same path inside the container, so that the files are found.
     let container = |image: &str, variables: &str, run: &str| {
-        std::env::var_os("HOSTDECK_DOCKER")?;
+        std::env::var_os("PORTOPUS_DOCKER")?;
         linux(&format!(
-            "docker run --rm --name hostdeck-codegen-{target} --network host -v '{root}:{root}' \\\n  \
+            "docker run --rm --name portopus-codegen-{target} --network host -v '{root}:{root}' \\\n  \
              -w '{root}/{target}' {variables} {image} {run}\n"
         ))
     };
@@ -787,7 +787,7 @@ fn command(target: &str, code: &str, tools: &Path, url: &str) -> Option<(Command
 #[test]
 #[ignore = "needs the programs of each language"]
 fn the_code_sends_the_request() {
-    let tools = PathBuf::from(std::env::var("HOSTDECK_CODEGEN").expect("HOSTDECK_CODEGEN"));
+    let tools = PathBuf::from(std::env::var("PORTOPUS_CODEGEN").expect("PORTOPUS_CODEGEN"));
     let only = std::env::var("ONLY").unwrap_or_default();
     // Inside the folder, which is the one that the containers see.
     let folder = tempfile::tempdir_in(&tools).unwrap();

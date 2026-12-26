@@ -4,14 +4,14 @@ use crate::local;
 use crate::pasted::Clip;
 use crate::resolve;
 use crate::state::{AppState, OpenTerminal, lock, now_ms};
-use hostdeck_core::containers::{ContainerPlace, ContainerSource};
-use hostdeck_core::model::{Host, SnippetCall, TerminalConnection, TerminalConnectionKind};
-use hostdeck_core::ssh::{
+use portopus_core::containers::{ContainerPlace, ContainerSource};
+use portopus_core::model::{Host, SnippetCall, TerminalConnection, TerminalConnectionKind};
+use portopus_core::ssh::{
     CommandHistoryItem, Completion, LocalShell, OpenedTerminal, SerialPort, ShellKind, TerminalSize,
 };
-use hostdeck_core::template::{Shell, paste};
-use hostdeck_core::{Error, ErrorCode, Result, new_id};
-use hostdeck_ssh::{
+use portopus_core::template::{Shell, paste};
+use portopus_core::{Error, ErrorCode, Result, new_id};
+use portopus_ssh::{
     FlowOptions, SerialOptions, TerminalOptions, TerminalOutput, TerminalReceiver, TerminalSession,
     X11Server, open_local_terminal, open_serial_terminal, open_telnet_terminal,
 };
@@ -164,7 +164,7 @@ async fn open_connection(
 
 #[tauri::command]
 pub async fn serial_ports() -> Result<Vec<SerialPort>> {
-    blocking(hostdeck_ssh::serial_ports).await
+    blocking(portopus_ssh::serial_ports).await
 }
 
 /// Port of this computer chosen for a saved serial connection.

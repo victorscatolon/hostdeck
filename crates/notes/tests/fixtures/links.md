@@ -8,7 +8,7 @@ Markdown: [text](Other%20note.md), [text](<Other note.md#Some heading>), [title]
 [parens](a(1).md), [relative](../up/x.md), [anchor](#Links), [accents](caf%C3%A9.md).
 
 Not internal: https://example.com/#nope [site](https://example.com/a.md) <mailto:a@b.c>
-[host](hostdeck://host/0192-abc) [ref][1]
+[host](portopus://host/0192-abc) [ref][1]
 
 **bold [[In bold]]** and *[[In italic]]* and ~~[[Struck]]~~
 

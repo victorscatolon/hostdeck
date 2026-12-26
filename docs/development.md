@@ -1,6 +1,6 @@
 # Development
 
-How to build, run and test Hostdeck, and the conventions of the code. Branches, commits and pull requests are in
+How to build, run and test Portopus, and the conventions of the code. Branches, commits and pull requests are in
 [CONTRIBUTING.md](../CONTRIBUTING.md); the structure of the code is in [architecture.md](architecture.md).
 
 ## Setup
@@ -32,12 +32,12 @@ pnpm tauri dev
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lints |
 | `cargo fmt --all` | Formatting |
 
-Use `-p hostdeck-<crate>` to work on one crate.
+Use `-p portopus-<crate>` to work on one crate.
 
 | Variable | Effect on the app |
 |---|---|
-| `HOSTDECK_DATA_DIR` | Uses another data folder. Set it to keep development apart from your own vault |
-| `HOSTDECK_LOG` | Log filter for stderr, such as `info` or `hostdeck_ssh=debug` (default: `warn`) |
+| `PORTOPUS_DATA_DIR` | Uses another data folder. Set it to keep development apart from your own vault |
+| `PORTOPUS_LOG` | Log filter for stderr, such as `info` or `portopus_ssh=debug` (default: `warn`) |
 
 The app allows a single instance: close the installed one before running yours.
 
@@ -47,7 +47,7 @@ They run against real servers in containers:
 
 ```
 docker compose -f docker/compose.yml up -d --build
-cargo test -p hostdeck-ssh -p hostdeck-desktop -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-api -p hostdeck-observe -p hostdeck-containers -- --ignored
+cargo test -p portopus-ssh -p portopus-desktop -p portopus-transfer -p portopus-db -p portopus-sync -p portopus-api -p portopus-observe -p portopus-containers -- --ignored
 docker compose -f docker/compose.yml down
 ```
 
@@ -66,18 +66,18 @@ All ports are on 127.0.0.1:
 | Telnet | 42023 | `deck` / `deck-test` |
 | TigerVNC | 45900 | password `deck-test` |
 | xrdp | 43389 | `deck` / `deck-test`; TLS, without NLA |
-| MySQL 8.4 | 43306 | `deck` / `deck-test` (root: `hostdeck-test`), database `hostdeck`; `mysql:3306` from inside SSH |
-| PostgreSQL 17 | 45432 | `deck` / `deck-test`, database `hostdeck`; `postgres:5432` from inside SSH |
-| ClickHouse | 48123 (HTTP) | `deck` / `deck-test`, database `hostdeck` |
-| MongoDB 8 | 47017 | `deck` / `deck-test`, database `hostdeck` |
+| MySQL 8.4 | 43306 | `deck` / `deck-test` (root: `portopus-test`), database `portopus`; `mysql:3306` from inside SSH |
+| PostgreSQL 17 | 45432 | `deck` / `deck-test`, database `portopus`; `postgres:5432` from inside SSH |
+| ClickHouse | 48123 (HTTP) | `deck` / `deck-test`, database `portopus` |
+| MongoDB 8 | 47017 | `deck` / `deck-test`, database `portopus` |
 | Redis 8 | 46379 | password `deck-test` |
 | SQL Server 2022 | 41433 | `sa` / `Deck-test-2026` |
 | Oracle 23ai Free | 41521 | `system` / `deck-test`, service `FREEPDB1` |
-| MinIO | 49000 | `hostdeck` / `hostdeck-test` |
+| MinIO | 49000 | `portopus` / `portopus-test` |
 | Prometheus | 49090 | none; one alert always fires |
 | Alertmanager | 49093 | none |
 | Loki | 43100 | none; the tests send the logs |
-| Grafana | 43000 | `admin` / `hostdeck-test`; the test creates a Viewer token |
+| Grafana | 43000 | `admin` / `portopus-test`; the test creates a Viewer token |
 | WebDAV | 48080 | `deck` / `deck-test` |
 | Podman 5.8 | none | `docker exec` into the service, which runs containers of its own; the tests also use the Docker that runs Compose, on Windows the one in WSL |
 
@@ -88,17 +88,17 @@ These credentials and the key only serve the local test containers.
 
 | Variable | Effect on the tests |
 |---|---|
-| `HOSTDECK_SSH_PORT` | Port where Compose publishes SSH |
-| `HOSTDECK_TEST_SSH_PORT` | SSH port, in `hostdeck-db` and the end-to-end tests |
-| `HOSTDECK_TEST_SSH` | SSH `address:port`, in `hostdeck-transfer` and `hostdeck-api` |
-| `HOSTDECK_TEST_FTP` | FTP address, in `hostdeck-transfer`, with the same ports |
-| `HOSTDECK_TEST_WSL` | Distribution with Docker, in `hostdeck-containers` on Windows (default: `Ubuntu-24.04`) |
-| `HOSTDECK_SEEDS` | Number of simulations in the sync convergence test (default: 40), which needs no Docker |
+| `PORTOPUS_SSH_PORT` | Port where Compose publishes SSH |
+| `PORTOPUS_TEST_SSH_PORT` | SSH port, in `portopus-db` and the end-to-end tests |
+| `PORTOPUS_TEST_SSH` | SSH `address:port`, in `portopus-transfer` and `portopus-api` |
+| `PORTOPUS_TEST_FTP` | FTP address, in `portopus-transfer`, with the same ports |
+| `PORTOPUS_TEST_WSL` | Distribution with Docker, in `portopus-containers` on Windows (default: `Ubuntu-24.04`) |
+| `PORTOPUS_SEEDS` | Number of simulations in the sync convergence test (default: 40), which needs no Docker |
 
 - The dump test also uses `mysqldump`, `mysql`, `pg_dump` and `psql` from the computer, if installed. `pg_dump` cannot be older
   than the server.
-- Some database TLS checks need a server and certificate that are not in Compose. They only run with `HOSTDECK_TEST_PG_TLS_CA`
-  or `HOSTDECK_TEST_MYSQL_CA`, which CI does not set.
+- Some database TLS checks need a server and certificate that are not in Compose. They only run with `PORTOPUS_TEST_PG_TLS_CA`
+  or `PORTOPUS_TEST_MYSQL_CA`, which CI does not set.
 - On Windows with Docker inside WSL, the SSH port may hang under heavy traffic: see
   [ADR 0034](decisions/0034-tests-and-wsl-forwarding.md).
 
@@ -142,8 +142,8 @@ through a debugging port that the normal build does not open:
 
 ```
 pnpm tauri build --no-bundle --config dev/e2e.conf.json
-node dev/e2e.mjs target/release/hostdeck.exe          # everything
-node dev/e2e.mjs target/release/hostdeck.exe ^local   # only the local terminals, without the services
+node dev/e2e.mjs target/release/portopus.exe          # everything
+node dev/e2e.mjs target/release/portopus.exe ^local   # only the local terminals, without the services
 ```
 
 It uses a disposable data folder. `KEEP=1` leaves the app open at the end and `TRACE=file.json` records the grid scrolling, to
@@ -161,7 +161,7 @@ syncs two devices through a folder and restores a backup:
 
 ```
 pnpm tauri build --no-bundle --config dev/e2e-notes.conf.json
-node dev/e2e-notes.mjs target/release/hostdeck.exe
+node dev/e2e-notes.mjs target/release/portopus.exe
 ```
 
 Its build has its own identifier, so it can run with the installed app open. `SHOTS_DIR=folder` saves a picture of each step.
@@ -171,7 +171,7 @@ services `ssh` and `webdav`, and is skipped without them:
 
 ```
 pnpm tauri build --no-bundle --config dev/e2e-api.conf.json
-node dev/e2e-api.mjs target/release/hostdeck.exe
+node dev/e2e-api.mjs target/release/portopus.exe
 ```
 
 ## Libraries of the API scripts
@@ -187,7 +187,7 @@ node dev/e2e-api.mjs target/release/hostdeck.exe
 **Rust**
 
 - No `unwrap`, `expect` or `panic!` outside tests, and no `unsafe`. The workspace lints deny them.
-- Errors are `hostdeck_core::Error`, with an `ErrorCode` the interface can translate. No secrets in messages, logs or `Debug`:
+- Errors are `portopus_core::Error`, with an `ErrorCode` the interface can translate. No secrets in messages, logs or `Debug`:
   use `Secret` for anything sensitive.
 - Long operations accept a `CancellationToken`. Large data is streamed.
 - TLS is always `rustls` with `ring`: no OpenSSL, no `aws-lc`. The only exception is
@@ -212,7 +212,7 @@ node dev/e2e-api.mjs target/release/hostdeck.exe
 ## Generated types
 
 `src/ipc/bindings/` is generated from `crates/core` when its tests run. After changing a type that crosses the IPC, run
-`cargo test -p hostdeck-core` and commit the result: CI fails if the files are out of date.
+`cargo test -p portopus-core` and commit the result: CI fails if the files are out of date.
 
 ## Database migrations
 
@@ -225,5 +225,5 @@ whose migration changed, even in a comment. So **never edit a migration that was
 
 ```
 pnpm tauri build --no-bundle --config dev/e2e-remote.conf.json
-node dev/e2e-remote.mjs target/release/hostdeck.exe
+node dev/e2e-remote.mjs target/release/portopus.exe
 ```

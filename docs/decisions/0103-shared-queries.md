@@ -12,5 +12,5 @@ a shared request gives up, the next one waiting takes over.
 Automatic refresh never opens an SSH connection, which could ask for a password on its own. Only opening a dashboard or
 refreshing by hand does. Queries on saved databases use a session of their own, always read-only, closed after five idle minutes.
 
-**Consequences.** There is no refresh with the pane hidden, and so no alert from Hostdeck itself. The first query after a long
+**Consequences.** There is no refresh with the pane hidden, and so no alert from Portopus itself. The first query after a long
 time may be slower. Answers stay only in memory and are forgotten when the vault locks.

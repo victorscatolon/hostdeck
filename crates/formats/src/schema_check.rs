@@ -2,8 +2,8 @@
 use crate::assemble::{essence, is_json};
 use crate::common::shorten;
 use crate::openapi::{Resolver, load, modernise, reference};
-use hostdeck_core::api::ApiFormat;
-use hostdeck_core::{Error, Result};
+use portopus_core::api::ApiFormat;
+use portopus_core::{Error, Result};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 

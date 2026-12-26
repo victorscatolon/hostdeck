@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::api::*;
-use hostdeck_formats::{Input, ReadOptions, read};
+use portopus_core::api::*;
+use portopus_formats::{Input, ReadOptions, read};
 
 /// "name: key=value ~off=value *secret=value" for each environment.
 fn found(name: &str, text: &str) -> (ApiFormat, Vec<String>) {

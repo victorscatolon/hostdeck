@@ -1,5 +1,5 @@
 [package]
-name = "hostdeck-ssh"
+name = "portopus-ssh"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,7 +14,7 @@ default = ["local-terminal"]
 local-terminal = ["dep:portable-pty", "dep:serial2-tokio"]
 
 [dependencies]
-hostdeck-core.workspace = true
+portopus-core.workspace = true
 async-trait.workspace = true
 bytes = "1"
 futures.workspace = true

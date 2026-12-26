@@ -3,8 +3,8 @@
 use crate::Document;
 use crate::common::unsupported;
 use crate::detect::{FolderKind, Source};
-use hostdeck_core::api::ApiFormat;
-use hostdeck_core::{Error, Result};
+use portopus_core::api::ApiFormat;
+use portopus_core::{Error, Result};
 use std::path::Path;
 
 mod auth;

@@ -1,11 +1,11 @@
 # Security
 
-Hostdeck keeps credentials and connects to servers and databases, so vulnerability reports are very welcome.
+Portopus keeps credentials and connects to servers and databases, so vulnerability reports are very welcome.
 
 ## Reporting a vulnerability
 
 Report it privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability**, or go
-straight to the [private report form](https://github.com/victorscatolon/hostdeck/security/advisories/new).
+straight to the [private report form](https://github.com/victorscatolon/portopus/security/advisories/new).
 
 Do not describe a vulnerability in a public issue, pull request or commit.
 
@@ -48,4 +48,4 @@ The project is before 1.0: fixes go only to the latest version, and are not brou
 - Restoring a dump from an untrusted source: a dump is code, and the database client runs it.
 - The credentials and the key in `docker/`, which only serve local test containers.
 - Vulnerabilities in a server, database or storage provider. Report those to whoever makes them.
-- Vulnerabilities in a dependency with no effect on Hostdeck. If there is an effect, report it.
+- Vulnerabilities in a dependency with no effect on Portopus. If there is an effect, report it.

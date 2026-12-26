@@ -8,8 +8,8 @@ pub(crate) mod telnet;
 
 use crate::x11::X11Server;
 use bytes::{Bytes, BytesMut};
-use hostdeck_core::ssh::{ConnectionState, TerminalEvent, TerminalSize};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::ssh::{ConnectionState, TerminalEvent, TerminalSize};
+use portopus_core::{Error, ErrorCode, Result};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;

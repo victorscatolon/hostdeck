@@ -31,7 +31,7 @@ ClickHouse has no transactions to undo an edit, and its updates are asynchronous
 was to discard it, with the user's open transaction. The [README](../../vendor/tiberius/README.md) says when to delete the copy.
 
 **`aws-lc` enters the build.** The Oracle client enables the default features of `rustls`, which compile it, and offers no
-choice. `ring` stays as the provider of the process, set by `hostdeck_db::install_crypto()` at startup and by each driver that
+choice. `ring` stays as the provider of the process, set by `portopus_db::install_crypto()` at startup and by each driver that
 builds its own TLS configuration. The rule in [development.md](../development.md) still applies to our own code.
 
 **Consequences.**

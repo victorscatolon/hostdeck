@@ -2,10 +2,10 @@
 //! `VACUUM INTO` in SQLite.
 use crate::driver::{Conn, Interrupt, exec, scalar, sqlite};
 use crate::export::{PendingFile, Progress};
-use hostdeck_core::db::{DbTarget, JobProgress};
-use hostdeck_core::model::{DbDriver, TlsMode};
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Error, ErrorCode, Result, Secret, new_id};
+use portopus_core::db::{DbTarget, JobProgress};
+use portopus_core::model::{DbDriver, TlsMode};
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Error, ErrorCode, Result, Secret, new_id};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -685,7 +685,7 @@ impl Connection<'_> {
             ("PGUSER", self.target.username.clone()),
             ("PGDATABASE", self.database.to_owned()),
             ("PGSSLMODE", mode.to_owned()),
-            ("PGAPPNAME", "Hostdeck".to_owned()),
+            ("PGAPPNAME", "Portopus".to_owned()),
             ("PGCONNECT_TIMEOUT", "20".to_owned()),
             ("PGCLIENTENCODING", "UTF8".to_owned()),
         ];
@@ -722,7 +722,7 @@ impl Connection<'_> {
 
     /// Initial input and `sh` script. The secrets arrive through standard input, in sections.
     async fn remote(&self, name: &str, task: Task, mariadb: bool) -> Result<(Secret, String)> {
-        let mark = format!("HOSTDECK-{}", new_id());
+        let mark = format!("PORTOPUS-{}", new_id());
         let ca = match &self.ca {
             Some(p) => tokio::fs::read_to_string(p).await?.replace("\r\n", "\n"),
             None => String::new(),
@@ -736,7 +736,7 @@ impl Connection<'_> {
         let preamble = Secret::new(format!("{}\n{mark}\n{ca}\n{mark}\n", first.expose()));
         let mut s = format!(
             "umask 077\n\
-             d=$(mktemp -d \"${{TMPDIR:-/tmp}}/hostdeck.XXXXXX\") || exit 1\n\
+             d=$(mktemp -d \"${{TMPDIR:-/tmp}}/portopus.XXXXXX\") || exit 1\n\
              trap 'rm -rf \"$d\"' EXIT\n\
              trap 'exit 129' HUP INT TERM PIPE\n\
              section() {{ while IFS= read -r l; do [ \"$l\" = {mark} ] && return 0; printf '%s\\n' \"$l\"; done; return 1; }}\n"
@@ -791,7 +791,7 @@ impl Connection<'_> {
         if self.target.driver == DbDriver::Mysql {
             // Created with 0600; on Windows it inherits the user's own temporary folder.
             let mut file = tempfile::Builder::new()
-                .prefix("hostdeck-")
+                .prefix("portopus-")
                 .suffix(".cnf")
                 .tempfile()?;
             file.write_all(self.mysql_options(mariadb).expose().as_bytes())?;
@@ -873,7 +873,7 @@ fn temp_beside(path: &Path) -> Result<tempfile::TempPath> {
         .unwrap_or(Path::new("."));
     // VACUUM INTO accepts an existing file as long as it is empty.
     Ok(tempfile::Builder::new()
-        .prefix(".hostdeck-")
+        .prefix(".portopus-")
         .suffix(".part")
         .tempfile_in(dir)?
         .into_temp_path())
@@ -1079,8 +1079,8 @@ mod tests {
 
     #[tokio::test]
     async fn missing_tool_is_a_clear_error() {
-        let e = probe_local(&["hostdeck-missing"]).await.unwrap_err();
+        let e = probe_local(&["portopus-missing"]).await.unwrap_err();
         assert_eq!(e.code, ErrorCode::NotFound);
-        assert!(e.message.contains("hostdeck-missing"));
+        assert!(e.message.contains("portopus-missing"));
     }
 }

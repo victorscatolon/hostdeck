@@ -11,8 +11,8 @@ use crate::common::{Notes, looks_like_secret, unsupported};
 use crate::detect::Source;
 use crate::fill::{Tree, Values};
 use crate::{Document, OutFile, ReadOptions, WriteOptions, yaml};
-use hostdeck_core::Result;
-use hostdeck_core::api::{
+use portopus_core::Result;
+use portopus_core::api::{
     ApiAuth, ApiAuthKind, ApiBodyMode, ApiConversionNote, ApiExample, ApiFormField, ApiFormat,
     ApiNoteCode, ApiParam, ApiRequest, ApiRequestKind,
 };
@@ -553,7 +553,7 @@ impl<'a> Export<'a> {
             (None, None) => return,
         };
         let secrets = auth.params.iter().any(|(k, v)| {
-            hostdeck_core::api::secret_auth_param(k)
+            portopus_core::api::secret_auth_param(k)
                 && (v.secret_id.is_some()
                     || (!v.value.is_empty() && !crate::common::is_reference(&v.value)))
         });

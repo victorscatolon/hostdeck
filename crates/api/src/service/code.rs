@@ -6,11 +6,11 @@ use crate::secrets::percent;
 use crate::vars::Resolver;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_formats::Document;
-use hostdeck_formats::codegen::{self, CodeBody, CodePart, CodePartContent, CodeRequest};
-use hostdeck_http::{Auth, Body, PartContent};
+use portopus_core::api::*;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_formats::Document;
+use portopus_formats::codegen::{self, CodeBody, CodePart, CodePartContent, CodeRequest};
+use portopus_http::{Auth, Body, PartContent};
 
 const HIDDEN: &str = "***";
 
@@ -150,7 +150,7 @@ impl Api {
         self.ready().await?;
         let text = text.to_owned();
         blocking(move || {
-            let Some(request) = hostdeck_formats::curl::parse(&text).transpose()? else {
+            let Some(request) = portopus_formats::curl::parse(&text).transpose()? else {
                 return Ok(None);
             };
             // A command copied from a page must not choose a file of this computer.

@@ -58,16 +58,16 @@ jobs:
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/hostdeck-pgdg.list
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/portopus-pgdg.list
           sudo apt-get update && sudo apt-get install -y postgresql-client-17
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
       - name: Wait for MySQL
-        run: timeout 120 bash -c 'until docker compose -f docker/compose.yml exec -T mysql mysql -udeck -pdeck-test hostdeck -e "select 1"; do sleep 2; done'
+        run: timeout 120 bash -c 'until docker compose -f docker/compose.yml exec -T mysql mysql -udeck -pdeck-test portopus -e "select 1"; do sleep 2; done'
       - name: Wait for SQL Server and Oracle
         run: |
           timeout 180 bash -c 'until docker compose -f docker/compose.yml exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Deck-test-2026 -b -Q "select 1"; do sleep 3; done'
           timeout 300 bash -c 'until docker compose -f docker/compose.yml exec -T oracle healthcheck.sh; do sleep 3; done'
-      - run: cargo test --locked -p hostdeck-ssh -p hostdeck-desktop -p hostdeck-transfer -p hostdeck-db -p hostdeck-sync -p hostdeck-api -p hostdeck-observe -p hostdeck-containers --no-fail-fast -- --ignored
+      - run: cargo test --locked -p portopus-ssh -p portopus-desktop -p portopus-transfer -p portopus-db -p portopus-sync -p portopus-api -p portopus-observe -p portopus-containers --no-fail-fast -- --ignored
       - name: State of the test servers
         if: failure()
         run: |

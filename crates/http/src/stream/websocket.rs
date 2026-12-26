@@ -8,12 +8,12 @@ use crate::{Body, Engine, Quiet, Request};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use futures::{SinkExt, StreamExt};
-use hostdeck_core::ErrorCode;
-use hostdeck_core::api::{
-    ApiDirection, ApiFailure, ApiHttpVersion, ApiPhase, ApiResponse, ApiStreamEvent,
-};
 use hyper::upgrade::Upgraded;
 use hyper_util::rt::TokioIo;
+use portopus_core::ErrorCode;
+use portopus_core::api::{
+    ApiDirection, ApiFailure, ApiHttpVersion, ApiPhase, ApiResponse, ApiStreamEvent,
+};
 use sha1::{Digest, Sha1};
 use std::time::Duration;
 use tokio::sync::mpsc;

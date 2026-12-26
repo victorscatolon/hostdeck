@@ -5,7 +5,7 @@
 //!
 //! `seen` (what the author had already incorporated when writing) does not affect the result; it
 //! only tells a concurrent edit, whose losing version deserves to be kept, from an ordinary update.
-use hostdeck_core::{Error, ErrorCode, Hlc, Result};
+use portopus_core::{Error, ErrorCode, Hlc, Result};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 use std::cmp::Ordering;

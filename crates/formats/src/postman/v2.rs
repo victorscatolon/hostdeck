@@ -7,8 +7,8 @@ use super::shared::*;
 use crate::common::*;
 use crate::detect::unwrap_envelope;
 use crate::{Document, OutFile, WriteOptions};
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, Result};
+use portopus_core::api::*;
+use portopus_core::{Error, Result};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashSet};
 

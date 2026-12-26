@@ -1,6 +1,6 @@
 //! JSON tree that wipes its text when dropped, unlike `serde_json::Value`, and that tolerates fields
 //! of an unexpected type, so that one odd item does not lose the whole file.
-use hostdeck_core::Secret;
+use portopus_core::Secret;
 use serde::de::{Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 
 pub enum Json {

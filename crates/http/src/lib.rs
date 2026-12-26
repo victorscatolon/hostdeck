@@ -3,11 +3,11 @@
 //!
 //! Everything arrives resolved: no variables, no ids of secrets. Whoever calls keeps the records.
 use async_trait::async_trait;
-use hostdeck_core::api::{
+use portopus_core::api::{
     ApiClientCert, ApiFailure, ApiHttpVersion, ApiPhase, ApiResponse, ApiSent, ApiServerEvent,
 };
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Result, Secret};
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Result, Secret};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -67,7 +67,7 @@ pub enum PartContent {
 /// `params` has the names of `ApiAuth::params`. `Inherit` and `Unsupported` never get here.
 #[derive(Debug, Clone, Default)]
 pub struct Auth {
-    pub kind: hostdeck_core::api::ApiAuthKind,
+    pub kind: portopus_core::api::ApiAuthKind,
     pub params: BTreeMap<String, Secret>,
 }
 

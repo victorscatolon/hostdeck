@@ -3,8 +3,8 @@
  * host with Docker and Podman of its own. Windows only, and it needs the network to prepare the host. The executable is the one of
  * `dev/e2e.mjs`:
  *   pnpm tauri build --no-bundle --config dev/e2e.conf.json
- * Usage: node dev/e2e-containers.mjs <path to hostdeck.exe>. Variables: HOSTDECK_TEST_WSL (default: Ubuntu-24.04), SHOTS_DIR=folder.
- * Only acts on what it creates, all named `hostdeck-e2e-*`. Uses a disposable data folder.
+ * Usage: node dev/e2e-containers.mjs <path to portopus.exe>. Variables: PORTOPUS_TEST_WSL (default: Ubuntu-24.04), SHOTS_DIR=folder.
+ * Only acts on what it creates, all named `portopus-e2e-*`. Uses a disposable data folder.
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -17,10 +17,10 @@ const exe = process.argv[2];
 assert(exe, "give the path to the executable");
 const CDP = "http://127.0.0.1:9377";
 const PASSWORD = "test master password";
-const DISTRO = process.env.HOSTDECK_TEST_WSL ?? "Ubuntu-24.04";
+const DISTRO = process.env.PORTOPUS_TEST_WSL ?? "Ubuntu-24.04";
 const SSH_PORT = 42522;
-const tag = `hostdeck-e2e-${Date.now().toString(36)}`;
-const dir = mkdtempSync(join(tmpdir(), "hostdeck-e2e-containers-"));
+const tag = `portopus-e2e-${Date.now().toString(36)}`;
+const dir = mkdtempSync(join(tmpdir(), "portopus-e2e-containers-"));
 const shots = process.env.SHOTS_DIR ?? join(dir, "shots");
 mkdirSync(shots, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -248,7 +248,7 @@ let failed = 0;
 try {
   await prepare();
   child = spawn(exe, [], {
-    env: { ...process.env, HOSTDECK_DATA_DIR: join(dir, "data"), WEBVIEW2_USER_DATA_FOLDER: join(dir, "webview"), HOSTDECK_LOG: "warn" },
+    env: { ...process.env, PORTOPUS_DATA_DIR: join(dir, "data"), WEBVIEW2_USER_DATA_FOLDER: join(dir, "webview"), PORTOPUS_LOG: "warn" },
     stdio: ["ignore", "inherit", "inherit"],
   });
   for (const end = Date.now() + 40_000; !page; await sleep(100)) {

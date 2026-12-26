@@ -4,7 +4,7 @@ use super::eval::Formula;
 use super::expr::{self, Expr};
 use super::warn;
 use crate::frontmatter::Value;
-use hostdeck_core::{Error, Result};
+use portopus_core::{Error, Result};
 use std::collections::BTreeMap;
 
 const MAX_FORMULAS: usize = 500;

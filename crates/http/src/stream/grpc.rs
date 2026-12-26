@@ -14,14 +14,14 @@ use base64::engine::general_purpose::STANDARD;
 use bytes::{Buf, BufMut, Bytes, BytesMut};
 use futures::future::BoxFuture;
 use futures::stream;
-use hostdeck_core::api::{
-    ApiDirection, ApiFailure, ApiGrpc, ApiGrpcService, ApiHeader, ApiHttpVersion, ApiPhase,
-    ApiStreamEvent,
-};
-use hostdeck_core::{Error, ErrorCode, Result};
 use http_body_util::{BodyExt, StreamBody};
 use hyper::body::Frame;
 use percent_encoding::percent_decode_str;
+use portopus_core::api::{
+    ApiDirection, ApiFailure, ApiGrpc, ApiGrpcService, ApiHeader, ApiHttpVersion, ApiPhase,
+    ApiStreamEvent,
+};
+use portopus_core::{Error, ErrorCode, Result};
 use prost::Message as _;
 use prost_reflect::prost_types::FileDescriptorProto;
 use prost_reflect::{DescriptorPool, DynamicMessage, MessageDescriptor, SerializeOptions};

@@ -4,7 +4,7 @@ use super::date::{Date, Duration};
 use super::expr::{self, Expr, Op, Pattern};
 use super::value::*;
 use crate::frontmatter::Value;
-use hostdeck_core::notes::BaseValue;
+use portopus_core::notes::BaseValue;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};

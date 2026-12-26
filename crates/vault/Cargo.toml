@@ -1,5 +1,5 @@
 [package]
-name = "hostdeck-vault"
+name = "portopus-vault"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,7 +13,7 @@ workspace = true
 keychain = ["dep:keyring"]
 
 [dependencies]
-hostdeck-core.workspace = true
+portopus-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 zeroize.workspace = true

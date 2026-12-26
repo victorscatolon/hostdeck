@@ -8,7 +8,7 @@ An ordinary build (`pnpm tauri build`) does not look for updates. Publishing req
 ## 1. Update key
 
 ```
-pnpm tauri signer generate -w <safe folder>/hostdeck-updater.key
+pnpm tauri signer generate -w <safe folder>/portopus-updater.key
 ```
 
 - The **public** key goes in `plugins.updater.pubkey` of `src-tauri/tauri.release.conf.json`.
@@ -38,11 +38,11 @@ certificate, remove that line from `tauri.release.conf.json` and pass the
 ## 4. OAuth client IDs (optional)
 
 Google Drive, Dropbox and OneDrive only work in builds with client IDs. `release.yml` embeds the ones in the
-`HOSTDECK_OAUTH_CLIENTS` repository secret, which has the same content as `oauth.json`
+`PORTOPUS_OAUTH_CLIENTS` repository secret, which has the same content as `oauth.json`
 ([oauth-setup.md](oauth-setup.md)):
 
 ```sh
-gh secret set HOSTDECK_OAUTH_CLIENTS < oauth.json
+gh secret set PORTOPUS_OAUTH_CLIENTS < oauth.json
 ```
 
 The secret only keeps the values out of the repository and the logs: anyone can extract them from the published app. A service

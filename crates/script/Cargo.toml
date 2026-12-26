@@ -1,5 +1,5 @@
 [package]
-name = "hostdeck-script"
+name = "portopus-script"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,13 +10,13 @@ workspace = true
 
 [[bin]]
 # Stands for the app's executable in the tests of this crate; it is not shipped.
-name = "hostdeck-script-host"
+name = "portopus-script-host"
 path = "src/bin/script-host.rs"
 test = false
 doc = false
 
 [dependencies]
-hostdeck-core.workspace = true
+portopus-core.workspace = true
 async-trait.workspace = true
 futures.workspace = true
 serde.workspace = true

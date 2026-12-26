@@ -1,7 +1,7 @@
 //! Reading a collection and writing it back gives the same JSON.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::api::{ApiAuthKind, ApiFormat};
-use hostdeck_formats::{Document, Input, ReadOptions, WriteOptions, read, write};
+use portopus_core::api::{ApiAuthKind, ApiFormat};
+use portopus_formats::{Document, Input, ReadOptions, WriteOptions, read, write};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -74,11 +74,11 @@ fn collections_come_back_equal() {
     }
 }
 
-/// Collections outside the repository: `HOSTDECK_COLLECTIONS=folder cargo test -- --ignored`.
+/// Collections outside the repository: `PORTOPUS_COLLECTIONS=folder cargo test -- --ignored`.
 #[test]
 #[ignore = "needs a folder of collections"]
 fn many_collections_come_back_equal() {
-    let folder = std::env::var("HOSTDECK_COLLECTIONS").unwrap();
+    let folder = std::env::var("PORTOPUS_COLLECTIONS").unwrap();
     let mut wrong = 0;
     for path in paths(Path::new(&folder)) {
         if let Some(difference) = round_trip(&path) {

@@ -1,7 +1,7 @@
 //! A control connection and the data channels it opens.
 use super::parse;
 use super::tls::Tls;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -16,7 +16,7 @@ pub const REPLY_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_LINE: usize = 64 * 1024;
 const MAX_REPLY: usize = 1024 * 1024;
 
-pub type Stream = hostdeck_core::ssh::BoxStream;
+pub type Stream = portopus_core::ssh::BoxStream;
 
 #[derive(Debug)]
 pub struct Reply {

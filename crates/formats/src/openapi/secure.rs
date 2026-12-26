@@ -2,7 +2,7 @@
 use super::EXTRA;
 use crate::assemble::{object, text};
 use crate::fill::Values;
-use hostdeck_core::api::{ApiAuth, ApiAuthKind};
+use portopus_core::api::{ApiAuth, ApiAuthKind};
 use serde_json::{Map, Value, json};
 
 /// `components.securitySchemes`, without repeating an equal one.

@@ -1,6 +1,6 @@
 use super::App;
-use hostdeck_core::sync::{OAuthService, SyncConflict, SyncDevice, SyncProviderConfig, SyncStatus};
-use hostdeck_core::{Error, Result, Secret};
+use portopus_core::sync::{OAuthService, SyncConflict, SyncDevice, SyncProviderConfig, SyncStatus};
+use portopus_core::{Error, Result, Secret};
 use std::path::Path;
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
@@ -90,12 +90,12 @@ pub async fn sync_dismiss_conflict(app: App<'_>, id: String) -> Result<()> {
 
 #[tauri::command]
 pub async fn backup_export(app: App<'_>, path: String, password: Secret) -> Result<()> {
-    hostdeck_sync::export_backup(&app.store, Path::new(&path), password).await
+    portopus_sync::export_backup(&app.store, Path::new(&path), password).await
 }
 
 #[tauri::command]
 pub async fn backup_import(app: App<'_>, path: String, password: Secret) -> Result<()> {
-    hostdeck_sync::import_backup(&app.store, Path::new(&path), password)
+    portopus_sync::import_backup(&app.store, Path::new(&path), password)
         .await
         .map(drop)
 }

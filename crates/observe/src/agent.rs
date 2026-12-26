@@ -1,8 +1,8 @@
 //! Tools an AI agent can call, ready for an MCP server: definitions, permissions, limits, masking
 //! and the record of what was asked. They only read. The server and its screens are not here.
 use async_trait::async_trait;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::observe::*;
+use portopus_core::{Error, ErrorCode, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, VecDeque};

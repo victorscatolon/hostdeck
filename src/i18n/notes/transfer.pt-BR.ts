@@ -15,7 +15,7 @@ export default {
     unreadable: { title: "Não foi possível ler", body: "Estes itens ficaram de fora." },
     renamed: { title: "Renomeados", body: "O nome não funciona em todos os sistemas ou já estava em uso. Links para estes itens podem parar de funcionar." },
     brokenLink: { title: "Links sem destino", body: "Apontam para notas ou arquivos que não estão no cofre. O texto fica como está." },
-    pluginSyntax: { title: "Plugins da comunidade", body: "O Hostdeck não executa estes plugins. O que eles usam fica na nota como texto." },
+    pluginSyntax: { title: "Plugins da comunidade", body: "O Portopus não executa estes plugins. O que eles usam fica na nota como texto." },
     setting: { title: "Configurações e favoritos", body: "Não têm equivalente ou não puderam ser entendidos." },
   },
   import: {
@@ -50,7 +50,7 @@ export default {
     title: "Exportar {name}",
     body: "Grava as notas e os anexos em uma pasta que o Obsidian e outros programas conseguem abrir. A lixeira fica de fora.",
     warning: "Os arquivos exportados não são criptografados",
-    warningBody: "Quem tiver acesso à pasta consegue lê-los. O Hostdeck não os protege nem os apaga depois.",
+    warningBody: "Quem tiver acesso à pasta consegue lê-los. O Portopus não os protege nem os apaga depois.",
     parent: "Salvar em",
     folder: "Nova pasta",
     folderHint: "É criada se não existir. Se já existir, precisa estar vazia.",

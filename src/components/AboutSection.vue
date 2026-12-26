@@ -23,7 +23,7 @@ onMounted(async () => {
 <template>
   <div class="flex items-center gap-3">
     <div class="min-w-0 flex-1">
-      <p class="font-medium">Hostdeck <span class="font-mono text-xs">{{ version }}</span></p>
+      <p class="font-medium">Portopus <span class="font-mono text-xs">{{ version }}</span></p>
       <p class="text-xs text-muted" role="status">{{ updates.enabled ? t(`update.state.${updates.state}`, { version: updates.version }) : t("update.disabled") }}</p>
     </div>
     <template v-if="updates.enabled">

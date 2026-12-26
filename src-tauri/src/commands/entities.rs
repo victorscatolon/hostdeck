@@ -1,6 +1,6 @@
 use super::{App, blocking};
-use hostdeck_core::model::{EntityKind, Host, Keymap, Preferences};
-use hostdeck_core::{Error, Result, Secret};
+use portopus_core::model::{EntityKind, Host, Keymap, Preferences};
+use portopus_core::{Error, Result, Secret};
 use serde_json::Value;
 use std::time::Duration;
 

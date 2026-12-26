@@ -25,6 +25,6 @@ export default {
   x11: {
     label: "Abrir programas gráficos aqui (X11)", hint: "As janelas dos programas deste host abrem neste computador. Ligue só para servidores confiáveis: um servidor hostil pode ler as teclas e a tela dos seus outros programas X.",
     applies: "Vale para os terminais abertos a partir de agora.", checking: "Procurando um servidor X neste computador", ok: "Servidor X encontrado.", missing: "Nenhum servidor X respondeu neste computador",
-    install: { windows: "Instale o VcXsrv e abra-o antes do terminal.", mac: "Instale o XQuartz, entre de novo no sistema e abra-o antes do terminal.", linux: "Abra o Hostdeck em uma sessão gráfica com X11 ou XWayland." },
+    install: { windows: "Instale o VcXsrv e abra-o antes do terminal.", mac: "Instale o XQuartz, entre de novo no sistema e abra-o antes do terminal.", linux: "Abra o Portopus em uma sessão gráfica com X11 ou XWayland." },
   },
 };

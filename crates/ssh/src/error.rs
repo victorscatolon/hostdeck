@@ -1,4 +1,4 @@
-use hostdeck_core::{Error, ErrorCode};
+use portopus_core::{Error, ErrorCode};
 use russh::ChannelOpenFailure;
 
 pub(crate) fn connection_lost() -> Error {

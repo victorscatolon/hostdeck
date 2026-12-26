@@ -98,7 +98,7 @@ pub(super) fn compile<'js>(ctx: &Ctx<'js>, name: &str) -> rquickjs::Result<Funct
     code.extend_from_slice(b"\n})");
     let mut options = EvalOptions::default();
     options.strict = false;
-    options.filename = Some(format!("hostdeck:{name}"));
+    options.filename = Some(format!("portopus:{name}"));
     ctx.eval_with_options(code, options)
 }
 

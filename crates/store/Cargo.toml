@@ -1,5 +1,5 @@
 [package]
-name = "hostdeck-store"
+name = "portopus-store"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,11 +9,11 @@ publish = false
 workspace = true
 
 [features]
-keychain = ["hostdeck-vault/keychain"]
+keychain = ["portopus-vault/keychain"]
 
 [dependencies]
-hostdeck-core.workspace = true
-hostdeck-vault.workspace = true
+portopus-core.workspace = true
+portopus-vault.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true

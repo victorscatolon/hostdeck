@@ -6,7 +6,7 @@
 //! applied only if the part it refers to was not edited since, so that an old patch never brings an
 //! old value back.
 use crate::common::{is_reference, looks_like_secret, secret_name};
-use hostdeck_core::api::secret_auth_param;
+use portopus_core::api::secret_auth_param;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 

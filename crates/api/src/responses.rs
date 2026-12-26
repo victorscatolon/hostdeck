@@ -1,6 +1,6 @@
 //! Bodies of the last responses, in memory only.
-use hostdeck_core::api::ApiResponse;
-use hostdeck_core::{Error, Result};
+use portopus_core::api::ApiResponse;
+use portopus_core::{Error, Result};
 use std::collections::VecDeque;
 use std::sync::Arc;
 

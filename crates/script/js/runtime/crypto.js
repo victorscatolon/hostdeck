@@ -1,9 +1,9 @@
 // Web Crypto on the native side: hashes, HMAC, AES-CBC and AES-GCM, PBKDF2, and RSA and ECDSA signatures.
-const native = require("hostdeck:native");
-const host = require("hostdeck:host");
+const native = require("portopus:native");
+const host = require("portopus:host");
 
 const error = (name, message) => new DOMException(message, name);
-const unsupported = (what) => error("NotSupportedError", `${what} is not supported by Hostdeck`);
+const unsupported = (what) => error("NotSupportedError", `${what} is not supported by Portopus`);
 const bytes = (data, what = "data") => {
   if (!(data instanceof ArrayBuffer) && !ArrayBuffer.isView(data)) throw new TypeError(`The ${what} must be an ArrayBuffer or a view of one`);
   return host.bytes(data);

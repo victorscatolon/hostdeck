@@ -2,8 +2,8 @@
 //!
 //! Each one either sees everything or fails. The views of sessions hide what belongs to other users
 //! without saying so, and the count would be wrong, so each query first asks for the privilege.
-use hostdeck_core::model::DbDriver;
-use hostdeck_core::observe::{CatalogItem, Signal};
+use portopus_core::model::DbDriver;
+use portopus_core::observe::{CatalogItem, Signal};
 
 pub struct HealthQuery {
     pub id: &'static str,

@@ -1,10 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::db::QueryHistoryItem;
-use hostdeck_core::model::{EntityKind, Environment, Group, Host, Keymap, Preferences, VaultState};
-use hostdeck_core::ssh::HostKeyInfo;
-use hostdeck_core::{ErrorCode, Hlc, Secret};
-use hostdeck_store::{Cell, Change, Store, StoreEvent};
-use hostdeck_vault::KdfParams;
+use portopus_core::db::QueryHistoryItem;
+use portopus_core::model::{EntityKind, Environment, Group, Host, Keymap, Preferences, VaultState};
+use portopus_core::ssh::HostKeyInfo;
+use portopus_core::{ErrorCode, Hlc, Secret};
+use portopus_store::{Cell, Change, Store, StoreEvent};
+use portopus_vault::KdfParams;
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -669,7 +669,7 @@ async fn keychain_unlock() {
 
 #[tokio::test]
 async fn credentials_go_with_their_values() {
-    use hostdeck_core::model::{Credential, CredentialField};
+    use portopus_core::model::{Credential, CredentialField};
     let (_dir, store) = new_store().await;
     let main = store.secret_set(None, &pw("ghp_Main0123")).await.unwrap();
     let extra = store

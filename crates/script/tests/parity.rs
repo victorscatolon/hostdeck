@@ -4,9 +4,9 @@
 mod common;
 use async_trait::async_trait;
 use common::{header, host, limits, variable};
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, Result, Secret};
-use hostdeck_script::*;
+use portopus_core::api::*;
+use portopus_core::{Error, Result, Secret};
+use portopus_script::*;
 use serde_json::{Map, Value, json};
 use std::path::Path;
 use tokio_util::sync::CancellationToken;

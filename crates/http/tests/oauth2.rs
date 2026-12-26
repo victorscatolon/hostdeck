@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::{ErrorCode, Result, Secret};
-use hostdeck_http::oauth2::{self, DeviceCode, Params};
-use hostdeck_http::{Engine, Options, Proxy};
+use portopus_core::{ErrorCode, Result, Secret};
+use portopus_http::oauth2::{self, DeviceCode, Params};
+use portopus_http::{Engine, Options, Proxy};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

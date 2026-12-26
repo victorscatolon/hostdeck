@@ -7,5 +7,5 @@ Each `x.md` has an `x.json` with what is in it, in the order of the text:
 - `tags`: every use in the text, without `#`; `propertyTags`, the ones of the properties.
 - `headings` (text as written, without the marks), `blocks` (ids without `^`), `tasks` (whether each is done), `aliases`.
 
-After changing a text, `UPDATE_FIXTURES=1 cargo test -p hostdeck-notes --test fixtures` writes the expected values again:
+After changing a text, `UPDATE_FIXTURES=1 cargo test -p portopus-notes --test fixtures` writes the expected values again:
 review the difference before committing.

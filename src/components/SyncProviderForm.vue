@@ -22,7 +22,7 @@ const KINDS = ["folder", "s3", "webDav", "sftp", "googleDrive", "dropbox", "oneD
 type Kind = (typeof KINDS)[number];
 const isOauth = (k: Kind): k is OAuthService => k === "googleDrive" || k === "dropbox" || k === "oneDrive";
 const kind = ref<Kind>("folder");
-const form = reactive({ path: "", endpoint: "", region: "auto", bucket: "", prefix: "hostdeck", accessKeyId: "", secretAccessKey: "", username: "", password: "", root: "/hostdeck", hostId: "" });
+const form = reactive({ path: "", endpoint: "", region: "auto", bucket: "", prefix: "portopus", accessKeyId: "", secretAccessKey: "", username: "", password: "", root: "/portopus", hostId: "" });
 const migrate = ref(true);
 const master = ref("");
 const oauthReady = ref<OAuthService[]>([]);

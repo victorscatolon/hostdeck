@@ -94,7 +94,7 @@ pub struct RemoteProcess {
     pub exit: tokio::sync::oneshot::Receiver<Option<u32>>,
 }
 
-/// What the other crates need from an SSH connection. Implemented by `hostdeck-ssh`.
+/// What the other crates need from an SSH connection. Implemented by `portopus-ssh`.
 #[async_trait]
 pub trait SshChannels: Send + Sync {
     async fn open_subsystem(&self, name: &str) -> Result<BoxStream>;

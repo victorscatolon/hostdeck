@@ -12,7 +12,7 @@ kind supports, so that the interface hides the rest.
 Requests leave from Rust and go only to the origin of the source. Redirects are not followed, because they could carry the token
 to another server. Through an SSH host, HTTP is spoken over a channel of the connection, without opening a local port that other
 programs could use; the certificate is still checked against the real name. The clouds use the login of their own CLI, so
-Hostdeck keeps no cloud credential.
+Portopus keeps no cloud credential.
 
 **Consequences.** A new source touches one module, the source form and the translations. What only one tool has does not appear,
 except through its own language. Without following redirects, an address that redirects has to be corrected by the user. The

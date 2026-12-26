@@ -11,10 +11,10 @@ mod value;
 use crate::frontmatter::{self, Value};
 use config::{Base, Filter, View};
 use eval::{Evaluator, Scope, SortKey};
-use hostdeck_core::notes::{
+use portopus_core::notes::{
     BaseColumn, BaseGroup, BaseResult, BaseRow, BaseValue, BaseViewInfo, NoteItemRef,
 };
-use hostdeck_core::{Error, Result};
+use portopus_core::{Error, Result};
 use std::collections::{BTreeMap, HashMap};
 use value::{Fail, Val};
 

@@ -1,10 +1,12 @@
 //! Dashboards in a file. It has no token, address or host; the queries go as they were written.
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::observe::*;
+use portopus_core::{Error, ErrorCode, Result};
 use serde::{Deserialize, Serialize};
 
 pub const MAX_FILE: u64 = 2 * 1024 * 1024;
-const FORMAT: &str = "hostdeck-dashboard";
+const FORMAT: &str = "portopus-dashboard";
+/// Format of the files written before the app was renamed.
+const OLD_FORMAT: &str = "hostdeck-dashboard";
 const VERSION: u32 = 1;
 const MAX_WIDGETS: usize = 200;
 const COLUMNS: u32 = 12;
@@ -71,9 +73,9 @@ pub fn export(
 }
 
 pub fn import(text: &str) -> Result<(Dashboard, Vec<Widget>)> {
-    let unreadable = || Error::invalid("the file is not a Hostdeck dashboard");
+    let unreadable = || Error::invalid("the file is not a Portopus dashboard");
     let value: serde_json::Value = serde_json::from_str(text).map_err(|_| unreadable())?;
-    if value["format"] != FORMAT {
+    if value["format"] != FORMAT && value["format"] != OLD_FORMAT {
         return Err(unreadable());
     }
     if value["version"].as_u64().is_none_or(|v| v > VERSION.into()) {
@@ -196,7 +198,13 @@ mod tests {
     fn refuses_other_files() {
         assert!(import("{}").is_err());
         assert!(import("nope").is_err());
-        let newer = r#"{"format":"hostdeck-dashboard","version":9,"name":"x","widgets":[]}"#;
+        let newer = r#"{"format":"portopus-dashboard","version":9,"name":"x","widgets":[]}"#;
         assert_eq!(import(newer).unwrap_err().code, ErrorCode::NewerFormat);
+    }
+
+    #[test]
+    fn reads_files_from_before_the_rename() {
+        let old = r#"{"format":"hostdeck-dashboard","version":1,"name":"x","widgets":[]}"#;
+        assert_eq!(import(old).unwrap().0.name, "x");
     }
 }

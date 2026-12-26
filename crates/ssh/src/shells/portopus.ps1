@@ -1,6 +1,6 @@
 # Passed with -Command, after the profile. No double quotes and no comments below: it travels as one argument.
-$Global:__hd = @{ mark = $env:HOSTDECK_MARK; prompt = $function:prompt; read = $function:PSConsoleHostReadLine; ran = $false }
-Remove-Item Env:HOSTDECK_MARK -ErrorAction Ignore
+$Global:__hd = @{ mark = $env:PORTOPUS_MARK; prompt = $function:prompt; read = $function:PSConsoleHostReadLine; ran = $false }
+Remove-Item Env:PORTOPUS_MARK -ErrorAction Ignore
 function Global:__hd_osc($text) { [Console]::Write([char]27 + ']633;' + $Global:__hd.mark + ';' + $text + [char]7) }
 function Global:prompt {
   $ok = $?

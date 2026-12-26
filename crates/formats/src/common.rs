@@ -1,8 +1,8 @@
 //! What every format needs: ids, order, notes, names of languages, detection of secrets.
-use hostdeck_core::api::{
+use portopus_core::api::{
     ApiConversionNote, ApiExtra, ApiLanguage, ApiNoteCode, ApiNoteLevel, ApiParam, ApiValue,
 };
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use serde_json::{Map, Value};
 
 /// Nesting of folders accepted when reading.

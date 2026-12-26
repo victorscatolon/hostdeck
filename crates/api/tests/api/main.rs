@@ -12,13 +12,13 @@ mod streams;
 mod tokens;
 
 use async_trait::async_trait;
-use hostdeck_api::{Api, ApiHosts, ApiOptions};
-use hostdeck_core::api::*;
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
-use hostdeck_http::{HostDialer, Quiet};
-use hostdeck_store::Store;
-use hostdeck_vault::KdfParams;
+use portopus_api::{Api, ApiHosts, ApiOptions};
+use portopus_core::api::*;
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Error, ErrorCode, Result, Secret};
+use portopus_http::{HostDialer, Quiet};
+use portopus_store::Store;
+use portopus_vault::KdfParams;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -51,7 +51,7 @@ pub struct Deck {
 
 pub fn options() -> ApiOptions {
     ApiOptions {
-        script_program: PathBuf::from(env!("CARGO_BIN_EXE_hostdeck-api-script-host")),
+        script_program: PathBuf::from(env!("CARGO_BIN_EXE_portopus-api-script-host")),
         hosts: Arc::new(NoHosts),
         link_poll: POLL,
     }

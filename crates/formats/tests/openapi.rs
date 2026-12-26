@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-use hostdeck_core::api::*;
-use hostdeck_formats::{Document, Input, ReadOptions, read};
+use portopus_core::api::*;
+use portopus_formats::{Document, Input, ReadOptions, read};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 

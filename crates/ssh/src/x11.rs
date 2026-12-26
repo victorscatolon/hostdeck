@@ -4,8 +4,8 @@
 //! and swapped on each connection.
 use crate::session::{dial, lock};
 use crate::stream::Guarded;
-use hostdeck_core::ssh::{BoxStream, X11Status};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::ssh::{BoxStream, X11Status};
+use portopus_core::{Error, ErrorCode, Result};
 use russh::Channel;
 use russh::client::{ChannelOpenHandle, Msg};
 use std::net::IpAddr;

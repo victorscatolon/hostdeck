@@ -1,6 +1,6 @@
 //! Reading `~/.ssh/config` with OpenSSH semantics (`ssh_config(5)`).
-use hostdeck_core::ssh::SshConfigEntry;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::ssh::SshConfigEntry;
+use portopus_core::{Error, ErrorCode, Result};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

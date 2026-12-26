@@ -58,7 +58,7 @@ const share = (self) => ({
   setup(b) {
     b.onResolve({ filter: /.*/ }, ({ path, importer, kind }) => {
       if (kind === "entry-point") return null;
-      if (path === "hostdeck:native") return { path, external: true };
+      if (path === "portopus:native") return { path, external: true };
       if (path.endsWith("/dynamic-variables") && importer.includes("postman-collection")) return { path: shim("dynamic-variables") };
       if (path === "iconv-lite") return { path: shim("iconv-lite") };
       if (NOT_NEEDED.has(path)) return { path, namespace: "empty" };

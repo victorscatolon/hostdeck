@@ -2,7 +2,7 @@
 use crate::Document;
 use crate::assemble::object;
 use crate::fill::Values;
-use hostdeck_core::api::{ApiEnvironment, ApiVariable};
+use portopus_core::api::{ApiEnvironment, ApiVariable};
 use serde_json::{Map, Value, json};
 
 /// Splits an address after the host, or after the variable that stands for it.

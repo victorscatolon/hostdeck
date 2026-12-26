@@ -7,9 +7,9 @@ use crate::error::DbResult;
 use crate::lexer::Flavor;
 use async_trait::async_trait;
 use futures::StreamExt;
-use hostdeck_core::db::{CellKind, DbTarget, ResultColumn, Row};
-use hostdeck_core::model::{DbDriver, TlsMode};
-use hostdeck_core::{Error, ErrorCode, Secret};
+use portopus_core::db::{CellKind, DbTarget, ResultColumn, Row};
+use portopus_core::model::{DbDriver, TlsMode};
+use portopus_core::{Error, ErrorCode, Secret};
 use sqlx::postgres::{PgColumn, PgConnectOptions, PgConnection, PgRow, PgSslMode};
 use sqlx::{
     AssertSqlSafe, Column, ConnectOptions, Connection, Either, Executor, Row as _, SqlSafeStr,
@@ -191,7 +191,7 @@ impl Driver for Postgres {
                 TlsMode::VerifyCa => PgSslMode::VerifyCa,
                 TlsMode::VerifyFull => PgSslMode::VerifyFull,
             })
-            .application_name("Hostdeck")
+            .application_name("Portopus")
             // 3 is the maximum accepted by all versions; from 12 on it only has to be positive.
             .extra_float_digits(3)
             .statement_cache_capacity(0)

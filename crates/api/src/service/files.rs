@@ -5,12 +5,12 @@ use crate::index::{self, ASK};
 use crate::secrets::{self, Owner, Settler};
 use crate::vars::{Resolver, Variables};
 use crate::{build, disk};
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_formats::openapi::{self, Current};
-use hostdeck_formats::{Document, Input, MAX_FILE, OutFile, ReadOptions, WriteOptions};
-use hostdeck_http::Body;
-use hostdeck_store::{ApiRecord, ApiWrite};
+use portopus_core::api::*;
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_formats::openapi::{self, Current};
+use portopus_formats::{Document, Input, MAX_FILE, OutFile, ReadOptions, WriteOptions};
+use portopus_http::Body;
+use portopus_store::{ApiRecord, ApiWrite};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -37,7 +37,7 @@ fn label(path: &Path) -> String {
 fn read_all(inputs: &[(String, Input)], options: &ReadOptions) -> Vec<Read> {
     let mut out = Vec::new();
     for (i, (source, input)) in inputs.iter().enumerate() {
-        match hostdeck_formats::read(input, options) {
+        match portopus_formats::read(input, options) {
             Ok(documents) => out.extend(documents.into_iter().enumerate().map(|(j, d)| Read {
                 id: format!("{i}.{j}"),
                 source: source.clone(),
@@ -209,7 +209,7 @@ fn wrap(doc: &mut Document, collection_id: &str, sort: f64) {
         && no_scripts(&own.scripts);
     let wrapper =
         (!plain || !doc.folders.is_empty() || doc.requests.len() > 1).then(|| ApiFolder {
-            id: hostdeck_core::new_id(),
+            id: portopus_core::new_id(),
             collection_id: collection_id.to_owned(),
             name: own.name,
             description: own.description,
@@ -355,7 +355,7 @@ fn put_back(doc: &mut Document, left: &BTreeMap<String, ApiSpecLeft>) {
                 Some(folder) => folder.id.clone(),
                 None => {
                     let folder = ApiFolder {
-                        id: hostdeck_core::new_id(),
+                        id: portopus_core::new_id(),
                         parent_id: parent.clone(),
                         name: name.clone(),
                         ..ApiFolder::default()
@@ -381,22 +381,22 @@ impl Api {
     /// Text of an address, on an explicit request of the user. Without cookies or variables.
     async fn download(&self, url: &str) -> Result<Input> {
         let url = url.trim();
-        let request = hostdeck_http::Request {
+        let request = portopus_http::Request {
             method: "GET".into(),
             url: url.to_owned(),
             body: Body::None,
-            options: hostdeck_http::Options {
+            options: portopus_http::Options {
                 timeout: Some(DOWNLOAD),
                 max_body: MAX_FILE,
-                ..hostdeck_http::Options::default()
+                ..portopus_http::Options::default()
             },
-            ..hostdeck_http::Request::default()
+            ..portopus_http::Request::default()
         };
         let cancel = CancellationToken::new();
         let outcome = self
             .0
             .engine
-            .send(request, &hostdeck_http::Quiet, &cancel)
+            .send(request, &portopus_http::Quiet, &cancel)
             .await;
         if let Some(failure) = outcome.failure {
             return Err(failure
@@ -416,7 +416,7 @@ impl Api {
         if response.truncated {
             return Err(Error::invalid("the file is too large").with_detail("tooLarge"));
         }
-        let text = hostdeck_http::body::decode_text(&outcome.body, &response.content_type, false);
+        let text = portopus_http::body::decode_text(&outcome.body, &response.content_type, false);
         Ok(Input::Text {
             name: url.to_owned(),
             text: text.ok_or_else(|| Error::new(ErrorCode::Unsupported, "the file is not text"))?,
@@ -796,7 +796,7 @@ impl Api {
                 ApiFormat::Openapi30 | ApiFormat::Openapi31 | ApiFormat::Openapi32 if json => {
                     openapi::write_as(&doc, &write, true)?
                 }
-                _ => hostdeck_formats::write(&doc, format, &write)?,
+                _ => portopus_formats::write(&doc, format, &write)?,
             };
             out.notes = notes;
             out.files = write_files(&path, &files, folder)?;
@@ -815,7 +815,7 @@ impl Api {
                     environments: vec![environment],
                     ..Document::default()
                 };
-                let (files, notes) = hostdeck_formats::write(&doc, format, &write)?;
+                let (files, notes) = portopus_formats::write(&doc, format, &write)?;
                 out.notes.extend(notes);
                 for file in &files {
                     let mut target = disk::join(&next_to, &file.path)?;
@@ -859,7 +859,7 @@ impl Api {
                 secrets,
                 examples: false,
             };
-            let (files, notes) = hostdeck_formats::write(&doc, format, &options)?;
+            let (files, notes) = portopus_formats::write(&doc, format, &options)?;
             Ok(ApiExportSummary {
                 files: write_files(&path, &files, false)?,
                 notes,
@@ -905,7 +905,7 @@ impl Api {
                     group_by_path,
                     external_refs: true,
                 };
-                let found = hostdeck_formats::read(input, &options)?;
+                let found = portopus_formats::read(input, &options)?;
                 let mut specs = found.into_iter().filter(|d| d.spec.is_some());
                 specs.next().ok_or_else(|| {
                     Error::new(ErrorCode::Unsupported, "the file is not a specification")
@@ -1042,7 +1042,7 @@ impl Api {
             edit.delete(&ApiRecord::Request(request.as_ref().clone()));
             edit.drop_draft(id);
             let examples = shelf.examples_of(id).into_iter();
-            let examples = examples.map(|e| (hostdeck_core::model::EntityKind::ApiExample, e));
+            let examples = examples.map(|e| (portopus_core::model::EntityKind::ApiExample, e));
             edit.write.delete.extend(examples);
         }
     }

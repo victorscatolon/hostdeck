@@ -11,7 +11,7 @@ cover: "[[rack.png]]"
 ---
 # Restore a backup
 
-Restore to [shop-staging](hostdeck://host/h-hml) first, never over the [[Database primary]].
+Restore to [shop-staging](portopus://host/h-hml) first, never over the [[Database primary]].
 
 ## Before
 

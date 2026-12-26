@@ -3,10 +3,10 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
-use hostdeck_core::ssh::SshChannels;
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper_util::rt::TokioIo;
+use portopus_core::ssh::SshChannels;
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::{Method, StatusCode};
 use rustls::pki_types::pem::PemObject;
@@ -18,7 +18,7 @@ use std::time::Duration;
 use tokio_rustls::TlsConnector;
 use url::{Host, Url};
 
-pub const USER_AGENT: &str = "Hostdeck";
+pub const USER_AGENT: &str = "Portopus";
 const TIMEOUT: Duration = Duration::from_secs(45);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
 const MAX_BODY: usize = 24 * 1024 * 1024;

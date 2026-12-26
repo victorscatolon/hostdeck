@@ -1,10 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::ErrorCode;
-use hostdeck_core::db::*;
-use hostdeck_core::model::{DbDriver, TlsMode};
-use hostdeck_db::{ExecuteRequest, open, test_connection};
+use portopus_core::ErrorCode;
+use portopus_core::db::*;
+use portopus_core::model::{DbDriver, TlsMode};
+use portopus_db::{ExecuteRequest, open, test_connection};
 use std::time::{Duration, Instant};
 
 const MYSQL: DbDriver = DbDriver::Mysql;
@@ -456,7 +456,7 @@ async fn tls_modes_and_errors() {
         code(test_connection(with(TlsMode::VerifyCa, Some("Z:/nothing.pem".into()), None)).await),
         ErrorCode::NotFound
     );
-    if let Ok(ca) = std::env::var("HOSTDECK_TEST_MYSQL_CA") {
+    if let Ok(ca) = std::env::var("PORTOPUS_TEST_MYSQL_CA") {
         test_connection(with(
             TlsMode::VerifyCa,
             Some(ca.clone()),
@@ -477,7 +477,7 @@ async fn tls_modes_and_errors() {
             .contains("MySQL")
     );
     let e = test_connection(DbTarget {
-        password: Some(hostdeck_core::Secret::new("wrong-password")),
+        password: Some(portopus_core::Secret::new("wrong-password")),
         ..target(MYSQL)
     })
     .await

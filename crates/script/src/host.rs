@@ -8,8 +8,8 @@ use crate::{
 };
 use futures::StreamExt;
 use futures::stream::FuturesUnordered;
-use hostdeck_core::api::{ApiHeader, ApiLog, ApiLogLevel, ApiScope, ApiScriptError, ApiSent};
-use hostdeck_core::{Error, ErrorCode, Result, Secret};
+use portopus_core::api::{ApiHeader, ApiLog, ApiLogLevel, ApiScope, ApiScriptError, ApiSent};
+use portopus_core::{Error, ErrorCode, Result, Secret};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::Stdio;
@@ -586,7 +586,7 @@ impl Talk<'_> {
 enum Given {
     Secret(Option<Secret>),
     Response(crate::ScriptResponse),
-    Cookies(Vec<hostdeck_core::api::ApiCookie>),
+    Cookies(Vec<portopus_core::api::ApiCookie>),
 }
 
 async fn answer(

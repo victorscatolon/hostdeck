@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashMap;
@@ -137,7 +137,7 @@ impl SyncProvider for GoogleDrive {
         );
         // Hand-built multipart/related: reqwest's is form-data. The encrypted content cannot
         // contain a random 128-bit boundary.
-        let boundary = hostdeck_core::new_id();
+        let boundary = portopus_core::new_id();
         let metadata = json!({"name": name, "parents": [folder]});
         let mut body = format!(
             "--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n\

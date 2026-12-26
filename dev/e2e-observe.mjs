@@ -2,7 +2,7 @@
  * End to end of the dashboards on the real app (WebView2 + core), against `ssh`, `postgres`, `prometheus`, `grafana`, `loki` and
  * `alertmanager` of `docker/compose.yml`. Windows only. The executable is the one of `dev/e2e.mjs`:
  *   pnpm tauri build --no-bundle --config dev/e2e.conf.json
- * Usage: node dev/e2e-observe.mjs <path to hostdeck.exe>. Variables: HOSTDECK_TEST_SSH_PORT, SHOTS_DIR=folder (keeps screenshots).
+ * Usage: node dev/e2e-observe.mjs <path to portopus.exe>. Variables: PORTOPUS_TEST_SSH_PORT, SHOTS_DIR=folder (keeps screenshots).
  * Uses a disposable data folder; does not touch the data of the installed app.
  */
 import assert from "node:assert/strict";
@@ -15,19 +15,19 @@ import { chromium } from "playwright-core";
 const exe = process.argv[2];
 assert(exe, "give the path to the executable");
 const CDP = "http://127.0.0.1:9377";
-const SSH_PORT = Number(process.env.HOSTDECK_TEST_SSH_PORT ?? 42022);
+const SSH_PORT = Number(process.env.PORTOPUS_TEST_SSH_PORT ?? 42022);
 const PASSWORD = "test master password";
 const GRAFANA = "http://127.0.0.1:43000";
 const LOKI = "http://127.0.0.1:43100";
 const tag = Date.now().toString(36);
-const dir = mkdtempSync(join(tmpdir(), "hostdeck-e2e-observe-"));
+const dir = mkdtempSync(join(tmpdir(), "portopus-e2e-observe-"));
 const shots = process.env.SHOTS_DIR ?? join(dir, "shots");
 mkdirSync(shots, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 assert(!(await fetch(`${CDP}/json/version`).catch(() => null)), "the debugging port is in use by another program");
 
 const child = spawn(exe, [], {
-  env: { ...process.env, HOSTDECK_DATA_DIR: join(dir, "data"), WEBVIEW2_USER_DATA_FOLDER: join(dir, "webview"), HOSTDECK_LOG: "warn" },
+  env: { ...process.env, PORTOPUS_DATA_DIR: join(dir, "data"), WEBVIEW2_USER_DATA_FOLDER: join(dir, "webview"), PORTOPUS_LOG: "warn" },
   stdio: ["ignore", "inherit", "inherit"],
 });
 let browser;
@@ -87,7 +87,7 @@ const ask = (ref, q, minutes = 15) => {
 };
 
 const grafanaApi = async (path, body) => {
-  const r = await fetch(`${GRAFANA}/api/${path}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Basic ${btoa("admin:hostdeck-test")}` }, body: JSON.stringify(body) });
+  const r = await fetch(`${GRAFANA}/api/${path}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Basic ${btoa("admin:portopus-test")}` }, body: JSON.stringify(body) });
   assert(r.ok, `Grafana answered ${r.status}`);
   return r.json();
 };
@@ -108,7 +108,7 @@ const steps = {
       auth: { methods: ["privateKey"], passwordSecretId: null, keySecretId: key, keyPath: null, passphraseSecretId: null }, jumpHostIds: [], keepaliveSecs: 30, autoReconnect: true, startupCommand: null, notes: "",
     });
     ctx.db = await save("dbConnection", {
-      id: "", name: "pg-observe", driver: "postgres", hostId: null, address: "127.0.0.1", port: 45432, username: "deck", passwordSecretId: await secret("deck-test"), database: "hostdeck", filePath: null, tls: "preferred", caCertPath: null,
+      id: "", name: "pg-observe", driver: "postgres", hostId: null, address: "127.0.0.1", port: 45432, username: "deck", passwordSecretId: await secret("deck-test"), database: "portopus", filePath: null, tls: "preferred", caCertPath: null,
       readOnly: false, environment: "none", color: null, favorite: false, tags: [],
     });
     const summary = page.locator("article", { hasText: "srv-observe" });
@@ -203,8 +203,8 @@ const steps = {
   },
   async "palette: finds a dashboard of Grafana by name"() {
     await page.keyboard.press("Control+K");
-    await page.keyboard.type("hostdeck te");
-    await eventually("the result", async () => /Hostdeck test[\s\S]*graf/.test(await dialog().innerText()));
+    await page.keyboard.type("portopus te");
+    await eventually("the result", async () => /Portopus test[\s\S]*graf/.test(await dialog().innerText()));
     await shot("06-palette");
     await page.keyboard.press("Escape");
   },

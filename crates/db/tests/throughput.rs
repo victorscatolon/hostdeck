@@ -3,9 +3,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use hostdeck_core::db::*;
-use hostdeck_core::model::DbDriver;
-use hostdeck_db::{DbSession, open};
+use portopus_core::db::*;
+use portopus_core::model::DbDriver;
+use portopus_db::{DbSession, open};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;

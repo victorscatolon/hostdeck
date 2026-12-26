@@ -1,8 +1,8 @@
 /**
  * End to end of the notes on the real app (WebView2 + core). Windows only; needs no service. The executable has its own
- * identifier and debugging port, so that it runs next to an installed Hostdeck:
+ * identifier and debugging port, so that it runs next to an installed Portopus:
  *   pnpm tauri build --no-bundle --config dev/e2e-notes.conf.json
- * Usage: node dev/e2e-notes.mjs <path to hostdeck.exe>. SHOTS_DIR=folder keeps screenshots.
+ * Usage: node dev/e2e-notes.mjs <path to portopus.exe>. SHOTS_DIR=folder keeps screenshots.
  * Uses disposable data folders and a made-up Obsidian vault; does not touch the data of the installed apps.
  */
 import assert from "node:assert/strict";
@@ -17,14 +17,14 @@ const exe = process.argv[2];
 assert(exe, "give the path to the executable");
 const CDP = "http://127.0.0.1:9379";
 const PASSWORD = "test master password";
-const dir = mkdtempSync(join(tmpdir(), "hostdeck-e2e-notes-"));
+const dir = mkdtempSync(join(tmpdir(), "portopus-e2e-notes-"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
 assert(!(await fetch(`${CDP}/json/version`).catch(() => null)), "the debugging port is in use by another program");
 
 async function launch(profile) {
   const child = spawn(exe, [], {
-    env: { ...process.env, HOSTDECK_DATA_DIR: join(dir, profile, "data"), WEBVIEW2_USER_DATA_FOLDER: join(dir, profile, "webview"), HOSTDECK_LOG: "warn" },
+    env: { ...process.env, PORTOPUS_DATA_DIR: join(dir, profile, "data"), WEBVIEW2_USER_DATA_FOLDER: join(dir, profile, "webview"), PORTOPUS_LOG: "warn" },
     stdio: ["ignore", "inherit", "inherit"],
   });
   const started = Date.now();

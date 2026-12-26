@@ -1,7 +1,7 @@
 //! JSONPath (RFC 9535) over the text of a JSON.
 use super::json::{Doc, Kind, unescape};
 use super::{Budget, Out};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::{Error, ErrorCode, Result};
 use regex::Regex;
 use std::cell::RefCell;
 use std::cmp::Ordering;

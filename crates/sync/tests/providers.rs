@@ -5,16 +5,16 @@ mod common;
 use async_trait::async_trait;
 use common::{PASSWORD, pw};
 use hmac::{Hmac, KeyInit, Mac};
-use hostdeck_core::model::Host;
-use hostdeck_core::ssh::{BoxStream, RemoteProcess, SshChannels};
-use hostdeck_core::sync::SyncProviderConfig;
-use hostdeck_core::{Error, ErrorCode, Result, Secret, new_id};
-use hostdeck_store::Store;
-use hostdeck_sync::oauth::OAuthClients;
-use hostdeck_sync::{
+use portopus_core::model::Host;
+use portopus_core::ssh::{BoxStream, RemoteProcess, SshChannels};
+use portopus_core::sync::SyncProviderConfig;
+use portopus_core::{Error, ErrorCode, Result, Secret, new_id};
+use portopus_store::Store;
+use portopus_sync::oauth::OAuthClients;
+use portopus_sync::{
     ProviderFactory, Providers, SshConnector, SyncEngine, SyncOptions, SyncProvider,
 };
-use hostdeck_vault::KdfParams;
+use portopus_vault::KdfParams;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -190,7 +190,7 @@ async fn local_folder() {
 #[tokio::test]
 #[ignore = "requires docker/compose.yml"]
 async fn sftp() {
-    let root = format!("hostdeck-sync-{}/nested", new_id());
+    let root = format!("portopus-sync-{}/nested", new_id());
     check(SyncProviderConfig::Sftp {
         host_id: "test-host".into(),
         root: format!("~/{root}"),
@@ -209,7 +209,7 @@ async fn sftp() {
 #[tokio::test]
 #[ignore = "requires docker/compose.yml"]
 async fn webdav() {
-    let root = format!("hostdeck-sync-{}", new_id());
+    let root = format!("portopus-sync-{}", new_id());
     let config = |password: &str| SyncProviderConfig::WebDav {
         endpoint: "http://127.0.0.1:48080".into(),
         username: "deck".into(),
@@ -272,12 +272,12 @@ async fn bucket(method: reqwest::Method, name: &str) {
         "AWS4-HMAC-SHA256\n{stamp}\n{scope}\n{}",
         hex(&Sha256::digest(&request))
     );
-    let mut key = sign(b"AWS4hostdeck-test", &date);
+    let mut key = sign(b"AWS4portopus-test", &date);
     for part in ["us-east-1", "s3", "aws4_request"] {
         key = sign(&key, part);
     }
     let auth = format!(
-        "AWS4-HMAC-SHA256 Credential=hostdeck/{scope}, \
+        "AWS4-HMAC-SHA256 Credential=portopus/{scope}, \
          SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature={}",
         hex(&sign(&key, &text))
     );
@@ -302,17 +302,17 @@ async fn bucket(method: reqwest::Method, name: &str) {
 async fn s3_on_minio() {
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let name = format!("hostdeck-{}", new_id());
+    let name = format!("portopus-{}", new_id());
     bucket(reqwest::Method::PUT, &name).await;
     let config = |secret: &str| SyncProviderConfig::S3 {
         endpoint: Some("http://127.0.0.1:49000".into()),
         region: String::new(),
         bucket: name.clone(),
         prefix: "some/prefix".into(),
-        access_key_id: "hostdeck".into(),
+        access_key_id: "portopus".into(),
         secret_access_key: Secret::new(secret),
     };
-    check(config("hostdeck-test")).await;
+    check(config("portopus-test")).await;
     let d = device("x").await;
     let err = d
         .engine

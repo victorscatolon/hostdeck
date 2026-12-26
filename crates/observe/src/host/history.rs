@@ -1,5 +1,5 @@
 //! Readings kept in memory while something is open, so that a current value becomes a series.
-use hostdeck_core::observe::{Series, TimeRange, Unit};
+use portopus_core::observe::{Series, TimeRange, Unit};
 use std::collections::{BTreeMap, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
 

@@ -1,11 +1,11 @@
 //! A real host: the SSH container (Alpine, without docker or systemd), through the `ssh` command.
 #![allow(clippy::unwrap_used, clippy::panic)]
 use async_trait::async_trait;
-use hostdeck_core::observe::*;
-use hostdeck_core::ssh::{BoxStream, RemoteProcess, SshChannels};
-use hostdeck_core::{Error, ErrorCode, Result};
-use hostdeck_observe::TelemetrySource;
-use hostdeck_observe::host::HostSource;
+use portopus_core::observe::*;
+use portopus_core::ssh::{BoxStream, RemoteProcess, SshChannels};
+use portopus_core::{Error, ErrorCode, Result};
+use portopus_observe::TelemetrySource;
+use portopus_observe::host::HostSource;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::Arc;
@@ -22,7 +22,7 @@ impl Ssh {
     fn new(test: &str) -> Arc<Self> {
         // `ssh` refuses a key that others can read, as it may be in the repository.
         let key =
-            std::env::temp_dir().join(format!("hostdeck-observe-{}-{test}", std::process::id()));
+            std::env::temp_dir().join(format!("portopus-observe-{}-{test}", std::process::id()));
         let original = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docker/sshd/id_test");
         let text = std::fs::read_to_string(original)
             .unwrap()
@@ -55,7 +55,7 @@ impl Drop for Ssh {
 }
 
 fn port() -> String {
-    ["HOSTDECK_TEST_SSH_PORT", "HOSTDECK_SSH_PORT"]
+    ["PORTOPUS_TEST_SSH_PORT", "PORTOPUS_SSH_PORT"]
         .iter()
         .find_map(|name| std::env::var(name).ok())
         .unwrap_or_else(|| "42022".into())

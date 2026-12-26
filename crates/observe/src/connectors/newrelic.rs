@@ -5,8 +5,8 @@ use crate::{SourceConfig, TelemetrySource};
 use async_trait::async_trait;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use hostdeck_core::observe::*;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::observe::*;
+use portopus_core::{Error, ErrorCode, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -1955,7 +1955,7 @@ mod tests {
                 },
                 ..ObserveSource::default()
             },
-            secret: Some(hostdeck_core::Secret::new("k")),
+            secret: Some(portopus_core::Secret::new("k")),
             channels: None,
         };
         let host = |region| {

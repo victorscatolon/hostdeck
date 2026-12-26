@@ -1,12 +1,12 @@
 //! HTTP/1.1 over whatever a `Dial` opens, with a few idle connections kept for the next request.
 use crate::dial::Dial;
 use bytes::Bytes;
-use hostdeck_core::{Error, ErrorCode, Result};
 use http_body_util::{BodyExt, Empty, Limited};
 use hyper::body::Incoming;
 use hyper::client::conn::http1::{Builder, SendRequest};
 use hyper::{HeaderMap, Method, Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
+use portopus_core::{Error, ErrorCode, Result};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
@@ -183,7 +183,7 @@ impl Client {
                 .method(method)
                 .uri(path)
                 .header("host", "docker")
-                .header("user-agent", "Hostdeck")
+                .header("user-agent", "Portopus")
                 .body(Empty::new())
                 .map_err(|_| Error::invalid("invalid address"))?;
             let (error, unsent) = match conn.sender.ready().await {

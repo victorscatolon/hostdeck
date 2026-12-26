@@ -370,7 +370,7 @@ mod tests {
         assert_eq!(parse_wikilink("[[a/b#c|d]]"), Some(("a/b#c", Some("d"))));
         assert_eq!(parse_wikilink("[[a]] and [[b]]"), None);
         assert_eq!(parse_wikilink("[[]]"), None);
-        assert!(is_url("https://x.com/a") && is_url("hostdeck://host/1"));
+        assert!(is_url("https://x.com/a") && is_url("portopus://host/1"));
         assert!(!is_url("see https://x.com") && !is_url("a b://c") && !is_url("https://"));
     }
 

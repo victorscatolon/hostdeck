@@ -2,9 +2,9 @@
 //! certificates.
 use crate::{ClientCert, Options, address};
 use base64::Engine as _;
-use hostdeck_core::api::{ApiCertificate, ApiFailure, ApiPhase, ApiTls};
-use hostdeck_core::ssh::BoxStream;
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::api::{ApiCertificate, ApiFailure, ApiPhase, ApiTls};
+use portopus_core::ssh::BoxStream;
+use portopus_core::{Error, ErrorCode, Result};
 use sha2::{Digest, Sha256};
 use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::OnceCell;

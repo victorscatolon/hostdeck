@@ -1,9 +1,9 @@
 //! How to reach the service of an engine.
 use crate::process::Process;
 use async_trait::async_trait;
-use hostdeck_core::containers::ContainerEngine;
-use hostdeck_core::ssh::{BoxStream, SshChannels};
-use hostdeck_core::{Error, ErrorCode, Result};
+use portopus_core::containers::ContainerEngine;
+use portopus_core::ssh::{BoxStream, SshChannels};
+use portopus_core::{Error, ErrorCode, Result};
 use std::sync::Arc;
 
 /// Opens a connection to the API. Each one carries one request at a time.

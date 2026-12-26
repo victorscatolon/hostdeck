@@ -1,10 +1,10 @@
 use super::App;
 use crate::resolve;
 use crate::state::{AppState, lock};
-use hostdeck_core::desktop::DesktopInput;
-use hostdeck_core::model::RemoteDesktop;
-use hostdeck_core::{Result, new_id};
-use hostdeck_desktop::{DesktopOutput, DesktopReceiver};
+use portopus_core::desktop::DesktopInput;
+use portopus_core::model::RemoteDesktop;
+use portopus_core::{Result, new_id};
+use portopus_desktop::{DesktopOutput, DesktopReceiver};
 use std::sync::Arc;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager};
@@ -25,7 +25,7 @@ pub async fn desktop_open(
     let (stream, target) =
         resolve::desktop_target(&app, &connection, (width, height), &op.cancel).await?;
     let delegate = app.connector.delegate.clone();
-    let (session, output) = hostdeck_desktop::open(stream, target, delegate, &op.cancel).await?;
+    let (session, output) = portopus_desktop::open(stream, target, delegate, &op.cancel).await?;
     let id = new_id();
     lock(&app.desktops).insert(id.clone(), Arc::new(session));
     tauri::async_runtime::spawn(pump(handle, id.clone(), output, channel));
@@ -81,5 +81,5 @@ pub fn desktop_close(app: App<'_>, id: String) {
 
 #[tauri::command]
 pub async fn desktop_read_rdp(path: String) -> Result<RemoteDesktop> {
-    hostdeck_desktop::read_rdp_file(path.as_ref())
+    portopus_desktop::read_rdp_file(path.as_ref())
 }

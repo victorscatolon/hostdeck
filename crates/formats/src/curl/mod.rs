@@ -3,8 +3,8 @@ use crate::Document;
 use crate::common::*;
 use crate::detect::Source;
 use crate::postman::{parse_query, split_url};
-use hostdeck_core::api::*;
-use hostdeck_core::{Error, Result};
+use portopus_core::api::*;
+use portopus_core::{Error, Result};
 
 mod shell;
 

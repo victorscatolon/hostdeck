@@ -3,7 +3,7 @@ use super::{bru, from_bru};
 use crate::assemble::{flag, list, text};
 use crate::common::MAX_FOLDER_DEPTH;
 use crate::detect::{read_text, walk};
-use hostdeck_core::Result;
+use portopus_core::Result;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

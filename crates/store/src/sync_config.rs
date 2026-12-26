@@ -1,4 +1,4 @@
-use hostdeck_core::sync::SyncProviderConfig;
+use portopus_core::sync::SyncProviderConfig;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::json;
 
@@ -53,8 +53,8 @@ impl<'de> Deserialize<'de> for SavedSyncConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hostdeck_core::Secret;
-    use hostdeck_core::sync::OAuthService;
+    use portopus_core::Secret;
+    use portopus_core::sync::OAuthService;
 
     #[test]
     fn every_provider_round_trips() {

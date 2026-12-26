@@ -1,6 +1,6 @@
 //! Minimal lexer for the SQL dialects: only what is needed to split scripts and locate words
 //! outside strings and comments with the same rules as the server.
-use hostdeck_core::model::DbDriver;
+use portopus_core::model::DbDriver;
 
 /// Session options that change the server's lexing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -241,7 +241,7 @@ fn multipart(
     parts: &[CodePart],
     file: impl Fn(&str) -> Result<String>,
 ) -> Result<(String, String)> {
-    let mut boundary = String::from("----HostdeckBoundary");
+    let mut boundary = String::from("----PortopusBoundary");
     let used = |boundary: &str| {
         parts.iter().any(|p| match &p.content {
             CodePartContent::Text(text) => text.contains(boundary),

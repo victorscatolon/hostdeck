@@ -1,8 +1,8 @@
 //! Moves what the user types in secret fields to `Secret` records, and finds those that nothing uses
 //! any more.
-use hostdeck_core::api::*;
-use hostdeck_core::{ErrorCode, Result, Secret};
-use hostdeck_store::{ApiRecord, Store, is_local_secret, local_secret_id};
+use portopus_core::api::*;
+use portopus_core::{ErrorCode, Result, Secret};
+use portopus_store::{ApiRecord, Store, is_local_secret, local_secret_id};
 use std::collections::{HashMap, HashSet};
 
 /// A field that may be secret.
@@ -112,7 +112,7 @@ impl<'a> Settler<'a> {
 
     fn new_id(owner: Owner) -> String {
         match owner {
-            Owner::Shared => hostdeck_core::new_id(),
+            Owner::Shared => portopus_core::new_id(),
             Owner::Local => local_secret_id(),
         }
     }

@@ -1,10 +1,10 @@
 #![allow(dead_code)]
 pub mod ssh;
 
-use hostdeck_core::db::*;
-use hostdeck_core::model::{DbDriver, TlsMode};
-use hostdeck_core::{Error, ErrorCode, Secret, new_id};
-use hostdeck_db::{DbSession, ExecuteRequest, QueryHandle, open};
+use portopus_core::db::*;
+use portopus_core::model::{DbDriver, TlsMode};
+use portopus_core::{Error, ErrorCode, Secret, new_id};
+use portopus_db::{DbSession, ExecuteRequest, QueryHandle, open};
 use std::future::Future;
 use std::path::Path;
 use std::sync::Arc;
@@ -18,13 +18,13 @@ pub fn unique(prefix: &str) -> String {
 
 pub fn target(driver: DbDriver) -> DbTarget {
     let (port, user, password, database) = match driver {
-        DbDriver::Mysql => (43306, "root", "hostdeck-test", "hostdeck"),
+        DbDriver::Mysql => (43306, "root", "portopus-test", "portopus"),
         DbDriver::Sqlserver => (41433, "sa", "Deck-test-2026", "master"),
         DbDriver::Oracle => (41521, "system", "deck-test", "FREEPDB1"),
-        DbDriver::Clickhouse => (48123, "deck", "deck-test", "hostdeck"),
-        DbDriver::Mongodb => (47017, "deck", "deck-test", "hostdeck"),
+        DbDriver::Clickhouse => (48123, "deck", "deck-test", "portopus"),
+        DbDriver::Mongodb => (47017, "deck", "deck-test", "portopus"),
         DbDriver::Redis => (46379, "", "deck-test", "0"),
-        DbDriver::Postgres | DbDriver::Sqlite => (45432, "deck", "deck-test", "hostdeck"),
+        DbDriver::Postgres | DbDriver::Sqlite => (45432, "deck", "deck-test", "portopus"),
     };
     DbTarget {
         connection_id: "test".into(),

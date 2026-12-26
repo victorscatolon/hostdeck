@@ -15,7 +15,7 @@ const BASE = process.env.MOCK_URL ?? "http://127.0.0.1:1421/";
 const OUT = process.env.TOUR_OUT ?? fileURLToPath(new URL("../docs/screenshots/tour.gif", import.meta.url));
 /** ffmpeg reads still images at 25 per second, so times are multiples of this. */
 const TICK = 40;
-const dir = mkdtempSync(join(tmpdir(), "hostdeck-tour-"));
+const dir = mkdtempSync(join(tmpdir(), "portopus-tour-"));
 const frames = [];
 const problems = [];
 

@@ -1,7 +1,7 @@
 //! Values of the parameters, written with the `style` and `explode` of the specification.
 use super::schema::{Direction, Sampler};
 use crate::assemble::{fields, is_json, list, row, scalar, text};
-use hostdeck_core::api::ApiParam;
+use portopus_core::api::ApiParam;
 use serde_json::Value;
 
 pub(super) struct Param<'a> {

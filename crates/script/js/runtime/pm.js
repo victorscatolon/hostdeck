@@ -1,4 +1,4 @@
-const host = require("hostdeck:host");
+const host = require("portopus:host");
 const { config } = host;
 
 /** Asking for something that does not exist here has to fail: `undefined` would make a test pass or fail by accident. */
@@ -6,7 +6,7 @@ function strict(path, target) {
   return new Proxy(target, {
     get(object, key) {
       if (typeof key === "symbol" || key in object || key === "then" || key === "toJSON") return object[key];
-      throw new TypeError(`${path}.${key} is not supported by Hostdeck`);
+      throw new TypeError(`${path}.${key} is not supported by Portopus`);
     },
   });
 }
@@ -31,7 +31,7 @@ function members(object, list) {
   return object;
 }
 const unsupported = (name, why) => {
-  throw new Error(`pm.${name} is not supported by Hostdeck${why ? `: ${why}` : ""}`);
+  throw new Error(`pm.${name} is not supported by Portopus${why ? `: ${why}` : ""}`);
 };
 
 let current;

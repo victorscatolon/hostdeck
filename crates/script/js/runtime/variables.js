@@ -1,6 +1,6 @@
 // The scopes are those of the SDK, as in Postman; here they gain secrets that are only asked for when read, and tell
 // the app what changed.
-const host = require("hostdeck:host");
+const host = require("portopus:host");
 const { VariableScope } = require("postman-collection");
 
 /** Text for the app, and how to get the value back in the next script. */

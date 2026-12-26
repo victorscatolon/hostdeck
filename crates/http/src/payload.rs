@@ -3,9 +3,9 @@ use crate::conn::SendBody;
 use crate::{Body, Part, PartContent};
 use bytes::Bytes;
 use futures::{Stream, StreamExt, TryStreamExt, stream};
-use hostdeck_core::{Error, Result};
 use http_body_util::{BodyExt, Empty, Full, StreamBody};
 use hyper::body::Frame;
+use portopus_core::{Error, Result};
 use sha2::digest::{Digest, Output};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -79,7 +79,7 @@ impl Payload {
             .and_then(|t| parameter(t, "boundary"));
         let boundary = match &own {
             Some(boundary) => boundary.clone(),
-            None => format!("----hostdeck{}", crate::pem::to_hex(random::<12>()?)),
+            None => format!("----portopus{}", crate::pem::to_hex(random::<12>()?)),
         };
         let kind = content_type
             .filter(|t| t.to_ascii_lowercase().starts_with("multipart/"))
@@ -440,7 +440,7 @@ mod tests {
         let missing = Payload::new(&Body::File(dir.path().join("no")), None).await;
         assert_eq!(
             missing.unwrap_err().code,
-            hostdeck_core::ErrorCode::NotFound
+            portopus_core::ErrorCode::NotFound
         );
     }
 }

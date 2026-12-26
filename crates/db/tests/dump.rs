@@ -2,10 +2,10 @@
 mod common;
 use common::ssh::{self, Ssh};
 use common::*;
-use hostdeck_core::db::*;
-use hostdeck_core::model::{DbDriver, TlsMode};
-use hostdeck_core::{Error, ErrorCode, Secret};
-use hostdeck_db::{DbSession, RemoteTools, dump, open, restore};
+use portopus_core::db::*;
+use portopus_core::model::{DbDriver, TlsMode};
+use portopus_core::{Error, ErrorCode, Secret};
+use portopus_db::{DbSession, RemoteTools, dump, open, restore};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -49,7 +49,7 @@ async fn load(
 /// Nothing may remain on the server: neither processes nor files with the password.
 async fn nothing_left(ssh: &Arc<Ssh>) {
     eventually("cleanup on the server", || async {
-        ssh.output("ls -d /tmp/hostdeck.* 2>/dev/null; true")
+        ssh.output("ls -d /tmp/portopus.* 2>/dev/null; true")
             .await
             .is_empty()
     })
@@ -100,7 +100,7 @@ async fn round_trip(driver: DbDriver) {
         let all = save(&t, Some(&remote), &file).await.unwrap();
         assert_eq!(all.last().unwrap().done, std::fs::metadata(&file).unwrap().len());
         let text = std::fs::read_to_string(&file).unwrap();
-        assert!(!text.contains("hostdeck-test") && text.contains("vw"));
+        assert!(!text.contains("portopus-test") && text.contains("vw"));
 
         ok(&s, "UPDATE t SET v = 'changed' WHERE id < 100; INSERT INTO t (v) VALUES ('extra')").await;
         let all = load(&t, Some(&remote), &file).await.unwrap_or_else(|e| panic!("{e:?}"));
@@ -182,7 +182,7 @@ async fn passwords_with_quotes_stay_hidden() {
                     };
                     tokio::time::sleep(Duration::from_millis(1500)).await;
                     let processes = ssh.output("ps -o args; cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\\0' ' '").await;
-                    let files = ssh.output("ls -ln /tmp/hostdeck.*/ 2>/dev/null").await;
+                    let files = ssh.output("ls -ln /tmp/portopus.*/ 2>/dev/null").await;
                     running.await.unwrap().unwrap_or_else(|e| panic!("{e:?}"));
                     assert!(processes.contains(if driver == DbDriver::Mysql { "--defaults-file" } else { "psql" }), "{processes}");
                     assert!(!processes.contains("$(id)"), "{processes}");
@@ -312,7 +312,7 @@ async fn strict_tls_is_kept_on_the_server() {
         code(load(&ro, Some(&tools(&ssh, DbDriver::Postgres)), &file).await),
         ErrorCode::ReadOnly
     );
-    let Ok(ca) = std::env::var("HOSTDECK_TEST_PG_TLS_CA") else {
+    let Ok(ca) = std::env::var("PORTOPUS_TEST_PG_TLS_CA") else {
         return;
     };
     let at = |name: &str| RemoteTools {
@@ -329,7 +329,7 @@ async fn strict_tls_is_kept_on_the_server() {
         .await
         .unwrap_or_else(|e| panic!("{e:?}"));
     assert!(
-        save(&t(Some(&ca)), Some(&at("hostdeck-db-pgtls")), &file)
+        save(&t(Some(&ca)), Some(&at("portopus-db-pgtls")), &file)
             .await
             .is_err()
     );

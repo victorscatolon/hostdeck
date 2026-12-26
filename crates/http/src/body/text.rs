@@ -1,7 +1,7 @@
 //! Bytes of a response as text: charset, language, and whether they are text at all.
 use crate::payload::parameter;
 use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
-use hostdeck_core::api::ApiLanguage;
+use portopus_core::api::ApiLanguage;
 
 /// Where an HTML or XML document declares its charset.
 const SNIFF: usize = 1024;
