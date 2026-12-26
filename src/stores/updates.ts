@@ -1,9 +1,11 @@
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 import { t } from "@/i18n";
-import { updatePrepare, updateRestart, updatesEnabled } from "@/ipc/commands";
+import { deviceLatestVersion, updatePrepare, updateRestart, updatesEnabled } from "@/ipc/commands";
 import { mayLeaveNotes } from "@/lib/notes/actions";
+import { isAndroid } from "@/lib/platform";
 import { useSubmit } from "@/lib/use-form";
 import { useConnections } from "./connections";
 import { usePrefs } from "./prefs";
@@ -22,14 +24,22 @@ export const useUpdates = defineStore("updates", () => {
   const state = ref<"idle" | "latest" | "available" | "ready" | "restart">("idle");
   const update = shallowRef<Update | null>(null);
   const progress = ref<{ done: number; total: number } | null>(null);
-  const version = computed(() => update.value?.version ?? "");
-  const pending = computed(() => update.value !== null);
+  /** On a phone the app does not replace itself: the page of the version has the file to install. */
+  const published = shallowRef<{ version: string; url: string } | null>(null);
+  const version = computed(() => update.value?.version ?? published.value?.version ?? "");
+  const pending = computed(() => update.value !== null || published.value !== null);
   let last = 0;
   let timer: ReturnType<typeof setInterval> | undefined;
 
   async function find() {
     // A downloaded update is not thrown away by another check.
     if (state.value === "ready" || state.value === "restart") return;
+    if (isAndroid) {
+      published.value = await deviceLatestVersion();
+      last = Date.now();
+      state.value = published.value ? "available" : "latest";
+      return;
+    }
     const found = await check();
     last = Date.now();
     await update.value?.close().catch(() => undefined);
@@ -44,7 +54,7 @@ export const useUpdates = defineStore("updates", () => {
     await submit(() => find().catch(() => undefined));
   }
   async function start() {
-    enabled.value = await updatesEnabled();
+    enabled.value = isAndroid || (await updatesEnabled());
     if (!enabled.value || timer) return;
     timer = setInterval(() => void automatic(), TICK);
     await automatic();
@@ -80,7 +90,11 @@ export const useUpdates = defineStore("updates", () => {
       state.value = "restart";
       await updateRestart();
     });
+  function show() {
+    if (published.value) void openUrl(published.value.url).catch(useUi().fail);
+    else useUi().open("update", {});
+  }
   const restart = () => submit(updateRestart);
 
-  return { enabled, state, update, version, pending, progress, busy, error, start, automatic, look, download, install, restart };
+  return { enabled, state, update, version, pending, progress, busy, error, start, automatic, look, show, download, install, restart };
 });

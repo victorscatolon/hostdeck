@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Android:** an APK with the same vault, hosts, terminal, files, databases, Git, boards, dashboards, API client, notes and remote
+  screens, and the same sync. It has a bar with the keys a phone lacks, opens the vault with a fingerprint or a face, and keeps
+  connections and transfers going with the app away. Local and serial terminals, X11, the MCP server and external editors are
+  only on the computer.
+
 ## [0.5.0] - 2026-12-26
 
 Hostdeck is now **Portopus**, from *port* and *octopus*, with a new logo and a site: [portopus.dev](https://portopus.dev).

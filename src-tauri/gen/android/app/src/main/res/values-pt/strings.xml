@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unlock_title">Desbloquear o cofre</string>
+    <string name="unlock_password">Usar a senha</string>
+    <string name="channel_open">Conexões abertas</string>
+    <string name="channel_news">Avisos</string>
+    <plurals name="keep_sessions">
+        <item quantity="one">%d conexão aberta</item>
+        <item quantity="many">%d conexões abertas</item>
+        <item quantity="other">%d conexões abertas</item>
+    </plurals>
+    <plurals name="keep_transfers">
+        <item quantity="one">%d transferência em andamento</item>
+        <item quantity="many">%d transferências em andamento</item>
+        <item quantity="other">%d transferências em andamento</item>
+    </plurals>
+</resources>

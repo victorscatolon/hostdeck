@@ -2,6 +2,7 @@
 import { Check, GitBranch, Pencil, Plus, SquareTerminal, Trash2 } from "@lucide/vue";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { isAndroid } from "@/lib/platform";
 import IconButton from "@/components/ui/IconButton.vue";
 import UiSpinner from "@/components/ui/UiSpinner.vue";
 import ViewPage from "@/components/ViewPage.vue";
@@ -57,11 +58,11 @@ async function remove(p: TerminalProfile) {
 <template>
   <ViewPage :title="t('nav.terminals')" :body="t('profile.pageBody')">
     <template #actions>
-      <button type="button" class="btn" @click="ui.open('profile', { value: newProfile() })"><Plus :size="14" aria-hidden="true" />{{ t("profile.new") }}</button>
+      <button v-if="!isAndroid" type="button" class="btn" @click="ui.open('profile', { value: newProfile() })"><Plus :size="14" aria-hidden="true" />{{ t("profile.new") }}</button>
       <button type="button" class="btn" @click="ui.open('terminalConnection', { value: newTerminalConnection() })"><Plus :size="14" aria-hidden="true" />{{ t("remote.newConnection") }}</button>
-      <button type="button" class="btn btn-primary" :title="displayCombo(keymap.combos.localTerminal)" @click="openLocalTerminal()"><SquareTerminal :size="14" aria-hidden="true" />{{ t("actions.localTerminal") }}</button>
+      <button v-if="!isAndroid" type="button" class="btn btn-primary" :title="displayCombo(keymap.combos.localTerminal)" @click="openLocalTerminal()"><SquareTerminal :size="14" aria-hidden="true" />{{ t("actions.localTerminal") }}</button>
     </template>
-    <ViewSection v-if="terminals.profiles.length" :title="t('profile.saved')">
+    <ViewSection v-if="terminals.profiles.length && !isAndroid" :title="t('profile.saved')">
       <ul class="border-t border-line">
         <li v-for="p in terminals.profiles" :key="p.id" class="flex min-h-11 items-center gap-2 border-b border-line py-1.5">
           <button type="button" class="min-w-0 flex-1 rounded-sm px-1.5 py-1 text-left hover:bg-hover" @click="openLocalTerminal(p.id)">
@@ -91,7 +92,7 @@ async function remove(p: TerminalProfile) {
         </li>
       </ul>
     </ViewSection>
-    <ViewSection :title="t('profile.shells')">
+    <ViewSection v-if="!isAndroid" :title="t('profile.shells')">
       <p v-if="searching && !terminals.shells" role="status" class="flex items-center gap-2 py-2 text-muted"><UiSpinner />{{ t("profile.searching") }}</p>
       <ul v-else class="border-t border-line">
         <li v-for="s in terminals.shells" :key="s.id" class="flex min-h-11 items-center gap-2 border-b border-line py-1.5">

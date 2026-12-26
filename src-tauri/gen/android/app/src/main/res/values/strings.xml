@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Portopus</string>
+    <string name="main_activity_title" translatable="false">Portopus</string>
+    <string name="unlock_title">Unlock the vault</string>
+    <string name="unlock_password">Use the password</string>
+    <string name="channel_open">Open connections</string>
+    <string name="channel_news">Alerts</string>
+    <plurals name="keep_sessions">
+        <item quantity="one">%d open connection</item>
+        <item quantity="other">%d open connections</item>
+    </plurals>
+    <plurals name="keep_transfers">
+        <item quantity="one">%d transfer in progress</item>
+        <item quantity="other">%d transfers in progress</item>
+    </plurals>
+</resources>

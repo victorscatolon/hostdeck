@@ -2,6 +2,7 @@
 import { Bookmark, Check, ChevronsUpDown, FileInput, Files, FolderOutput, Hash, NotebookText, Plus, Search, Settings, Trash2 } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { compact } from "@/lib/platform";
 import { displayCombo } from "@/lib/combo";
 import { tagColor } from "@/lib/defaults";
 import { activeNote, deleteNotebook, newNotebook } from "@/lib/notes/actions";
@@ -77,7 +78,7 @@ function startResize(e: PointerEvent) {
 }
 </script>
 <template>
-  <aside class="relative flex min-h-0 flex-col border-r border-line bg-panel" :style="{ width: `${width}px` }" :aria-label="t('notes.shell.title')">
+  <aside class="relative flex min-h-0 flex-col border-r border-line bg-panel" :style="{ width: compact ? 'auto' : `${width}px` }" :aria-label="t('notes.shell.title')">
     <UiEmpty v-if="notes.loaded && !notes.current" fill class="px-4!" :icon="NotebookText" :title="t('notes.shell.notebook.emptyTitle')" :body="t('notes.shell.notebook.emptyBody')">
       <button type="button" class="btn btn-primary" @click="newNotebook()"><Plus :size="14" aria-hidden="true" />{{ t("notes.shell.notebook.new") }}</button>
       <button type="button" class="btn" @click="ui.open('import', { areas: ['notes'] })"><FileInput :size="14" aria-hidden="true" />{{ t("import.action") }}</button>
@@ -112,6 +113,7 @@ function startResize(e: PointerEvent) {
       <component :is="panel" :key="`${notes.current.id}:${notes.tab}`" :notebook="notes.current" />
     </template>
     <div
+      v-if="!compact"
       role="separator"
       tabindex="0"
       aria-orientation="vertical"

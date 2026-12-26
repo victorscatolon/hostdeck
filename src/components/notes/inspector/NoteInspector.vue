@@ -2,6 +2,7 @@
 import { ArrowUpRight, FilePlus, FileText, Folder, History, Info, Link2, ListTree, Paperclip } from "@lucide/vue";
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { compact } from "@/lib/platform";
 import type { NoteLinks } from "@/ipc/bindings/NoteLinks";
 import type { NoteMatch } from "@/ipc/bindings/NoteMatch";
 import type { NoteMatches } from "@/ipc/bindings/NoteMatches";
@@ -119,7 +120,7 @@ function startResize(e: PointerEvent) {
 }
 </script>
 <template>
-  <aside class="relative flex min-h-0 max-w-[55%] shrink-0 flex-col border-l border-line bg-panel" :style="{ width: `${width}px` }" :aria-label="t('notes.shell.inspector.label')">
+  <aside class="relative flex min-h-0 max-w-[55%] shrink-0 flex-col border-l border-line bg-panel" :class="compact && 'absolute! inset-y-0 right-0 z-20 max-w-[88%]! shadow-pop'" :style="{ width: compact ? '340px' : `${width}px` }" :aria-label="t('notes.shell.inspector.label')">
     <div ref="strip" role="tablist" class="flex shrink-0 border-b border-line px-1.5" :aria-label="t('notes.shell.inspector.label')" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
       <button
         v-for="x in choices"

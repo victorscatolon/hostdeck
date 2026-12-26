@@ -279,6 +279,15 @@ impl SshManager {
         }
     }
 
+    /// Tries now the connections waiting for their next attempt: the network may be back.
+    pub fn retry_now(&self) {
+        for host in lock(&self.inner.hosts).values() {
+            if matches!(*host.phase.borrow(), Phase::Reconnecting { .. }) {
+                host.retry.notify_one();
+            }
+        }
+    }
+
     pub async fn disconnect_all(&self) {
         let ids: Vec<String> = lock(&self.inner.hosts).keys().cloned().collect();
         futures::future::join_all(ids.iter().map(|id| self.disconnect(id))).await;

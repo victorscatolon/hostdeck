@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const OUT = join(ROOT, "src/generated/third-party-notices.txt");
-const TARGETS = ["x86_64-pc-windows-msvc", "x86_64-apple-darwin", "aarch64-apple-darwin", "x86_64-unknown-linux-gnu"];
+const TARGETS = ["x86_64-pc-windows-msvc", "x86_64-apple-darwin", "aarch64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-linux-android"];
 const LICENCE_FILE = /^(licen[cs]es?|copying|notice|copyright|unlicense)([-_. ].*)?$/i;
 const NOT_TEXT = /\.(rs|js|ts|json|toml|html|tmpl|spdx)$/i;
 const SKIPPED_DIRS = new Set(["node_modules", "target", "tests", "test", "examples", "benches", "fuzz", "docs"]);
@@ -36,9 +36,19 @@ const UPSTREAM = [
   [/^asn1-rs-impl$/, "asn1-rs.txt"],
   [/^jsonschema-/, "jsonschema.txt"],
   [/^p12-keystore$/, "p12-keystore.txt"],
-  [/^rquickjs-core$/, "rquickjs.txt"],
+  [/^rquickjs-(core|macro)$/, "rquickjs.txt"],
   [/^(uuid-simd|vsimd)$/, "nugine-simd.txt"],
   [/^(ironrdp(-.+)?|winscard)$/, "devolutions.txt"],
+  // Licensed under MIT or Apache-2.0, as chosen here.
+  [/^(jni(-.+)?|ndk(-.+)?|rustls-platform-verifier-android)$/, "apache-2.0.txt"],
+];
+
+/** Libraries of the Android app that are not crates, from `src-tauri/gen/android`. All of them are Apache-2.0. */
+const ANDROID = [
+  ["AndroidX", "https://github.com/androidx/androidx"],
+  ["Material Components for Android", "https://github.com/material-components/material-components-android"],
+  ["Kotlin standard library", "https://github.com/JetBrains/kotlin"],
+  ["Jackson", "https://github.com/FasterXML/jackson"],
 ];
 
 const read = (path) => readFileSync(path, "utf8").replaceAll("\r\n", "\n").trim();
@@ -122,6 +132,8 @@ if (missing.length) {
 // Libraries the scripts of the API client can use, bundled by `dev/script-libs`.
 for (const { text, ...item } of JSON.parse(read(join(ROOT, "crates/script/js/licences.json")))) add(item, text);
 add({ name: "Rust standard library", version: "", licence: "MIT OR Apache-2.0", url: "https://github.com/rust-lang/rust" }, read(join(ROOT, "dev/notices/rust.txt")));
+
+for (const [name, url] of ANDROID) add({ name, version: "", licence: "Apache-2.0", url }, read(join(ROOT, "dev/notices/apache-2.0.txt")));
 
 const line = "=".repeat(80);
 const intro = `Portopus includes the third-party software and fonts below. Each text applies to the

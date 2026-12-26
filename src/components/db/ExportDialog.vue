@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { save } from "@tauri-apps/plugin-dialog";
+import { save, shownPath } from "@/lib/dialog";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import JobStatus from "@/components/JobStatus.vue";
@@ -24,7 +24,7 @@ async function go() {
   if (!path) return;
   await run((op, onProgress) => dbExport(props.sessionId, props.sql, format.value, path, op, onProgress));
   if (!done.value) return;
-  useUi().ok(t("export.done"), path);
+  useUi().ok(t("export.done"), shownPath(path));
   emit("close");
 }
 </script>

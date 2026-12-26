@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { open, save } from "@tauri-apps/plugin-dialog";
-import { computed, ref } from "vue";
+import { abandon, open, save, shownPath } from "@/lib/dialog";
+import { computed, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { baseName } from "@/lib/paths";
 import EnvBadge from "@/components/EnvBadge.vue";
 import JobStatus from "@/components/JobStatus.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
@@ -28,15 +29,19 @@ async function pick() {
   const path = restoring
     ? await open({ multiple: false, filters: [...filters, { name: "*", extensions: ["*"] }] })
     : await save({ defaultPath: `${props.connection.name.replace(/[^\p{L}\p{N}_-]+/gu, "_")}-${stamp}.sql`, filters });
-  if (path) file.value = path;
+  if (!path) return;
+  giveUp();
+  file.value = path;
 }
+const giveUp = () => !restoring && file.value && void abandon(file.value);
+onBeforeUnmount(giveUp);
 async function go() {
   const { connection } = props;
   await run((op, onProgress) =>
     restoring ? dbRestore(connection.id, file.value, needsName.value ? typed.value : null, op, onProgress) : dbDump(connection.id, file.value, op, onProgress),
   );
   if (!done.value) return;
-  ui.ok(t(restoring ? "dump.restored" : "dump.dumped", { name: connection.name }), file.value);
+  ui.ok(t(restoring ? "dump.restored" : "dump.dumped", { name: connection.name }), shownPath(file.value));
   emit("close");
 }
 </script>
@@ -46,7 +51,7 @@ async function go() {
     <form id="dump-form" class="flex flex-col gap-3" @submit.prevent="ready && go()">
       <UiField v-slot="{ id }" :label="t(restoring ? 'dump.source' : 'dump.target')">
         <div class="flex gap-2">
-          <input :id="id" :value="file" type="text" readonly class="field font-mono text-xs" />
+          <input :id="id" :value="shownPath(file) ?? baseName(file)" type="text" readonly class="field font-mono text-xs" />
           <button type="button" class="btn" :disabled="busy" @click="pick">{{ t("common.browse") }}</button>
         </div>
       </UiField>

@@ -3,6 +3,7 @@ import agents from "./agents/index.en";
 import api from "./api/index.en";
 import remote from "./desktop/forms.en";
 import desktopPane from "./desktop/pane.en";
+import device from "./device/index.en";
 import forge from "./forge/index.en";
 import notes from "./notes/index.en";
 import boards from "./boards/index.en";
@@ -28,6 +29,7 @@ export default {
   observe,
   forge,
   desktop: { pane: desktopPane },
+  device,
   remote,
   actions: {
     terminalSnippets: "Snippets in the terminal", terminalHistory: "Command history in the terminal",

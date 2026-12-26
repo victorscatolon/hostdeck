@@ -169,7 +169,8 @@ Insomnia and Bruno. Obsidian vaults.
 - It is in its early versions: do not write "production-ready" or show numbers of users, or testimonials that do not exist.
 - Google Drive, Dropbox, OneDrive, New Relic, SigNoz, Google Cloud, Azure and AWS were not tested with real accounts.
 - Do not imply that the companies named here support the project. Their logos only show compatibility.
-- There is no mobile version, no team plan and no hosted service.
+- The Android app is new and is only published on GitHub, not in a store. There is no version for iOS, no team plan and no hosted
+  service.
 
 ### Search and sharing
 

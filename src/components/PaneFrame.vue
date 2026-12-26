@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Columns2, Rows2, X } from "@lucide/vue";
+import { Columns2, GalleryHorizontal, Rows2, X } from "@lucide/vue";
 import { computed, defineAsyncComponent, type Component } from "vue";
 import { displayCombo } from "@/lib/combo";
-import type { Leaf, PaneKind } from "@/lib/layout";
+import { leaves, type Leaf, type PaneKind } from "@/lib/layout";
 import { paneInfo } from "@/lib/pane-info";
+import { compact } from "@/lib/platform";
 import { useConnections } from "@/stores/connections";
 import { useKeymap } from "@/stores/keymap";
 import { useTabs } from "@/stores/tabs";
@@ -56,6 +57,9 @@ const VIEWS: Record<PaneKind, Component> = {
 const vault = useVault();
 /** These show content of the vault; `NotePane` takes care of the texts. */
 const shown = computed(() => vault.ready || !["noteGraph", "noteFile", "apis", "api", "apiRun", "containers", "agents", "dashboard", "board", "card", "explore", "service", "git", "pull", "issue"].includes(props.leaf.pane.kind));
+/** Only one pane fits: the others of the tab are one tap away. */
+const others = computed(() => (compact.value ? leaves(tabs.tabs.find((x) => leaves(x.root).some((l) => l.id === props.leaf.id))?.root ?? tabs.active.root) : []));
+const at = computed(() => others.value.findIndex((l) => l.id === props.leaf.id));
 const isDeck = computed(() => props.leaf.pane.kind === "deck");
 </script>
 <template>
@@ -65,15 +69,16 @@ const isDeck = computed(() => props.leaf.pane.kind === "deck");
     @pointerdown.capture="tabs.focusLeaf(leaf.id)"
     @focusin="visible && !active && tabs.focusLeaf(leaf.id)"
   >
-    <header v-if="!isDeck" class="flex h-[30px] shrink-0 items-center gap-2 border-b border-line pl-3 pr-1" :class="!active && !alone && 'text-muted'">
+    <header v-if="!isDeck" class="flex h-[30px] touch:h-10 shrink-0 items-center gap-2 border-b border-line pl-3 pr-1" :class="!active && !alone && 'text-muted'">
       <StateDot v-if="info.hostId" :state="connections.stateOf(info.hostId)" />
-      <span class="shrink-0 font-semibold">{{ info.title }}</span>
+      <span v-if="!compact" class="shrink-0 font-semibold">{{ info.title }}</span>
       <span class="min-w-0 truncate font-mono text-xs text-muted">{{ info.subtitle }}</span>
       <EnvBadge :env="info.env" />
       <div class="min-w-0 flex-1" />
       <div :id="`pane-tools-${leaf.id}`" class="flex shrink-0 items-center gap-0.5" />
-      <IconButton :icon="Columns2" :size="14" :label="$t('tabs.splitRight')" :combo="displayCombo(keymap.combos.splitRight)" @click="tabs.duplicate(leaf.id, 'row')" />
-      <IconButton :icon="Rows2" :size="14" :label="$t('tabs.splitDown')" :combo="displayCombo(keymap.combos.splitDown)" @click="tabs.duplicate(leaf.id, 'col')" />
+      <button v-if="others.length > 1" type="button" class="btn btn-quiet h-7! px-2! text-xs tabular-nums" :aria-label="$t('device.nextPane', { at: at + 1, total: others.length })" @click="tabs.focusLeaf(others[(at + 1) % others.length].id)"><GalleryHorizontal :size="14" aria-hidden="true" />{{ at + 1 }}/{{ others.length }}</button>
+      <IconButton v-if="!compact" :icon="Columns2" :size="14" :label="$t('tabs.splitRight')" :combo="displayCombo(keymap.combos.splitRight)" @click="tabs.duplicate(leaf.id, 'row')" />
+      <IconButton v-if="!compact" :icon="Rows2" :size="14" :label="$t('tabs.splitDown')" :combo="displayCombo(keymap.combos.splitDown)" @click="tabs.duplicate(leaf.id, 'col')" />
       <IconButton :icon="X" :size="14" :label="$t('tabs.closePane')" :combo="displayCombo(keymap.combos.closePane)" @click="tabs.closeLeaf(leaf.id)" />
     </header>
     <div v-if="info.env === 'production'" class="prod-strip" role="note" :aria-label="$t('env.productionNote')" />

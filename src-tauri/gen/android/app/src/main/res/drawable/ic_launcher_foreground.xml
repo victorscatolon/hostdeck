@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn from docs/brand/portopus-symbol.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.0714" android:scaleY="0.0714" android:translateX="17.44" android:translateY="15.73">
+        <path android:fillColor="#FF6F4F" android:pathData="M232 440a280 280 0 0 1 560 0v220a88 88 0 0 0 88 88a52 52 0 0 1 0 104a192 192 0 0 1-192-192v-20a24 24 0 0 0-48 0v220a52 52 0 0 1-104 0v-220a24 24 0 0 0-48 0v220a52 52 0 0 1-104 0v-220a24 24 0 0 0-48 0v20a192 192 0 0 1-192 192a52 52 0 0 1 0-104a88 88 0 0 0 88-88z" />
+        <path android:strokeColor="#17212B" android:strokeWidth="56" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M368 366l84 78l-84 78M556 522h108" />
+        <path android:fillColor="#17212B" android:pathData="M122 800a22 22 0 1 0 44 0a22 22 0 1 0-44 0zM414 860a22 22 0 1 0 44 0a22 22 0 1 0-44 0zM566 860a22 22 0 1 0 44 0a22 22 0 1 0-44 0z" />
+        <path android:fillColor="#7DF0CF" android:pathData="M854 800a26 26 0 1 0 52 0a26 26 0 1 0 -52 0z" />
+    </group>
+</vector>

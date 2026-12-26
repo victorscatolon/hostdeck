@@ -25,7 +25,7 @@ const name = computed(() => props.item.service ?? props.item.name);
 const off = computed(() => props.disabled || !!props.busy);
 </script>
 <template>
-  <li class="c-row group h-7 border-b border-line pl-4 pr-2 hover:bg-hover" :class="selected && 'bg-accent-soft! '" :data-container="item.id" :aria-busy="!!busy">
+  <li class="c-row group h-7 touch:h-11 border-b border-line pl-4 pr-2 hover:bg-hover" :class="selected && 'bg-accent-soft! '" :data-container="item.id" :aria-busy="!!busy">
     <button type="button" data-row class="flex h-full min-w-0 items-center gap-2 text-left focus-visible:-outline-offset-2" :aria-label="t('containers.detailsOf', { name: item.name })" :aria-expanded="selected" :title="item.name" @click="emit('open')">
       <StateMark class="c-dot" :item="item" compact />
       <span class="truncate font-medium">{{ name }}</span>

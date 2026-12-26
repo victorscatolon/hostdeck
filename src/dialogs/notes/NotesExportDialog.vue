@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { open } from "@tauri-apps/plugin-dialog";
+import { saveFolder, shownPath } from "@/lib/dialog";
 import { TriangleAlert } from "@lucide/vue";
 import { computed, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
@@ -28,7 +28,7 @@ const valid = computed(() => folder.value.trim() !== "" && folderName(folder.val
 const path = computed(() => joinPath(parent.value, folder.value.trim()));
 
 async function pick() {
-  const chosen = await open({ directory: true, multiple: false });
+  const chosen = await saveFolder();
   if (chosen) parent.value = chosen;
 }
 const go = () =>
@@ -42,7 +42,7 @@ const go = () =>
     <div v-if="report" class="flex flex-col gap-3">
       <div role="status">
         <p class="font-semibold">{{ t("notes.transfer.export.done", { list: countList(t, report) }) }}</p>
-        <p class="selectable mt-1 text-muted [overflow-wrap:anywhere]">{{ t("notes.transfer.export.doneIn", { path }) }}</p>
+        <p v-if="shownPath(path)" class="selectable mt-1 text-muted [overflow-wrap:anywhere]">{{ t("notes.transfer.export.doneIn", { path }) }}</p>
       </div>
       <TransferIssues :issues="report.issues" :more="report.moreIssues" />
     </div>
@@ -56,7 +56,7 @@ const go = () =>
       </div>
       <UiField v-slot="{ id }" :label="t('notes.transfer.export.parent')">
         <div class="flex gap-2">
-          <input :id="id" :value="parent" type="text" readonly class="field font-mono text-xs" />
+          <input :id="id" :value="shownPath(parent) ?? (parent && t('device.folderChosen'))" type="text" readonly class="field font-mono text-xs" />
           <button type="button" class="btn" :disabled="busy" @click="pick">{{ t("common.browse") }}</button>
         </div>
       </UiField>

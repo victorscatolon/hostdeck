@@ -22,6 +22,8 @@ const KINDS: { match: RegExp; name?: string; targets: string[] }[] = [
   { match: /\.app\.tar\.gz$/, targets: ["darwin-aarch64", "darwin-x86_64", "darwin-aarch64-app", "darwin-x86_64-app"] },
   { match: /_amd64\.AppImage$/, name: "Portopus-linux-x64.AppImage", targets: ["linux-x86_64", "linux-x86_64-appimage"] },
   { match: /_amd64\.deb$/, name: "Portopus-linux-x64.deb", targets: ["linux-x86_64-deb"] },
+  // The updater does not work on Android: the app tells about the new version and opens its page.
+  { match: /_arm64\.apk$/, name: "Portopus-android-arm64.apk", targets: [] },
   { match: /\.x86_64\.rpm$/, name: "Portopus-linux-x64.rpm", targets: ["linux-x86_64-rpm"] },
 ];
 

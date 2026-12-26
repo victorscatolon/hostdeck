@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { ref, shallowRef } from "vue";
+import { computed, ref, shallowRef } from "vue";
 import { t } from "@/i18n";
 import type { ApiCollection } from "@/ipc/bindings/ApiCollection";
 import type { ApiFolder } from "@/ipc/bindings/ApiFolder";
@@ -34,6 +34,7 @@ import type { TerminalProfile } from "@/ipc/bindings/TerminalProfile";
 import type { Widget } from "@/ipc/bindings/Widget";
 import { toAppError } from "@/lib/errors";
 import type { ImportArea } from "@/lib/import-sources";
+import { compact } from "@/lib/platform";
 
 /** Button in the notice, which is dismissed when used. */
 export interface ToastAction {
@@ -157,7 +158,10 @@ export const useUi = defineStore("ui", () => {
     paletteScope.value = scope;
   }
   const dockOpen = ref(false);
-  const sidebarOpen = ref(localStorage.getItem("ui.sidebar") !== "0");
+  /** On a narrow screen the rail and the side bar come over the content, and leave when something is chosen. */
+  const drawer = ref(false);
+  const beside = ref(localStorage.getItem("ui.sidebar") !== "0");
+  const sidebarOpen = computed(() => (compact.value ? drawer.value : beside.value));
 
   /** The side bar shows either hosts and databases or the notes. */
   const sidebarMode = ref<"hosts" | "notes">(localStorage.getItem("ui.sidebarMode") === "notes" ? "notes" : "hosts");
@@ -168,8 +172,9 @@ export const useUi = defineStore("ui", () => {
   }
 
   function toggleSidebar() {
-    sidebarOpen.value = !sidebarOpen.value;
-    localStorage.setItem("ui.sidebar", sidebarOpen.value ? "1" : "0");
+    if (compact.value) return void (drawer.value = !drawer.value);
+    beside.value = !beside.value;
+    localStorage.setItem("ui.sidebar", beside.value ? "1" : "0");
   }
 
   function dismiss(id: number) {
@@ -213,6 +218,7 @@ export const useUi = defineStore("ui", () => {
     paletteScope,
     togglePalette,
     dockOpen,
+    drawer,
     sidebarOpen,
     sidebarMode,
     showSidebar,

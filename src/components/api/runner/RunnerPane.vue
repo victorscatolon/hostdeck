@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { save } from "@tauri-apps/plugin-dialog";
+import { save } from "@/lib/dialog";
 import { Download } from "@lucide/vue";
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";

@@ -1,6 +1,6 @@
 # Architecture
 
-Portopus is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the system WebView. The central record is the
+Portopus is a Tauri 2 app for desktop and Android: a Rust core and a Vue 3 interface in the system WebView. The central record is the
 **host**: terminal, files, tunnels and databases all start from a saved host and reuse its connection when they can.
 
 ## Principles
@@ -11,7 +11,7 @@ Portopus is a Tauri 2 desktop app: a Rust core and a Vue 3 interface in the syst
 - High-volume data is streamed in batches, with backpressure. A table or a file is never loaded whole just to be shown or
   copied; the text editor is the exception, with a size limit.
 - The library crates know nothing about Tauri or the UI, so they can be tested on their own. What only exists on a desktop
-  (system keychain, local terminal, external editor) is behind a Cargo feature, to keep a mobile build possible.
+  (system keychain, local terminal, external editor) is behind a Cargo feature, and the Android build goes without it ([ADR 0160](decisions/0160-android.md)).
 
 ## Crates
 
@@ -159,10 +159,15 @@ sessions or transfers. See [security.md](security.md#limitations).
 4. Answer it in the simulator, `dev/mock/ipc.ts`. Unknown commands fail there with `unsupported`.
 5. Put any new text in both `src/i18n/en.ts` and `src/i18n/pt-BR.ts`.
 
-A Tauri plugin command also needs a permission in `src-tauri/capabilities/main.json`. Keep that list minimal.
+A Tauri plugin command also needs a permission in `src-tauri/capabilities/`: `main.json` for every system, `desktop.json` for computers
+only. Keep those lists minimal.
 
 **A field in a saved record.** Add it to the struct in `crates/core/src/model.rs`. The struct has to accept data without the
 field: use `#[serde(default)]`, on the struct or on the field. Records from other versions pass through sync.
+
+**Something of Android.** What only the system can do goes in `DevicePlugin.kt`, in `src-tauri/gen/android`, and is called from
+`src-tauri/src/mobile.rs`. The interface asks `isAndroid`, `compact` and `isTouch` in `src/lib/platform.ts`, and choosing or
+saving a file goes through `src/lib/dialog.ts`. The simulator opens as a phone with an Android user agent and a narrow window.
 
 **An error code.** Add it to `ErrorCode` in `crates/core/src/error.rs`, to `ERROR_CODES` in `src/lib/errors.ts` and to
 `errors` in both languages.
@@ -197,5 +202,4 @@ derive `Serialize` for the configuration: it carries credentials.
 
 ## Not implemented
 
-Part of the original scope, but not started: apps for Android and iOS. The crate features above exist for them, but no mobile
-build is tested.
+Part of the original scope, but not started: an app for iOS.

@@ -176,12 +176,22 @@ The format and what the provider can learn are in [sync-protocol.md](sync-protoc
 
 - The CSP allows only bundled scripts, no `eval`, no remote content and no connections other than Tauri's IPC. Inline styles
   are allowed because the terminal and the editor need them ([ADR 0054](decisions/0054-csp-and-frozen-prototype.md)).
-- The window's permissions are listed one by one in `src-tauri/capabilities/main.json`.
+- The window's permissions are listed one by one in `src-tauri/capabilities/`.
 - There is no telemetry and no crash reporting. The app connects to the servers the user opens, to the sync provider if there
   is one, to the observability sources and the git services the user adds, to the addresses of the API requests the user sends, and to GitHub to look for a new version when it opens and once a day. A preference turns that off.
 - Updates are verified with the public key embedded in the build ([release.md](release.md)).
 - Cryptography comes from established crates (`argon2`, `chacha20poly1305`, `rustls` with `ring`, `russh`). `unsafe` is denied
   in the workspace.
+
+## On Android
+
+- The key for opening with a fingerprint or a face is encrypted by the Android Keystore, which asks for one of them at every use.
+  Enrolling another discards it.
+- The vault stays out of the backups of the system, and from Android 13 on the list of recent apps does not show the
+  screen.
+- The "Portopus folder" of the file panes can be read through a cable and by whoever has access to the files of the device. Nothing of
+  the vault goes there. Files being opened or saved pass through the cache of the app, which is emptied when it starts.
+- The APK is signed by a key of the project. The app tells about new versions, but the user downloads and installs them.
 
 ## Limitations
 

@@ -46,6 +46,28 @@ jobs:
         name: TypeScript bindings up to date
         run: git diff --exit-code -- src/ipc/bindings
 
+  # The test key signs this APK: it is to try a change on a phone, and does not install over a published one.
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y libclang-dev
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: rustup toolchain install stable --profile minimal --target aarch64-linux-android && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm android --debug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-test-apk
+          if-no-files-found: error
+          retention-days: 7
+          path: target/android/*.apk
+
   integration:
     runs-on: ubuntu-24.04
     steps:

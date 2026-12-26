@@ -15,6 +15,7 @@ import type { SerialParity } from "@/ipc/bindings/SerialParity";
 import type { SerialPort } from "@/ipc/bindings/SerialPort";
 import type { TerminalConnection } from "@/ipc/bindings/TerminalConnection";
 import type { TerminalConnectionKind } from "@/ipc/bindings/TerminalConnectionKind";
+import { isAndroid } from "@/lib/platform";
 import { serialPortGet, serialPorts } from "@/ipc/commands";
 import { envOptions, groupOptions, hostOptions } from "@/lib/options";
 import { connectionErrors } from "@/lib/remote";
@@ -36,7 +37,7 @@ const BAUD = [1200, 2400, 4800, 9600, 19_200, 38_400, 57_600, 115_200, 230_400, 
 const baud = ref(String(form.baudRate));
 watch(baud, (text) => (form.baudRate = Number(text)));
 const numbers = (list: number[]) => list.map((n) => ({ value: String(n), label: String(n) }));
-const kinds = computed(() => (["telnet", "serial"] as const).map((value) => ({ value, label: t(`remote.connection.kind.${value}`) })));
+const kinds = computed(() => (["telnet", "serial"] as const).filter((v) => v !== "serial" || !isAndroid || form.kind === v).map((value) => ({ value, label: t(`remote.connection.kind.${value}`) })));
 const parities = computed(() => (["none", "odd", "even"] as const).map((value) => ({ value, label: t(`remote.connection.parity.${value}`) })));
 const flows = computed(() => (["none", "software", "hardware"] as const).map((value) => ({ value, label: t(`remote.connection.flow.${value}`) })));
 const envs = envOptions();

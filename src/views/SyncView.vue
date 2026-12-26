@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { abandon, open, save, shownPath } from "@/lib/dialog";
 import { Laptop, RefreshCw } from "@lucide/vue";
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -64,7 +64,8 @@ async function exportBackup() {
   const path = await save({ defaultPath: `portopus-${new Date().toISOString().slice(0, 10)}.portopus`, filters: [{ name: "Portopus", extensions: ["portopus"] }] });
   if (!path) return;
   const password = await ui.prompt({ title: t("backup.export"), label: t("backup.password"), hint: t("backup.passwordHint"), password: true, confirmLabel: t("backup.export") });
-  if (password) await submit(async () => { await ipc.backupExport(path, password); ui.ok(t("backup.exported"), path); });
+  if (!password) return abandon(path);
+  await submit(async () => { await ipc.backupExport(path, password); ui.ok(t("backup.exported"), shownPath(path)); });
 }
 async function importBackup() {
   const path = await open({ multiple: false, filters: [{ name: "Portopus", extensions: ["portopus", "hostdeck"] }, { name: "*", extensions: ["*"] }] });
@@ -81,8 +82,8 @@ async function importBackup() {
     </ViewSection>
     <template v-else>
       <section class="mb-6">
-        <div class="flex items-center gap-3">
-          <div class="min-w-0 flex-1"><p class="flex items-center gap-2 text-base font-semibold"><UiSpinner v-if="phase.state === 'syncing'" />{{ t(`sync.phase.${phase.state}`) }}</p>
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="min-w-0 flex-1 max-md:basis-full"><p class="flex items-center gap-2 text-base font-semibold"><UiSpinner v-if="phase.state === 'syncing'" />{{ t(`sync.phase.${phase.state}`) }}</p>
             <p class="text-muted">{{ sync.status?.provider }}<template v-if="sync.status?.lastSync"> · {{ t("sync.last", { date: formatDate(sync.status.lastSync) }) }}</template><template v-if="sync.status?.pendingOps"> · {{ t("status.pending", { n: sync.status.pendingOps }, sync.status.pendingOps) }}</template></p></div>
           <button type="button" class="btn btn-primary" :disabled="busy || phase.state === 'syncing'" @click="syncNow"><RefreshCw :size="13" aria-hidden="true" />{{ t("sync.now") }}</button>
           <button type="button" class="btn" @click="dialog = 'setup'">{{ t("sync.switch") }}</button><button type="button" class="btn btn-quiet" @click="disable">{{ t("sync.disable") }}</button>
@@ -91,14 +92,14 @@ async function importBackup() {
       </section>
       <section class="mb-8 border-y border-line py-4"><UiSwitch :model-value="sync.status?.includeSecrets ?? false" :label="t('sync.includeSecrets')" :hint="t('sync.includeSecretsHint')" @update:model-value="includeSecrets" /></section>
       <ViewSection :title="t('sync.devices')" :body="t('sync.devicesBody')">
-        <ul><li v-for="d in devices" :key="d.id" class="flex h-10 items-center gap-3"><Laptop :size="15" class="text-faint" aria-hidden="true" /><span class="min-w-0 flex-1 truncate">{{ d.name }}<span v-if="d.current" class="ml-2 text-xs text-accent">{{ t("sync.thisDevice") }}</span><span class="block text-xs text-muted">{{ d.platform }} · {{ t("sync.seen", { date: formatDate(d.lastSeen) }) }}</span></span><button v-if="!d.current" type="button" class="btn" :disabled="busy" @click="removeDevice(d)">{{ t("sync.remove") }}</button></li></ul>
+        <ul><li v-for="d in devices" :key="d.id" class="flex h-10 items-center gap-3 touch:h-12"><Laptop :size="15" class="text-faint" aria-hidden="true" /><span class="min-w-0 flex-1 truncate">{{ d.name }}<span v-if="d.current" class="ml-2 text-xs text-accent">{{ t("sync.thisDevice") }}</span><span class="block text-xs text-muted">{{ d.platform }} · {{ t("sync.seen", { date: formatDate(d.lastSeen) }) }}</span></span><button v-if="!d.current" type="button" class="btn" :disabled="busy" @click="removeDevice(d)">{{ t("sync.remove") }}</button></li></ul>
         <div class="mt-3 flex items-center gap-4"><p class="flex-1 text-xs text-muted">{{ t("sync.rotateHint") }}</p><button type="button" class="btn" :disabled="busy" @click="rotate">{{ t("sync.rotate") }}</button></div>
       </ViewSection>
     </template>
     <ViewSection v-if="conflicts.length" class="mb-8!" :title="t('sync.conflicts', { n: conflicts.length }, conflicts.length)" :body="t('sync.conflictsBody')">
       <ul class="flex flex-col gap-3"><li v-for="c in conflicts" :key="c.id">
-        <p class="mb-1 flex items-center gap-2"><span class="font-medium">{{ c.entityName }}</span><span class="text-muted">{{ fieldName(c) }}</span><span class="flex-1" /><span class="text-xs text-faint">{{ c.losingDevice }} · {{ formatDate(c.detectedAt) }}</span></p>
-        <div class="grid grid-cols-[1fr_1fr_auto] items-center gap-3"><div class="min-w-0 rounded-md bg-panel px-2.5 py-1.5"><span class="block text-xs text-muted">{{ t("sync.current") }}</span><span class="selectable line-clamp-3 font-mono text-xs [overflow-wrap:anywhere]">{{ show(c.winningValue) }}</span></div><div class="min-w-0 rounded-md bg-panel px-2.5 py-1.5"><span class="block text-xs text-muted">{{ t("sync.discarded") }}</span><span class="selectable line-clamp-3 font-mono text-xs [overflow-wrap:anywhere]">{{ show(c.losingValue) }}</span></div><div class="flex gap-1.5"><button type="button" class="btn" :disabled="busy" @click="resolve(c, true)">{{ t("sync.restore") }}</button><button type="button" class="btn btn-quiet" :disabled="busy" @click="resolve(c, false)">{{ t("sync.keep") }}</button></div></div>
+        <p class="mb-1 flex flex-wrap items-center gap-x-2"><span class="font-medium">{{ c.entityName }}</span><span class="text-muted">{{ fieldName(c) }}</span><span class="flex-1" /><span class="text-xs text-faint">{{ c.losingDevice }} · {{ formatDate(c.detectedAt) }}</span></p>
+        <div class="grid grid-cols-2 items-center gap-3 md:grid-cols-[1fr_1fr_auto]"><div class="min-w-0 rounded-md bg-panel px-2.5 py-1.5"><span class="block text-xs text-muted">{{ t("sync.current") }}</span><span class="selectable line-clamp-3 font-mono text-xs [overflow-wrap:anywhere]">{{ show(c.winningValue) }}</span></div><div class="min-w-0 rounded-md bg-panel px-2.5 py-1.5"><span class="block text-xs text-muted">{{ t("sync.discarded") }}</span><span class="selectable line-clamp-3 font-mono text-xs [overflow-wrap:anywhere]">{{ show(c.losingValue) }}</span></div><div class="flex gap-1.5 max-md:col-span-2 max-md:justify-end"><button type="button" class="btn" :disabled="busy" @click="resolve(c, true)">{{ t("sync.restore") }}</button><button type="button" class="btn btn-quiet" :disabled="busy" @click="resolve(c, false)">{{ t("sync.keep") }}</button></div></div>
       </li></ul>
     </ViewSection>
     <ViewSection :title="t('backup.title')" :body="t('backup.body')"><div class="flex gap-2"><button type="button" class="btn" :disabled="busy" @click="exportBackup">{{ t("backup.export") }}</button><button type="button" class="btn" :disabled="busy" @click="importBackup">{{ t("backup.import") }}</button></div></ViewSection>

@@ -1,12 +1,16 @@
 use crate::api_preview::Previews;
 use crate::boards::Boards;
+#[cfg(desktop)]
 use crate::clipboard::SecretClipboard;
 use crate::containers::Containers;
 use crate::delegate::Delegate;
 use crate::events::Emit;
 use crate::forge::Forges;
 use crate::mcp::Mcp;
+#[cfg(mobile)]
+use crate::mobile::{PastedImages, SecretClipboard};
 use crate::observe::Observe;
+#[cfg(desktop)]
 use crate::pasted::PastedImages;
 use crate::resolve;
 use async_trait::async_trait;
@@ -191,6 +195,9 @@ pub struct OpenTerminal {
     pub session: Arc<TerminalSession>,
     /// `None` on a host or in a container.
     pub shell: Option<LocalShell>,
+    /// Has a connection of its own, instead of the one of a host.
+    #[cfg_attr(desktop, allow(dead_code))]
+    pub direct: bool,
 }
 
 pub struct AppState {
@@ -259,7 +266,7 @@ impl AppState {
         let scheduler = sync.start(SYNC_DEBOUNCE);
         let notes = Notes::start(store.clone());
         let options = ApiOptions {
-            script_program: std::env::current_exe()?,
+            script_program: script_program()?,
             hosts: Arc::new(HostRoutes(connector.clone())),
             link_poll: LINK_POLL,
         };
@@ -408,6 +415,15 @@ impl AppState {
         self.transfers.shutdown().await;
         self.connector.ssh.disconnect_all().await;
         self.store.close().await;
+    }
+}
+
+/// The app itself runs the scripts, in another process. On Android it is a library, so a program that
+/// comes with it does.
+fn script_program() -> std::io::Result<PathBuf> {
+    match std::env::var_os("PORTOPUS_SCRIPT_HOST") {
+        Some(program) if cfg!(target_os = "android") => Ok(program.into()),
+        _ => std::env::current_exe(),
     }
 }
 

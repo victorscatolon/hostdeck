@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { KeyRound } from "@lucide/vue";
-import { save } from "@tauri-apps/plugin-dialog";
-import { computed, nextTick, ref, watch } from "vue";
+import { Fingerprint, KeyRound } from "@lucide/vue";
+import { save } from "@/lib/dialog";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import UiCheck from "@/components/ui/UiCheck.vue";
 import UiError from "@/components/ui/UiError.vue";
@@ -12,6 +12,7 @@ import { fileWriteText } from "@/ipc/commands";
 import symbol from "../../docs/brand/portopus-symbol.svg";
 import { copyText } from "@/lib/clipboard";
 import { toAppError } from "@/lib/errors";
+import { isAndroid } from "@/lib/platform";
 import { useUi } from "@/stores/ui";
 import { useVault } from "@/stores/vault";
 
@@ -52,6 +53,7 @@ watch(
     error.value = null;
     saved.value = false;
     await nextTick();
+    if (isAndroid && mode.value === "unlock" && vault.status?.keychainEnabled) return void askBiometrics();
     first.value?.focus();
   },
   { immediate: true },
@@ -71,6 +73,12 @@ async function attempt(action: () => Promise<void>) {
     busy.value = false;
   }
 }
+/** Once each time the app is on the screen with the vault locked; giving up leaves the password. */
+async function askBiometrics() {
+  if (document.hidden) return document.addEventListener("visibilitychange", askBiometrics, { once: true });
+  if (mode.value === "unlock") await attempt(vault.unlockKeychain);
+}
+onBeforeUnmount(() => document.removeEventListener("visibilitychange", askBiometrics));
 const submit = () => {
   if (!canSubmit.value) return;
   const pass = password.value;
@@ -135,7 +143,7 @@ async function saveKit() {
             <UiSpinner v-if="busy" />{{ t(`vault.${mode}Submit`) }}
           </button>
           <button v-if="mode === 'unlock' && vault.status?.keychainEnabled" type="button" class="btn h-8" :disabled="busy" @click="attempt(vault.unlockKeychain)">
-            <KeyRound :size="14" aria-hidden="true" />{{ t("vault.useKeychain") }}
+            <component :is="isAndroid ? Fingerprint : KeyRound" :size="14" aria-hidden="true" />{{ t(isAndroid ? "device.useBiometrics" : "vault.useKeychain") }}
           </button>
         </div>
         <button v-if="mode === 'unlock'" type="button" class="mt-4 text-accent underline-offset-2 hover:underline" @click="recovering = true">{{ t("vault.forgot") }}</button>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { FileInput } from "@lucide/vue";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/dialog";
 import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import SecretInput from "@/components/SecretInput.vue";

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PanelLeft, Plus, Trash2, X } from "@lucide/vue";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import CsvImportDialog from "@/components/db/CsvImportDialog.vue";
 import ExportDialog from "@/components/db/ExportDialog.vue";
@@ -17,6 +17,7 @@ import type { SavedQuery } from "@/ipc/bindings/SavedQuery";
 import type { TableRef } from "@/ipc/bindings/TableRef";
 import * as ipc from "@/ipc/commands";
 import { toAppError } from "@/lib/errors";
+import { compact } from "@/lib/platform";
 import type { PaneSpec } from "@/lib/layout";
 import { selectAll } from "@/lib/sql";
 import { useEntities } from "@/stores/entities";
@@ -145,7 +146,9 @@ async function deleteSaved(s: SavedQuery) {
 
 type Side = "tree" | "saved" | "history";
 const side = ref<Side>("tree");
-const sideOpen = ref(true);
+const sideOpen = ref(!compact.value);
+/** Over the query, it leaves when something is opened from it. */
+watch(() => activeQuery.value, () => compact.value && (sideOpen.value = false));
 const sideWidth = ref(236);
 const historyStamp = ref(0);
 function resize(e: PointerEvent) {
@@ -180,9 +183,10 @@ onBeforeUnmount(() => {
     <button v-if="error.code === 'hostKeyChanged'" type="button" class="btn" @click="keyAlert">{{ t("hostKey.review") }}</button>
     <button type="button" class="btn" @click="ui.open('database', { value: connection })">{{ t("db.edit") }}</button>
   </UiError>
-  <div v-else-if="sessionId" class="flex h-full">
+  <div v-else-if="sessionId" class="relative flex h-full">
+    <div v-if="compact && sideOpen" class="absolute inset-0 z-20 bg-scrim" @click="sideOpen = false" />
     <Teleport defer :to="`#pane-tools-${leafId}`"><IconButton :icon="PanelLeft" :size="14" :label="t('db.toggleSide')" :aria-expanded="sideOpen" @click="sideOpen = !sideOpen" /></Teleport>
-    <aside v-show="sideOpen" class="relative flex max-w-[60%] shrink-0 flex-col border-r border-line bg-panel" :style="{ width: `${sideWidth}px` }" :aria-label="t('tree.label')">
+    <aside v-show="sideOpen" class="flex shrink-0 flex-col border-r border-line bg-panel" :class="compact ? 'absolute inset-y-0 left-0 z-20 min-w-[80%] max-w-[90%] shadow-pop' : 'relative max-w-[60%]'" :style="{ width: `${sideWidth}px` }" :aria-label="t('tree.label')">
       <div role="tablist" class="flex h-[34px] shrink-0 items-center gap-0.5 border-b border-line px-1.5">
         <button v-for="s in (['tree', 'saved', 'history'] as const)" :key="s" type="button" role="tab" :aria-selected="side === s" class="h-6 min-w-0 truncate rounded-sm px-2 text-xs text-muted hover:bg-hover aria-selected:bg-accent-soft aria-selected:font-semibold aria-selected:text-text" @click="side = s">{{ t(`db.side.${s}`) }}</button>
       </div>

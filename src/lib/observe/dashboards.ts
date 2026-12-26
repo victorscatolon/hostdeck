@@ -1,5 +1,5 @@
 /** Actions on dashboards, widgets and sources, shared by the list, the pane and the dialogs. */
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@/lib/dialog";
 import { t, i18n } from "@/i18n";
 import type { CatalogItem } from "@/ipc/bindings/CatalogItem";
 import type { CatalogKind } from "@/ipc/bindings/CatalogKind";

@@ -3,6 +3,7 @@ import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround,
   ArrowRight, ArrowLeftRight, BoxSelect, Cable, CopyPlus, FilePlus, Globe, Image as ImageIcon, ImageOff, Minus, Pencil, Redo2, Scan, SquareArrowOutUpRight, StickyNote, Trash2, Undo2,
 } from "@lucide/vue";
+import { isAndroid } from "@/lib/platform";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
@@ -625,6 +626,8 @@ onMounted(() => {
   resized.observe(el);
   el.addEventListener("wheel", onWheel, { passive: false });
   off.push(registerNoteDrop(el, { drop: (items, x, y) => addFiles(items.flatMap((i) => vault.value.byRef(i) ?? []).filter((i) => i.type === "file" || i.note.id !== props.canvasId), boardPoint({ clientX: x, clientY: y })) }));
+  // Nothing is dragged into the app from another one.
+  if (isAndroid) return;
   getCurrentWebview().onDragDropEvent(({ payload }) => {
     if (payload.type !== "drop" || !payload.paths.length || !props.visible) return;
     const { x, y } = payload.position.toLogical(devicePixelRatio);

@@ -12,6 +12,7 @@ import { collectionMenu, importApis, newCollection, openApi, openLinkedFolder } 
 import { newDb, newGroup, newHost, tagColor } from "@/lib/defaults";
 import { hostAddress, isSsh } from "@/lib/host";
 import { dbTarget } from "@/lib/pane-info";
+import { compact, isAndroid, isTouch } from "@/lib/platform";
 import { remoteAddress, remoteIcon, type RemoteItem } from "@/lib/remote";
 import { hasOrder, moveBy, moveTo, placeOver, sortByName, type Place } from "@/lib/sidebar-order";
 import { vTip, type Tip } from "@/lib/tooltip";
@@ -102,6 +103,12 @@ async function focusRow(key: string | undefined) {
   await nextTick();
   tree.value?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.focus();
 }
+/** With a finger, one tap opens. */
+function onClick(row: Row) {
+  if (!isLeaf(row)) return toggle(row.key);
+  focused.value = row.key;
+  if (isAndroid) activate(row);
+}
 function activate(row: Row) {
   if (row.type === "host") openHost(row.host);
   else if (row.type === "db") openDatabase(row.db.id);
@@ -179,7 +186,7 @@ function ownMenu(row: Row): MenuItem[] {
       { label: t("group.new"), icon: FolderPlus, run: () => ui.open("group", { value: newGroup("api") }) },
       { separator: true },
       { label: t("import.action"), icon: FileInput, run: () => importApis() },
-      { label: t("api.shell.link.open"), icon: FolderGit2, run: () => void openLinkedFolder() },
+      ...(isAndroid ? [] : [{ label: t("api.shell.link.open"), icon: FolderGit2, run: () => void openLinkedFolder() }]),
     ];
   return [
     { label: t("host.new"), icon: Server, run: () => ui.open("host", { value: newHost() }) },
@@ -225,7 +232,7 @@ const labelOf = (row: Row) => (row.type === "group" ? row.group.name : row.type 
 const EDGE = 24;
 function startDrag(e: PointerEvent, row: Row) {
   const { id, scope, group } = subject(row);
-  if (!id || e.button !== 0 || (e.target instanceof Element && e.target.closest("button"))) return;
+  if (!id || e.button !== 0 || isTouch(e) || (e.target instanceof Element && e.target.closest("button"))) return;
   const moving = { id, scope, group };
   const { clientX: x0, clientY: y0 } = e;
   let at = { x: x0, y: y0 };
@@ -322,7 +329,7 @@ function startResize(e: PointerEvent) {
 }
 </script>
 <template>
-  <aside class="relative flex min-h-0 flex-col border-r border-line bg-panel" :style="{ width: `${width}px` }" :aria-label="$t('sidebar.label')">
+  <aside class="relative flex min-h-0 flex-col border-r border-line bg-panel" :style="{ width: compact ? 'auto' : `${width}px` }" :aria-label="$t('sidebar.label')">
     <div class="flex items-center gap-1 p-2">
       <div class="relative flex-1">
         <Search :size="13" class="pointer-events-none absolute left-2 top-[7.5px] text-faint" aria-hidden="true" />
@@ -343,12 +350,12 @@ function startResize(e: PointerEvent) {
           :aria-expanded="'open' in row ? row.open : undefined"
           :tabindex="row.key === tabStop ? 0 : -1"
           data-keep-keys="Alt+Up Alt+Down"
-          class="group relative flex h-[26px] items-center gap-1.5 rounded-sm pr-1 hover:bg-hover focus-visible:-outline-offset-2"
+          class="group relative flex h-[26px] items-center gap-1.5 touch:h-10 rounded-sm pr-1 hover:bg-hover focus-visible:-outline-offset-2"
           :class="[row.type === 'section' && 'mt-2 text-xs font-semibold text-muted first:mt-0', isTarget(row, 'into') && 'bg-accent-soft', row.key === dragged?.key && 'opacity-50']"
           :style="{ paddingLeft: `${4 + Math.max(0, row.depth - 1) * 12 + (isLeaf(row) ? 6 : 0)}px` }"
-          @click="row.type === 'section' || row.type === 'group' ? toggle(row.key) : (focused = row.key)"
+          @click="onClick(row)"
           @pointerdown="startDrag($event, row)"
-          @dblclick="isLeaf(row) && activate(row)"
+          @dblclick="!isAndroid && isLeaf(row) && activate(row)"
           @focus="focused = row.key"
           @keydown="onKey($event, row)"
         >
@@ -397,6 +404,7 @@ function startResize(e: PointerEvent) {
       <p v-if="filter.active && !filter.hosts.length && !filter.databases.length && !filter.remotes.length && !filter.collections.length" class="px-3 py-4 text-muted">{{ $t("sidebar.nothing") }}</p>
     </div>
     <div
+      v-if="!compact"
       role="separator"
       tabindex="0"
       aria-orientation="vertical"

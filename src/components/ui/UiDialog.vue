@@ -3,6 +3,7 @@ import { ArrowLeft, X } from "@lucide/vue";
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { inject } from "vue";
 import { useI18n } from "vue-i18n";
+import { isAndroid } from "@/lib/platform";
 import { DIALOG_STEP } from "@/lib/dialog-step";
 
 const props = defineProps<{
@@ -26,6 +27,8 @@ const outside = (e: Event) => e.preventDefault();
 /** The focus goes to the first field or to the safe action in the footer, never to the "x". */
 function focusFirst(e: Event) {
   const root = e.target as HTMLElement;
+  // On a phone it would open the keyboard over the dialog.
+  if (isAndroid && !root.querySelector("[autofocus]")) return;
   const target =
     root.querySelector<HTMLElement>("[autofocus]") ??
     root.querySelector<HTMLElement>("[data-body] :is(input, textarea, [role=combobox]):not([disabled])") ??
@@ -40,7 +43,7 @@ function focusFirst(e: Event) {
     <DialogPortal>
       <DialogOverlay class="scrim" :class="entrance" />
       <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 flex max-h-[88vh] w-[94vw] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-line bg-bg shadow-pop"
+        class="fixed left-1/2 top-1/2 z-50 flex max-h-[88vh] max-md:max-h-[96%] w-[94vw] max-md:w-[calc(100%-16px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-line bg-bg shadow-pop"
         :class="entrance"
         :style="{ maxWidth: `${width ?? 520}px` }"
         @open-auto-focus="focusFirst"
@@ -60,7 +63,7 @@ function focusFirst(e: Event) {
           </DialogClose>
         </header>
         <div data-body class="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-0.5"><slot /></div>
-        <footer v-if="$slots.footer" class="flex items-center justify-end gap-2 border-t border-line bg-panel px-5 py-3">
+        <footer v-if="$slots.footer" class="flex items-center justify-end gap-2 border-t border-line bg-panel px-5 py-3 max-md:flex-wrap max-md:px-4">
           <slot name="footer" />
         </footer>
       </DialogContent>

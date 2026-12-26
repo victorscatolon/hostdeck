@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ChevronDown, Folder, GitBranch, LayoutGrid, Plus, SquareTerminal, X } from "@lucide/vue";
+import { ChevronDown, GitBranch, LayoutGrid, Plus, X } from "@lucide/vue";
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { openFiles, openLocalTerminal, profileMenu } from "@/lib/actions";
 import { displayCombo } from "@/lib/combo";
 import { findLeaf, leaves } from "@/lib/layout";
+import { newTabItems } from "@/lib/new-tab";
 import { paneInfo } from "@/lib/pane-info";
+import { isTouch } from "@/lib/platform";
 import { vTip } from "@/lib/tooltip";
 import { useKeymap } from "@/stores/keymap";
 import { DECK_TAB, useTabs, type Tab } from "@/stores/tabs";
@@ -46,13 +47,6 @@ watch(
     strip.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   },
 );
-const addItems = computed<MenuItem[]>(() => [
-  { label: t("actions.localTerminal"), icon: SquareTerminal, shortcut: displayCombo(keymap.combos.localTerminal), run: () => openLocalTerminal() },
-  { separator: true },
-  ...profileMenu(),
-  { separator: true },
-  { label: t("files.title"), icon: Folder, run: () => openFiles(null) },
-]);
 const reopenItem = computed((): MenuItem => ({ label: t("actions.reopenTab"), shortcut: displayCombo(keymap.combos.reopenTab), disabled: !tabs.closed.length, run: () => tabs.reopen() }));
 const menuFor = (tab: Tab): MenuItem[] =>
   tab.id === DECK_TAB
@@ -71,7 +65,7 @@ const dragging = ref<string | null>(null);
 function startDrag(e: PointerEvent, id: string) {
   if (e.button !== 0) return;
   tabs.activate(id);
-  if (id === DECK_TAB) return;
+  if (id === DECK_TAB || isTouch(e)) return;
   const { clientX: x0, clientY: y0 } = e;
   const move = (m: PointerEvent) => {
     if (!dragging.value && Math.hypot(m.clientX - x0, m.clientY - y0) < 6) return;
@@ -105,7 +99,7 @@ async function onKey(e: KeyboardEvent, id: string) {
 }
 </script>
 <template>
-  <div class="flex shrink-0 items-stretch border-line bg-panel" :class="vertical ? 'w-[210px] flex-col border-r' : 'h-[34px] border-b'">
+  <div class="flex shrink-0 items-stretch border-line bg-panel" :class="vertical ? 'w-[210px] flex-col border-r' : 'h-[34px] touch:h-11 border-b'">
     <div ref="strip" role="tablist" :aria-label="$t('tabs.label')" :aria-orientation="vertical ? 'vertical' : 'horizontal'" class="flex min-h-0 min-w-0 [scrollbar-width:none]" :class="vertical ? 'flex-col overflow-y-auto' : 'overflow-x-auto'" @wheel.passive="strip && !vertical && (strip.scrollLeft += $event.deltaY)">
       <UiContextMenu v-for="v in views" :key="v.tab.id" :items="menuFor(v.tab)">
         <div
@@ -158,7 +152,7 @@ async function onKey(e: KeyboardEvent, id: string) {
         </div>
       </UiContextMenu>
     </div>
-    <UiMenu :items="addItems">
+    <UiMenu :items="newTabItems()">
       <button v-tip="$t('tabs.new')" type="button" class="icon-btn mx-1 self-center" :class="vertical && 'my-1'" :aria-label="$t('tabs.new')"><Plus :size="15" aria-hidden="true" /></button>
     </UiMenu>
     <div class="flex-1" />

@@ -15,6 +15,7 @@ import UiWarning from "@/components/ui/UiWarning.vue";
 import type { Environment } from "@/ipc/bindings/Environment";
 import type { Host } from "@/ipc/bindings/Host";
 import type { HostProtocol } from "@/ipc/bindings/HostProtocol";
+import { isAndroid } from "@/lib/platform";
 import { x11Status } from "@/ipc/commands";
 import { isMac, isWindows } from "@/lib/combo";
 import { newAuth } from "@/lib/defaults";
@@ -56,7 +57,7 @@ const text = (v: string | null) => v ?? "";
 const display = ref<"checking" | "ok" | "missing" | null>(null);
 const system = isWindows ? "windows" : isMac ? "mac" : "linux";
 watch(
-  () => ssh.value && form.x11,
+  () => ssh.value && form.x11 && !isAndroid,
   async (on) => {
     display.value = on ? "checking" : null;
     if (!on) return;
@@ -153,7 +154,7 @@ const save = () => {
           <UiField v-slot="{ id }" :label="t('host.startup')" optional><input :id="id" :value="text(form.startupCommand)" type="text" class="field font-mono" spellcheck="false" @input="form.startupCommand = ($event.target as HTMLInputElement).value" /></UiField>
           <UiSwitch v-model="form.autoReconnect" class="col-span-2" :label="t('host.autoReconnect')" :hint="t('host.autoReconnectHint')" />
           <div class="col-span-2">
-            <UiSwitch v-model="form.x11" :label="t('remote.x11.label')" :hint="t('remote.x11.hint')" />
+            <UiSwitch v-if="!isAndroid" v-model="form.x11" :label="t('remote.x11.label')" :hint="t('remote.x11.hint')" />
             <div v-if="display" role="status" class="mt-2">
               <UiWarning v-if="display === 'missing'" :title="t('remote.x11.missing')" :body="t(`remote.x11.install.${system}`)" />
               <p v-else class="text-xs text-muted">{{ t(`remote.x11.${display}`) }}</p>

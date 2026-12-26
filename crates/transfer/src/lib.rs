@@ -8,6 +8,8 @@ mod files;
 mod ftp;
 mod inbox;
 mod names;
+#[cfg(not(feature = "external-edit"))]
+mod no_external;
 mod plan;
 mod queue;
 mod sftp;
@@ -20,6 +22,8 @@ pub use files::Files;
 pub use ftp::{FtpTarget, FtpTls};
 pub use inbox::MAX_INBOX_BYTES;
 pub use names::local_name;
+#[cfg(not(feature = "external-edit"))]
+pub use no_external::{ExternalEditEvent, ExternalEditor};
 pub use queue::{TransferManager, TransferOptions, TransferUpdates};
 pub use sftp::RemoteProvider;
 pub use text::MAX_TEXT_BYTES;

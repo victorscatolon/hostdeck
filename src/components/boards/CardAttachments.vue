@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Download, ExternalLink, Eye, EyeOff, FileText, Link, Paperclip } from "@lucide/vue";
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { open, save, shownPath } from "@/lib/dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { onBeforeUnmount, ref, shallowReactive } from "vue";
 import { useI18n } from "vue-i18n";
@@ -55,7 +55,7 @@ const toDisk = (file: CardAttachment) =>
     const path = await save({ defaultPath: safeName(file.name) });
     if (!path) return;
     await boardAttachmentSave(props.accountId, props.boardId, props.cardId, file.id, path);
-    ui.ok(t("boards.card.attachmentSaved"), path);
+    ui.ok(t("boards.card.attachmentSaved"), shownPath(path));
   });
 function hide(id: string) {
   const url = pictures.get(id);

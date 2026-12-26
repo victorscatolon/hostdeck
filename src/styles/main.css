@@ -24,6 +24,9 @@
   src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
 }
 
+/* Something for a finger: `data-touch` is on the page of a phone. */
+@custom-variant touch (&:where([data-touch], [data-touch] *));
+
 @theme {
   --color-*: initial;
   --radius-*: initial;
@@ -257,6 +260,55 @@
       var(--prod-mark) 0 7px,
       var(--prod-ink) 7px 12px
     );
+  }
+}
+
+/* With a finger there is neither a pointer to rest over things nor the precision of a mouse. */
+@layer components {
+  [data-touch] {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    overscroll-behavior: none;
+  }
+  [data-touch] .btn {
+    height: 38px;
+    padding: 0 14px;
+  }
+  [data-touch] .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+  [data-touch] .field:not(textarea) {
+    height: 40px;
+  }
+  [data-touch] .menu {
+    min-width: 220px;
+    max-width: calc(100vw - 16px);
+    max-height: 70vh;
+  }
+  [data-touch] .menu-item {
+    min-height: 42px;
+  }
+  [data-touch] .kbd {
+    display: none;
+  }
+}
+/* Forms in two columns do not fit. */
+@layer utilities {
+  @media (max-width: 719px) {
+    [data-body] :is(.grid-cols-2, .grid-cols-3, .grid-cols-\[1fr_1fr_90px\]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    [data-body] :is(.col-span-2, .col-span-3) {
+      grid-column: auto;
+    }
+  }
+}
+/* What only shows under the pointer stays visible. */
+@layer utilities {
+  [data-touch] .group .opacity-0,
+  [data-touch] [class*="group/"] .opacity-0 {
+    opacity: 1;
   }
 }
 

@@ -327,9 +327,13 @@ async fn idle_lock(app: AppHandle) {
         tokio::time::sleep(IDLE_CHECK).await;
         state.observe.close_idle_databases().await;
         state.mcp.close_idle().await;
-        let Ok(p) = state.store.preferences().await else {
-            continue;
-        };
+        lock_if_idle(&state).await;
+    }
+}
+
+/// Coming back to the app does not wait for the next check.
+pub async fn lock_if_idle(state: &AppState) {
+    if let Ok(p) = state.store.preferences().await {
         let idle = now_ms().saturating_sub(state.last_touch.load(Ordering::Relaxed));
         if p.lock_after_minutes > 0
             && idle >= u64::from(p.lock_after_minutes) * 60_000

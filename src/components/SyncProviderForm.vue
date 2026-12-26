@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { open } from "@tauri-apps/plugin-dialog";
+import { open } from "@/lib/dialog";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import UiCheck from "./ui/UiCheck.vue";
@@ -11,6 +11,7 @@ import UiSpinner from "./ui/UiSpinner.vue";
 import type { OAuthService } from "@/ipc/bindings/OAuthService";
 import type { SyncProviderConfig } from "@/ipc/bindings/SyncProviderConfig";
 import { syncConfigure, syncJoin, syncOauth, syncOauthConfigured } from "@/ipc/commands";
+import { isAndroid } from "@/lib/platform";
 import { hostOptions } from "@/lib/options";
 import { useSubmit } from "@/lib/use-form";
 import { useSync } from "@/stores/sync";
@@ -21,7 +22,7 @@ const { busy, error, submit } = useSubmit();
 const KINDS = ["folder", "s3", "webDav", "sftp", "googleDrive", "dropbox", "oneDrive"] as const;
 type Kind = (typeof KINDS)[number];
 const isOauth = (k: Kind): k is OAuthService => k === "googleDrive" || k === "dropbox" || k === "oneDrive";
-const kind = ref<Kind>("folder");
+const kind = ref<Kind>(isAndroid ? "googleDrive" : "folder");
 const form = reactive({ path: "", endpoint: "", region: "auto", bucket: "", prefix: "portopus", accessKeyId: "", secretAccessKey: "", username: "", password: "", root: "/portopus", hostId: "" });
 const migrate = ref(true);
 const master = ref("");
@@ -29,7 +30,7 @@ const oauthReady = ref<OAuthService[]>([]);
 /** Services already authorized in this window. */
 const connected = ref(new Set<OAuthService>());
 onMounted(async () => (oauthReady.value = await syncOauthConfigured().catch(() => [])));
-const kinds = computed(() => KINDS.map((k) => ({ value: k, label: t(`sync.provider.${k}`) })));
+const kinds = computed(() => KINDS.filter((k) => k !== "folder" || !isAndroid).map((k) => ({ value: k, label: t(`sync.provider.${k}`) })));
 const hosts = hostOptions();
 const missingClient = computed(() => isOauth(kind.value) && !oauthReady.value.includes(kind.value));
 const insecure = computed(() => /^http:\/\/(?!localhost|127\.|\[::1\])/i.test(form.endpoint.trim()));
